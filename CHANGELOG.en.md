@@ -25,8 +25,18 @@
 - Play videos directly while sorting, with sound and progress bar
 
 ## 0.90 Beta
-- Fixed a crash when opening the video editor
-- 4:1 export at 2160p with correct aspect ratio
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Gallery@main/docs/badges/fix-en-2.svg" alt="2 bug fixes – Show list"></picture></summary>
+
+<br>
+
+| Area | What is better now |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Video_editor-EC4899?style=flat-square" alt="Video editor"></picture> | No more crash when opening the video editor |
+| <picture><img src="https://img.shields.io/badge/Export-3B82F6?style=flat-square" alt="Export"></picture> | 4:1 export at 2160p with correct aspect ratio |
+
+</details>
 
 ## 0.89 Beta
 - Sorting with large swipe cards and varied feedback

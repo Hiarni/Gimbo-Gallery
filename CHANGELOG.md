@@ -25,8 +25,18 @@
 - Videos direkt beim Aussortieren abspielen, mit Ton- und Fortschrittsleiste
 
 ## 0.90 Beta
-- Absturz beim Öffnen des Videoeditors behoben
-- Export im Format 4:1 bei 2160p mit korrektem Seitenverhältnis
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Gallery@main/docs/badges/fix-de-2.svg" alt="2 Fehlerbehebungen – Liste anzeigen"></picture></summary>
+
+<br>
+
+| Bereich | Was jetzt besser ist |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Videoeditor-EC4899?style=flat-square" alt="Videoeditor"></picture> | Kein Absturz mehr beim Öffnen des Videoeditors |
+| <picture><img src="https://img.shields.io/badge/Export-3B82F6?style=flat-square" alt="Export"></picture> | Export im Format 4:1 bei 2160p mit korrektem Seitenverhältnis |
+
+</details>
 
 ## 0.89 Beta
 - Aussortieren mit großen Wischkarten und wechselnden Rückmeldungen
