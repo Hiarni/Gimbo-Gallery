@@ -20,6 +20,7 @@ data class PhotoMask(val id: String, val shape: MaskShape = MaskShape.ELLIPSE, v
         x in 0f..1f && y in 0f..1f && width in .01f..1f && height in .01f..1f && feather in 0f..1f && exposure in -2f..2f && saturation in 0f..2f, R.string.invalid_mask) }
     init { requireMessage(points.size <= 256 && rangeStart.isFinite() && rangeEnd.isFinite() && rangeStart in 0f..1f && rangeEnd in rangeStart..1f && brushSize.isFinite() && brushSize in .005f.. .25f, R.string.invalid_mask) }
     fun weight(px: Float, py: Float, pixel: Int = 0): Float {
+        if (shape == MaskShape.FREEHAND && points.size < 3 || shape == MaskShape.BRUSH && points.isEmpty()) return 0f
         val result = rawWeight(px, py, pixel)
         return if (inverted) 1f - result else result
     }
@@ -37,7 +38,6 @@ data class PhotoMask(val id: String, val shape: MaskShape = MaskShape.ELLIPSE, v
             return if (feather == 0f) 1f else (edge / (feather * .1f)).coerceIn(0f, 1f)
         }
         if (shape == MaskShape.FREEHAND || shape == MaskShape.BRUSH) {
-            if (points.isEmpty() || shape == MaskShape.FREEHAND && points.size < 3) return 0f
             val tx = (px - x) / width + .5f; val ty = (py - y) / height + .5f
             fun distance(a: MarkupPoint, b: MarkupPoint): Float {
                 val dx = b.x - a.x; val dy = b.y - a.y

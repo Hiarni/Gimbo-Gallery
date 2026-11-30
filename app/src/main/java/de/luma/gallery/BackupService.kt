@@ -51,11 +51,10 @@ class BackupService:Service() {
                     val uri=request.optString("uri").takeIf {it.isNotBlank()}?.let(Uri::parse)
                     val progress:(Int,Int)->Unit={done,total->BackupController.update(BackupController.state.value.copy(done=done,total=total));getSystemService(NotificationManager::class.java).notify(2015,notice())}
                     when(operation) {
-                        BackupOperation.ARCHIVE_WRITE->{val sources=request.getJSONArray("media");archive.write(requireNotNull(uri),(0 until sources.length()).map {RecipeJson.readMedia(sources.getJSONObject(it))},request.getString("backup"),progress)}
+                        BackupOperation.ARCHIVE_WRITE->{val sources=request.getJSONArray("media");archive.write(requireNotNull(uri),(0 until sources.length()).map {RecipeJson.readMedia(sources.getJSONObject(it))},request.getString("backup"),progress,discardOnFailure=false)}
                         BackupOperation.ARCHIVE_READ->{archive.read(requireNotNull(uri),BackupController.archiveFile(this@BackupService,id));request.put("status","REVIEW")}
                         BackupOperation.ARCHIVE_RESTORE->{
-                            val filename=request.getString("source");require(filename.matches(Regex("gimbo-backup-[a-f0-9-]+\\.zip")))
-                            val file=java.io.File(filesDir,filename)
+                            val file=requireNotNull(BackupController.archiveSource(this@BackupService,request))
                             ArchiveRestoreJournal(this@BackupService,id).use {journal->archive.restoreFile(file,requireNotNull(uri),journal,progress)}
 
                         }
@@ -68,7 +67,7 @@ class BackupService:Service() {
                     BackupController.write(this@BackupService,request)
                     TaskRecovery.automatic(this@BackupService,"backup",false)
                     if(operation==BackupOperation.ARCHIVE_RESTORE) {
-                        java.io.File(filesDir,request.getString("source")).delete();ArchiveRestoreJournal(this@BackupService,id).use {it.delete()}
+                        BackupController.archiveSource(this@BackupService,request)?.delete();ArchiveRestoreJournal(this@BackupService,id).use {it.delete()}
                     }
                     if(request.getString("status")=="REVIEW") BackupController.loadReview(this@BackupService,request)
                     else {

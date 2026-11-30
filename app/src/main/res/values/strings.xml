@@ -133,6 +133,20 @@
     <string name="image_open_failed">This image could not be opened. Its format may not be supported.</string>
     <string name="image_save_failed">The image could not be saved.</string>
     <string name="import_failed">Import failed. Open the file again using the file picker.</string>
+    <string name="move_location_required">Moving needs access to location data in your photos, otherwise it would be lost. Allow access or copy the files instead.</string>
+    <string name="media_action_wait_export">Please wait until the current export has finished.</string>
+    <plurals name="import_partial">
+        <item quantity="one">1 file could not be added. The others were added.</item>
+        <item quantity="other">%1$d files could not be added. The others were added.</item>
+    </plurals>
+    <string name="vault_key_invalidated">Android has permanently invalidated the vault key, for example because the screen lock was removed. The encrypted files can no longer be opened.</string>
+    <string name="vault_reset">Reset vault</string>
+    <string name="vault_reset_hint">Deletes all encrypted files in the vault and creates a new, empty vault. Originals in your gallery are not affected.</string>
+    <string name="vault_copy_damaged">The encrypted copy could not be verified. The original has been kept.</string>
+    <plurals name="vault_items_failed">
+        <item quantity="one">1 item could not be processed and was skipped.</item>
+        <item quantity="other">%1$d items could not be processed and were skipped.</item>
+    </plurals>
     <string name="import_label">Import</string>
     <string name="imported">Imported</string>
     <string name="invalid_album_name">Enter an album name with 1 to 80 characters.</string>
@@ -912,4 +926,5 @@
     <string name="video_sound_off">Turn sound off</string>
     <string name="open_source_licenses">Open-source licenses</string>
     <string name="open_source_licenses_hint">Gimbo Galerie is free software under the MIT License. It uses the following open-source components, each under its own license.</string>
+    <string name="backup_space_needed">Not enough free storage to read this archive. Free up space and try again.</string>
 </resources>

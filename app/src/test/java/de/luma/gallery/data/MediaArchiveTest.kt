@@ -88,6 +88,16 @@ class MediaArchiveTest {
         assertEquals(setOf(restored.single().toString()),album.mediaIds)
     }
 
+    @Test fun failedArchiveWriteRemovesTheBrokenDestinationUnlessKeptForResume()=runBlocking {
+        val broken=listOf(source,GalleryMedia("folder",uri("target"),"Folder","",0))
+        val target=DocumentsContract.createDocument(context.contentResolver,uri("target"),"application/zip","Broken.zip")!!
+        assertTrue(runCatching{archive.write(target,broken)}.isFailure)
+        assertFalse(provider.records.containsKey(DocumentsContract.getDocumentId(target)));assertTrue(provider.records.containsKey("source"))
+        val kept=DocumentsContract.createDocument(context.contentResolver,uri("target"),"application/zip","Kept.zip")!!
+        assertTrue(runCatching{archive.write(kept,broken,discardOnFailure=false)}.isFailure)
+        assertTrue(provider.records.containsKey(DocumentsContract.getDocumentId(kept)))
+    }
+
     @Test fun cancelledArchiveReadRemovesItsOwnPartialCacheFileAndPreservesOriginals()=runBlocking {
         val target=DocumentsContract.createDocument(context.contentResolver,uri("target"),"application/zip","Backup.zip")!!
         archive.write(target,listOf(source))

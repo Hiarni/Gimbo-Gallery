@@ -24,21 +24,24 @@ import kotlinx.coroutines.flow.conflate
 import kotlin.coroutines.resume
 
 @Composable
-fun VideoCompositionPreview(item: GalleryMedia, recipe: VideoRecipe, playRequest: Int, seekMs: Long = 0, onError: (String) -> Unit) {
+fun VideoCompositionPreview(item: GalleryMedia, recipe: VideoRecipe, playRequest: Int, seekMs: Long = 0, playHandled: Int = 0, onPlayHandled: (Int) -> Unit = {}, onError: (String) -> Unit) {
     VideoPreview(item.uri, onError) { onFailure ->
-        CompositionSession(item, recipe, playRequest, seekMs, onFailure)
+        CompositionSession(item, recipe, playRequest, seekMs, playHandled, onPlayHandled, onFailure)
     }
 }
 
 @androidx.annotation.OptIn(UnstableApi::class, androidx.media3.common.util.ExperimentalApi::class)
 @Composable
-private fun CompositionSession(item: GalleryMedia, recipe: VideoRecipe, playRequest: Int, seekMs: Long, onFailure: (Exception) -> Unit) {
+private fun CompositionSession(item: GalleryMedia, recipe: VideoRecipe, playRequest: Int, seekMs: Long, playHandled: Int, onPlayHandled: (Int) -> Unit, onFailure: (Exception) -> Unit) {
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current
     val currentFailure by rememberUpdatedState(onFailure)
     val liveRecipe by rememberUpdatedState(recipe)
     val liveSeek by rememberUpdatedState(seekMs)
     val livePlay by rememberUpdatedState(playRequest)
+    val liveHandled by rememberUpdatedState(playHandled)
+    val played by rememberUpdatedState(onPlayHandled)
+    val liveOwner by rememberUpdatedState(owner)
     val firstSource = recipe.orderedClips(item).firstOrNull()?.source
     var info by remember(firstSource?.uri) { mutableStateOf<SourceInfo?>(null) }
     LaunchedEffect(firstSource?.uri) {
@@ -65,6 +68,7 @@ private fun CompositionSession(item: GalleryMedia, recipe: VideoRecipe, playRequ
         return
     }
     var configured by remember(player) { mutableStateOf(false) }
+    DisposableEffect(player) { onDispose { videoPreviewOperation { player.release() } } }
     DisposableEffect(player, owner) {
         val listener = object : Player.Listener {
             override fun onPlayerError(error: PlaybackException) { currentFailure(error) }
@@ -76,13 +80,13 @@ private fun CompositionSession(item: GalleryMedia, recipe: VideoRecipe, playRequ
         owner.lifecycle.addObserver(lifecycle)
         onDispose {
             owner.lifecycle.removeObserver(lifecycle)
-            videoPreviewOperation { player.removeListener(listener); player.release() }
+            videoPreviewOperation { player.removeListener(listener) }
         }
     }
     LaunchedEffect(player, dimensions) {
         var applied: VideoRecipe? = null
         var lastSeek = liveSeek
-        var lastPlay = 0
+        var lastPlay = liveHandled
         snapshotFlow { Triple(liveRecipe, liveSeek, livePlay) }.conflate().collect { (current, seek, play) ->
             if (!current.isValid(item.durationMs)) {
                 videoPreviewOperation(currentFailure) { player.pause() }
@@ -98,7 +102,7 @@ private fun CompositionSession(item: GalleryMedia, recipe: VideoRecipe, playRequ
                     seeking -> seek
                     else -> player.currentPosition
                 }.coerceIn(0, (duration - 1).coerceAtLeast(0))
-                val playing = (replay || !seeking && player.playWhenReady) && owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
+                val playing = (replay || !seeking && player.playWhenReady) && liveOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
                 if (current != applied) {
                     withTimeoutOrNull(1000) {
                         suspendCancellableCoroutine<Unit> { waiting ->
@@ -129,6 +133,7 @@ private fun CompositionSession(item: GalleryMedia, recipe: VideoRecipe, playRequ
                 }
                 lastSeek = seek
                 lastPlay = play
+                if (replay) played(play)
             } catch (error: Exception) {
                 if (error is CancellationException) throw error
                 currentFailure(error)

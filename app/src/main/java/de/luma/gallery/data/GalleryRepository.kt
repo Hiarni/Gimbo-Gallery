@@ -109,17 +109,26 @@ class GalleryRepository(private val context: Context) {
     suspend fun forgetReferences(ids:Set<String>)=withContext(Dispatchers.IO) {importsMutex.withLock {
         val existing=importedReferences()
         check(prefs.edit().putStringSet("imports",existing-ids).commit())
+        (existing intersect ids).forEach {id->runCatching {resolver.releasePersistableUriPermission(id.toUri(),Intent.FLAG_GRANT_READ_URI_PERMISSION)}}
     }}
 
-    suspend fun import(uris: List<Uri>) = withContext(Dispatchers.IO) {importsMutex.withLock {
+    suspend fun import(uris: List<Uri>):List<Exception> = withContext(Dispatchers.IO) {importsMutex.withLock {
         val persistent = prefs.getStringSet("imports", emptySet())!!.toMutableSet()
+        val failures = mutableListOf<Exception>()
         uris.forEach { uri ->
-            resolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-
-            describe(uri)
-            persistent += uri.toString()
+            ensureActive()
+            try {
+                resolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                describe(uri)
+                persistent += uri.toString()
+            } catch (error: Exception) {
+                if (error is kotlinx.coroutines.CancellationException) throw error
+                failures += error
+                if (uri.toString() !in persistent) runCatching { resolver.releasePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+            }
         }
         check(prefs.edit().putStringSet("imports",persistent).commit())
+        failures
     }}
 
 

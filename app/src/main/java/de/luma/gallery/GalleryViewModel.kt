@@ -101,6 +101,12 @@ class GalleryViewModel @JvmOverloads constructor(application: Application,
     var galleryDefaultColumns: Int? = null
     var albumColumns: Int? = null
     var albumDefaultColumns: Int? = null
+    var handledReplaceEvent = de.luma.gallery.data.ExportController.state.value.event
+    var handledTransferEvent = de.luma.gallery.data.TransferController.state.value.event
+    var trashPrompted = false
+    var lastMediaActionSucceeded = false
+        private set
+    val launchRequest = MutableStateFlow<String?>(null)
     private val strings get() = de.luma.gallery.localization.localizedResources(getApplication<Application>())
     val repository = GalleryRepository(application)
     val trashRepository = TrashRepository(application)
@@ -156,7 +162,7 @@ class GalleryViewModel @JvmOverloads constructor(application: Application,
             }
         }
         viewModelScope.launch {
-            var lastEvent = 0L
+            var lastEvent = de.luma.gallery.data.ExportController.state.value.event
             de.luma.gallery.data.ExportController.state.collect { snapshot ->
                 mutableState.update { it.copy(exporting = snapshot.running, exportSnapshot = snapshot) }
                 if (snapshot.event != lastEvent) {
@@ -175,7 +181,7 @@ class GalleryViewModel @JvmOverloads constructor(application: Application,
             de.luma.gallery.data.AnalysisController.observe(application,de.luma.gallery.data.AnalysisKind.MOODS).collect {snapshot->mutableState.update {it.copy(moodAnalysis=snapshot)}}
         }
         viewModelScope.launch {
-            var lastEvent=0L
+            var lastEvent=de.luma.gallery.data.BackupController.state.value.event
             de.luma.gallery.data.BackupController.state.collect {snapshot->
                 mutableState.update {it.copy(backupBusy=snapshot.running,backupSnapshot=snapshot,backupReview=snapshot.backup,archiveReview=snapshot.archive)}
                 if(snapshot.event!=lastEvent) {lastEvent=snapshot.event;snapshot.message?.let(mutableMessages::tryEmit);refresh()}
@@ -362,18 +368,26 @@ class GalleryViewModel @JvmOverloads constructor(application: Application,
 
     fun refresh() = reloadLibrary(false)
 
+    private var reloadQueued = false
+    private var reloadInvalidate = false
+
     private fun reloadLibrary(invalidate: Boolean) {
         if (trashVisited) refreshTrash()
-        loadJob?.cancel()
+        reloadInvalidate = reloadInvalidate || invalidate
+        if (loadJob?.isActive == true) { reloadQueued = true; return }
         loadJob = viewModelScope.launch {
-            mutableState.update { it.copy(loading = true, error = null) }
-            try {
-                val library = repository.loadLibrary()
-                mutableState.update { it.copy(media = library, importedReferences=repository.importedReferences(),loading = false, libraryRevision = it.libraryRevision + if(invalidate || library != it.media) 1 else 0) }
-            } catch (error: Exception) {
-                if (error is CancellationException) throw error
-                mutableState.update { it.copy(loading = false, error = strings.getString(R.string.media_load_failed)) }
-            }
+            do {
+                reloadQueued = false
+                val invalidating = reloadInvalidate; reloadInvalidate = false
+                mutableState.update { it.copy(loading = true, error = null) }
+                try {
+                    val library = repository.loadLibrary()
+                    mutableState.update { it.copy(media = library, importedReferences=repository.importedReferences(),loading = false, libraryRevision = it.libraryRevision + if(invalidating || library != it.media) 1 else 0) }
+                } catch (error: Exception) {
+                    if (error is CancellationException) throw error
+                    mutableState.update { it.copy(loading = false, error = strings.getString(R.string.media_load_failed)) }
+                }
+            } while (reloadQueued)
         }
     }
 
@@ -418,7 +432,9 @@ class GalleryViewModel @JvmOverloads constructor(application: Application,
         return null
     }
     fun prepareMediaAction(action: MediaAction, items: List<GalleryMedia>): android.content.IntentSender? {
-        if (state.value.pendingMediaAction != null || state.value.exporting) return null
+        if (state.value.pendingMediaAction != null || state.value.exporting) {
+            mutableMessages.tryEmit(strings.getString(if(state.value.exporting) R.string.media_action_wait_export else R.string.system_confirmation_busy)); return null
+        }
         return try {
             val pending = checkedMediaAction(action, items)
             val sender = trashRepository.request(action, pending.items)
@@ -432,6 +448,7 @@ class GalleryViewModel @JvmOverloads constructor(application: Application,
 
     fun completeMediaAction(success: Boolean, launchFailed: Boolean = false) {
         val pending = state.value.pendingMediaAction
+        lastMediaActionSucceeded = success && pending != null
         mutableState.update { it.copy(pendingMediaAction = null) }
         if(success && pending!=null) {
             if(pending.action==MediaAction.TRASH && state.value.settings.trashDays>0) trashRetention.record(pending.items,state.value.settings.trashDays)
@@ -505,12 +522,14 @@ class GalleryViewModel @JvmOverloads constructor(application: Application,
 
     fun import(uris: List<Uri>) = viewModelScope.launch {
         try {
-            repository.import(uris)
+            val failures = repository.import(uris)
             refresh()
-            mutableMessages.emit(strings.getString(R.string.media_added))
+            if (failures.isEmpty()) mutableMessages.emit(strings.getString(R.string.media_added))
+            else if (failures.size == uris.size) mutableMessages.emit(failures.first().userMessage(strings, R.string.import_failed))
+            else mutableMessages.emit(strings.getQuantityString(R.plurals.import_partial, failures.size, failures.size))
         } catch (error: Exception) {
             if (error is CancellationException) throw error
-            mutableMessages.emit(strings.getString(R.string.import_failed))
+            mutableMessages.emit(error.userMessage(strings, R.string.import_failed))
         }
     }
 

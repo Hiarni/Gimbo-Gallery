@@ -49,12 +49,12 @@ fun AlbumsScreen(albums: List<VirtualAlbum>, library: List<GalleryMedia>, loadin
     val deviceLibrary=library.filterNot {it.isImported}
     val byId=remember(library) {library.associateBy {it.id}}
     val orderedAlbums=albums.sortedWith(compareBy<VirtualAlbum> {order.indexOf("virtual:${it.id}").let {i->if(i<0) Int.MAX_VALUE else i}}.thenBy {it.name.lowercase()})
+    val folders = deviceLibrary.groupBy { it.album }.toList().sortedWith(compareBy<Pair<String,List<GalleryMedia>>> {order.indexOf("folder:${it.first}").let {i->if(i<0) Int.MAX_VALUE else i}}.thenBy {it.first.lowercase()})
     fun reorder(key:String,direction:Int) {
-        val keys=if(key.startsWith("virtual:")) orderedAlbums.map {"virtual:${it.id}"} else deviceLibrary.map {"folder:${it.album}"}.distinct().sortedWith(compareBy {order.indexOf(it).let {i->if(i<0) Int.MAX_VALUE else i}})
+        val keys=if(key.startsWith("virtual:")) orderedAlbums.map {"virtual:${it.id}"} else folders.map {"folder:${it.first}"}
         val list=keys.toMutableList();val i=list.indexOf(key);val j=(i+direction).coerceIn(0,list.lastIndex)
         if(i>=0 && i!=j) {val other=list[j];list[j]=key;list[i]=other;onOrder(order.filter {it.startsWith(if(key.startsWith("virtual:")) "folder:" else "virtual:")}+list)}
     }
-    val folders = deviceLibrary.groupBy { it.album }.toList().sortedWith(compareBy<Pair<String,List<GalleryMedia>>> {order.indexOf("folder:${it.first}").let {i->if(i<0) Int.MAX_VALUE else i}}.thenBy {it.first.lowercase()})
     val keys=orderedAlbums.map {"virtual:${it.id}"}+(if(importedReferences.isNotEmpty()) listOf("imports") else emptyList())+folders.map {"folder:${it.first}"}
     LaunchedEffect(keys) {selection=selection.intersect(keys.toSet())}
     val virtualSelection=selection.filter {it.startsWith("virtual:")}.map {it.removePrefix("virtual:")}.toSet()

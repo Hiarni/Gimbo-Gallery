@@ -22,10 +22,10 @@ object PhotoAdjustmentsRenderer {
                 val alpha = pixel ushr 24
                 if (!hsl.neutral) {
                     ColorUtils.colorToHSL(pixel, channels)
-                    val hue = channels[0]; var hueDelta = 0f; var satDelta = 0f; var lightDelta = 0f
+                    val hue = channels[0]; val chroma = (channels[1] / .1f).coerceIn(0f, 1f).let { it * it * (3 - 2 * it) }; var hueDelta = 0f; var satDelta = 0f; var lightDelta = 0f
                     hsl.bands.forEachIndexed { band, adjustment ->
                         val delta = kotlin.math.abs(hue - band * 60f)
-                        val weight = (1f - minOf(delta, 360f - delta) / 60f).coerceAtLeast(0f)
+                        val weight = (1f - minOf(delta, 360f - delta) / 60f).coerceAtLeast(0f) * chroma
                         hueDelta += adjustment.hue * weight; satDelta += adjustment.saturation * weight; lightDelta += adjustment.lightness * weight
                     }
                     channels[0] = (hue + hueDelta + 360) % 360

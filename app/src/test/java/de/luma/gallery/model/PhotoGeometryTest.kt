@@ -82,6 +82,25 @@ class PhotoGeometryTest {
         assertEquals(.2f, mirrored.rotatedClockwise().cropBounds!!.left, .00001f)
     }
 
+    @Test fun rotationAndMirroringKeepOverlaysOnTheSameContent() {
+        val box = CropBounds(.125f, .25f, .5f, .375f)
+        val cover = PhotoMarkup("cover", MarkupKind.COVER, listOf(MarkupPoint(box.left, box.top), MarkupPoint(box.right, box.bottom)), color = 0xFF000000L)
+        val lasso = PhotoMask("lasso", MaskShape.FREEHAND, x = .25f, y = .625f, width = .25f, height = .5f, points = listOf(MarkupPoint(.125f, .5f), MarkupPoint(.75f, .25f), MarkupPoint(.5f, .875f)))
+        val recipe = PhotoRecipe(markups = listOf(cover), texts = listOf(PhotoText("text", "A", x = .25f, y = .75f)), masks = listOf(lasso), perspectiveX = .25f, perspectiveY = -.125f)
+        fun PhotoRecipe.box() = markups.single().let { CropBounds(it.left, it.top, it.right, it.bottom) }
+        val turned = recipe.rotatedClockwise(); val mirrored = recipe.mirrored()
+        assertEquals(box.rotateClockwise(), turned.box()); assertEquals(box.mirror(), mirrored.box())
+        assertEquals(.25f, turned.texts.single().x, 0f); assertEquals(.25f, turned.texts.single().y, 0f)
+        assertEquals(.125f, turned.perspectiveX, 0f); assertEquals(.25f, turned.perspectiveY, 0f); assertEquals(-.25f, mirrored.perspectiveX, 0f)
+        for ((x, y) in listOf(.25f to .625f, .3f to .6f, .9f to .1f)) {
+            assertEquals(lasso.weight(x, y), turned.masks.single().weight(1 - y, x), .0001f)
+            assertEquals(lasso.weight(x, y), mirrored.masks.single().weight(1 - x, y), .0001f)
+        }
+        assertEquals(1f, lasso.weight(.25f, .625f), 0f)
+        assertEquals(recipe, (1..4).fold(recipe) { r, _ -> r.rotatedClockwise() })
+        assertEquals(recipe, mirrored.mirrored())
+    }
+
     @Test fun outputDimensionsNeverUpscaleAndFitEveryOfferedSize() {
         for (edge in listOf(1280, 1920, 2560, 4096)) {
             val options = PhotoExportOptions(maxEdge = edge)

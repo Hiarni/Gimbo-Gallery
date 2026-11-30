@@ -91,7 +91,7 @@ internal class ResumableTransfer(private val context: Context, private val check
                     requireMessage(node.deleting && task.verified, R.string.copy_source_changed)
 
 
-                    val reparented = runCatching { tools.find(Uri.parse(node.source)) }.getOrNull()
+                    val reparented = tools.find(Uri.parse(node.source))
                     requireMessage(reparented == null, R.string.folder_source_changed)
                     node.removed = true; checkpoint(task)
                 } else { checkSource(task, node); if (!node.directory) verifySource(node) }

@@ -12,6 +12,51 @@
 
 </div>
 
+## 0.95 Beta
+- The vault can be reset when its keys became invalid after a screen lock change
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Gallery@main/docs/badges/fix-en-32.svg" alt="32 bug fixes – Show list"></picture></summary>
+
+<br>
+
+| Area | What is better now |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Gallery-8B5CF6?style=flat-square" alt="Gallery"></picture> | Rotating the device keeps running delete and move actions, old messages no longer reappear |
+| <picture><img src="https://img.shields.io/badge/Gallery-8B5CF6?style=flat-square" alt="Gallery"></picture> | “Select all” selects and deselects exactly the visible items in filtered views |
+| <picture><img src="https://img.shields.io/badge/Gallery-8B5CF6?style=flat-square" alt="Gallery"></picture> | Sharing sends videos with the right file type and is disabled above 200 items instead of failing |
+| <picture><img src="https://img.shields.io/badge/Gallery-8B5CF6?style=flat-square" alt="Gallery"></picture> | One broken import no longer stops all others, the message says how many files are missing |
+| <picture><img src="https://img.shields.io/badge/Gallery-8B5CF6?style=flat-square" alt="Gallery"></picture> | Delete and move explain why they cannot start right now, for example while an export runs |
+| <picture><img src="https://img.shields.io/badge/Gallery-8B5CF6?style=flat-square" alt="Gallery"></picture> | Tapping the duplicate or mood search notification opens the results even when the app is already open |
+| <picture><img src="https://img.shields.io/badge/Gallery-8B5CF6?style=flat-square" alt="Gallery"></picture> | Folders can be moved up and down reliably again in the album overview |
+| <picture><img src="https://img.shields.io/badge/Gallery-8B5CF6?style=flat-square" alt="Gallery"></picture> | Removed imports release their access rights, reloading the library no longer drops changes |
+| <picture><img src="https://img.shields.io/badge/Move-14B8A6?style=flat-square" alt="Move"></picture> | Moving asks for location access first so copies keep the original location data |
+| <picture><img src="https://img.shields.io/badge/Move-14B8A6?style=flat-square" alt="Move"></picture> | Cancelled delete prompts while moving no longer leave half-finished operations behind |
+| <picture><img src="https://img.shields.io/badge/Move-14B8A6?style=flat-square" alt="Move"></picture> | Resuming after a crash also uses the journal backup copy and checks access rights first |
+| <picture><img src="https://img.shields.io/badge/Vault-EF4444?style=flat-square" alt="Vault"></picture> | After changing the screen lock a clear message appears instead of an error |
+| <picture><img src="https://img.shields.io/badge/Vault-EF4444?style=flat-square" alt="Vault"></picture> | Encrypted copies are fully read and verified before the originals are removed |
+| <picture><img src="https://img.shields.io/badge/Vault-EF4444?style=flat-square" alt="Vault"></picture> | A damaged item no longer stops import and export, it is skipped and reported |
+| <picture><img src="https://img.shields.io/badge/Vault-EF4444?style=flat-square" alt="Vault"></picture> | Rotating no longer locks the vault, vault videos open their source only once |
+| <picture><img src="https://img.shields.io/badge/Photo_editor-F59E0B?style=flat-square" alt="Photo editor"></picture> | Rotating and mirroring carry markups, texts, masks and perspective along |
+| <picture><img src="https://img.shields.io/badge/Photo_editor-F59E0B?style=flat-square" alt="Photo editor"></picture> | The HSL sliders no longer tint grey areas |
+| <picture><img src="https://img.shields.io/badge/Photo_editor-F59E0B?style=flat-square" alt="Photo editor"></picture> | A filter no longer stays highlighted after the photo was changed further |
+| <picture><img src="https://img.shields.io/badge/Photo_editor-F59E0B?style=flat-square" alt="Photo editor"></picture> | Large photos adapt to the free memory, empty masks no longer have an effect |
+| <picture><img src="https://img.shields.io/badge/Photo_editor-F59E0B?style=flat-square" alt="Photo editor"></picture> | The crop preview no longer shows masks |
+| <picture><img src="https://img.shields.io/badge/Video_editor-EC4899?style=flat-square" alt="Video editor"></picture> | Fade in and out apply only at the start and end of the video and at the right time |
+| <picture><img src="https://img.shields.io/badge/Video_editor-EC4899?style=flat-square" alt="Video editor"></picture> | The preview no longer restarts unexpectedly, captions match the preview size |
+| <picture><img src="https://img.shields.io/badge/Export-3B82F6?style=flat-square" alt="Export"></picture> | Very large videos are limited to 4096 pixels on the long side instead of failing |
+| <picture><img src="https://img.shields.io/badge/Export-3B82F6?style=flat-square" alt="Export"></picture> | An interrupted export can be discarded even when its journal is damaged |
+| <picture><img src="https://img.shields.io/badge/Backup-10B981?style=flat-square" alt="Backup"></picture> | Backups include items in the trash and detect a backup folder that is no longer reachable |
+| <picture><img src="https://img.shields.io/badge/Backup-10B981?style=flat-square" alt="Backup"></picture> | Failed backups leave no broken files behind, free space is checked first |
+| <picture><img src="https://img.shields.io/badge/Backup-10B981?style=flat-square" alt="Backup"></picture> | Background backups keep running even when Android refuses the notification |
+| <picture><img src="https://img.shields.io/badge/Analysis-0EA5E9?style=flat-square" alt="Analysis"></picture> | Duplicate and mood search recover from errors on their own and keep running without a notification |
+| <picture><img src="https://img.shields.io/badge/Analysis-0EA5E9?style=flat-square" alt="Analysis"></picture> | Cancelling the delete prompt no longer resets the duplicate results |
+| <picture><img src="https://img.shields.io/badge/Review-D946EF?style=flat-square" alt="Review"></picture> | Review decisions stay saved until the deletion is actually confirmed |
+| <picture><img src="https://img.shields.io/badge/Review-D946EF?style=flat-square" alt="Review"></picture> | Videos in the review preview reliably release their player |
+| <picture><img src="https://img.shields.io/badge/Trash-E5A00D?style=flat-square" alt="Trash"></picture> | Expired items are cleaned up when the trash is opened |
+
+</details>
+
 ## 0.94 Beta
 - New app icon in the style of Gimbo Launcher: white G above a photo tile with mountains and sun
 

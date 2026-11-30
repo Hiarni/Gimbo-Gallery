@@ -130,6 +130,20 @@
     <string name="image_open_failed">Dieses Bild konnte nicht geöffnet werden. Das Format wird möglicherweise nicht unterstützt.</string>
     <string name="image_save_failed">Das Bild konnte nicht gespeichert werden.</string>
     <string name="import_failed">Import fehlgeschlagen. Bitte erneut über die Dateiauswahl öffnen.</string>
+    <string name="move_location_required">Zum Verschieben braucht die App Zugriff auf die Standortdaten deiner Fotos, sonst gingen sie verloren. Erlaube den Zugriff oder kopiere die Dateien stattdessen.</string>
+    <string name="media_action_wait_export">Bitte warte, bis der laufende Export abgeschlossen ist.</string>
+    <plurals name="import_partial">
+        <item quantity="one">1 Datei konnte nicht hinzugefügt werden. Die übrigen wurden hinzugefügt.</item>
+        <item quantity="other">%1$d Dateien konnten nicht hinzugefügt werden. Die übrigen wurden hinzugefügt.</item>
+    </plurals>
+    <string name="vault_key_invalidated">Android hat den Tresorschlüssel dauerhaft ungültig gemacht, zum Beispiel weil die Displaysperre entfernt wurde. Die verschlüsselten Dateien lassen sich nicht mehr öffnen.</string>
+    <string name="vault_reset">Tresor zurücksetzen</string>
+    <string name="vault_reset_hint">Löscht alle verschlüsselten Dateien im Tresor und legt einen neuen, leeren Tresor an. Originale in deiner Galerie bleiben unberührt.</string>
+    <string name="vault_copy_damaged">Die verschlüsselte Kopie konnte nicht geprüft werden. Das Original bleibt erhalten.</string>
+    <plurals name="vault_items_failed">
+        <item quantity="one">1 Element konnte nicht verarbeitet werden und wurde übersprungen.</item>
+        <item quantity="other">%1$d Elemente konnten nicht verarbeitet werden und wurden übersprungen.</item>
+    </plurals>
     <string name="import_label">Import</string>
     <string name="imported">Importiert</string>
     <string name="invalid_album_name">Bitte einen Albumnamen mit 1 bis 80 Zeichen eingeben.</string>
@@ -903,4 +917,5 @@
     <string name="video_sound_off">Ton ausschalten</string>
     <string name="open_source_licenses">Open-Source-Lizenzen</string>
     <string name="open_source_licenses_hint">Gimbo Galerie ist freie Software unter der MIT-Lizenz. Sie nutzt die folgenden Open-Source-Komponenten, jeweils unter ihrer eigenen Lizenz.</string>
+    <string name="backup_space_needed">Nicht genug freier Speicher, um dieses Archiv einzulesen. Speicher freigeben und erneut versuchen.</string>
 </resources>

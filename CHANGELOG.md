@@ -12,6 +12,51 @@
 
 </div>
 
+## 0.95 Beta
+- Tresor lässt sich zurücksetzen, wenn nach einer Änderung der Gerätesperre die Schlüssel ungültig sind
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Gallery@main/docs/badges/fix-de-32.svg" alt="32 Fehlerbehebungen – Liste anzeigen"></picture></summary>
+
+<br>
+
+| Bereich | Was jetzt besser ist |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Galerie-8B5CF6?style=flat-square" alt="Galerie"></picture> | Beim Drehen des Geräts bleiben laufende Lösch- und Verschiebevorgänge erhalten, alte Meldungen erscheinen nicht erneut |
+| <picture><img src="https://img.shields.io/badge/Galerie-8B5CF6?style=flat-square" alt="Galerie"></picture> | „Alle auswählen“ wählt in gefilterten Ansichten genau die sichtbaren Elemente aus und wieder ab |
+| <picture><img src="https://img.shields.io/badge/Galerie-8B5CF6?style=flat-square" alt="Galerie"></picture> | Teilen schickt Videos mit dem richtigen Dateityp und ist bei mehr als 200 Elementen gesperrt statt fehlzuschlagen |
+| <picture><img src="https://img.shields.io/badge/Galerie-8B5CF6?style=flat-square" alt="Galerie"></picture> | Ein fehlerhafter Import bricht nicht mehr alle ab, die Meldung nennt, wie viele Dateien fehlen |
+| <picture><img src="https://img.shields.io/badge/Galerie-8B5CF6?style=flat-square" alt="Galerie"></picture> | Löschen und Verschieben sagen, warum sie gerade nicht starten, etwa während ein Export läuft |
+| <picture><img src="https://img.shields.io/badge/Galerie-8B5CF6?style=flat-square" alt="Galerie"></picture> | Tippen auf die Benachrichtigung der Duplikat- oder Stimmungssuche öffnet die Ergebnisse auch bei offener App |
+| <picture><img src="https://img.shields.io/badge/Galerie-8B5CF6?style=flat-square" alt="Galerie"></picture> | Ordner lassen sich in der Albenübersicht wieder zuverlässig nach oben und unten verschieben |
+| <picture><img src="https://img.shields.io/badge/Galerie-8B5CF6?style=flat-square" alt="Galerie"></picture> | Entfernte Importe geben ihre Zugriffsrechte frei, die Bibliothek verliert beim Neuladen keine Änderungen |
+| <picture><img src="https://img.shields.io/badge/Verschieben-14B8A6?style=flat-square" alt="Verschieben"></picture> | Verschieben fragt vorher nach dem Standortzugriff, damit Kopien die Ortsdaten der Originale behalten |
+| <picture><img src="https://img.shields.io/badge/Verschieben-14B8A6?style=flat-square" alt="Verschieben"></picture> | Abgebrochene Löschabfragen beim Verschieben lassen keine halb fertigen Vorgänge zurück |
+| <picture><img src="https://img.shields.io/badge/Verschieben-14B8A6?style=flat-square" alt="Verschieben"></picture> | Fortsetzen nach einem Absturz nutzt auch die Sicherungskopie des Protokolls und prüft die Zugriffsrechte vorher |
+| <picture><img src="https://img.shields.io/badge/Tresor-EF4444?style=flat-square" alt="Tresor"></picture> | Nach Änderung der Gerätesperre erscheint eine klare Meldung statt eines Fehlers |
+| <picture><img src="https://img.shields.io/badge/Tresor-EF4444?style=flat-square" alt="Tresor"></picture> | Vor dem Entfernen der Originale werden die verschlüsselten Kopien vollständig gelesen und geprüft |
+| <picture><img src="https://img.shields.io/badge/Tresor-EF4444?style=flat-square" alt="Tresor"></picture> | Ein beschädigtes Element bricht Import und Export nicht mehr ab, es wird übersprungen und gemeldet |
+| <picture><img src="https://img.shields.io/badge/Tresor-EF4444?style=flat-square" alt="Tresor"></picture> | Drehen sperrt den Tresor nicht mehr, Videos im Tresor öffnen ihre Quelle nur einmal |
+| <picture><img src="https://img.shields.io/badge/Fotoeditor-F59E0B?style=flat-square" alt="Fotoeditor"></picture> | Drehen und Spiegeln nehmen Markierungen, Texte, Masken und Perspektive mit |
+| <picture><img src="https://img.shields.io/badge/Fotoeditor-F59E0B?style=flat-square" alt="Fotoeditor"></picture> | Die HSL-Regler verfärben keine grauen Bereiche mehr |
+| <picture><img src="https://img.shields.io/badge/Fotoeditor-F59E0B?style=flat-square" alt="Fotoeditor"></picture> | Ein Filter bleibt nicht mehr markiert, nachdem man das Bild weiter verändert hat |
+| <picture><img src="https://img.shields.io/badge/Fotoeditor-F59E0B?style=flat-square" alt="Fotoeditor"></picture> | Große Fotos richten sich nach dem freien Arbeitsspeicher, leere Masken wirken nicht mehr |
+| <picture><img src="https://img.shields.io/badge/Fotoeditor-F59E0B?style=flat-square" alt="Fotoeditor"></picture> | Die Vorschau beim Zuschneiden zeigt keine Masken mehr |
+| <picture><img src="https://img.shields.io/badge/Videoeditor-EC4899?style=flat-square" alt="Videoeditor"></picture> | Ein- und Ausblenden wirken nur am Anfang und Ende des Videos und an der richtigen Stelle |
+| <picture><img src="https://img.shields.io/badge/Videoeditor-EC4899?style=flat-square" alt="Videoeditor"></picture> | Die Vorschau startet nicht mehr ungewollt neu, Untertitel passen zur Vorschaugröße |
+| <picture><img src="https://img.shields.io/badge/Export-3B82F6?style=flat-square" alt="Export"></picture> | Sehr große Videos werden auf 4096 Pixel an der langen Seite begrenzt statt abzubrechen |
+| <picture><img src="https://img.shields.io/badge/Export-3B82F6?style=flat-square" alt="Export"></picture> | Ein unterbrochener Export lässt sich auch mit beschädigtem Protokoll verwerfen |
+| <picture><img src="https://img.shields.io/badge/Sicherung-10B981?style=flat-square" alt="Sicherung"></picture> | Die Sicherung enthält auch Elemente im Papierkorb und erkennt einen nicht mehr erreichbaren Sicherungsordner |
+| <picture><img src="https://img.shields.io/badge/Sicherung-10B981?style=flat-square" alt="Sicherung"></picture> | Fehlgeschlagene Sicherungen hinterlassen keine kaputten Dateien, der freie Speicher wird vorher geprüft |
+| <picture><img src="https://img.shields.io/badge/Sicherung-10B981?style=flat-square" alt="Sicherung"></picture> | Die Hintergrundsicherung läuft weiter, auch wenn Android die Benachrichtigung verweigert |
+| <picture><img src="https://img.shields.io/badge/Analyse-0EA5E9?style=flat-square" alt="Analyse"></picture> | Duplikat- und Stimmungssuche erholen sich nach Fehlern selbst und laufen auch ohne Benachrichtigung weiter |
+| <picture><img src="https://img.shields.io/badge/Analyse-0EA5E9?style=flat-square" alt="Analyse"></picture> | Abbrechen der Löschabfrage setzt die Duplikat-Ergebnisse nicht mehr zurück |
+| <picture><img src="https://img.shields.io/badge/Aussortieren-D946EF?style=flat-square" alt="Aussortieren"></picture> | Entscheidungen beim Aussortieren bleiben gespeichert, bis das Löschen wirklich bestätigt ist |
+| <picture><img src="https://img.shields.io/badge/Aussortieren-D946EF?style=flat-square" alt="Aussortieren"></picture> | Videos in der Aussortieren-Vorschau geben ihren Player zuverlässig frei |
+| <picture><img src="https://img.shields.io/badge/Papierkorb-E5A00D?style=flat-square" alt="Papierkorb"></picture> | Abgelaufene Elemente werden beim Öffnen des Papierkorbs aufgeräumt |
+
+</details>
+
 ## 0.94 Beta
 - Neues App-Icon im Stil des Gimbo Launchers: weißes G über Fotokachel mit Bergen und Sonne
 

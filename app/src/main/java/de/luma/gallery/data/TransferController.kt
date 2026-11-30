@@ -31,12 +31,12 @@ object TransferController {
         launch(context)
     }
     suspend fun start(context: Context, source: Uri, target: Uri, move: Boolean, sourceParent: Uri? = null) = mutex.withLock {
-        check(!state.value.running && !state.value.interrupted)
+        check(!state.value.running && !state.value.interrupted && state.value.moveSources.isEmpty())
         withContext(Dispatchers.IO) { TransferJournal(context).write(TransferTask(source.toString(), target.toString(), move, sourceParent = sourceParent?.toString())) }
         launch(context)
     }
     suspend fun startSelection(context: Context, media: List<de.luma.gallery.model.GalleryMedia>, target: Uri, move: Boolean) = mutex.withLock {
-        check(!state.value.running && !state.value.interrupted)
+        check(!state.value.running && !state.value.interrupted && state.value.moveSources.isEmpty())
         require(media.size in 1..if(move) de.luma.gallery.model.MEDIA_ACTION_LIMIT else 5000)
         context.contentResolver.takePersistableUriPermission(target, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
         withContext(Dispatchers.IO) { SelectionJournal(context).write(SelectionTask(target.toString(),move,media.map { SelectionCopy(it) })) }

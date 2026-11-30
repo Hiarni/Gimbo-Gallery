@@ -38,8 +38,9 @@ class VaultRepository(context:Context) {
         val key=wrappingKey()
         if(envelope.baseFile.exists() || File(envelope.baseFile.path+".bak").exists()) {
             val bytes=envelope.openRead().use {it.readBytes()};require(bytes.size in 29..128)
-            return Cipher.getInstance("AES/GCM/NoPadding").apply {init(Cipher.DECRYPT_MODE,key,GCMParameterSpec(128,bytes.copyOfRange(0,12)));updateAAD(AAD)}
-                .doFinal(bytes.copyOfRange(12,bytes.size)).also {require(it.size==32)}
+            val cipher=try {Cipher.getInstance("AES/GCM/NoPadding").apply {init(Cipher.DECRYPT_MODE,key,GCMParameterSpec(128,bytes.copyOfRange(0,12)))}}
+                catch(e:android.security.keystore.KeyPermanentlyInvalidatedException) {de.luma.gallery.localization.messageError(de.luma.gallery.R.string.vault_key_invalidated)}
+            return cipher.apply {updateAAD(AAD)}.doFinal(bytes.copyOfRange(12,bytes.size)).also {require(it.size==32)}
         }
         require(directory.listFiles().orEmpty().none {it.extension in listOf("media","meta")})
         val master=ByteArray(32).also {SecureRandom().nextBytes(it)}
@@ -138,10 +139,21 @@ class VaultRepository(context:Context) {
         val known=this@VaultRepository.items(key).associateBy {it.id}
         items.forEach {item->ensureActive();check();val saved=known.getValue(item.id)
             de.luma.gallery.localization.requireMessage(saved.sha256.matches(Regex("[a-f0-9]{64}")) && DuplicateScanner.hash(context,saved.media).first==saved.sha256,de.luma.gallery.R.string.vault_original_changed)
+            val digest=java.security.MessageDigest.getInstance("SHA-256");var position=0L
+            val readable=runCatching {dataSource(key,saved,check).use {source->
+                val buffer=ByteArray(65536)
+                while(position<source.size) {ensureActive();val count=source.readAt(position,buffer,0,buffer.size);require(count>0);digest.update(buffer,0,count);position+=count}
+            }}.isSuccess
+            de.luma.gallery.localization.requireMessage(readable && position==saved.bytes && digest.digest().joinToString("") {"%02x".format(it.toInt() and 255)}==saved.sha256,de.luma.gallery.R.string.vault_copy_damaged)
         }
         check();items.map {known.getValue(it.id).media}
     }
     internal fun removeId(id:String) {require(id.matches(Regex("[a-f0-9-]{36}")));val media=File(directory,"$id.media");require(!media.exists() || media.delete());AtomicFile(File(directory,"$id.meta")).delete()}
+    internal fun reset() {
+        KeyStore.getInstance("AndroidKeyStore").apply {load(null)}.deleteEntry(ALIAS)
+        directory.listFiles().orEmpty().forEach {it.deleteRecursively()}
+        clearPreviews()
+    }
     internal fun clearPreviews() {File(context.cacheDir,"gimbo-vault-preview").deleteRecursively()}
     companion object {
         internal const val MAGIC=0x474D4231

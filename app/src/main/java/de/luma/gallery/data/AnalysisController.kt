@@ -68,11 +68,13 @@ object AnalysisController {
                 }}
                 previous=snapshot.task;cached=snapshot;emit(snapshot)
             }
-    }.catch {error->
-        if(error is CancellationException) throw error
+    }.retryWhen {error,attempt->
+        if(error is CancellationException) return@retryWhen false
         val strings=localizedResources(context)
         val message=if(error is OutOfMemoryError) strings.getString(R.string.image_memory_limit) else error.userMessage(strings,R.string.background_task_failed)
         emit(AnalysisSnapshot(AnalysisTask("unavailable",kind,false,false,AnalysisStatus.FAILED,error=message)))
+        delay(minOf(30_000L,1_000L shl attempt.coerceAtMost(5L).toInt()))
+        true
     }.distinctUntilChanged()
 }
 
@@ -112,8 +114,8 @@ class AnalysisWorker(context:Context,params:WorkerParameters):CoroutineWorker(co
                 }
             }
             try {
-                setForeground(notice(task))
-                val noticeJob=launch {while(isActive) {delay(1500);setForeground(notice(store.task(kind)))}}
+                val foreground=try {setForeground(notice(task));true} catch(e:Exception) {if(e is CancellationException) throw e;false}
+                val noticeJob=launch {while(isActive && foreground) {delay(1500);try {setForeground(notice(store.task(kind)))} catch(e:Exception) {if(e is CancellationException) throw e}}}
                 try {
                     val sources=store.sources(task)
                     if(kind==AnalysisKind.DUPLICATES) {

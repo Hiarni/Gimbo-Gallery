@@ -25,6 +25,7 @@ import kotlinx.coroutines.*
 fun PhotoFilters(source:Bitmap?,draft:PhotoRecipe,onChange:(PhotoRecipe)->Unit,onFinish:()->Unit,onCommit:(PhotoRecipe)->Unit) {
     val strings=appStrings();var selected by remember {mutableStateOf<String?>(null)}
     var base by remember {mutableStateOf(draft)};var strength by remember {mutableFloatStateOf(1f)}
+    val active=PHOTO_PRESETS.find {it.id==selected}?.takeIf {base.withPreset(it.recipe,strength)==draft}
     Column(verticalArrangement=Arrangement.spacedBy(12.dp)) {
         LazyRow(modifier=Modifier.semantics {contentDescription=strings.getString(R.string.filter_previews)},horizontalArrangement=Arrangement.spacedBy(10.dp)) {items(PHOTO_PRESETS,key={it.id}) {preset->
             val thumbnail by produceState<Bitmap?>(null,source,preset.id) {
@@ -41,7 +42,7 @@ fun PhotoFilters(source:Bitmap?,draft:PhotoRecipe,onChange:(PhotoRecipe)->Unit,o
             }
 
             Surface(Modifier.width(88.dp).clickable {base=draft;selected=preset.id;strength=1f;onCommit(base.withPreset(preset.recipe,1f))},
-                shape=RoundedCornerShape(16.dp),color=if(selected==preset.id) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer) {
+                shape=RoundedCornerShape(16.dp),color=if(active?.id==preset.id) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer) {
                 Column(horizontalAlignment=Alignment.CenterHorizontally) {
                     Box(Modifier.fillMaxWidth().height(88.dp),contentAlignment=Alignment.Center) {
                         thumbnail?.let {Image(it.asImageBitmap(),strings.getString(R.string.filter_preview,strings.getString(preset.label)),Modifier.fillMaxSize().clip(RoundedCornerShape(16.dp)),contentScale=ContentScale.Crop)}
@@ -51,7 +52,7 @@ fun PhotoFilters(source:Bitmap?,draft:PhotoRecipe,onChange:(PhotoRecipe)->Unit,o
                 }
             }
         } }
-        selected?.let {id->val preset=PHOTO_PRESETS.first {it.id==id}
+        active?.let {preset->
             EditorSlider(strings.getString(R.string.filter_strength),strength,0f..1f,{strength=it;onChange(base.withPreset(preset.recipe,it))},onFinish)
         }
     }

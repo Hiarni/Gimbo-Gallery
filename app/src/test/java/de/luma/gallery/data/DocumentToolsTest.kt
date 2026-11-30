@@ -85,6 +85,13 @@ class DocumentToolsTest {
         assertArrayEquals(original, provider.records.getValue(DocumentsContract.getDocumentId(kept.uri)).file!!.readBytes())
     }
 
+    @Test fun missingDocumentsAreReportedAsAbsentSoResumeCanContinue() = runBlocking {
+        assertNull(tools.find(DocumentsContract.buildDocumentUriUsingTree(tree, "gone")))
+        assertEquals("Target", tools.find(target)?.name)
+        val source = source(); tools.delete(tools.root(tree), source)
+        assertNull(tools.find(source.uri))
+    }
+
     class TestProvider : DocumentsProvider() {
         data class Record(var name: String, val mime: String, val parent: String?, val file: File?)
         val folder = File(RuntimeEnvironment.getApplication().cacheDir, "docs-${UUID.randomUUID()}").apply { mkdirs() }

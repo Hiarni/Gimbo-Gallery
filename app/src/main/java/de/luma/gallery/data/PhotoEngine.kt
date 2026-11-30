@@ -2,6 +2,7 @@ package de.luma.gallery.data
 
 import de.luma.gallery.localization.*
 import de.luma.gallery.R
+import android.app.ActivityManager
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -41,9 +42,15 @@ object PhotoEngine {
         return ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
             decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
             val (width, height) = fitWithin(info.size.width, info.size.height, maxEdge)
-            requireMessage(width.toLong() * height * 20 < Runtime.getRuntime().maxMemory() * .65, R.string.image_memory_limit)
+            val pixels = width.toLong() * height
+            requireMessage(pixels * 4 < Int.MAX_VALUE && pixels * 20 < bitmapBudget(context), R.string.image_memory_limit)
             decoder.setTargetSize(width, height)
         }
+    }
+
+    internal fun bitmapBudget(context: Context): Long {
+        val info = ActivityManager.MemoryInfo().also { context.getSystemService(ActivityManager::class.java)?.getMemoryInfo(it) }
+        return maxOf((Runtime.getRuntime().maxMemory() * .65).toLong(), ((info.availMem - info.threshold) * .5).toLong())
     }
 
     fun render(source: Bitmap, recipe: PhotoRecipe, checkActive: () -> Unit = {}): Bitmap {

@@ -40,11 +40,11 @@ fun PhotoMaskPreview(bitmap: Bitmap, selected: PhotoMask?, onChange: (PhotoMask)
                 detectDragGestures(onDragStart = { at ->
                     gesture = current
                     drawing = gesture?.shape in listOf(MaskShape.FREEHAND, MaskShape.BRUSH)
-                    if (drawing && width > 0 && height > 0) {
+                    moving = gesture != null && width > 0 && height > 0 && at.x in left..(left + width) && at.y in top..(top + height)
+                    if (moving && drawing) {
                         gesture = gesture!!.copy(x = .5f, y = .5f, width = 1f, height = 1f, points = listOf(MarkupPoint(((at.x-left)/width).coerceIn(0f,1f), ((at.y-top)/height).coerceIn(0f,1f))))
                         change(gesture!!)
                     }
-                    moving = gesture != null && width > 0 && height > 0 && at.x in left..(left + width) && at.y in top..(top + height)
                 }, onDragEnd = { if (moving) finish(); moving = false }, onDragCancel = { if (moving) finish(); moving = false }) { event, delta ->
                     if (moving) gesture?.let { mask ->
                         event.consume()

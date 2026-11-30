@@ -28,6 +28,8 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import de.luma.gallery.R
 import de.luma.gallery.GalleryViewModel
+import de.luma.gallery.data.SourceProbe
+import de.luma.gallery.data.VideoCompositionFactory
 import de.luma.gallery.data.VideoEffects
 import de.luma.gallery.localization.userMessage
 import de.luma.gallery.model.*
@@ -40,10 +42,10 @@ import java.util.UUID
 @androidx.annotation.OptIn(UnstableApi::class)
 @Composable
 fun VideoPlayer(item: GalleryMedia, mute: Boolean = false, startMs: Long = 0, endMs: Long = item.durationMs,
-    playRequest: Int = 0, onError: (String) -> Unit = {}, recipe: VideoRecipe? = null, speed: Float = 1f, volume: Float = 1f,autoPlay:Boolean=false,showControls:Boolean=true,onSurfaceTap:(()->Unit)?=null,controlInsetPx:Int=0) {
+    playRequest: Int = 0, onError: (String) -> Unit = {}, recipe: VideoRecipe? = null, speed: Float = 1f, volume: Float = 1f,autoPlay:Boolean=false,showControls:Boolean=true,onSurfaceTap:(()->Unit)?=null,controlInsetPx:Int=0,playHandled:Int=0,onPlayHandled:(Int)->Unit={}) {
     VideoPreview(item.uri, onError) { onFailure ->
         ClipPlaybackSession(item, mute, startMs, endMs, playRequest, recipe, speed, volume,
-            autoPlay, showControls, onSurfaceTap, controlInsetPx, onFailure)
+            autoPlay, showControls, onSurfaceTap, controlInsetPx, playHandled, onPlayHandled, onFailure)
     }
 }
 
@@ -51,10 +53,14 @@ fun VideoPlayer(item: GalleryMedia, mute: Boolean = false, startMs: Long = 0, en
 @Composable
 private fun ClipPlaybackSession(item: GalleryMedia, mute: Boolean, startMs: Long, endMs: Long,
     playRequest: Int, recipe: VideoRecipe?, speed: Float, volume: Float, autoPlay: Boolean,
-    showControls: Boolean, onSurfaceTap: (() -> Unit)?, controlInsetPx: Int, onFailure: (Exception) -> Unit) {
+    showControls: Boolean, onSurfaceTap: (() -> Unit)?, controlInsetPx: Int, playHandled: Int, onPlayHandled: (Int) -> Unit, onFailure: (Exception) -> Unit) {
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current
     val currentFailure by rememberUpdatedState(onFailure)
+    val played by rememberUpdatedState(onPlayHandled)
+    val info by produceState<SourceInfo?>(null, item.uri, recipe != null) {
+        if (recipe != null) value = try { SourceProbe.inspect(context, item) } catch (error: Exception) { if (error is CancellationException) throw error; null }
+    }
     val created = remember(item.uri) {
         videoPreviewResult {
             ExoPlayer.Builder(context).setLooper(android.os.Looper.getMainLooper())
@@ -67,6 +73,7 @@ private fun ClipPlaybackSession(item: GalleryMedia, mute: Boolean, startMs: Long
         LaunchedEffect(created) { currentFailure(created.exceptionOrNull() as Exception) }
         return
     }
+    DisposableEffect(player) { onDispose { videoPreviewOperation { player.release() } } }
     DisposableEffect(owner, player) {
         val lifecycle = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_PAUSE) videoPreviewOperation(currentFailure) { player.pause() }
@@ -78,7 +85,7 @@ private fun ClipPlaybackSession(item: GalleryMedia, mute: Boolean, startMs: Long
         player.addListener(listener)
         onDispose {
             owner.lifecycle.removeObserver(lifecycle)
-            videoPreviewOperation { player.removeListener(listener); player.release() }
+            videoPreviewOperation { player.removeListener(listener) }
         }
     }
     LaunchedEffect(player, startMs, endMs) {
@@ -97,16 +104,16 @@ private fun ClipPlaybackSession(item: GalleryMedia, mute: Boolean, startMs: Long
             player.playbackParameters = PlaybackParameters(speed)
         }
     }
-    LaunchedEffect(player, listOf(recipe?.brightness, recipe?.contrast, recipe?.saturation, recipe?.caption,
+    LaunchedEffect(player, info, listOf(recipe?.brightness, recipe?.contrast, recipe?.saturation, recipe?.caption,
         recipe?.quarterTurns, recipe?.flipHorizontal, recipe?.flipVertical, recipe?.cropBounds,
-        recipe?.aspectRatio, recipe?.fillFrame, recipe?.temperature, recipe?.tint)) {
+        recipe?.aspectRatio, recipe?.fillFrame, recipe?.temperature, recipe?.tint, recipe?.outputHeight)) {
         videoPreviewOperation(currentFailure) {
-            player.setVideoEffects(recipe?.let { VideoEffects.visual(it) } ?: emptyList())
+            player.setVideoEffects(recipe?.let { r -> val size = info?.takeIf { r.caption?.visible == true }?.let { VideoCompositionFactory.previewSize(r, it) }; VideoEffects.visual(r, size?.width, size?.height) } ?: emptyList())
             if (!player.isPlaying) player.seekTo(player.currentPosition)
         }
     }
     LaunchedEffect(player, playRequest) {
-        if (playRequest > 0) videoPreviewOperation(currentFailure) { player.seekTo(0); player.play() }
+        if (playRequest > playHandled) { videoPreviewOperation(currentFailure) { player.seekTo(0); player.play() }; played(playRequest) }
     }
     VideoPreviewSurface(player, showControls = showControls, onSurfaceTap = onSurfaceTap,
         controlInsetPx = controlInsetPx, onFailure = currentFailure)
@@ -122,7 +129,7 @@ fun VideoEditor(item: GalleryMedia, vm: GalleryViewModel, session: EditorSession
     var selected by rememberSaveable(session.token) { mutableStateOf("primary") }
     var timelinePreview by rememberSaveable(session.token) { mutableStateOf(true) }
     var previewPositionMs by remember { mutableLongStateOf(0) }
-    var play by remember { mutableIntStateOf(0) }; var error by remember { mutableStateOf<String?>(null) }
+    var play by remember { mutableIntStateOf(0) }; var played by remember { mutableIntStateOf(0) }; var error by remember { mutableStateOf<String?>(null) }
     var confirm by remember { mutableStateOf(false) }; var projectDialog by remember { mutableStateOf(false) }
     var preciseTrim by remember {mutableStateOf(false)}
     var replacingClip by remember { mutableStateOf<VideoClip?>(null) }
@@ -193,8 +200,8 @@ fun VideoEditor(item: GalleryMedia, vm: GalleryViewModel, session: EditorSession
     }
     val previewContent: @Composable (Modifier) -> Unit = { modifier ->
         Box(modifier.padding(12.dp)) {
-            if (timelinePreview) VideoCompositionPreview(item, draft, play, previewPositionMs) { error = it }
-            else active?.let { clip -> key(clip.id) { VideoPlayer(clip.source, clip.mute, clip.startMs, clip.endMs, play, { error = it }, draft, clip.speed, clip.volume) } }
+            if (timelinePreview) VideoCompositionPreview(item, draft, play, previewPositionMs, played, { played = it }) { error = it }
+            else active?.let { clip -> key(clip.id) { VideoPlayer(clip.source, clip.mute, clip.startMs, clip.endMs, play, { error = it }, draft, clip.speed, clip.volume, playHandled = played, onPlayHandled = { played = it }) } }
         }
     }
     val controlsContent: @Composable (Modifier) -> Unit = { modifier ->
@@ -268,7 +275,7 @@ fun VideoEditor(item: GalleryMedia, vm: GalleryViewModel, session: EditorSession
                 TextButton(onClick = { commit(draft.copy(music = null)) }) { Text(strings.getString(R.string.remove_music)) }
             }
             }
-            VideoAdvancedControls(item, draft, { draft = it }, { commit(draft) }, ::commit, { error = it }, { previewPositionMs = it; timelinePreview = true; play = 0 })
+            VideoAdvancedControls(item, draft, { draft = it }, { commit(draft) }, ::commit, { error = it }, { previewPositionMs = it; timelinePreview = true; played = play })
             Text(strings.getString(R.string.music_preview_hint), style = MaterialTheme.typography.bodySmall)
             EditorSlider(strings.getString(R.string.audio_fade_in), draft.fadeInMs / 1000f, 0f..10f, { draft = draft.copy(fadeInMs = (it * 1000).toLong()) }, { commit(draft) })
             EditorSlider(strings.getString(R.string.audio_fade_out), draft.fadeOutMs / 1000f, 0f..10f, { draft = draft.copy(fadeOutMs = (it * 1000).toLong()) }, { commit(draft) })

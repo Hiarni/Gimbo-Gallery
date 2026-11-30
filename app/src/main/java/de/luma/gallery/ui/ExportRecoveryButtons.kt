@@ -44,7 +44,7 @@ fun ExportRecoveryButtons(onResume:()->Unit,onDiscard:()->Unit) {
         busy=true;discard=removing
         scope.launch {
             try {
-                val task=ExportController.read(context)
+                val task=try {ExportController.read(context)} catch(e:Exception) {if(e is CancellationException || !removing) throw e;null}
                 if(task?.overwrite==true && task.completed==0 && (!removing || de.luma.gallery.data.SafeReplacement(context).needsRecovery(task.id))) {
                     val uri=task.items.single().uri
                     if(ContextCompat.checkSelfPermission(context,Manifest.permission.ACCESS_MEDIA_LOCATION)!=PackageManager.PERMISSION_GRANTED) {pendingUri=uri;metadata.launch(Manifest.permission.ACCESS_MEDIA_LOCATION)}

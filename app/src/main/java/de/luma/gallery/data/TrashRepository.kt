@@ -21,6 +21,7 @@ class TrashRepository(private val context: Context) {
 
     suspend fun load(): TrashSnapshot = withContext(Dispatchers.IO) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) throw MessageStateException(R.string.trash_platform_unavailable)
+        val started = System.currentTimeMillis()
         val items = mutableListOf<TrashMedia>()
         var limited = false
         for (video in listOf(false, true)) {
@@ -51,6 +52,7 @@ class TrashRepository(private val context: Context) {
                 }
             } catch (_: SecurityException) { limited = true }
         }
+        if (!limited) TrashRetention(context).prune(items.map { it.media }, started)
         TrashSnapshot(items.sortedWith(compareBy<TrashMedia> { it.expiresAt ?: Long.MAX_VALUE }.thenBy { it.media.name }), limited)
     }
 

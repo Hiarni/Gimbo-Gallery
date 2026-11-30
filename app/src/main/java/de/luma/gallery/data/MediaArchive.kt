@@ -21,7 +21,11 @@ data class ArchiveReview(val file: File, val backup: BackupReview, val media: Li
 
 class MediaArchive(private val context: Context, private val backups: ProjectBackup) {
     private val resolver = context.contentResolver
-    suspend fun write(uri: Uri, library: List<GalleryMedia>,snapshot:String?=null,progress:(Int,Int)->Unit={_,_->}) = withContext(Dispatchers.IO) {
+    suspend fun write(uri: Uri, library: List<GalleryMedia>,snapshot:String?=null,progress:(Int,Int)->Unit={_,_->},discardOnFailure:Boolean=true) = withContext(Dispatchers.IO) {
+        try { writeArchive(uri,library,snapshot,progress) }
+        catch (e: Throwable) { if (discardOnFailure) withContext(NonCancellable) { runCatching { DocumentsContract.deleteDocument(resolver, uri) } }; throw e }
+    }
+    private suspend fun writeArchive(uri: Uri, library: List<GalleryMedia>,snapshot:String?,progress:(Int,Int)->Unit) = withContext(Dispatchers.IO) {
         val review = ProjectBackup.decode(snapshot ?: backups.snapshot())
         val referenced = review.projects.flatMap { p -> listOf(p.source) + p.video?.extraClips.orEmpty().map { it.source } +
             listOfNotNull(p.video?.music?.let { GalleryMedia(it.uri, Uri.parse(it.uri), it.name, "", 0, durationMs = it.durationMs) }) +
@@ -57,6 +61,8 @@ class MediaArchive(private val context: Context, private val backups: ProjectBac
             try {return@withContext validate(file)} catch(e:CancellationException) {throw e} catch(_:Exception) {file.delete()}
         }
         try {
+            val size = runCatching { resolver.query(uri, arrayOf(android.provider.OpenableColumns.SIZE), null, null, null)?.use { if (it.moveToFirst() && !it.isNull(0)) it.getLong(0) else null } }.getOrNull()
+            requireMessage(file.absoluteFile.parentFile!!.usableSpace > (size ?: 0L).coerceAtLeast(0L) + 64L * 1024 * 1024, R.string.backup_space_needed)
             resolver.openInputStream(uri)?.use { input -> file.outputStream().use { copy(input, it, MAX_TOTAL + MAX_MANIFEST + 64L * MAX_FILES) } } ?: throw IOException()
             validate(file)
         } catch (e: Throwable) { file.delete(); throw e }
@@ -144,7 +150,7 @@ class MediaArchive(private val context: Context, private val backups: ProjectBac
         backups.restore(BackupReview(projects, albums),journal?.id)
         uris
     }
-    private fun open(source: GalleryMedia): InputStream = if (source.isDemo) context.assets.open(source.uri.path!!.removePrefix("/android_asset/")) else resolver.openInputStream(source.uri) ?: throw IOException()
+    private fun open(source: GalleryMedia): InputStream = if (source.isDemo) context.assets.open(source.uri.path!!.removePrefix("/android_asset/")) else OriginalStreams.open(context, source.uri)
     private suspend fun copy(input: InputStream, output: OutputStream?, limit: Long): Pair<Long, String> {
         val digest = MessageDigest.getInstance("SHA-256"); val buffer = ByteArray(65536); var total = 0L
         while (true) { currentCoroutineContext().ensureActive(); val count = input.read(buffer); if (count < 0) break

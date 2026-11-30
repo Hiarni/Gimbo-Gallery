@@ -49,7 +49,9 @@ fun VaultScreen(library:List<GalleryMedia>,initialSources:List<GalleryMedia>,onB
     var removing by remember {mutableStateOf(false)}
     var viewed by remember {mutableStateOf<VaultItem?>(null)}
     var authenticating by remember {mutableStateOf<CancellationSignal?>(null)}
-    fun operation(block:suspend ()->Unit) {scope.launch {try {block()} catch(e:Exception) {if(e is CancellationException) throw e;error=e.userMessage(strings,R.string.vault_failed)} catch(e:OutOfMemoryError) {error=strings.getString(R.string.image_memory_limit)}}}
+    var invalidated by remember {mutableStateOf(false)}
+    var resetting by remember {mutableStateOf(false)}
+    fun operation(block:suspend ()->Unit) {scope.launch {try {block()} catch(e:Exception) {if(e is CancellationException) throw e;error=e.userMessage(strings,R.string.vault_failed);invalidated=(e as? de.luma.gallery.localization.ResourceFailure)?.messageRes==R.string.vault_key_invalidated} catch(e:OutOfMemoryError) {error=strings.getString(R.string.image_memory_limit)}}}
     fun unlock() {
         if((activity as? androidx.lifecycle.LifecycleOwner)?.lifecycle?.currentState?.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)!=true) return
         opening=true;operation {try {VaultController.unlock(context)} finally {opening=false}}}
@@ -73,6 +75,10 @@ fun VaultScreen(library:List<GalleryMedia>,initialSources:List<GalleryMedia>,onB
         Text(strings.getString(R.string.vault_originals_hint))
     }
     val chosen=state.items.filter {it.id in selected}
+    if(resetting) CompactDialog(strings.getString(R.string.vault_reset),{resetting=false},actions={
+        TextButton(onClick={resetting=false}) {Text(strings.getString(R.string.cancel))}
+        Button(onClick={resetting=false;operation {VaultController.reset(context);invalidated=false;error=null}},colors=ButtonDefaults.buttonColors(containerColor=MaterialTheme.colorScheme.error,contentColor=MaterialTheme.colorScheme.onError)) {Text(strings.getString(R.string.vault_reset))}
+    }) {Text(strings.getString(R.string.vault_reset_hint))}
     if(removing && chosen.isNotEmpty() && state.unlocked) CompactDialog(strings.getString(R.string.delete_action_title),{removing=false},actions={
         TextButton(onClick={removing=false}) {Text(strings.getString(R.string.cancel))}
         Button(onClick={removing=false;selected=emptySet();operation {VaultController.remove(context,chosen)}},colors=ButtonDefaults.buttonColors(containerColor=MaterialTheme.colorScheme.error,contentColor=MaterialTheme.colorScheme.onError)) {Text(strings.getString(R.string.permanently_delete))}
@@ -105,6 +111,7 @@ fun VaultScreen(library:List<GalleryMedia>,initialSources:List<GalleryMedia>,onB
             if(keyguard.isDeviceSecure) TextButton(onClick={credential.launch(keyguard.createConfirmDeviceCredentialIntent(strings.getString(R.string.vault_title),strings.getString(R.string.vault_auth_hint)))},enabled=!opening && authenticating==null) {Text(strings.getString(R.string.vault_device_lock))}
             if(opening) CircularProgressIndicator()
             error?.let {Text(it,color=MaterialTheme.colorScheme.error)}
+            if(invalidated) OutlinedButton(onClick={resetting=true},enabled=!opening && !state.running) {Text(strings.getString(R.string.vault_reset))}
             Text(strings.getString(R.string.vault_local_hint),style=MaterialTheme.typography.bodySmall)
             Spacer(Modifier.weight(1f))
         } else {
@@ -186,17 +193,23 @@ private fun VaultViewer(item:VaultItem,autoPlay:Boolean,onBack:()->Unit) {
             Text(item.media.name,Modifier.weight(1f),maxLines=1,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)
         }
         if(player!=null) AndroidView(factory={android.view.SurfaceView(it).apply {setSecure(true);holder.addCallback(object:android.view.SurfaceHolder.Callback {
+            var requested=false
             override fun surfaceCreated(holder:android.view.SurfaceHolder) {
                 player.setDisplay(holder)
+                if(requested) return
+                requested=true
                 scope.launch {
+                    var source:VaultDataSource?=null
                     try {
                         val master=VaultController.keyCopy()
-                        val source=try {withContext(Dispatchers.IO) {VaultRepository(context).dataSource(master,item,VaultController.sessionCheck())}} finally {master.fill(0)}
+                        source=try {withContext(NonCancellable+Dispatchers.IO) {VaultRepository(context).dataSource(master,item,VaultController.sessionCheck())}} finally {master.fill(0)}
+                        ensureActive()
                         mediaSource=source
                         player.setDataSource(source)
                         player.setOnPreparedListener {duration=it.duration.toFloat();video=it;if(autoPlay) {it.start();playing=true}}
                         player.setOnErrorListener {_,_,_->error=true;true};player.prepareAsync()
-                    } catch(e:CancellationException) {throw e} catch(_:Exception) {error=true}
+                    } catch(e:CancellationException) {if(mediaSource!==source) runCatching {source?.close()};throw e}
+                    catch(_:Exception) {if(mediaSource!==source) runCatching {source?.close()};error=true}
                 }
             }
             override fun surfaceChanged(holder:android.view.SurfaceHolder,format:Int,width:Int,height:Int) {}

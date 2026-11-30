@@ -15,9 +15,11 @@ object VideoCompositionFactory {
         val croppedWidth=info.width*(crop?.width ?: 1f)
         val croppedHeight=info.height*(crop?.height ?: 1f)
         val ratio=recipe.aspectRatio?.toDouble() ?: if(recipe.quarterTurns%2==0) croppedWidth.toDouble()/croppedHeight else croppedHeight.toDouble()/croppedWidth
-        val height=recipe.outputHeight
-        val width=(height*ratio/2).toInt().coerceIn(1,4320)*2
-        return SourceInfo(width,height)
+        val height=recipe.outputHeight.toDouble()
+        val width=height*ratio
+        val scale=minOf(1.0,4096/maxOf(width,height))
+        fun even(value: Double)=(value*scale/2+1e-6).toInt().coerceIn(1,2048)*2
+        return SourceInfo(even(width),even(height))
     }
     fun previewSize(recipe: VideoRecipe, info: SourceInfo): SourceInfo {
         val size = outputSize(recipe, info)
@@ -32,12 +34,12 @@ object VideoCompositionFactory {
         val height=size.height
         val width=size.width
         val timeline = recipe.timeline(source)
-        val clips = timeline.map { timed ->
+        val clips = timeline.mapIndexed { index, timed ->
             val clip = timed.clip
             val media = MediaItem.Builder().setUri(clip.source.uri).setClippingConfiguration(
                 MediaItem.ClippingConfiguration.Builder().setStartPositionMs(clip.startMs).setEndPositionMs(clip.endMs).build()).build()
             val builder = EditedMediaItem.Builder(media).setDurationUs(clip.source.durationMs * 1000)
-                .setRemoveAudio(clip.mute).setEffects(VideoEffects.effects(clip, recipe, width, height, timed.startMs, timed.fadeInMs, timed.fadeOutMs))
+                .setRemoveAudio(clip.mute).setEffects(VideoEffects.effects(clip, recipe, width, height, timed.startMs, timed.fadeInMs, timed.fadeOutMs, index == 0, index == timeline.lastIndex))
             if (clip.speed != 1f) builder.setSpeed(object : SpeedProvider {
                 override fun getSpeed(timeUs: Long) = clip.speed
                 override fun getNextSpeedChangeTimeUs(timeUs: Long) = C.TIME_UNSET
@@ -81,7 +83,7 @@ object VideoCompositionFactory {
                     .setStartPositionMs(track.sourceStartMs).setEndPositionMs(track.sourceStartMs+duration).build()).build()
                 val start = cursor
                 val audio = EditedMediaItem.Builder(media).setDurationUs(track.music.durationMs*1000).setRemoveVideo(true)
-                    .setEffects(Effects(listOf(VolumeAudioProcessor(track.music.volume, duration, envelope = { t ->
+                    .setEffects(Effects(listOf(VolumeAudioProcessor(track.music.volume, duration, originUs = track.sourceStartMs * 1000, envelope = { t ->
                         val at = start+t
                         minOf(1f, if(track.fadeInMs==0L) 1f else at.toFloat()/track.fadeInMs,
                             if(track.fadeOutMs==0L) 1f else (length-at).coerceAtLeast(0).toFloat()/track.fadeOutMs)

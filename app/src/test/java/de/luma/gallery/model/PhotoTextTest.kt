@@ -36,7 +36,7 @@ class PhotoTextTest {
         val changed = recipe.withText(second.copy(text = "Neu", bold = true))
         assertEquals(first, changed.texts.first()); assertEquals("Neu", changed.texts.last().text)
         assertEquals(.7f, changed.exposure, 0f)
-        assertEquals(changed.texts, changed.rotatedClockwise().mirrored().texts)
+        assertEquals(changed.texts.map { it.copy(x = it.y, y = it.x) }, changed.rotatedClockwise().mirrored().texts)
         val history = History(present = recipe).commit(changed)
         assertEquals(recipe, history.undo().present); assertEquals(changed, history.undo().redo().present)
     }

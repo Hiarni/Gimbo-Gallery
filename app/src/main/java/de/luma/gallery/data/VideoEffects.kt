@@ -40,26 +40,30 @@ object VideoEffects {
             add(OverlayEffect(listOf(TextOverlay.createStaticTextOverlay(caption, settings))))
         }
     }
-    fun effects(clip: VideoClip, recipe: VideoRecipe, width: Int, height: Int, startMs: Long = 0, overlapIn: Long = 0, overlapOut: Long = 0): Effects {
+    fun effects(clip: VideoClip, recipe: VideoRecipe, width: Int, height: Int, startMs: Long = 0, overlapIn: Long = 0, overlapOut: Long = 0, first: Boolean = true, last: Boolean = true): Effects {
         val audio = mutableListOf<AudioProcessor>()
         val video = visual(recipe, width, height).toMutableList()
-        if (clip.volume != 1f || recipe.fadeInMs > 0 || recipe.fadeOutMs > 0 || overlapIn > 0 || overlapOut > 0)
-            audio += VolumeAudioProcessor(clip.volume, clip.outputDurationMs, maxOf(recipe.fadeInMs, overlapIn), maxOf(recipe.fadeOutMs, overlapOut))
-        if (recipe.transitionMs > 0) video += VideoFade(clip.outputDurationMs, recipe.transitionMs)
+        val fadeIn = maxOf(if (first) recipe.fadeInMs else 0L, overlapIn); val fadeOut = maxOf(if (last) recipe.fadeOutMs else 0L, overlapOut)
+        if (clip.volume != 1f || fadeIn > 0 || fadeOut > 0)
+            audio += VolumeAudioProcessor(clip.volume, clip.outputDurationMs, fadeIn, fadeOut, (clip.startMs * 1000 / clip.speed.toDouble()).toLong())
+        if (recipe.transitionMs > 0) video += VideoFade(clip.outputDurationMs, recipe.transitionMs, startMs)
         return Effects(audio, video)
     }
 }
 
 
 @androidx.annotation.OptIn(UnstableApi::class)
-class VolumeAudioProcessor(private val volume: Float, private val durationMs: Long, private val fadeInMs: Long = 0, private val fadeOutMs: Long = 0, private val envelope: (Long) -> Float = { 1f }) : BaseAudioProcessor() {
+class VolumeAudioProcessor(private val volume: Float, private val durationMs: Long, private val fadeInMs: Long = 0, private val fadeOutMs: Long = 0, private val originUs: Long = 0, private val envelope: (Long) -> Float = { 1f }) : BaseAudioProcessor() {
     private var samples = 0L
     override fun onConfigure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {
         if (inputAudioFormat.encoding != C.ENCODING_PCM_16BIT && inputAudioFormat.encoding != C.ENCODING_PCM_FLOAT)
             throw AudioProcessor.UnhandledAudioFormatException(inputAudioFormat)
         return inputAudioFormat
     }
-    override fun onFlush() { samples = 0 }
+    override fun onFlush(streamMetadata: AudioProcessor.StreamMetadata) {
+        val format = inputAudioFormat
+        samples = if (format.sampleRate <= 0) 0 else (streamMetadata.positionOffsetUs - originUs).coerceAtLeast(0) * format.sampleRate / 1_000_000 * format.channelCount
+    }
     override fun queueInput(inputBuffer: ByteBuffer) {
         val output = replaceOutputBuffer(inputBuffer.remaining())
         val channels = inputAudioFormat.channelCount

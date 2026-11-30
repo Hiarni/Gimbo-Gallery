@@ -25,7 +25,7 @@ object VaultController {
     internal fun takeProcessingKey():ByteArray?=synchronized(monitor) {processingKey.also {processingKey=null}}
     private val mutable=MutableStateFlow(VaultSnapshot())
     val state=mutable.asStateFlow()
-    internal fun update(value:VaultSnapshot) {mutable.value=value}
+    internal fun update(transform:(VaultSnapshot)->VaultSnapshot) {mutable.update(transform)}
     internal fun keyCopy():ByteArray=synchronized(monitor) {requireNotNull(key).copyOf()}
     suspend fun unlock(context:Context)=withContext(Dispatchers.IO) {
         val version=synchronized(monitor) {generation}
@@ -39,22 +39,22 @@ object VaultController {
                 if(generation!=version) throw CancellationException("Vault locked")
                 if(pending!=null && !pending.optBoolean("paused",false) && TaskRecovery.eligible(context,"vault") && !state.value.running) resumeKey=master.copyOf()
                 key?.fill(0);key=master;generation++
-                update(state.value.copy(unlocked=true,items=items,pending=pending!=null,operation=pending?.optString("operation","IMPORT")?:state.value.operation,
-                    done=pending?.optInt("done",0)?:state.value.done,total=pending?.optJSONArray("media")?.length()?:state.value.total,error=null))
+                update {it.copy(unlocked=true,items=items,pending=pending!=null,operation=pending?.optString("operation","IMPORT")?:state.value.operation,
+                    done=pending?.optInt("done",0)?:state.value.done,total=pending?.optJSONArray("media")?.length()?:state.value.total,error=null)}
             }
         } catch(e:Throwable) {master.fill(0);resumeKey?.fill(0);throw e}
         resumeKey?.let {taskKey->
             try {
                 taskMutex.withLock {
                     if(!state.value.running) runCatching {launch(context,taskKey)}.onFailure {
-                        update(state.value.copy(error=de.luma.gallery.localization.localizedResources(context).getString(de.luma.gallery.R.string.vault_failed)))
+                        update {it.copy(error=de.luma.gallery.localization.localizedResources(context).getString(de.luma.gallery.R.string.vault_failed))}
                     }
                 }
             } finally {taskKey.fill(0)}
         }
     }
     fun lock(context:Context) {
-        synchronized(monitor) {generation++;key?.fill(0);key=null;update(state.value.copy(unlocked=false,items=emptyList(),error=null))}
+        synchronized(monitor) {generation++;key?.fill(0);key=null;update {it.copy(unlocked=false,items=emptyList(),error=null)}}
         VaultRepository(context).clearPreviews()
     }
     suspend fun refresh(context:Context)=withContext(Dispatchers.IO) {
@@ -62,7 +62,7 @@ object VaultController {
         val version=synchronized(monitor) {generation}
         try {
             val repository=VaultRepository(context);val items=repository.items(master);val pending=repository.pending(master)!=null
-            synchronized(monitor) {if(version==generation && key!=null) update(state.value.copy(items=items,pending=pending,error=null))}
+            synchronized(monitor) {if(version==generation && key!=null) update {it.copy(items=items,pending=pending,error=if(pending) null else it.error)}}
         } finally {master.fill(0)}
     }
     suspend fun start(context:Context,media:List<GalleryMedia>)=taskMutex.withLock {withContext(Dispatchers.IO) {
@@ -71,7 +71,7 @@ object VaultController {
         try {
             val sources=media.distinctBy {it.uri};val task=JSONObject().put("operation","IMPORT").put("done",0).put("paused",false).put("media",JSONArray(sources.map {JSONObject().put("id",UUID.randomUUID().toString()).put("source",RecipeJson.media(it))}))
             VaultRepository(context).seal(master,"pending",task)
-            update(state.value.copy(pending=true,operation="IMPORT",done=0,total=sources.size))
+            update {it.copy(pending=true,operation="IMPORT",done=0,total=sources.size)}
             launch(context,master)
         } finally {master.fill(0)}
     }}
@@ -80,7 +80,7 @@ object VaultController {
         val master=keyCopy()
         try {
             val task=JSONObject().put("operation","EXPORT").put("done",0).put("paused",false).put("media",JSONArray(items.map {JSONObject().put("id",it.id)}))
-            VaultRepository(context).seal(master,"pending",task);update(state.value.copy(pending=true,operation="EXPORT",done=0,total=items.size));launch(context,master)
+            VaultRepository(context).seal(master,"pending",task);update {it.copy(pending=true,operation="EXPORT",done=0,total=items.size)};launch(context,master)
         } finally {master.fill(0)}
     }}
     internal fun sessionCheck():()->Unit {
@@ -122,10 +122,17 @@ object VaultController {
     private fun launch(context:Context,master:ByteArray) {
         TaskRecovery.automatic(context,"vault",true)
         synchronized(monitor) {processingKey?.fill(0);processingKey=master.copyOf()}
-        update(state.value.copy(running=true,error=null))
+        update {it.copy(running=true,error=null)}
         try {ContextCompat.startForegroundService(context,Intent(context,VaultService::class.java))}
-        catch(e:Exception) {TaskRecovery.automatic(context,"vault",false);synchronized(monitor) {processingKey?.fill(0);processingKey=null};update(state.value.copy(running=false));throw e}
+        catch(e:Exception) {TaskRecovery.automatic(context,"vault",false);synchronized(monitor) {processingKey?.fill(0);processingKey=null};update {it.copy(running=false)};throw e}
     }
+    suspend fun reset(context:Context)=taskMutex.withLock {withContext(Dispatchers.IO) {
+        require(!state.value.running)
+        synchronized(monitor) {generation++;key?.fill(0);key=null;processingKey?.fill(0);processingKey=null}
+        VaultRepository(context).reset()
+        TaskRecovery.automatic(context,"vault",false)
+        update {VaultSnapshot()}
+    }}
     fun pause(context:Context) {TaskRecovery.automatic(context,"vault",false);if(state.value.running) context.startService(Intent(context,VaultService::class.java).setAction(VaultService.PAUSE))}
     suspend fun preview(context:Context,item:VaultItem):File=withContext(Dispatchers.IO) {
         val master=keyCopy();val version=synchronized(monitor) {generation}
@@ -150,7 +157,7 @@ object VaultController {
         try {
             val task=JSONObject().put("operation","DELETE").put("done",0).put("paused",false).put("media",JSONArray(items.map {JSONObject().put("id",it.id)}))
             VaultRepository(context).seal(master,"pending",task)
-            update(state.value.copy(pending=true,operation="DELETE",done=0,total=items.size));launch(context,master)
+            update {it.copy(pending=true,operation="DELETE",done=0,total=items.size)};launch(context,master)
         } finally {master.fill(0)}
     }}
 }

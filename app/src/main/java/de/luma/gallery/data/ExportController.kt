@@ -39,10 +39,9 @@ object ExportController {
     internal fun remove(context: Context) { journal(context).delete() }
     suspend fun inspect(context: Context) = mutex.withLock {
         if (state.value.running) return@withLock
-        try {
-            read(context)?.let { request -> update(state.value.copy(interrupted = true, completed = request.completed, total = request.outputCount)) }
-            withContext(Dispatchers.IO) { context.cacheDir.listFiles()?.filter { (it.name.startsWith("luma_export_") && it.extension == "mp4") || it.name.startsWith("luma_tile_") }?.forEach { it.delete() } }
-        } catch (error: Exception) { update(state.value.copy(interrupted = true)); throw error }
+        withContext(Dispatchers.IO) { context.cacheDir.listFiles()?.filter { (it.name.startsWith("luma_export_") && it.extension == "mp4") || it.name.startsWith("luma_tile_") }?.forEach { it.delete() } }
+        try { read(context)?.let { request -> update(state.value.copy(interrupted = true, completed = request.completed, total = request.outputCount)) } }
+        catch (error: Exception) { update(state.value.copy(interrupted = true)); throw error }
     }
     suspend fun start(context: Context, request: ExportRequest) = mutex.withLock {
         requireMessage(!state.value.running && !state.value.interrupted, R.string.export_already_pending)
@@ -51,8 +50,9 @@ object ExportController {
     }
     suspend fun resume(context: Context) = mutex.withLock {
         requireMessage(!state.value.running, R.string.export_already_pending)
-        val request = requireNotNull(read(context))
-        launch(context, request)
+        val request = read(context)
+        requireMessage(request != null, R.string.invalid_export_request)
+        launch(context, request!!)
     }
     private fun launch(context: Context, request: ExportRequest) {
         TaskRecovery.automatic(context,"export",true)
@@ -62,7 +62,8 @@ object ExportController {
     }
     suspend fun discard(context: Context) = mutex.withLock {
         requireMessage(!state.value.running, R.string.export_already_pending)
-        read(context)?.let {task->if(task.overwrite) {SafeReplacement(context).recover(task.id);SafeReplacement(context).cleanup(task.id)}}
+        val task = try { read(context) } catch (error: Exception) { if (error is kotlinx.coroutines.CancellationException) throw error; null }
+        if (task?.overwrite == true) { SafeReplacement(context).recover(task.id); SafeReplacement(context).cleanup(task.id) }
         TaskRecovery.automatic(context,"export",false)
         remove(context); update(state.value.copy(interrupted = false, completed = 0, total = 0))
     }

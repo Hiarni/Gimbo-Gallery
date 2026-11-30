@@ -3,6 +3,7 @@ package de.luma.gallery.data
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.provider.DocumentsContract
 import android.util.AtomicFile
 import androidx.core.content.ContextCompat
 import de.luma.gallery.BackupService
@@ -32,6 +33,15 @@ object BackupController {
     internal fun write(context:Context,task:JSONObject) {journal(context).writeJson(task)}
     internal fun update(value:BackupSnapshot) {mutable.value=value}
     internal fun archiveFile(context:Context,id:String)=File(context.filesDir,"gimbo-backup-$id.zip")
+    internal fun archiveSource(context:Context,task:JSONObject):File?=task.optString("source").takeIf {it.matches(Regex("gimbo-backup-[a-f0-9-]+\\.zip"))}?.let {File(context.filesDir,it)}
+    private fun discard(context:Context,task:JSONObject,keep:File?=null,keepUri:Uri?=null) {
+        listOfNotNull(archiveFile(context,task.getString("id")),archiveSource(context,task)).filter {it!=keep}.forEach {it.delete()}
+        ArchiveRestoreJournal(context,task.getString("id")).use {it.delete()}
+        val uri=task.optString("uri").takeIf {it.isNotBlank()}?.let(Uri::parse)
+        if(uri!=null && uri!=keepUri && task.optString("status")!="COMPLETE" && task.optString("operation") in listOf(BackupOperation.ARCHIVE_WRITE.name,BackupOperation.PROJECT_WRITE.name))
+            runCatching {DocumentsContract.deleteDocument(context.contentResolver,uri)}
+    }
+    private fun previousUri(task:JSONObject?)=task?.optString("uri")?.takeIf {it.isNotBlank()}?.let(Uri::parse)
     suspend fun start(context:Context,operation:BackupOperation,uri:Uri?=null,media:List<GalleryMedia> = emptyList(),review:BackupReview?=null,archive:ArchiveReview?=null)=mutex.withLock {
         check(!state.value.running)
         uri?.takeIf {it.scheme=="content"}?.let {source->
@@ -39,10 +49,12 @@ object BackupController {
             context.contentResolver.takePersistableUriPermission(source,flags)
         }
         withContext(Dispatchers.IO) {
+            val previous=runCatching {read(context)}.getOrNull()
             val snapshot=if(operation in listOf(BackupOperation.ARCHIVE_WRITE,BackupOperation.PROJECT_WRITE)) ProjectBackup(ProjectDatabase.get(context)).snapshot() else review?.let(ProjectBackup::encode)
             val task=JSONObject().put("id",UUID.randomUUID().toString()).put("operation",operation.name).put("uri",uri?.toString())
                 .put("media",JSONArray(media.map(RecipeJson::media))).put("backup",snapshot).put("source",archive?.file?.name).put("status","RUNNING")
             write(context,task)
+            previous?.let {old->runCatching {discard(context,old,archive?.file,uri)};if(previousUri(old)!=uri) releaseUnusedPermission(context,previousUri(old))}
         }
         launch(context)
     }
@@ -78,8 +90,10 @@ object BackupController {
         if(state.value.running) return@withLock
         TaskRecovery.automatic(context,"backup",false)
         withContext(Dispatchers.IO) {
-            read(context)?.let {task->archiveFile(context,task.getString("id")).delete();ArchiveRestoreJournal(context,task.getString("id")).use {it.delete()}}
+            val task=read(context)
+            task?.let {discard(context,it)}
             journal(context).delete()
+            releaseUnusedPermission(context,previousUri(task))
         }
         state.value.archive?.file?.takeIf {it.name.startsWith("gimbo-backup-") && it.parentFile==context.filesDir}?.delete()
         update(BackupSnapshot(event=state.value.event))

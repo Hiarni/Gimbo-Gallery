@@ -22,18 +22,39 @@ data class DocumentEntry(val uri: Uri, val name: String, val mime: String, val f
 fun documentName(value: String): String = value.trim().also {
     requireMessage(it.isNotEmpty() && it.length <= 120 && it !in listOf(".", "..") && it.none { c -> c.isISOControl() || c == '/' || c == '\\' }, R.string.invalid_file_name)
 }
+internal fun permissionKey(value: String?): String? = value?.takeIf { it.isNotBlank() }?.let { text -> val uri = Uri.parse(text)
+    if (DocumentsContract.isTreeUri(uri)) DocumentsContract.buildTreeDocumentUri(uri.authority.orEmpty(), DocumentsContract.getTreeDocumentId(uri)).toString() else text }
+internal fun releaseUnusedPermission(context: Context, uri: Uri?) {
+    if (uri == null || uri.scheme != "content") return
+    val resolver = context.contentResolver
+    val key = runCatching { permissionKey(uri.toString()) }.getOrNull() ?: return
+    val held = resolver.persistedUriPermissions.filter { runCatching { permissionKey(it.uri.toString()) }.getOrNull() == key }.takeIf { it.isNotEmpty() } ?: return
+    val used = try {
+        (listOf(context.getSharedPreferences("luma-cloud", Context.MODE_PRIVATE).getString("tree", null), BackupController.read(context)?.optString("uri"), SelectionJournal(context).read()?.tree) +
+            TransferJournal(context).read()?.let { listOf(it.source, it.destination) }.orEmpty() +
+            context.getSharedPreferences("luma", Context.MODE_PRIVATE).getStringSet("imports", emptySet()).orEmpty()).mapNotNull(::permissionKey).toSet()
+    } catch (_: Exception) { return }
+    if (key in used) return
+    held.forEach { p -> runCatching { resolver.releasePersistableUriPermission(p.uri,
+        (if (p.isReadPermission) android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION else 0) or (if (p.isWritePermission) android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION else 0)) } }
+}
 
 class DocumentTools(context: Context) {
-    private val resolver = context.applicationContext.contentResolver
+    private val context = context.applicationContext
+    private val resolver = this.context.contentResolver
     fun root(tree: Uri): Uri = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
     suspend fun describe(uri: Uri): DocumentEntry = requireNotNull(find(uri))
     internal suspend fun find(uri: Uri): DocumentEntry? = withContext(Dispatchers.IO) {
         val query = try { resolver.query(uri, COLUMNS, android.os.Bundle(), null) } catch (_: java.io.FileNotFoundException) { return@withContext null }
-        query?.use { cursor ->
-            if (!cursor.moveToFirst()) return@withContext null
-            DocumentEntry(uri, cursor.getString(1), cursor.getString(2), cursor.getInt(3))
-        } ?: throw java.io.IOException()
+            catch (e: IllegalArgumentException) { if (missing(uri)) return@withContext null; throw e }
+            catch (e: SecurityException) { if (missing(uri)) return@withContext null; throw e }
+        if (query == null) { if (missing(uri)) return@withContext null; throw java.io.IOException() }
+        query.use { cursor -> if (!cursor.moveToFirst()) null else DocumentEntry(uri, cursor.getString(1), cursor.getString(2), cursor.getInt(3)) }
     }
+    private fun missing(uri: Uri): Boolean = try {
+        DocumentsContract.isTreeUri(uri) && DocumentsContract.getDocumentId(uri) != DocumentsContract.getTreeDocumentId(uri) &&
+            resolver.query(root(uri), COLUMNS, android.os.Bundle(), null)?.use { it.moveToFirst() } == true
+    } catch (_: Exception) { false }
     suspend fun children(parent: Uri): List<DocumentEntry> = withContext(Dispatchers.IO) {
         val result = mutableListOf<DocumentEntry>()
         val query = DocumentsContract.buildChildDocumentsUriUsingTree(parent, DocumentsContract.getDocumentId(parent))
@@ -84,7 +105,7 @@ class DocumentTools(context: Context) {
     internal suspend fun fingerprint(uri: Uri): Fingerprint {
         val digest = MessageDigest.getInstance("SHA-256")
         var size = 0L
-        resolver.openInputStream(uri)?.use { input ->
+        OriginalStreams.open(context, uri).use { input ->
             val buffer = ByteArray(64 * 1024)
             while (true) {
                 currentCoroutineContext().ensureActive()
@@ -92,7 +113,7 @@ class DocumentTools(context: Context) {
                 if (count < 0) break
                 digest.update(buffer, 0, count); size += count
             }
-        } ?: throw java.io.IOException()
+        }
         return Fingerprint(size, digest.digest().joinToString("") { "%02x".format(it) })
     }
 
@@ -108,7 +129,7 @@ class DocumentTools(context: Context) {
         try {
             val digest = MessageDigest.getInstance("SHA-256")
             var size = 0L
-            resolver.openInputStream(source.uri)?.use { input ->
+            OriginalStreams.open(context, source.uri).use { input ->
                 resolver.openOutputStream(created, "wt")?.use { output ->
                     val buffer = ByteArray(64 * 1024)
                     while (true) {
@@ -118,7 +139,7 @@ class DocumentTools(context: Context) {
                         output.write(buffer, 0, count); digest.update(buffer, 0, count); size += count
                     }
                 } ?: throw java.io.IOException()
-            } ?: throw java.io.IOException()
+            }
             val expected = Fingerprint(size, digest.digest().joinToString("") { "%02x".format(it) })
             requireMessage(expected == fingerprint(created), R.string.copy_verification_failed)
             currentCoroutineContext().ensureActive()

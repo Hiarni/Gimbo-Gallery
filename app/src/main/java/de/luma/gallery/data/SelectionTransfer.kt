@@ -17,8 +17,9 @@ internal data class SelectionTask(val tree: String, val move: Boolean, val copie
 internal class SelectionJournal(context: Context) {
     private val file=AtomicFile(File(context.filesDir,"luma-selection-transfer.json"))
     fun read(): SelectionTask? {
-        if(!file.baseFile.exists()) return null
-        requireMessage(file.baseFile.length()<=8*1024*1024,R.string.file_action_failed)
+        val backup=File(file.baseFile.path+".bak")
+        if(!file.baseFile.exists() && !backup.exists()) return null
+        requireMessage((if(backup.exists()) backup else file.baseFile).length()<=8*1024*1024,R.string.file_action_failed)
         val bytes=file.openRead().use { it.readBytes() }
         requireMessage(bytes.size<=8*1024*1024,R.string.file_action_failed)
         val o=JSONObject(bytes.toString(Charsets.UTF_8));require(o.getInt("v")==1)

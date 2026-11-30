@@ -82,10 +82,15 @@ enum class CropCorner(val left: Boolean, val top: Boolean) {
 data class PixelCrop(val x: Int, val y: Int, val width: Int, val height: Int)
 
 fun PhotoRecipe.boundsFor(imageAspect: Float) = cropBounds ?: CropBounds.centered(imageAspect, cropRatio)
-fun PhotoRecipe.rotatedClockwise() = copy(quarterTurns = (quarterTurns + if (flipHorizontal) -1 else 1).mod(4),
+private fun PhotoRecipe.overlaysMapped(swap: Boolean, map: (MarkupPoint) -> MarkupPoint) = copy(
+    markups = markups.map { it.copy(points = it.points.map(map), sample = map(it.sample)) },
+    texts = texts.map { val p = map(MarkupPoint(it.x, it.y)); it.copy(x = p.x, y = p.y) },
+    masks = masks.map { val p = map(MarkupPoint(it.x, it.y)); it.copy(x = p.x, y = p.y, width = if (swap) it.height else it.width,
+        height = if (swap) it.width else it.height, points = it.points.map(map)) })
+fun PhotoRecipe.rotatedClockwise() = overlaysMapped(true) { MarkupPoint(1 - it.y, it.x) }.copy(quarterTurns = (quarterTurns + if (flipHorizontal) -1 else 1).mod(4),
     cropRatio = cropRatio?.let { 1 / it },
-    cropBounds = cropBounds?.rotateClockwise())
-fun PhotoRecipe.mirrored() = copy(flipHorizontal = !flipHorizontal, cropBounds = cropBounds?.mirror())
+    cropBounds = cropBounds?.rotateClockwise(), perspectiveX = 0f - perspectiveY, perspectiveY = perspectiveX)
+fun PhotoRecipe.mirrored() = overlaysMapped(false) { MarkupPoint(1 - it.x, it.y) }.copy(flipHorizontal = !flipHorizontal, cropBounds = cropBounds?.mirror(), perspectiveX = 0f - perspectiveX)
 
 enum class PhotoFormat(val label: String, val mime: String, val extension: String) {
     JPEG("JPEG", "image/jpeg", "jpg"), PNG("PNG", "image/png", "png")

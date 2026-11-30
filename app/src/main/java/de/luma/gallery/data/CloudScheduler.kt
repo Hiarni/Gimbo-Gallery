@@ -46,12 +46,24 @@ class CloudBackupWorker(context:Context,params:WorkerParameters):CoroutineWorker
         return ForegroundInfo(2003,notification,ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
     }
     override suspend fun getForegroundInfo()=notice()
+    private var foreground=false
+    private var shown=0L
+    private suspend fun promote() {
+        foreground=try {setForeground(notice());true} catch(e:CancellationException) {throw e} catch(_:IllegalStateException) {false}
+    }
+    private fun show(done:Int,total:Int,name:String) {
+        val now=android.os.SystemClock.elapsedRealtime()
+        if(!foreground || now-shown<500 && done<total) return
+        shown=now
+        if(android.os.Build.VERSION.SDK_INT>=33 && androidx.core.content.ContextCompat.checkSelfPermission(applicationContext,android.Manifest.permission.POST_NOTIFICATIONS)!=android.content.pm.PackageManager.PERMISSION_GRANTED) return
+        try {applicationContext.getSystemService(NotificationManager::class.java).notify(2003,notice(done,total,name).notification)} catch(_:SecurityException) {}
+    }
     override suspend fun doWork():Result {
         val repository=CloudBackup(applicationContext)
         if(repository.status().tree==null) return Result.failure()
         return try {
-            setForeground(notice())
-            repository.synchronize { done,total,name -> setForeground(notice(done,total,name));setProgress(workDataOf("done" to done,"total" to total)) }
+            promote()
+            repository.synchronize { done,total,name -> show(done,total,name);setProgress(workDataOf("done" to done,"total" to total)) }
             Result.success()
         } catch(e:CancellationException) {throw e}
         catch(e:Exception) {repository.message(e.userMessage(strings,R.string.cloud_failed));if(runAttemptCount<2) Result.retry() else Result.failure()}

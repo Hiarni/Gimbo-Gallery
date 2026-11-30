@@ -30,9 +30,9 @@ class VaultService:Service() {
     override fun onStartCommand(intent:Intent?,flags:Int,startId:Int):Int {
         if(intent?.action==PAUSE) {TaskRecovery.automatic(this,"vault",false);paused=true;job?.cancel();if(job==null) stopSelf();return START_NOT_STICKY}
         if(job!=null) return START_NOT_STICKY
-        val master=VaultController.takeProcessingKey() ?: run {VaultController.update(VaultController.state.value.copy(running=false));stopSelf();return START_NOT_STICKY}
+        val master=VaultController.takeProcessingKey() ?: run {VaultController.update {it.copy(running=false)};stopSelf();return START_NOT_STICKY}
         try {ServiceCompat.startForeground(this,2016,notice(),ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)}
-        catch(e:Exception) {master.fill(0);VaultController.update(VaultController.state.value.copy(running=false,error=e.userMessage(strings,R.string.vault_failed)));stopSelf();return START_NOT_STICKY}
+        catch(e:Exception) {master.fill(0);VaultController.update {it.copy(running=false,error=e.userMessage(strings,R.string.vault_failed))};stopSelf();return START_NOT_STICKY}
         paused=false;wake.acquire()
         job=scope.launch {
             val repository=VaultRepository(this@VaultService)
@@ -44,23 +44,27 @@ class VaultService:Service() {
                     val exporting=request.optString("operation")=="EXPORT"
                     val deleting=request.optString("operation")=="DELETE"
                     val vaultItems=if(exporting) repository.items(master).associateBy {it.id} else emptyMap()
+                    var failed=request.optInt("failed",0)
                     for(index in request.getInt("done") until media.length()) {
                         ensureActive();val source=media.getJSONObject(index)
-                        if(deleting) repository.removeId(source.getString("id"))
-                        else if(exporting) repository.restore(master,vaultItems.getValue(source.getString("id")))
-                        else repository.import(master,source.getString("id"),RecipeJson.readMedia(source.getJSONObject("source")))
-                        request.put("done",index+1);repository.seal(master,"pending",request)
-                        VaultController.update(VaultController.state.value.copy(done=index+1,total=media.length(),running=true))
+                        try {
+                            if(deleting) repository.removeId(source.getString("id"))
+                            else if(exporting) repository.restore(master,requireNotNull(vaultItems[source.getString("id")]))
+                            else repository.import(master,source.getString("id"),RecipeJson.readMedia(source.getJSONObject("source")))
+                        } catch(e:Exception) {if(e is CancellationException) throw e;failed++} catch(_:OutOfMemoryError) {failed++}
+                        request.put("done",index+1).put("failed",failed);repository.seal(master,"pending",request)
+                        VaultController.update {it.copy(done=index+1,total=media.length(),running=true)}
                         getSystemService(NotificationManager::class.java).notify(2016,notice())
                     }
-                    repository.clearPending();TaskRecovery.automatic(this@VaultService,"vault",false);VaultController.update(VaultController.state.value.copy(pending=false));VaultController.refresh(this@VaultService)
+                    repository.clearPending();task=null;TaskRecovery.automatic(this@VaultService,"vault",false)
+                    VaultController.update {it.copy(pending=false,error=if(failed>0) strings.getQuantityString(R.plurals.vault_items_failed,failed,failed) else null)};VaultController.refresh(this@VaultService)
                 }
             } catch(e:CancellationException) {
                 withContext(NonCancellable+Dispatchers.IO) {task?.let {it.put("paused",paused);repository.seal(master,"pending",it)}}
                 throw e
-            } catch(e:Exception) {TaskRecovery.automatic(this@VaultService,"vault",false);VaultController.update(VaultController.state.value.copy(error=e.userMessage(strings,R.string.vault_failed)))}
-            catch(e:OutOfMemoryError) {TaskRecovery.automatic(this@VaultService,"vault",false);VaultController.update(VaultController.state.value.copy(error=strings.getString(R.string.image_memory_limit)))}
-            finally {master.fill(0);VaultController.update(VaultController.state.value.copy(running=false));wake.release();stopForeground(STOP_FOREGROUND_REMOVE);job=null;stopSelf()}
+            } catch(e:Exception) {TaskRecovery.automatic(this@VaultService,"vault",false);VaultController.update {it.copy(error=e.userMessage(strings,R.string.vault_failed))}}
+            catch(e:OutOfMemoryError) {TaskRecovery.automatic(this@VaultService,"vault",false);VaultController.update {it.copy(error=strings.getString(R.string.image_memory_limit))}}
+            finally {master.fill(0);VaultController.update {it.copy(running=false)};wake.release();stopForeground(STOP_FOREGROUND_REMOVE);job=null;stopSelf()}
         }
         return START_NOT_STICKY
     }

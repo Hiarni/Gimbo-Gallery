@@ -34,4 +34,18 @@ class ExportControllerTest {
             assertFalse(ExportController.state.value.interrupted)
         } finally { ExportController.remove(context); ExportController.update(ExportSnapshot()) }
     }
+    @Test fun unreadableJournalCanStillBeDiscardedSoNewExportsAreNotBlocked() = runBlocking {
+        val context = RuntimeEnvironment.getApplication()
+        ExportController.update(ExportSnapshot()); ExportController.remove(context)
+        try {
+            java.io.File(context.filesDir, "luma-export.json").writeText("{broken")
+            assertTrue(runCatching { ExportController.inspect(context) }.isFailure)
+            assertTrue(ExportController.state.value.interrupted)
+            assertTrue(runCatching { ExportController.resume(context) }.isFailure)
+            ExportController.discard(context)
+            assertFalse(java.io.File(context.filesDir, "luma-export.json").exists())
+            assertNull(ExportController.read(context))
+            assertFalse(ExportController.state.value.interrupted)
+        } finally { ExportController.remove(context); ExportController.update(ExportSnapshot()) }
+    }
 }

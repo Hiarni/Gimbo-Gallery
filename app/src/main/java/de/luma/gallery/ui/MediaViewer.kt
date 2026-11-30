@@ -125,7 +125,7 @@ internal fun MediaViewer(item: GalleryMedia, state: GalleryState, onBack: () -> 
                             strings.getString(if(referenceOnly) R.string.remove_import_references else R.string.delete),Modifier.weight(1f),
                             {if(referenceOnly) onRemoveImport?.invoke() else onTrash()},horizontal=horizontal,enabled=state.pendingMediaAction==null,contentColor=Color(0xFFFFB4AB))
                         ViewerAction(LumaIcons.Tune,strings.getString(R.string.edit),Modifier.weight(1f),onEdit,horizontal=horizontal)
-                        ViewerAction(LumaIcons.Share,strings.getString(R.string.share),Modifier.weight(1f),{share(context,listOf(item.uri))},horizontal=horizontal)
+                        ViewerAction(LumaIcons.Share,strings.getString(R.string.share),Modifier.weight(1f),{share(context,listOf(item))},horizontal=horizontal)
                         Box(Modifier.weight(1f)) {
                             ViewerAction(LumaIcons.More,strings.getString(R.string.more_actions),Modifier.fillMaxWidth(),{more=true},horizontal=horizontal)
                             DropdownMenu(more,{more=false},shape=RoundedCornerShape(20.dp),containerColor=MaterialTheme.colorScheme.surfaceContainerHigh) {

@@ -77,7 +77,7 @@ fun PhotoEditor(item: GalleryMedia, vm: GalleryViewModel, session: EditorSession
         }
         catch(failure:OutOfMemoryError) {generated?.recycle();error=strings.getString(R.string.image_memory_limit)}
     }
-    val previewRecipe = if (tab == PhotoToolPage.CROP) draft.copy(cropRatio = null, cropBounds = null, texts = emptyList(), markups = emptyList()) else draft
+    val previewRecipe = if (tab == PhotoToolPage.CROP) draft.copy(cropRatio = null, cropBounds = null, texts = emptyList(), markups = emptyList(), masks = emptyList()) else draft
     var edited by remember(source) {mutableStateOf<Bitmap?>(null)}
     val liveRecipe by rememberUpdatedState(previewRecipe)
     LaunchedEffect(source) {

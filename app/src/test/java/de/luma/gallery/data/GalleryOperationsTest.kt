@@ -36,7 +36,7 @@ open class GalleryOperationsTest {
         originals.add(1,byteArrayOf(1,2,3));originals.add(2,byteArrayOf(4,5,6))
         SelectionJournal(app).delete()
     }
-    @After fun cleanup() {docs.folder.deleteRecursively();originals.files.values.forEach {it.delete()};SelectionJournal(app).delete()}
+    @After fun cleanup() {docs.folder.deleteRecursively();(originals.files.values+originals.located.values).forEach {it.delete()};SelectionJournal(app).delete()}
     private fun media(id:Long)=GalleryMedia(OriginalProvider.uri(id).toString(),OriginalProvider.uri(id),"Photo-$id.jpg","Camera",1000,size=3)
     private fun task(move:Boolean=false)=SelectionTask(tree.toString(),move,listOf(SelectionCopy(media(1)),SelectionCopy(media(2))))
     protected fun cloud():CloudBackup {
@@ -104,12 +104,48 @@ open class GalleryOperationsTest {
         assertEquals(listOf(a),policy.due(listOf(TrashMedia(a),TrashMedia(b)),1000+2*86_400_000))
         policy.forget(listOf(a));assertTrue(policy.due(listOf(TrashMedia(a)),Long.MAX_VALUE-1).isEmpty())
     }
+    @Test fun retentionDeadlinesArePrunedOnceMediaLeftTheTrashElsewhere() {
+        val policy=TrashRetention(app);val a=media(1);val b=media(2)
+        policy.record(listOf(a,b),2,1000)
+        policy.prune(listOf(b),0);assertNotNull(policy.deadline(a))
+        policy.prune(listOf(b),Long.MAX_VALUE);assertNull(policy.deadline(a));assertNotNull(policy.deadline(b))
+    }
+    @Test fun selectionJournalIsRecoveredFromItsBackupFile() {
+        SelectionJournal(app).write(task());val base=File(app.filesDir,"luma-selection-transfer.json")
+        assertTrue(base.renameTo(File(base.path+".bak")));assertEquals(2,SelectionJournal(app).read()!!.copies.size)
+    }
+    @Test fun copiesReadUnredactedOriginalsWhenLocationAccessIsGranted()=runBlocking {
+        shadowOf(app).grantPermissions(android.Manifest.permission.ACCESS_MEDIA_LOCATION)
+        originals.located[1]=File.createTempFile("gallery-located-",".jpg",app.cacheDir).apply {writeBytes(byteArrayOf(1,2,3,77))}
+        val initial=task(true);SelectionJournal(app).write(initial);SelectionTransfer(app).run(initial) {}
+        val copied=DocumentTools(app).children(DocumentTools(app).root(tree)).first {it.name=="Photo-1.jpg"}
+        assertArrayEquals(byteArrayOf(1,2,3,77),docs.records.getValue(DocumentsContract.getDocumentId(copied.uri)).file!!.readBytes())
+        assertEquals(2,SelectionTransfer(app).verifyMove().size)
+        val cloud=cloud();cloud.synchronize()
+        assertTrue(cloud.records().any {it.source==media(1).uri.toString() && it.size==4L})
+    }
+    @Test fun choosingTheSameFolderAgainReplacesADeletedBackupRoot()=runBlocking {
+        val cloud=cloud();cloud.synchronize()
+        val prefs=app.getSharedPreferences("luma-cloud",0);val root=DocumentsContract.getDocumentId(Uri.parse(prefs.getString("root",null)))
+        docs.records.entries.removeAll {it.key==root || it.value.parent==root}
+        assertTrue(runCatching {cloud.synchronize()}.isFailure)
+        cloud.choose(tree);assertNull(prefs.getString("root",null));assertTrue(cloud.records().isEmpty())
+        cloud.synchronize();assertEquals(2,cloud.records().size)
+    }
     class OriginalProvider:ContentProvider() {
         val files=linkedMapOf<Long,File>()
+        val located=linkedMapOf<Long,File>()
+        val trashed=mutableSetOf<Long>()
         fun add(id:Long,bytes:ByteArray) {files[id]=File.createTempFile("gallery-source-", ".jpg",RuntimeEnvironment.getApplication().cacheDir).apply {writeBytes(bytes)}}
         override fun onCreate()=true
         override fun getType(uri:Uri)="image/jpeg"
-        override fun openFile(uri:Uri,mode:String)=ParcelFileDescriptor.open(files.getValue(uri.lastPathSegment!!.toLong()),ParcelFileDescriptor.MODE_READ_ONLY)
+        override fun openFile(uri:Uri,mode:String):ParcelFileDescriptor {val id=uri.lastPathSegment!!.toLong()
+            return ParcelFileDescriptor.open((if(uri.getQueryParameter("requireOriginal")=="1") located[id] else null) ?: files.getValue(id),ParcelFileDescriptor.MODE_READ_ONLY)}
+        override fun query(uri:Uri,projection:Array<out String>?,queryArgs:android.os.Bundle?,signal:android.os.CancellationSignal?):Cursor? {
+            val id=uri.lastPathSegment?.toLongOrNull()
+            if(id!=null && id in trashed && queryArgs?.getInt(android.provider.MediaStore.QUERY_ARG_MATCH_TRASHED)!=android.provider.MediaStore.MATCH_INCLUDE) return MatrixCursor(projection?:arrayOf("_id"))
+            return super.query(uri,projection,queryArgs,signal)
+        }
         override fun query(uri:Uri,projection:Array<out String>?,selection:String?,args:Array<out String>?,order:String?):Cursor {
             val columns=projection?:arrayOf("_id")
             val cursor=MatrixCursor(columns)

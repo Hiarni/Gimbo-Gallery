@@ -41,6 +41,14 @@ class VideoCompositionTest {
         assertEquals(output.getShort(500 * 4), output.getShort(500 * 4 + 2))
         assertEquals(5000, output.getShort(1000 * 4).toInt())
         assertEquals(2500, output.getShort(1500 * 4).toInt())
+        processor.flush(AudioProcessor.StreamMetadata(1_500_000))
+        val seeked = ByteBuffer.allocateDirect(4).order(ByteOrder.nativeOrder()).putShort(10_000).putShort(10_000).apply { flip() }
+        processor.queueInput(seeked)
+        assertEquals(2500, processor.output.order(ByteOrder.nativeOrder()).getShort(0).toInt())
+        val trimmed = VolumeAudioProcessor(1f, 2000, 1000, originUs = 4_000_000)
+        trimmed.configure(AudioProcessor.AudioFormat(1000, 1, C.ENCODING_PCM_16BIT)); trimmed.flush(AudioProcessor.StreamMetadata(4_500_000))
+        trimmed.queueInput(ByteBuffer.allocateDirect(2).order(ByteOrder.nativeOrder()).putShort(10_000).apply { flip() })
+        assertEquals(5000, trimmed.output.order(ByteOrder.nativeOrder()).getShort(0).toInt())
         val float = VolumeAudioProcessor(2f, 1000)
         float.configure(AudioProcessor.AudioFormat(1000, 1, C.ENCODING_PCM_FLOAT)); float.flush()
         val samples = ByteBuffer.allocateDirect(8).order(ByteOrder.nativeOrder()).putFloat(.8f).putFloat(-.8f).apply { flip() }
@@ -61,6 +69,11 @@ class VideoCompositionTest {
         assertEquals(3000L, clips[0].mediaItem.clippingConfiguration.endPositionMs)
         assertEquals(1000L, clips[1].mediaItem.clippingConfiguration.startPositionMs)
         assertTrue(clips.all { clip -> clip.effects.videoEffects.any { it is VideoFade } })
+        val second = clips[1].effects.videoEffects.filterIsInstance<VideoFade>().single()
+        assertEquals(0f, second.getMatrix(3_000_000, false)[0], 0f)
+        assertEquals(1f, second.getMatrix(4_000_000, false)[0], 0f)
+        val faded = VideoCompositionFactory.create(source, recipe.copy(extraClips = listOf(extra, extra.copy(id = "third")), fadeInMs = 1000, fadeOutMs = 1000, transitionMs = 0), SourceInfo(1920, 1080)).sequences[0].editedMediaItems
+        assertEquals(listOf(true, false, true), faded.map { item -> item.effects.audioProcessors.any { it is VolumeAudioProcessor } })
         val audio = composition.sequences[1]
         assertTrue(audio.isLooping)
         assertEquals(setOf(C.TRACK_TYPE_AUDIO), audio.trackTypes)

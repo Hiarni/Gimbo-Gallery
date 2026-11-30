@@ -46,12 +46,17 @@ class CloudBackup(private val context:Context) {
     suspend fun choose(tree:Uri)=mutex.withLock {
         requireMessage(!status().automatic,R.string.cloud_disable_first)
         context.contentResolver.takePersistableUriPermission(tree,Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
-        val tools=DocumentTools(context);val root=tools.describe(tools.root(tree))
-        requireMessage(root.canCreate,R.string.provider_action_unsupported)
         val old=prefs.getString("tree",null)
-        val provider=context.packageManager.resolveContentProvider(tree.authority.orEmpty(),0)?.loadLabel(context.packageManager)?.toString().orEmpty()
-        prefs.edit(commit=true) {putString("tree",tree.toString());putString("destination",listOf(provider,root.name).filter {it.isNotBlank()}.joinToString(" · "));remove("message")
-            if(old!=tree.toString()) {remove("root");remove("ledger");putInt("count",0);putInt("pending",0);putLong("last",0)} }
+        try {
+            val tools=DocumentTools(context);val root=tools.describe(tools.root(tree))
+            requireMessage(root.canCreate,R.string.provider_action_unsupported)
+            val known=prefs.getString("root",null)
+            val stale=old==tree.toString() && known!=null && tools.children(root.uri).none {it.uri.toString()==known && it.directory}
+            val provider=context.packageManager.resolveContentProvider(tree.authority.orEmpty(),0)?.loadLabel(context.packageManager)?.toString().orEmpty()
+            prefs.edit(commit=true) {putString("tree",tree.toString());putString("destination",listOf(provider,root.name).filter {it.isNotBlank()}.joinToString(" · "));remove("message")
+                if(old!=tree.toString() || stale) {remove("root");remove("ledger");putInt("count",0);putInt("pending",0);putLong("last",0)} }
+        } catch(e:Exception) {if(old!=tree.toString()) releaseUnusedPermission(context,tree);throw e}
+        if(old!=null && old!=tree.toString()) releaseUnusedPermission(context,Uri.parse(old))
     }
     internal fun records():List<CloudRecord> {
         val text=prefs.getString("ledger","[]")!!;require(text.length<=8*1024*1024)
@@ -115,7 +120,8 @@ class CloudBackup(private val context:Context) {
                 val video=uri.pathSegments.getOrNull(1)=="video"
                 canManageMedia(de.luma.gallery.model.GalleryMedia(n.source,uri,n.name,"",0,isVideo=video)) && fullAccess(video)
             }) {
-                try {context.contentResolver.query(Uri.parse(n.source),arrayOf("_id"),Bundle(),null)?.use {!it.moveToFirst()}==true}
+                val args=Bundle().apply {if(Build.VERSION.SDK_INT>=30) {putInt(MediaStore.QUERY_ARG_MATCH_TRASHED,MediaStore.MATCH_INCLUDE);putInt(MediaStore.QUERY_ARG_MATCH_PENDING,MediaStore.MATCH_INCLUDE)}}
+                try {context.contentResolver.query(Uri.parse(n.source),arrayOf("_id"),args,null)?.use {!it.moveToFirst()}==true}
                 catch(_:Exception) {false}
             } else false
         }

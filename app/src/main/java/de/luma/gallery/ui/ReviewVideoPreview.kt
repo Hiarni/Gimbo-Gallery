@@ -64,6 +64,7 @@ private fun ReviewVideoSession(item: GalleryMedia, autoPlay: Boolean, enabled: B
     var duration by remember { mutableLongStateOf(item.durationMs.coerceAtLeast(0)) }
     var buffering by remember { mutableStateOf(false) }
     val active = enabled && foreground
+    DisposableEffect(player) { onDispose { videoPreviewOperation { player.release() } } }
     DisposableEffect(player, owner) {
         val listener = object : Player.Listener {
             override fun onPlayerError(error: PlaybackException) { currentFailure(error) }
@@ -88,7 +89,7 @@ private fun ReviewVideoSession(item: GalleryMedia, autoPlay: Boolean, enabled: B
         owner.lifecycle.addObserver(lifecycle)
         onDispose {
             owner.lifecycle.removeObserver(lifecycle)
-            videoPreviewOperation { try { player.removeListener(listener) } finally { player.release() } }
+            videoPreviewOperation { player.removeListener(listener) }
         }
     }
     LaunchedEffect(player) {
