@@ -90,6 +90,39 @@ class AnalysisStoreTest {
             assertEquals(mood,store.task(AnalysisKind.MOODS))
         }
     }
+    @Test fun removedDuplicatesLeaveTheRestOfTheReportAndItsHashModeIntact() {
+        fun file(id:String,hash:String)=DuplicateFile(GalleryMedia(id,Uri.parse("content://media/external/images/media/${id.hashCode() and 0xffff}"),"$id.jpg","Camera",0),hash.repeat(64),10)
+        val first=DuplicateGroup("a",DuplicateKind.SIMILAR,listOf(file("a","a"),file("b","b"),file("c","b")))
+        val second=DuplicateGroup("d",DuplicateKind.EXACT,listOf(file("d","d"),file("e","d")))
+        AnalysisStore(context).use {store->
+            val task=store.create(AnalysisKind.DUPLICATES,(first.files+second.files).map {it.media})
+            store.complete(task,DuplicateReport(listOf(first,second),5,1,true))
+            assertFalse(store.removeMembers(AnalysisKind.DUPLICATES,setOf("unknown")))
+            assertTrue(store.removeMembers(AnalysisKind.DUPLICATES,setOf("a","e")))
+        }
+        AnalysisStore(context).use {store->
+            val report=store.snapshot(AnalysisKind.DUPLICATES).report!!
+            assertEquals(listOf(DuplicateGroup("b",DuplicateKind.EXACT,listOf(first.files[1],first.files[2]))),report.groups)
+            assertEquals(5,report.checked);assertEquals(1,report.unavailable);assertTrue(report.original)
+            assertEquals(AnalysisStatus.COMPLETE,store.task(AnalysisKind.DUPLICATES)!!.status)
+        }
+    }
+    @Test fun hashCheckpointsOfRedactedAndOriginalStreamsAreKeptApart() {
+        AnalysisStore(context).use {store->
+            val task=store.create(AnalysisKind.DUPLICATES,media);val checkpoints=store.checkpoints(task)
+            checkpoints.saveFile(media[0],DuplicateFile(media[0],"a".repeat(64),3),false)
+            assertFalse(checkpoints.file(media[0],true).first)
+            assertEquals("a".repeat(64),checkpoints.file(media[0],false).second!!.sha256)
+        }
+    }
+    @Test fun aFailedReadKeepsTheLastValidResultsAndOnlyAddsTheError() {
+        val report=DuplicateReport(emptyList(),3,0)
+        val last=AnalysisSnapshot(AnalysisTask("t",AnalysisKind.DUPLICATES,true,false,AnalysisStatus.COMPLETE),report)
+        val failed=AnalysisController.failedSnapshot(last,"locked")
+        assertEquals(report,failed.report);assertEquals(AnalysisStatus.COMPLETE,failed.task!!.status);assertEquals("t",failed.task!!.id)
+        assertEquals("locked",failed.error);assertEquals("locked",failed.task!!.error)
+        assertEquals(AnalysisSnapshot(error="locked"),AnalysisController.failedSnapshot(null,"locked"))
+    }
     @Test fun largeDuplicateFamiliesAvoidSingleCursorWindowSizedResultBlobs() {
         val files=(0 until 700).map {index->DuplicateFile(GalleryMedia("id:$index",Uri.parse("content://media/external/images/media/$index"),"a".repeat(3500),"Camera",0),"a".repeat(64),123)}
         val report=DuplicateReport(listOf(DuplicateGroup("large",DuplicateKind.EXACT,files)),700,0)

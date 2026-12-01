@@ -15,6 +15,7 @@ class VaultService:Service() {
     private val scope=CoroutineScope(SupervisorJob()+Dispatchers.Main.immediate)
     private var job:Job?=null
     private var paused=false
+    private var lastStart=0
     private val wake by lazy {TaskWakeLock(this,"vault")}
     private val strings get()=localizedResources(this)
     private fun notice():Notification {
@@ -28,11 +29,12 @@ class VaultService:Service() {
     }
     override fun onBind(intent:Intent?):IBinder?=null
     override fun onStartCommand(intent:Intent?,flags:Int,startId:Int):Int {
-        if(intent?.action==PAUSE) {TaskRecovery.automatic(this,"vault",false);paused=true;job?.cancel();if(job==null) stopSelf();return START_NOT_STICKY}
+        lastStart=maxOf(lastStart,startId)
+        if(intent?.action==PAUSE) {TaskRecovery.automatic(this,"vault",false);paused=true;job?.cancel();if(job==null) stopSelf(lastStart);return START_NOT_STICKY}
         if(job!=null) return START_NOT_STICKY
-        val master=VaultController.takeProcessingKey() ?: run {VaultController.update {it.copy(running=false)};stopSelf();return START_NOT_STICKY}
+        val master=VaultController.takeProcessingKey() ?: run {VaultController.update {it.copy(running=false)};stopSelf(lastStart);return START_NOT_STICKY}
         try {ServiceCompat.startForeground(this,2016,notice(),ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)}
-        catch(e:Exception) {master.fill(0);VaultController.update {it.copy(running=false,error=e.userMessage(strings,R.string.vault_failed))};stopSelf();return START_NOT_STICKY}
+        catch(e:Exception) {master.fill(0);VaultController.update {it.copy(running=false,error=e.userMessage(strings,R.string.vault_failed))};stopSelf(lastStart);return START_NOT_STICKY}
         paused=false;wake.acquire()
         job=scope.launch {
             val repository=VaultRepository(this@VaultService)
@@ -64,7 +66,7 @@ class VaultService:Service() {
                 throw e
             } catch(e:Exception) {TaskRecovery.automatic(this@VaultService,"vault",false);VaultController.update {it.copy(error=e.userMessage(strings,R.string.vault_failed))}}
             catch(e:OutOfMemoryError) {TaskRecovery.automatic(this@VaultService,"vault",false);VaultController.update {it.copy(error=strings.getString(R.string.image_memory_limit))}}
-            finally {master.fill(0);VaultController.update {it.copy(running=false)};wake.release();stopForeground(STOP_FOREGROUND_REMOVE);job=null;stopSelf()}
+            finally {master.fill(0);wake.release();stopForeground(STOP_FOREGROUND_REMOVE);job=null;VaultController.update {it.copy(running=false)};stopSelf(lastStart)}
         }
         return START_NOT_STICKY
     }

@@ -74,6 +74,14 @@ class DocumentTreeTransferTest {
         assertTrue(provider.deletions.isEmpty())
     }
 
+    @Test fun sourceNamesLongerThanTheRenameLimitAreCopied() = runBlocking {
+        val long = "L".repeat(150) + ".jpg"
+        provider.add("long", "inner", long, byteArrayOf(7))
+        val copy = transfer()
+        assertEquals(listOf<Byte>(7), contents(copy)["Nested/" + "L".repeat(116) + ".jpg"])
+        assertEquals(long, tools.describe(uri("long")).name)
+    }
+
     @Test fun moveCopiesEveryEntryBeforeFirstDeletionAndOnlyRemovesEmptySourceDirectories() = runBlocking {
         val original = contents(uri("album"))
         var firstRemoval = true

@@ -1,6 +1,5 @@
 package de.luma.gallery.ui
 
-import android.content.Intent
 import android.media.MediaMetadataRetriever
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -9,11 +8,13 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import de.luma.gallery.R
 import de.luma.gallery.data.PhotoEngine
+import de.luma.gallery.data.VideoGrants
 import de.luma.gallery.localization.userMessage
 import de.luma.gallery.model.*
 import kotlinx.coroutines.*
@@ -25,11 +26,11 @@ import java.util.UUID
 fun VideoAdvancedControls(source: GalleryMedia, recipe: VideoRecipe, onChange: (VideoRecipe) -> Unit,
     onFinish: () -> Unit, onCommit: (VideoRecipe) -> Unit, onError: (String) -> Unit, onSeek: (Long) -> Unit = {}) {
     val strings=appStrings(); val context=LocalContext.current; val scope=rememberCoroutineScope()
-    var expanded by remember { mutableStateOf(false) }
+    var expanded by rememberSaveable { mutableStateOf(false) }
     var keyTime by remember { mutableFloatStateOf(0f) }
     var frame by remember { mutableStateOf(VideoKeyframe(0)) }
-    var trackId by remember { mutableStateOf<String?>(null) }
-    var overlayId by remember { mutableStateOf<String?>(null) }
+    var trackId by rememberSaveable { mutableStateOf<String?>(null) }
+    var overlayId by rememberSaveable { mutableStateOf<String?>(null) }
     var textDialog by remember { mutableStateOf(false) }
     var editingText by remember { mutableStateOf<VideoOverlay?>(null) }
     var importing by remember { mutableStateOf(false) }
@@ -40,7 +41,7 @@ fun VideoAdvancedControls(source: GalleryMedia, recipe: VideoRecipe, onChange: (
         importing=true
         scope.launch {
             try {
-                context.contentResolver.takePersistableUriPermission(uri,Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                VideoGrants.take(context,uri)
                 val music=withContext(Dispatchers.IO) {
                     require(context.contentResolver.getType(uri).orEmpty().startsWith("audio/"))
                     var name=strings.getString(R.string.music)
@@ -49,8 +50,8 @@ fun VideoAdvancedControls(source: GalleryMedia, recipe: VideoRecipe, onChange: (
                     VideoMusic(uri.toString(),name,length)
                 }
                 val track=VideoAudioTrack(UUID.randomUUID().toString(),music,lengthMs=minOf(music.durationMs,current.outputDuration(source)).coerceAtLeast(1))
-                if(current.audioTracks.size<8) { trackId=track.id; commit(current.copy(audioTracks=current.audioTracks+track)) }
-            } catch(e: Exception) { if(e is CancellationException) throw e; onError(e.userMessage(strings,R.string.video_import_failed)) }
+                if(current.audioTracks.size<8) { trackId=track.id; commit(current.copy(audioTracks=current.audioTracks+track)) } else VideoGrants.releaseIfUnused(context,uri)
+            } catch(e: Exception) { if(e is CancellationException) throw e; onError(e.userMessage(strings,R.string.video_import_failed)); VideoGrants.releaseIfUnused(context,uri) }
             finally { importing=false }
         }
     } }
@@ -58,12 +59,12 @@ fun VideoAdvancedControls(source: GalleryMedia, recipe: VideoRecipe, onChange: (
         importing=true
         scope.launch {
             try {
-                context.contentResolver.takePersistableUriPermission(uri,Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                VideoGrants.take(context,uri)
                 require(context.contentResolver.getType(uri).orEmpty().startsWith("image/"))
                 withContext(Dispatchers.IO) { PhotoEngine.decode(context,uri,64).recycle() }
                 val overlay=VideoOverlay(UUID.randomUUID().toString(),imageUri=uri.toString(),endMs=current.outputDuration(source).coerceAtLeast(1))
-                if(current.overlays.size<16) { overlayId=overlay.id; commit(current.copy(overlays=current.overlays+overlay)) }
-            } catch(e: Exception) { if(e is CancellationException) throw e; onError(e.userMessage(strings,R.string.video_import_failed)) }
+                if(current.overlays.size<16) { overlayId=overlay.id; commit(current.copy(overlays=current.overlays+overlay)) } else VideoGrants.releaseIfUnused(context,uri)
+            } catch(e: Exception) { if(e is CancellationException) throw e; onError(e.userMessage(strings,R.string.video_import_failed)); VideoGrants.releaseIfUnused(context,uri) }
             finally { importing=false }
         }
     } }
@@ -107,8 +108,8 @@ fun VideoAdvancedControls(source: GalleryMedia, recipe: VideoRecipe, onChange: (
         },onFinish)
         Row(verticalAlignment=Alignment.CenterVertically) { RoundCheckbox(t.loop,{onCommit(update(t.copy(loop=it,lengthMs=if(it)t.lengthMs else minOf(t.lengthMs,t.sourceEndMs-t.sourceStartMs))))});Text(strings.getString(R.string.audio_loop)) }
         EditorSlider(strings.getString(R.string.music_volume),t.music.volume,0f..2f,{onChange(update(t.copy(music=t.music.copy(volume=it))))},onFinish)
-        EditorSlider(strings.getString(R.string.audio_fade_in),t.fadeInMs/1000f,0f..10f,{onChange(update(t.copy(fadeInMs=(it*1000).toLong())))},onFinish)
-        EditorSlider(strings.getString(R.string.audio_fade_out),t.fadeOutMs/1000f,0f..10f,{onChange(update(t.copy(fadeOutMs=(it*1000).toLong())))},onFinish)
+        EditorSlider(strings.getString(R.string.track_fade_in),t.fadeInMs/1000f,0f..10f,{onChange(update(t.copy(fadeInMs=(it*1000).toLong())))},onFinish)
+        EditorSlider(strings.getString(R.string.track_fade_out),t.fadeOutMs/1000f,0f..10f,{onChange(update(t.copy(fadeOutMs=(it*1000).toLong())))},onFinish)
         TextButton(onClick={onCommit(recipe.copy(audioTracks=recipe.audioTracks.filter{it.id!=t.id}))}) {Text(strings.getString(R.string.remove_music))}
     }
     }
@@ -126,7 +127,7 @@ fun VideoAdvancedControls(source: GalleryMedia, recipe: VideoRecipe, onChange: (
         EditorSlider(strings.getString(R.string.overlay_end),o.endMs.coerceAtMost(duration)/1000f,0f..duration/1000f,{onChange(update(o.copy(endMs=(it*1000).toLong().coerceIn(o.startMs+1,86_400_000))))},onFinish)
         EditorSlider(strings.getString(R.string.horizontal_position),o.x,0f..1f,{onChange(update(o.copy(x=it)))},onFinish)
         EditorSlider(strings.getString(R.string.vertical_position),o.y,0f..1f,{onChange(update(o.copy(y=it)))},onFinish)
-        EditorSlider(strings.getString(R.string.text_size),o.scale,.025f..2f,{onChange(update(o.copy(scale=it)))},onFinish)
+        EditorSlider(strings.getString(if(o.text!=null) R.string.text_size else R.string.markup_width),o.scale*100,2.5f..200f,{onChange(update(o.copy(scale=(it/100).coerceIn(.025f,2f))))},onFinish)
         EditorSlider(strings.getString(R.string.layer_opacity),o.opacity,0f..1f,{onChange(update(o.copy(opacity=it)))},onFinish)
         EditorSlider(strings.getString(R.string.overlay_rotation),o.rotation,-180f..180f,{onChange(update(o.copy(rotation=it)))},onFinish)
         FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp)) {

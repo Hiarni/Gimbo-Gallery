@@ -34,6 +34,17 @@ class DuplicatesUiTest {
         compose.onNodeWithText("Markierte Dateien prüfen").performClick()
         assertEquals(setOf("2"),removal)
     }
+    @Test fun changingScanSettingsKeepsFinishedResultsAndExplainsHowToApplyThem() {
+        var resets=0
+        val task=de.luma.gallery.data.AnalysisTask("t",de.luma.gallery.data.AnalysisKind.DUPLICATES,true,false,de.luma.gallery.data.AnalysisStatus.COMPLETE)
+        compose.setContent {LumaTheme(AppSettings()) {DuplicatesScreen(GalleryState(media=photos,duplicateReport=report(DuplicateKind.EXACT),duplicateTask=task),setOf("2"),{},{},{_,_->},{},{resets++},{_,_->},{})}}
+        compose.onNodeWithText("2 Dateien geprüft · 1 Gruppe · 0 nicht vollständig lesbar").assertExists()
+        compose.onNodeWithText("Geänderte Einstellungen",substring=true).assertDoesNotExist()
+        compose.onAllNodes(isToggleable()).onFirst().performClick()
+        compose.onNodeWithText("Geänderte Einstellungen",substring=true).assertExists()
+        compose.onNodeWithText("2 Dateien geprüft · 1 Gruppe · 0 nicht vollständig lesbar").assertExists()
+        assertEquals(0,resets)
+    }
     @Test fun similarPhotosHaveNoAutomaticExtraCopySelection() {
         var selected by mutableStateOf(emptySet<String>())
         compose.setContent {LumaTheme(AppSettings()) {DuplicatesScreen(GalleryState(media=photos,duplicateReport=report(DuplicateKind.SIMILAR)),selected,{selected=it},{},{_,_->},{},{},{_,_->},{})}}

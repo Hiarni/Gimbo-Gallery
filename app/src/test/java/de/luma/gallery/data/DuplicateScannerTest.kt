@@ -61,6 +61,16 @@ class DuplicateScannerTest {
         assertTrue(runCatching {DuplicateScanner.verify(context,report,setOf("b.png"))}.isFailure)
         assertTrue(files[1].exists())
     }
+    @Test fun undecodablePreviewsAreCountedPerFileAndTheHashModeIsRecorded():Unit=runBlocking {
+        val context=RuntimeEnvironment.getApplication()
+        val broken=listOf("x.png","y.png").map {File(folder,it).apply {writeBytes("not an image".toByteArray())}}
+        val all=media+broken.map {GalleryMedia(it.name,Uri.fromFile(it),it.name,"Camera",0,size=it.length())}
+        val report=DuplicateScanner.scan(context,all,true) {_,_,_->}
+        assertEquals(6,report.checked);assertEquals(2,report.unavailable);assertFalse(report.original)
+        org.robolectric.Shadows.shadowOf(context).grantPermissions(android.Manifest.permission.ACCESS_MEDIA_LOCATION)
+        val original=DuplicateScanner.scan(context,media,false) {_,_,_->}
+        assertTrue(original.original);assertEquals(listOf(media[1]),DuplicateScanner.verify(context,original,setOf("b.png")))
+    }
     @Test fun sameDifferenceHashDoesNotMakeDifferentSolidColorsSimilar() {
         val red=Bitmap.createBitmap(16,16,Bitmap.Config.ARGB_8888).apply {eraseColor(Color.RED)}
         val blue=Bitmap.createBitmap(16,16,Bitmap.Config.ARGB_8888).apply {eraseColor(Color.BLUE)}

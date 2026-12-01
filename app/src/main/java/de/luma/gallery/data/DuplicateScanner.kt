@@ -1,10 +1,13 @@
 package de.luma.gallery.data
 
+import android.Manifest
 import android.content.Context
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Rect
+import androidx.core.content.ContextCompat
 import de.luma.gallery.model.*
 import kotlinx.coroutines.*
 import java.security.MessageDigest
@@ -13,31 +16,33 @@ import kotlin.math.sqrt
 
 object DuplicateScanner {
     internal data class Visual(val hash:Long,val ratio:Float,val pixels:IntArray)
-    suspend fun hash(context:Context,media:GalleryMedia):Pair<String,Long> = withContext(Dispatchers.IO) {
+    fun originals(context:Context)=ContextCompat.checkSelfPermission(context,Manifest.permission.ACCESS_MEDIA_LOCATION)==PackageManager.PERMISSION_GRANTED
+    suspend fun hash(context:Context,media:GalleryMedia,original:Boolean=originals(context)):Pair<String,Long> = withContext(Dispatchers.IO) {
         val digest=MessageDigest.getInstance("SHA-256");val buffer=ByteArray(64*1024);var size=0L
-        context.contentResolver.openInputStream(media.uri)?.use {input->
+        (if(original) OriginalStreams.open(context,media.uri) else context.contentResolver.openInputStream(media.uri))?.use {input->
             while(true) {ensureActive();val count=input.read(buffer);if(count<0) break;if(count>0) {digest.update(buffer,0,count);size+=count}}
         } ?: error("Source unavailable")
         require(size>0)
         digest.digest().joinToString("") {"%02x".format(it.toInt() and 255)} to size
     }
     internal interface Checkpoints {
-        fun file(media:GalleryMedia):Pair<Boolean,DuplicateFile?>
-        fun saveFile(media:GalleryMedia,file:DuplicateFile?)
+        fun file(media:GalleryMedia,original:Boolean):Pair<Boolean,DuplicateFile?>
+        fun saveFile(media:GalleryMedia,file:DuplicateFile?,original:Boolean)
         fun visual(digest:String):Pair<Boolean,Visual?>
         fun saveVisual(digest:String,visual:Visual?)
     }
     suspend fun scan(context:Context,media:List<GalleryMedia>,similar:Boolean,progress:(Boolean,Int,Int)->Unit):DuplicateReport = scan(context,media,similar,null,progress)
     internal suspend fun scan(context:Context,media:List<GalleryMedia>,similar:Boolean,checkpoints:Checkpoints?,progress:(Boolean,Int,Int)->Unit):DuplicateReport=withContext(Dispatchers.IO) {
+        val original=originals(context)
         val sources=media.filter {!it.isVideo}.distinctBy {it.uri}
         val files=mutableListOf<DuplicateFile>();var unavailable=0
         sources.forEachIndexed {index,item->
             ensureActive()
-            val cached=checkpoints?.file(item)
+            val cached=checkpoints?.file(item,original)
             val file=if(cached?.first==true) cached.second else {
-                val checked=try {val (digest,size)=hash(context,item);DuplicateFile(item,digest,size)}
+                val checked=try {val (digest,size)=hash(context,item,original);DuplicateFile(item,digest,size)}
                 catch(e:Exception) {if(e is CancellationException) throw e;null}
-                checkpoints?.saveFile(item,checked)
+                checkpoints?.saveFile(item,checked,original)
                 checked
             }
             if(file!=null) files+=file else unavailable++
@@ -59,7 +64,7 @@ object DuplicateScanner {
                     checkpoints?.saveVisual(digest,checked)
                     checked
                 }
-                if(visual==null) unavailable++
+                if(visual==null) unavailable+=family.size
                 val match=visual?.let {tree.matches(it.hash,4).firstOrNull {candidate->looksSimilar(it,candidate.visual)}}
                 if(match!=null) groups[match.group].addAll(family)
                 else {val group=groups.size;groups+=family.toMutableList();if(visual!=null) tree.add(visual,group)}
@@ -70,12 +75,12 @@ object DuplicateScanner {
             val sorted=group.sortedWith(compareByDescending<DuplicateFile> {it.bytes}.thenBy {it.media.timestamp}.thenBy {it.media.id})
             DuplicateGroup(sorted.first().media.id,if(group.map {it.sha256}.distinct().size==1) DuplicateKind.EXACT else DuplicateKind.SIMILAR,sorted)
         }.sortedWith(compareBy<DuplicateGroup> {it.kind}.thenByDescending {it.files.size})
-        DuplicateReport(result,files.size,unavailable)
+        DuplicateReport(result,files.size,unavailable,original)
     }
     suspend fun verify(context:Context,report:DuplicateReport,ids:Set<String>):List<GalleryMedia> {
         val selected=report.safeSelection(ids)
         val keepers=report.groups.filter {group->group.files.any {it.media.id in ids}}.map {group->group.files.first {it.media.id !in ids}}
-        for(file in selected+keepers) require(hash(context,file.media).first==file.sha256)
+        for(file in selected+keepers) require(hash(context,file.media,report.original).first==file.sha256)
         return selected.map {it.media}
     }
     internal fun fingerprint(image:Bitmap):Visual {

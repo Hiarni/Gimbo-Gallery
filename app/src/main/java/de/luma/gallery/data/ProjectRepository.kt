@@ -10,7 +10,7 @@ import java.util.UUID
 
 class ProjectRepository(internal val database: ProjectDatabase, private val now: () -> Long = System::currentTimeMillis) {
     private val dao = database.projects()
-    val projects = dao.observeAll().map { rows -> rows.map { it.toProject() } }
+    val projects = dao.observeAll().map { rows -> rows.mapNotNull { row -> runCatching { row.toProject() }.getOrNull() } }
 
     suspend fun find(id: String): EditorProject? = dao.find(id)?.toProject()
 
@@ -45,8 +45,10 @@ class ProjectRepository(internal val database: ProjectDatabase, private val now:
         val row = dao.find(reviewed.id) ?: messageError(R.string.project_missing)
         requireMessage(row.toProject() == reviewed, R.string.source_review_changed)
         requireMessage(reviewed.source.isVideo == replacement.isVideo, R.string.source_wrong_kind)
-        reviewed.video?.let { requireMessage(it.isValid(replacement.durationMs), R.string.source_too_short) }
-        check(dao.replace(row.copy(sourceId = replacement.id, sourceUri = replacement.uri.toString(), sourceName = replacement.name,
+        val video = reviewed.video?.let { recipe -> recipe.copy(extraClips = recipe.extraClips.map { clip ->
+            if (clip.source.uri == reviewed.source.uri || clip.source.id == reviewed.source.id) clip.copy(source = replacement) else clip }) }
+        video?.let { requireMessage(it.isValid(replacement.durationMs), R.string.source_too_short) }
+        check(dao.replace(row.copy(recipeJson = video?.let(RecipeJson::video) ?: row.recipeJson, sourceId = replacement.id, sourceUri = replacement.uri.toString(), sourceName = replacement.name,
             sourceAlbum = replacement.album, sourceTimestamp = replacement.timestamp, durationMs = replacement.durationMs,
             size = replacement.size, isDemo = replacement.isDemo, updatedAt = now())) == 1)
     }

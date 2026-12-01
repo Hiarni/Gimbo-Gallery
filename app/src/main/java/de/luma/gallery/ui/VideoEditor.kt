@@ -1,6 +1,5 @@
 package de.luma.gallery.ui
 
-import android.content.Intent
 import android.media.MediaMetadataRetriever
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -15,6 +14,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -31,6 +32,7 @@ import de.luma.gallery.GalleryViewModel
 import de.luma.gallery.data.SourceProbe
 import de.luma.gallery.data.VideoCompositionFactory
 import de.luma.gallery.data.VideoEffects
+import de.luma.gallery.data.VideoGrants
 import de.luma.gallery.localization.userMessage
 import de.luma.gallery.model.*
 import kotlinx.coroutines.CancellationException
@@ -124,14 +126,16 @@ private fun ClipPlaybackSession(item: GalleryMedia, mute: Boolean, startMs: Long
 fun VideoEditor(item: GalleryMedia, vm: GalleryViewModel, session: EditorSession, onBack: () -> Unit) {
     val strings = appStrings(); val context = LocalContext.current; val scope = rememberCoroutineScope()
     val state by vm.state.collectAsStateWithLifecycle()
-    var history by remember(session.token) { mutableStateOf(History(present = session.video ?: VideoRecipe(0, item.durationMs))) }
+    var history by remember(session.token) { mutableStateOf(VideoEditorHistory.restore(session.token, session.video ?: VideoRecipe(0, item.durationMs))) }
+    LaunchedEffect(history) { VideoEditorHistory.keep(session.token, history) }
+    LaunchedEffect(Unit) { try { VideoGrants.sweep(context) } catch (e: Exception) { if (e is CancellationException) throw e } }
     var draft by remember(history.present) { mutableStateOf(history.present) }
     var selected by rememberSaveable(session.token) { mutableStateOf("primary") }
     var timelinePreview by rememberSaveable(session.token) { mutableStateOf(true) }
     var previewPositionMs by remember { mutableLongStateOf(0) }
     var play by remember { mutableIntStateOf(0) }; var played by remember { mutableIntStateOf(0) }; var error by remember { mutableStateOf<String?>(null) }
     var confirm by remember { mutableStateOf(false) }; var projectDialog by remember { mutableStateOf(false) }
-    var preciseTrim by remember {mutableStateOf(false)}
+    var preciseTrim by rememberSaveable {mutableStateOf(false)}
     var replacingClip by remember { mutableStateOf<VideoClip?>(null) }
     var clipReplacement by remember { mutableStateOf<VideoClip?>(null) }
     var captionDialog by remember { mutableStateOf(false) }; var importing by remember { mutableStateOf(false) }
@@ -155,15 +159,16 @@ fun VideoEditor(item: GalleryMedia, vm: GalleryViewModel, session: EditorSession
         if (uris.isNotEmpty()) {
             importing = true
             scope.launch {
+                val granted = mutableListOf<android.net.Uri>()
                 try {
                     require(uris.size <= draft.additionalClipCapacity(item))
                     val additions = uris.map { uri ->
-                        context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        VideoGrants.take(context, uri); granted += uri
                         val source = vm.repository.inspectSource(uri); require(source.isVideo && source.durationMs in 500..604_800_000)
                         VideoClip(UUID.randomUUID().toString(), source)
                     }
                     commit(draft.copy(extraClips = draft.extraClips + additions))
-                } catch (e: Exception) { if (e is CancellationException) throw e; error = e.userMessage(strings, R.string.video_import_failed) }
+                } catch (e: Exception) { if (e is CancellationException) throw e; error = e.userMessage(strings, R.string.video_import_failed); granted.forEach { VideoGrants.releaseIfUnused(context, it) } }
                 finally { importing = false }
             }
         }
@@ -172,7 +177,7 @@ fun VideoEditor(item: GalleryMedia, vm: GalleryViewModel, session: EditorSession
         val previous = replacingClip
         if (uri != null && previous != null) scope.launch {
             try {
-                context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                VideoGrants.take(context, uri)
                 val source = vm.repository.inspectSource(uri)
                 require(source.isVideo && source.durationMs in 500..604_800_000)
                 de.luma.gallery.data.SourceProbe.inspect(context, source)
@@ -180,13 +185,13 @@ fun VideoEditor(item: GalleryMedia, vm: GalleryViewModel, session: EditorSession
                 clipReplacement = previous.copy(source = source,
                     startMs = if (fits) previous.startMs else 0,
                     endMs = if (fits) previous.endMs else source.durationMs)
-            } catch (e: Exception) { if (e is CancellationException) throw e; error = e.userMessage(strings, R.string.video_import_failed) }
+            } catch (e: Exception) { if (e is CancellationException) throw e; error = e.userMessage(strings, R.string.video_import_failed); VideoGrants.releaseIfUnused(context, uri) }
         } else replacingClip = null
     }
     val musicPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) scope.launch {
             try {
-                context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                VideoGrants.take(context, uri)
                 val music = withContext(Dispatchers.IO) {
                     require(context.contentResolver.getType(uri).orEmpty().startsWith("audio/"))
                     var name = strings.getString(R.string.music)
@@ -195,7 +200,7 @@ fun VideoEditor(item: GalleryMedia, vm: GalleryViewModel, session: EditorSession
                     VideoMusic(uri.toString(), name, duration)
                 }
                 commit(draft.copy(music = music))
-            } catch (e: Exception) { if (e is CancellationException) throw e; error = e.userMessage(strings, R.string.video_import_failed) }
+            } catch (e: Exception) { if (e is CancellationException) throw e; error = e.userMessage(strings, R.string.video_import_failed); VideoGrants.releaseIfUnused(context, uri) }
         }
     }
     val previewContent: @Composable (Modifier) -> Unit = { modifier ->
@@ -225,7 +230,7 @@ fun VideoEditor(item: GalleryMedia, vm: GalleryViewModel, session: EditorSession
                 Text("${videoTimecode(clip.startMs)} – ${videoTimecode(clip.endMs)}")
                 TextButton(onClick={preciseTrim=true}) {Icon(LumaIcons.Crop,null,Modifier.size(18.dp));Spacer(Modifier.width(8.dp));Text(strings.getString(R.string.precise_trim))}
                 RangeSlider(clip.startMs.toFloat()..clip.endMs.toFloat(), { range -> if (range.endInclusive - range.start >= 500)
-                    updateClip(clip.copy(startMs = range.start.toLong(), endMs = range.endInclusive.toLong().coerceAtMost(clip.source.durationMs))) }, onValueChangeFinished = { commit(draft) }, valueRange = 0f..maxOf(clip.source.durationMs.toFloat(), 1f))
+                    updateClip(clip.copy(startMs = range.start.toLong(), endMs = range.endInclusive.toLong().coerceAtMost(clip.source.durationMs))) }, onValueChangeFinished = { commit(draft) }, valueRange = 0f..maxOf(clip.source.durationMs.toFloat(), 1f), modifier = Modifier.semantics { contentDescription = strings.getString(R.string.trim_range) })
                 EditorSlider(strings.getString(R.string.video_speed), clip.speed, .25f..4f, { updateClip(clip.copy(speed = it)) }, { commit(draft) })
                 EditorSlider(strings.getString(R.string.audio_volume), clip.volume, 0f..2f, { updateClip(clip.copy(volume = it)) }, { commit(draft) })
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -261,9 +266,9 @@ fun VideoEditor(item: GalleryMedia, vm: GalleryViewModel, session: EditorSession
             EditorSlider(strings.getString(R.string.tint),draft.tint,-1f..1f,{draft=draft.copy(tint=it)},{commit(draft)})
             TextButton(onClick = { captionDialog = true }) { Text(strings.getString(if (draft.caption == null) R.string.add_text else R.string.edit_text)) }
             draft.caption?.let { text ->
-                EditorSlider(strings.getString(R.string.text_horizontal_position), text.x, 0f..1f, { draft = draft.copy(caption = text.copy(x = it)) }, { commit(draft) })
-                EditorSlider(strings.getString(R.string.text_vertical_position), text.y, 0f..1f, { draft = draft.copy(caption = text.copy(y = it)) }, { commit(draft) })
-                EditorSlider(strings.getString(R.string.text_size), text.size, .025f.. .2f, { draft = draft.copy(caption = text.copy(size = it)) }, { commit(draft) })
+                EditorSlider(strings.getString(R.string.text_horizontal_position), text.x * 100, 0f..100f, { draft = draft.copy(caption = text.copy(x = it / 100)) }, { commit(draft) })
+                EditorSlider(strings.getString(R.string.text_vertical_position), text.y * 100, 0f..100f, { draft = draft.copy(caption = text.copy(y = it / 100)) }, { commit(draft) })
+                EditorSlider(strings.getString(R.string.text_size), text.size * 100, 2.5f..20f, { draft = draft.copy(caption = text.copy(size = (it / 100).coerceIn(.025f, .2f))) }, { commit(draft) })
                 TextButton(onClick = { commit(draft.copy(caption = null)) }) { Text(strings.getString(R.string.remove_text)) }
             }
             }
@@ -324,4 +329,11 @@ fun VideoEditor(item: GalleryMedia, vm: GalleryViewModel, session: EditorSession
     if (captionDialog) PhotoTextDialog(draft.caption?.text.orEmpty(), draft.caption != null, { captionDialog = false }) {
         commit(draft.copy(caption = draft.caption?.copy(text = it) ?: PhotoText("video-caption", it))); captionDialog = false
     }
+}
+
+internal object VideoEditorHistory {
+    private var token: String? = null
+    private var history: History<VideoRecipe>? = null
+    @Synchronized fun restore(session: String, present: VideoRecipe): History<VideoRecipe> = history?.takeIf { token == session && it.present == present } ?: History(present = present)
+    @Synchronized fun keep(session: String, value: History<VideoRecipe>) { token = session; history = value }
 }

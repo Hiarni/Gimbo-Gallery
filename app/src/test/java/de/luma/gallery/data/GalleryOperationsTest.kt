@@ -136,10 +136,12 @@ open class GalleryOperationsTest {
         val files=linkedMapOf<Long,File>()
         val located=linkedMapOf<Long,File>()
         val trashed=mutableSetOf<Long>()
+        val modified=mutableMapOf<Long,Long>()
+        var opens=0
         fun add(id:Long,bytes:ByteArray) {files[id]=File.createTempFile("gallery-source-", ".jpg",RuntimeEnvironment.getApplication().cacheDir).apply {writeBytes(bytes)}}
         override fun onCreate()=true
         override fun getType(uri:Uri)="image/jpeg"
-        override fun openFile(uri:Uri,mode:String):ParcelFileDescriptor {val id=uri.lastPathSegment!!.toLong()
+        override fun openFile(uri:Uri,mode:String):ParcelFileDescriptor {val id=uri.lastPathSegment!!.toLong();opens++
             return ParcelFileDescriptor.open((if(uri.getQueryParameter("requireOriginal")=="1") located[id] else null) ?: files.getValue(id),ParcelFileDescriptor.MODE_READ_ONLY)}
         override fun query(uri:Uri,projection:Array<out String>?,queryArgs:android.os.Bundle?,signal:android.os.CancellationSignal?):Cursor? {
             val id=uri.lastPathSegment?.toLongOrNull()
@@ -153,7 +155,7 @@ open class GalleryOperationsTest {
             val id=uri.lastPathSegment?.toLongOrNull()
             files.filterKeys {id==null || it==id}.forEach { (key,file)->cursor.addRow(columns.map {column->when(column) {
                 "_id"->key;"_display_name"->"Photo-$key.jpg";"_size"->file.length();"date_added"->1000L;"datetaken"->1000000L;
-                "relative_path"->"Pictures/Camera/";"bucket_display_name"->"Camera";else->0L
+                "relative_path"->"Pictures/Camera/";"bucket_display_name"->"Camera";"date_modified"->(modified[key] ?: 0L);"volume_name"->"external_primary";else->0L
             }}) }
             return cursor
         }

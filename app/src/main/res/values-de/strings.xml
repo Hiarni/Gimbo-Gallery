@@ -18,7 +18,7 @@
     <string name="album_load_failed">Eigene Alben konnten nicht geladen werden. Bitte die App erneut öffnen.</string>
     <string name="album_local_hint">Eine lokale Sammlung. Deine Dateien werden nicht verschoben oder kopiert.</string>
     <plurals name="album_media_added">
-        <item quantity="one">1 Medium dem Album zugeordnet.</item>
+        <item quantity="one">%1$d Medium dem Album zugeordnet.</item>
         <item quantity="other">%1$d Medien dem Album zugeordnet.</item>
     </plurals>
     <string name="album_missing">Dieses Album wurde bereits entfernt.</string>
@@ -72,13 +72,12 @@
     <string name="curves">Kurven</string>
     <string name="curves_hint">Punkte nach oben oder unten ziehen. Alternativ einen Tonwert wählen und den Regler nutzen.</string>
     <string name="dark_theme">Dunkel</string>
-    <string name="day_heading_pattern">EEEE, d. MMMM yyyy</string>
     <string name="delete_action_hint">Diese Medien werden endgültig gelöscht.</string>
     <string name="delete_action_title">Endgültig löschen?</string>
     <string name="details">Details</string>
     <string name="device_folders">Ordner auf dem Gerät</string>
     <plurals name="device_media_count">
-        <item quantity="one">1 Medium · auf deinem Gerät</item>
+        <item quantity="one">%1$d Medium · auf deinem Gerät</item>
         <item quantity="other">%1$d Medien · auf deinem Gerät</item>
     </plurals>
     <string name="duplicate_media_selection">Eine Datei wurde mehrfach ausgewählt.</string>
@@ -130,10 +129,12 @@
     <string name="image_open_failed">Dieses Bild konnte nicht geöffnet werden. Das Format wird möglicherweise nicht unterstützt.</string>
     <string name="image_save_failed">Das Bild konnte nicht gespeichert werden.</string>
     <string name="import_failed">Import fehlgeschlagen. Bitte erneut über die Dateiauswahl öffnen.</string>
+    <string name="import_too_many">Zu viele Dateien ausgewählt. Android behält den Zugriff nur auf eine begrenzte Zahl ausgewählter Dateien (noch frei: %1$d). Wähle weniger Dateien aus oder entferne zuerst Importverweise.</string>
+    <string name="transfer_sources_missing">Einige ausgewählte Dateien sind nicht mehr verfügbar. Es wurde nichts kopiert oder verschoben. Wähle die Dateien erneut aus.</string>
     <string name="move_location_required">Zum Verschieben braucht die App Zugriff auf die Standortdaten deiner Fotos, sonst gingen sie verloren. Erlaube den Zugriff oder kopiere die Dateien stattdessen.</string>
     <string name="media_action_wait_export">Bitte warte, bis der laufende Export abgeschlossen ist.</string>
     <plurals name="import_partial">
-        <item quantity="one">1 Datei konnte nicht hinzugefügt werden. Die übrigen wurden hinzugefügt.</item>
+        <item quantity="one">%1$d Datei konnte nicht hinzugefügt werden. Die übrigen wurden hinzugefügt.</item>
         <item quantity="other">%1$d Dateien konnten nicht hinzugefügt werden. Die übrigen wurden hinzugefügt.</item>
     </plurals>
     <string name="vault_key_invalidated">Android hat den Tresorschlüssel dauerhaft ungültig gemacht, zum Beispiel weil die Displaysperre entfernt wurde. Die verschlüsselten Dateien lassen sich nicht mehr öffnen.</string>
@@ -141,9 +142,17 @@
     <string name="vault_reset_hint">Löscht alle verschlüsselten Dateien im Tresor und legt einen neuen, leeren Tresor an. Originale in deiner Galerie bleiben unberührt.</string>
     <string name="vault_copy_damaged">Die verschlüsselte Kopie konnte nicht geprüft werden. Das Original bleibt erhalten.</string>
     <plurals name="vault_items_failed">
-        <item quantity="one">1 Element konnte nicht verarbeitet werden und wurde übersprungen.</item>
+        <item quantity="one">%1$d Element konnte nicht verarbeitet werden und wurde übersprungen.</item>
         <item quantity="other">%1$d Elemente konnten nicht verarbeitet werden und wurden übersprungen.</item>
     </plurals>
+    <plurals name="vault_originals_kept">
+        <item quantity="one">%1$d Original bleibt erhalten, weil es verändert wurde oder nicht geprüft werden konnte.</item>
+        <item quantity="other">%1$d Originale bleiben erhalten, weil sie verändert wurden oder nicht geprüft werden konnten.</item>
+    </plurals>
+    <string name="vault_verify_locked">Der Tresor wurde während der Prüfung gesperrt. Es wurden keine Originale entfernt.</string>
+    <string name="vault_verifying">Originale werden geprüft … %1$d/%2$d</string>
+    <string name="vault_discard_task">Aufgabe verwerfen</string>
+    <string name="vault_task_damaged">Die gespeicherte Tresor-Aufgabe konnte nicht gelesen werden. Verwirf sie, um fortzufahren.</string>
     <string name="import_label">Import</string>
     <string name="imported">Importiert</string>
     <string name="invalid_album_name">Bitte einen Albumnamen mit 1 bis 80 Zeichen eingeben.</string>
@@ -178,7 +187,7 @@
     <string name="media_added">Medien hinzugefügt</string>
     <string name="media_already_assigned">Diese Medien sind bereits im Album.</string>
     <plurals name="media_count">
-        <item quantity="one">1 Medium</item>
+        <item quantity="one">%1$d Medium</item>
         <item quantity="other">%1$d Medien</item>
     </plurals>
     <string name="media_load_failed">Medien konnten nicht geladen werden. Bitte Zugriff prüfen.</string>
@@ -187,7 +196,7 @@
     <string name="mirror">Spiegeln</string>
     <string name="missing_album_sources_hint">Die Zuordnungen bleiben gespeichert. Öffne deine Medien unter Fotos oder prüfe den Zugriff.</string>
     <plurals name="missing_assignment_hint">
-        <item quantity="one">1 Zuordnung ist derzeit nicht sichtbar. Prüfe Medienzugriff oder Papierkorb. Die Zuordnung bleibt erhalten.</item>
+        <item quantity="one">%1$d Zuordnung ist derzeit nicht sichtbar. Prüfe Medienzugriff oder Papierkorb. Die Zuordnung bleibt erhalten.</item>
         <item quantity="other">%1$d Zuordnungen sind derzeit nicht sichtbar. Prüfe Medienzugriff oder Papierkorb. Die Zuordnungen bleiben erhalten.</item>
     </plurals>
     <string name="more_items">\n… und %1$d weitere</string>
@@ -218,6 +227,7 @@
     <string name="png_hint">PNG erhält Transparenz und speichert verlustfrei. Die Datei kann deutlich größer werden.</string>
     <string name="precise_adjustment">Präzise einstellen</string>
     <string name="previous_media">Vorheriges Medium</string>
+    <string name="viewer_toggle_controls">Steuerung ein- oder ausblenden</string>
     <string name="privacy_hint">Galerie und Bearbeitung laufen lokal. Beim Teilen oder Öffnen eines Cloud-Speicherorts entscheidest du selbst, welche Dateien du weitergibst.</string>
     <string name="privacy_title">Deine Medien bleiben bei dir.</string>
     <string name="project_actions">Aktionen für %1$s</string>
@@ -244,7 +254,7 @@
     <string name="remove_album_title">Album entfernen?</string>
     <string name="remove_assignment">Zuordnung entfernen</string>
     <plurals name="remove_assignments_hint">
-        <item quantity="one">1 Zuordnung wird aus dieser Sammlung entfernt. Deine Originaldateien und andere Alben bleiben erhalten.</item>
+        <item quantity="one">%1$d Zuordnung wird aus dieser Sammlung entfernt. Deine Originaldateien und andere Alben bleiben erhalten.</item>
         <item quantity="other">%1$d Zuordnungen werden aus dieser Sammlung entfernt. Deine Originaldateien und andere Alben bleiben erhalten.</item>
     </plurals>
     <string name="remove_from_album">Aus Album entfernen</string>
@@ -277,6 +287,7 @@
     <string name="save_project">Projekt speichern</string>
     <string name="save_video_copy">Video als Kopie speichern</string>
     <string name="saving_copy">Kopie wird gespeichert …</string>
+    <string name="replacing_original">Original wird ersetzt …</string>
     <string name="search">Suche</string>
     <string name="search_empty_hint">Versuche einen anderen Filter oder Suchbegriff.</string>
     <string name="search_hint">Name, Album oder Monat</string>
@@ -287,7 +298,7 @@
     <string name="selected_count">%1$d ausgewählt</string>
     <string name="selection_actions">Auswahlaktionen</string>
     <plurals name="selection_location_hint">
-        <item quantity="one">1 Medium · Dateien bleiben an ihrem Ort.</item>
+        <item quantity="one">%1$d Medium · Dateien bleiben an ihrem Ort.</item>
         <item quantity="other">%1$d Medien · Dateien bleiben an ihrem Ort.</item>
     </plurals>
     <string name="settings">Einstellungen</string>
@@ -375,7 +386,8 @@
     <string name="markup_pixelate_hint">Beim Verpixeln können Details erkennbar bleiben. Für sensible Bereiche eine deckende Fläche verwenden.</string>
     <string name="markup_cover_hint">Die exportierte Kopie deckt diesen Bereich ab. Original und gespeichertes Projekt behalten das Ausgangsbild.</string>
     <string name="markup_canvas">Zeichenfläche</string>
-    <string name="crop_overlays_hint">Texte und Zeichenobjekte erscheinen auf dem fertigen Zuschnitt.</string>
+    <string name="crop_overlays_hint">Texte, Zeichenobjekte und Masken wandern mit dem Zuschnitt mit. Objekte, die ganz außerhalb des Zuschnitts liegen, werden entfernt.</string>
+    <string name="perspective_overlays_hint">Die Perspektive verschiebt Texte, Zeichenobjekte und Masken nicht. Prüfe abgedeckte Stellen danach erneut.</string>
     <string name="invalid_settings">Ungültige Darstellungseinstellungen.</string>
     <string name="settings_save_failed">Einstellungen konnten nicht gespeichert werden. Der zuletzt gespeicherte Stand wird wiederhergestellt.</string>
     <string name="settings_load_failed">Gespeicherte Einstellungen konnten nicht gelesen werden. Darstellungsänderungen und Fotoexport sind bis zum erfolgreichen Laden nicht verfügbar.</string>
@@ -461,9 +473,13 @@
     <string name="remove_music">Musik entfernen</string>
     <string name="music_volume">Musiklautstärke</string>
     <string name="music_preview_hint">Die Zeitleistenvorschau enthält Musik, Lautstärke, Blenden und Tempo. Die Clip-Vorschau zeigt den gewählten Clip.</string>
-    <string name="audio_fade_in">Ton einblenden · Sekunden je Clip</string>
-    <string name="audio_fade_out">Ton ausblenden · Sekunden je Clip</string>
-    <string name="video_resolution">Exporthöhe · Codec-Ausweichlösung kann sie verringern</string>
+    <string name="audio_fade_in">Ton am Anfang einblenden (s)</string>
+    <string name="audio_fade_out">Ton am Ende ausblenden (s)</string>
+    <string name="track_fade_in">Einblenden (s)</string>
+    <string name="track_fade_out">Ausblenden (s)</string>
+    <string name="trim_range">Anfang und Ende des Clips</string>
+    <string name="video_export_space">Nicht genug freier Speicher für diesen Videoexport. Gib Speicher frei oder wähle eine niedrigere Bitrate oder Auflösung.</string>
+    <string name="video_resolution">Exportauflösung (kurze Seite) · Codec-Ausweichlösung kann sie verringern</string>
     <string name="video_bitrate">Gewünschte Videobitrate</string>
     <string name="video_import_failed">Der Clip oder die Tondatei konnte nicht hinzugefügt werden. Wähle eine lesbare Datei; ein Projekt kann bis zu 20 Clips enthalten.</string>
     <string name="invalid_export_request">Dieser Exportauftrag ist ungültig.</string>
@@ -588,6 +604,11 @@
     <string name="mask_draw_canvas">Zeichne die gewählte Freihand- oder Pinselmaske auf dieser Vorschau. Positions- und Größenregler stehen darunter zur Verfügung.</string>
     <string name="video_master_volume">Keyframe für Gesamtlautstärke</string>
     <string name="mask_point">Punkt %1$d</string>
+    <string name="mask_point_x" formatted="false">Punktposition horizontal (%)</string>
+    <string name="mask_point_y" formatted="false">Punktposition vertikal (%)</string>
+    <string name="mask_center_x" formatted="false">Maskenmitte horizontal (%)</string>
+    <string name="mask_center_y" formatted="false">Maskenmitte vertikal (%)</string>
+    <string name="mask_brush_size" formatted="false">Pinselgröße (%)</string>
     <string name="mask_point_add">Punkt hinzufügen</string>
     <string name="mask_point_remove">Punkt entfernen</string>
     <string name="backup_cancelled">Sicherung abgebrochen. Geprüfte Wiederherstellungskopien bleiben erhalten. Ein unvollständiges Archiv lässt sich nicht wiederherstellen.</string>
@@ -646,7 +667,8 @@
     <string name="cloud_choose_folder">Sicherungsordner wählen</string>
     <string name="cloud_change_folder">Sicherungsordner wechseln</string>
     <string name="cloud_folder_changed">Der Sicherungsordner oder eine Datei wurde extern verschoben. Den Ordner vor dem Fortsetzen erneut verbinden.</string>
-    <string name="cloud_limit">Diese Sicherung unterstützt bis zu 5.000 Dateien einschließlich vorheriger Versionen.</string>
+    <string name="cloud_limit">Diese Sicherung unterstützt bis zu 20.000 Fotos und Videos. Wenn ältere Versionen sie füllen, prüfe die Cloud-Löschungen.</string>
+    <string name="cloud_interrupted">Android hat die letzte Sicherung vorzeitig beendet. Sie wird beim nächsten Lauf fortgesetzt; geprüfte Kopien bleiben erhalten.</string>
     <string name="cloud_conflict">Eine Cloud-Kopie wurde extern verändert. Sie bleibt erhalten; bitte vor dem Fortsetzen prüfen.</string>
     <string name="cloud_failed">Die Sicherung konnte nicht beendet werden. Geprüfte Kopien bleiben erhalten.</string>
     <string name="cloud_progress">%1$d / %2$d · %3$s</string>
@@ -676,7 +698,10 @@
     <string name="retention_system_limit">Wähle 1–30 Tage oder 0 für sofortiges Löschen. Android legt die maximale Papierkorbfrist selbst fest; Gimbo Galerie kann weder eine längere Systemaufbewahrung versprechen noch fremde Medien still löschen.</string>
     <string name="trash_retention">Papierkorb-Aufbewahrung</string>
     <string name="trash_due_title">Papierkorbfrist abgelaufen</string>
-    <string name="trash_due_hint">Gimbo Galerie öffnen, um das Löschen von %1$d Dateien zu prüfen.</string>
+    <plurals name="trash_due_hint">
+        <item quantity="one">Gimbo Galerie öffnen, um das Löschen von %1$d Datei zu prüfen.</item>
+        <item quantity="other">Gimbo Galerie öffnen, um das Löschen von %1$d Dateien zu prüfen.</item>
+    </plurals>
     <string name="selection_limits">Kopieren: bis zu 5.000 Dateien. Löschen/Verschieben: bis zu 200 je Aktion. Foto-Stapelbearbeitung: bis zu 100.</string>
     <string name="audio">Ton</string>
     <string name="color_and_text">Farbe und Text</string>
@@ -684,6 +709,9 @@
     <string name="favorite_not_saved">Kein Favorit</string>
     <string name="media_grid">Medienraster</string>
     <string name="move_finish_title">Verschieben abschließen</string>
+    <string name="move_keep_originals_title">Originale behalten?</string>
+    <string name="move_keep_originals_hint">Die Kopien liegen bereits im Zielordner. Behältst du die Originale, gibt es die Dateien doppelt.</string>
+    <string name="move_keep_originals">Originale behalten</string>
     <string name="move_verified_hint">Die Kopien im Ziel sind geprüft. Jetzt die Originale entfernen? Bei Abbruch bleiben Kopien und Originale erhalten.</string>
     <string name="preview_unavailable">Vorschaubild nicht verfügbar</string>
     <string name="app_trash_deadline">Gimbo Galerie-Frist: %1$s (Bestätigung erforderlich)</string>
@@ -705,6 +733,7 @@
     <string name="overwrite_original">Original überschreiben</string>
     <string name="overwrite_review">„%1$s“ durch die bearbeitete Version ersetzen? Eine lokale Sicherung schützt bei unterbrochenen Schreibvorgängen. Nach Beginn des Ersetzens ist kein Abbruch möglich.</string>
     <string name="overwrite_format_hint">Überschreiben benötigt das Originalformat: JPEG, PNG oder MP4. Andere Formate bitte als Kopie speichern.</string>
+    <string name="overwrite_keeps_original">Beim Überschreiben bleiben die volle Auflösung und die Fotodaten (Datum, Ort, Kamera) erhalten. Größe und Metadaten gelten nur für Kopien.</string>
     <string name="overwrite_permission_hint">Schreib- oder Metadatenzugriff wurde nicht gewährt. Dein Original ist unverändert; erlaube den Zugriff oder speichere eine Kopie.</string>
     <string name="copy_verify_failed">Dateiprüfung fehlgeschlagen. Die Wiederherstellungsdaten bleiben erhalten.</string>
     <string name="delete_folder_review">Ordner „%1$s“ und seinen GESAMTEN Inhalt endgültig löschen? Dieser Ordnervorgang umgeht den Galerie-Papierkorb.</string>
@@ -820,7 +849,16 @@
     <string name="duplicates_scan">Prüfung starten</string>
     <string name="duplicates_hashing">Dateiinhalte prüfen…</string>
     <string name="duplicates_comparing">Bildvorschauen vergleichen…</string>
-    <string name="duplicates_result">%1$d Dateien geprüft · %2$d Gruppen · %3$d nicht vollständig lesbar</string>
+    <plurals name="duplicates_checked">
+        <item quantity="one">%1$d Datei geprüft</item>
+        <item quantity="other">%1$d Dateien geprüft</item>
+    </plurals>
+    <plurals name="duplicates_groups">
+        <item quantity="one">%1$d Gruppe</item>
+        <item quantity="other">%1$d Gruppen</item>
+    </plurals>
+    <string name="duplicates_unreadable">%1$d nicht vollständig lesbar</string>
+    <string name="duplicates_settings_changed">Geänderte Einstellungen gelten, sobald du eine neue Prüfung startest.</string>
     <string name="duplicates_none">Keine passenden Duplikate gefunden.</string>
     <string name="duplicates_select_extras">Zusätzliche identische Kopien markieren</string>
     <string name="duplicates_similar_hint">Mögliche Treffer, keine nachgewiesen identischen Dateien. Vergleiche die Fotos vor dem Markieren.</string>
@@ -863,6 +901,10 @@
     <string name="background_resume">Gespeicherte Aufgabe fortsetzen</string>
     <string name="background_task_failed">Die Aufgabe konnte nicht fortgesetzt werden. Dein Fortschritt ist gespeichert.</string>
     <string name="review_resume">Aussortieren fortsetzen</string>
+    <string name="review_replace_title">Unfertiges Aussortieren ersetzen?</string>
+    <string name="review_replace_hint">Ein unfertiges Aussortieren enthält noch nicht übernommene Entscheidungen. Startest du neu, werden sie verworfen.</string>
+    <string name="review_replace">Neu starten</string>
+    <string name="analysis_results_waiting">Die Ergebnisse sind fertig. Geh zurück, um sie zu sehen.</string>
     <string name="review_start">Fotos aussortieren</string>
     <string name="confirm_selection_hint">Wischen zum Prüfen. Antippen zum Abwählen oder Auswählen.</string>
     <string name="confirm_select_media">Medium %1$d von %2$d</string>
@@ -918,4 +960,17 @@
     <string name="open_source_licenses">Open-Source-Lizenzen</string>
     <string name="open_source_licenses_hint">Gimbo Galerie ist freie Software unter der MIT-Lizenz. Sie nutzt die folgenden Open-Source-Komponenten, jeweils unter ihrer eigenen Lizenz.</string>
     <string name="backup_space_needed">Nicht genug freier Speicher, um dieses Archiv einzulesen. Speicher freigeben und erneut versuchen.</string>
+    <string name="backup_restore_space">Im gewählten Ordner ist nicht genug Speicher frei, um dieses Archiv wiederherzustellen. Gib Speicher frei oder wähle einen anderen Ordner.</string>
+    <string name="backup_too_large">Die Mediathek ist zu groß für ein Medienarchiv (höchstens 100.000 Dateien und 100 GB).</string>
+    <string name="backup_replaces_existing">Damit wird die vorhandene Datei ersetzt. Schlägt die neue Sicherung fehl, ist die alte verloren.</string>
+    <string name="backup_replace_title">Vorhandene Datei ersetzen?</string>
+    <string name="backup_replace">Ersetzen</string>
+    <plurals name="backup_saved_skipped">
+        <item quantity="one">Sicherung gespeichert. %1$d fehlende oder nicht lesbare Datei wurde übersprungen.</item>
+        <item quantity="other">Sicherung gespeichert. %1$d fehlende oder nicht lesbare Dateien wurden übersprungen.</item>
+    </plurals>
+    <plurals name="backup_projects_skipped">
+        <item quantity="one">%1$d Projekt, das sie verwendet, wurde ausgelassen.</item>
+        <item quantity="other">%1$d Projekte, die sie verwenden, wurden ausgelassen.</item>
+    </plurals>
 </resources>

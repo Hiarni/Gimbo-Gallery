@@ -11,7 +11,7 @@ import org.json.JSONObject
 import kotlin.math.max
 
 object CollageEngine {
-    suspend fun render(context:Context,items:List<GalleryMedia>,spec:CollageSpec,edge:Int):Bitmap=withContext(Dispatchers.IO) {
+    suspend fun render(context:Context,items:List<GalleryMedia>,spec:CollageSpec,edge:Int,cache:MutableMap<String,Bitmap>?=null):Bitmap=withContext(Dispatchers.IO) {
         require(items.size==spec.tiles.size && items.all {!it.isVideo} && edge in 128..4096)
         val width=if(spec.ratio>=1) edge else (edge*spec.ratio).toInt().coerceAtLeast(1)
         val height=if(spec.ratio>=1) (edge/spec.ratio).toInt().coerceAtLeast(1) else edge
@@ -22,11 +22,20 @@ object CollageEngine {
             val paint=Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
             spec.cells().forEachIndexed {index,cell->
                 ensureActive()
-                val image=PhotoEngine.decode(context,items[index].uri,minOf(edge,2048))
-                try {drawTile(canvas,image,spec.tiles[index],RectF(cell.left*width,cell.top*height,cell.right*width,cell.bottom*height),spec.corner*minOf(width,height),paint)} finally {image.recycle()}
+                val bounds=RectF(cell.left*width,cell.top*height,cell.right*width,cell.bottom*height)
+                val image=if(cache!=null) cache[items[index].id] ?: PhotoEngine.decode(context,items[index].uri,edge).also {cache[items[index].id]=it}
+                    else {val budget=PhotoEngine.bitmapBudget(context);PhotoEngine.decode(context,items[index].uri) {w,h->tileEdge(w,h,spec.tiles[index],bounds,budget)}}
+                try {drawTile(canvas,image,spec.tiles[index],bounds,spec.corner*minOf(width,height),paint)} finally {if(cache==null) image.recycle()}
             }
+            cache?.keys?.retainAll(items.map {it.id}.toSet())
             ensureActive();result
         } catch(error:Throwable) {result.recycle();throw error}
+    }
+    internal fun tileEdge(width:Int,height:Int,tile:CollageTile,bounds:RectF,budget:Long=Long.MAX_VALUE):Int {
+        val turned=tile.quarterTurns%2!=0;val rw=if(turned) height else width;val rh=if(turned) width else height
+        var edge=kotlin.math.ceil(maxOf(width,height)*max(bounds.width()/rw,bounds.height()/rh)*tile.zoom).toInt().coerceIn(1,4096)
+        while(edge>2048) {val (w,h)=fitWithin(width,height,edge);if(w.toLong()*h*20<budget) break;edge=maxOf(2048,edge*3/4)}
+        return edge
     }
     internal fun drawTile(canvas:Canvas,image:Bitmap,tile:CollageTile,bounds:RectF,corner:Float,paint:Paint) {
         val transform=Matrix().apply {postRotate(tile.quarterTurns*90f)}

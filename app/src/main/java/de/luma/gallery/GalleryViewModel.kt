@@ -49,6 +49,7 @@ import java.util.UUID
 data class GalleryState(
     val media: List<GalleryMedia> = emptyList(),
     val libraryRevision: Long = 0,
+    val thumbnailRevision: Long = 0,
     val favorites: Set<String> = emptySet(),
     val archived: Set<String> = emptySet(),
     val settings: AppSettings = AppSettings(),
@@ -104,11 +105,17 @@ class GalleryViewModel @JvmOverloads constructor(application: Application,
     var handledReplaceEvent = de.luma.gallery.data.ExportController.state.value.event
     var handledTransferEvent = de.luma.gallery.data.TransferController.state.value.event
     var trashPrompted = false
+    internal var mediaRequest: de.luma.gallery.ui.MediaRequest? = null
+    var vaultSources: List<GalleryMedia> = emptyList()
+    var handledLegacyEvent = 0L
+    val legacySender = MutableStateFlow<android.content.IntentSender?>(null)
+    val legacyEvent = MutableStateFlow(0L)
+    private var libraryVisible = true
     var lastMediaActionSucceeded = false
         private set
     val launchRequest = MutableStateFlow<String?>(null)
     private val strings get() = de.luma.gallery.localization.localizedResources(getApplication<Application>())
-    val repository = GalleryRepository(application)
+    val repository = GalleryRepository(application, projectRepository.database)
     val trashRepository = TrashRepository(application)
     private val trashRetention = de.luma.gallery.data.TrashRetention(application)
     private var trashJob: Job? = null
@@ -117,7 +124,7 @@ class GalleryViewModel @JvmOverloads constructor(application: Application,
     private val albumMutex = Mutex()
     private val mutableState = MutableStateFlow(GalleryState(importedReferences=repository.importedReferences(),favorites = repository.favorites(), archived = repository.archived(), settingsLoading = true, settingsReady = false))
     val state = mutableState.asStateFlow()
-    private val mutableMessages = MutableSharedFlow<String>(extraBufferCapacity = 4)
+    private val mutableMessages = MutableSharedFlow<String>(extraBufferCapacity = 8, onBufferOverflow = kotlinx.coroutines.channels.BufferOverflow.DROP_OLDEST)
     val messages = mutableMessages.asSharedFlow()
     private var loadJob: Job? = null
     private var openProjectJob: Job? = null
@@ -129,7 +136,7 @@ class GalleryViewModel @JvmOverloads constructor(application: Application,
 
     private var libraryObserver: de.luma.gallery.data.LibraryObserver? = null
     init {
-        libraryObserver = de.luma.gallery.data.LibraryObserver(application) { reloadLibrary(true) }
+        libraryObserver = de.luma.gallery.data.LibraryObserver(application) { if (libraryVisible) refresh() }
         reloadSettings()
         viewModelScope.launch {
             for (write in preferenceWrites) {
@@ -166,7 +173,7 @@ class GalleryViewModel @JvmOverloads constructor(application: Application,
             de.luma.gallery.data.ExportController.state.collect { snapshot ->
                 mutableState.update { it.copy(exporting = snapshot.running, exportSnapshot = snapshot) }
                 if (snapshot.event != lastEvent) {
-                    if(snapshot.overwriting && (snapshot.fileReplaced || !snapshot.interrupted && snapshot.completed==snapshot.total)) mutableState.update {it.copy(libraryRevision=it.libraryRevision+1)}
+                    if(snapshot.overwriting && (snapshot.fileReplaced || !snapshot.interrupted && snapshot.completed==snapshot.total)) mutableState.update {it.copy(libraryRevision=it.libraryRevision+1,thumbnailRevision=it.thumbnailRevision+1)}
                     lastEvent = snapshot.event; snapshot.message?.let(mutableMessages::tryEmit); refresh() }
             }
         }
@@ -174,7 +181,7 @@ class GalleryViewModel @JvmOverloads constructor(application: Application,
             de.luma.gallery.data.AnalysisController.observe(application,de.luma.gallery.data.AnalysisKind.DUPLICATES).collect {snapshot->
                 val task=snapshot.task
                 mutableState.update {it.copy(duplicateTask=task,duplicateScanning=task?.active==true,duplicateReport=snapshot.report,
-                    duplicateComparing=task?.comparing==true,duplicateDone=task?.done?:0,duplicateTotal=task?.total?:0,duplicateError=task?.error)}
+                    duplicateComparing=task?.comparing==true,duplicateDone=task?.done?:0,duplicateTotal=task?.total?:0,duplicateError=snapshot.error ?: task?.error)}
             }
         }
         viewModelScope.launch {
@@ -325,19 +332,26 @@ class GalleryViewModel @JvmOverloads constructor(application: Application,
         try {
             val project = projectMutex.withLock { projectRepository.find(id) } ?: error("missing")
             getApplication<Application>().contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            val source = repository.inspectSource(uri)
-            requireMessage(source.isVideo == project.source.isVideo, R.string.source_wrong_kind)
-            project.video?.let { requireMessage(it.isValid(source.durationMs), R.string.source_too_short) }
-            val dimensions = SourceProbe.inspect(getApplication(), source)
-            val old = runCatching { SourceProbe.inspect(getApplication(), project.source) }.getOrElse { error ->
-                if (error is CancellationException) throw error; null }
+            val (source, dimensions, old) = try {
+                val source = repository.inspectSource(uri)
+                requireMessage(source.isVideo == project.source.isVideo, R.string.source_wrong_kind)
+                project.video?.let { requireMessage(it.isValid(source.durationMs), R.string.source_too_short) }
+                val dimensions = SourceProbe.inspect(getApplication(), source)
+                val old = runCatching { SourceProbe.inspect(getApplication(), project.source) }.getOrElse { error ->
+                    if (error is CancellationException) throw error; null }
+                Triple(source, dimensions, old)
+            } catch (error: Exception) { if (error !is CancellationException && uri != project.source.uri) repository.releaseUnused(uri); throw error }
             mutableState.update { it.copy(sourceReplacement = SourceReplacement(project, source, old, dimensions)) }
         } catch (error: Exception) {
             if (error is CancellationException) throw error
             mutableMessages.emit(error.userMessage(strings, R.string.source_replace_failed))
         } finally { mutableState.update { it.copy(replacingSource = false) } }
     }
-    fun cancelSourceReplacement() { mutableState.update { it.copy(sourceReplacement = null) } }
+    fun cancelSourceReplacement() {
+        val review = state.value.sourceReplacement
+        mutableState.update { it.copy(sourceReplacement = null) }
+        if (review != null && review.source.uri != review.project.source.uri) viewModelScope.launch { runCatching { repository.releaseUnused(review.source.uri) } }
+    }
     fun confirmSourceReplacement() {
         val review = state.value.sourceReplacement ?: return
         if (state.value.replacingSource) return
@@ -366,23 +380,21 @@ class GalleryViewModel @JvmOverloads constructor(application: Application,
         }
     }
 
-    fun refresh() = reloadLibrary(false)
+    fun refresh() = reloadLibrary()
+    fun libraryVisible(visible: Boolean) { libraryVisible = visible }
 
     private var reloadQueued = false
-    private var reloadInvalidate = false
 
-    private fun reloadLibrary(invalidate: Boolean) {
+    private fun reloadLibrary() {
         if (trashVisited) refreshTrash()
-        reloadInvalidate = reloadInvalidate || invalidate
         if (loadJob?.isActive == true) { reloadQueued = true; return }
         loadJob = viewModelScope.launch {
             do {
                 reloadQueued = false
-                val invalidating = reloadInvalidate; reloadInvalidate = false
                 mutableState.update { it.copy(loading = true, error = null) }
                 try {
                     val library = repository.loadLibrary()
-                    mutableState.update { it.copy(media = library, importedReferences=repository.importedReferences(),loading = false, libraryRevision = it.libraryRevision + if(invalidating || library != it.media) 1 else 0) }
+                    mutableState.update { it.copy(media = library, importedReferences=repository.importedReferences(),loading = false, libraryRevision = it.libraryRevision + if(library != it.media) 1 else 0) }
                 } catch (error: Exception) {
                     if (error is CancellationException) throw error
                     mutableState.update { it.copy(loading = false, error = strings.getString(R.string.media_load_failed)) }
@@ -408,11 +420,24 @@ class GalleryViewModel @JvmOverloads constructor(application: Application,
         }
     }
 
-    fun beginLegacyDelete(items: List<GalleryMedia>) {
-        check(Build.VERSION.SDK_INT==29 && state.value.pendingMediaAction==null)
+    fun startLegacyDelete(items: List<GalleryMedia>): Boolean {
+        if (!mediaActionAllowed()) return false
         mutableState.update {it.copy(pendingMediaAction=checkedMediaAction(MediaAction.DELETE,items))}
+        runLegacyDelete(); return true
     }
-    suspend fun deleteLegacyNext(): android.content.IntentSender? {
+    fun continueLegacyDelete(granted: Boolean) {
+        if (granted) runLegacyDelete() else {completeMediaAction(false);legacyEvent.update {it+1}}
+    }
+    fun legacyLaunchFailed() {completeMediaAction(false,launchFailed=true);legacyEvent.update {it+1}}
+    private fun runLegacyDelete() = viewModelScope.launch {
+        val sender=deleteLegacyNext()
+        if(sender!=null) legacySender.value=sender else legacyEvent.update {it+1}
+    }
+    private fun mediaActionAllowed(): Boolean {
+        if (state.value.pendingMediaAction == null && !state.value.exporting) return true
+        mutableMessages.tryEmit(strings.getString(if(state.value.exporting) R.string.media_action_wait_export else R.string.system_confirmation_busy)); return false
+    }
+    internal suspend fun deleteLegacyNext(): android.content.IntentSender? {
         check(Build.VERSION.SDK_INT==29)
         try {
             while(state.value.pendingMediaAction?.items?.isNotEmpty()==true) {
@@ -432,12 +457,11 @@ class GalleryViewModel @JvmOverloads constructor(application: Application,
         return null
     }
     fun prepareMediaAction(action: MediaAction, items: List<GalleryMedia>): android.content.IntentSender? {
-        if (state.value.pendingMediaAction != null || state.value.exporting) {
-            mutableMessages.tryEmit(strings.getString(if(state.value.exporting) R.string.media_action_wait_export else R.string.system_confirmation_busy)); return null
-        }
+        if (!mediaActionAllowed()) return null
         return try {
             val pending = checkedMediaAction(action, items)
             val sender = trashRepository.request(action, pending.items)
+            if (pending.action == MediaAction.TRASH && state.value.settings.trashDays > 0) trashRetention.record(pending.items, state.value.settings.trashDays)
             mutableState.update { it.copy(pendingMediaAction = pending) }
             sender
         } catch (error: Exception) {
@@ -453,7 +477,7 @@ class GalleryViewModel @JvmOverloads constructor(application: Application,
         if(success && pending!=null) {
             if(pending.action==MediaAction.TRASH && state.value.settings.trashDays>0) trashRetention.record(pending.items,state.value.settings.trashDays)
             else trashRetention.forget(pending.items)
-        }
+        } else if(pending?.action==MediaAction.TRASH) trashRetention.forget(pending.items)
         refresh()
         if (launchFailed) mutableMessages.tryEmit(strings.getString(R.string.android_confirmation_failed))
         else if (pending != null) mutableMessages.tryEmit(if (success) strings.getString(R.string.system_action_completed) else strings.getString(R.string.action_canceled))
@@ -493,6 +517,16 @@ class GalleryViewModel @JvmOverloads constructor(application: Application,
     fun favoriteAll(ids: Set<String>) {
         val value = if(ids.all { it in state.value.favorites }) state.value.favorites - ids else state.value.favorites + ids
         repository.saveFavorites(value); mutableState.update { it.copy(favorites=value) }
+    }
+    val moveFinishing = MutableStateFlow(false)
+    fun finishMove() {
+        if (moveFinishing.value) return
+        moveFinishing.value = true
+        viewModelScope.launch {
+            try { de.luma.gallery.data.TransferController.finishMove(getApplication()) }
+            catch (e: Exception) { if (e is CancellationException) throw e; mutableMessages.emit(e.userMessage(strings, R.string.file_action_failed)) }
+            finally { moveFinishing.value = false }
+        }
     }
     fun startSelectionTransfer(items: List<GalleryMedia>, target: Uri, move: Boolean) = viewModelScope.launch {
         try { de.luma.gallery.data.TransferController.startSelection(getApplication(),items,target,move) }
@@ -539,6 +573,7 @@ class GalleryViewModel @JvmOverloads constructor(application: Application,
     }
     fun cancelDuplicateScan() = analysisTask {de.luma.gallery.data.AnalysisController.pause(getApplication(),de.luma.gallery.data.AnalysisKind.DUPLICATES)}
     fun resumeDuplicateScan() = analysisTask {de.luma.gallery.data.AnalysisController.resume(getApplication(),de.luma.gallery.data.AnalysisKind.DUPLICATES)}
+    fun removeDuplicateMembers(ids:Set<String>) = analysisTask {if(ids.isNotEmpty()) de.luma.gallery.data.AnalysisController.removeDuplicateMembers(getApplication(),ids)}
     fun resetDuplicateResults() = analysisTask {de.luma.gallery.data.AnalysisController.reset(getApplication(),de.luma.gallery.data.AnalysisKind.DUPLICATES)}
     fun scanMoods(media:List<GalleryMedia>) = analysisTask {de.luma.gallery.data.AnalysisController.start(getApplication(),de.luma.gallery.data.AnalysisKind.MOODS,media)}
     fun resumeMoods() = analysisTask {de.luma.gallery.data.AnalysisController.resume(getApplication(),de.luma.gallery.data.AnalysisKind.MOODS)}

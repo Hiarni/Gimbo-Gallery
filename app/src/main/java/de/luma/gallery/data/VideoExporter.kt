@@ -19,6 +19,7 @@ import kotlin.coroutines.resumeWithException
 
 @androidx.annotation.OptIn(UnstableApi::class)
 class VideoExporter(private val context: Context) {
+    companion object { fun estimatedBytes(recipe: VideoRecipe, durationMs: Long) = (recipe.bitrate + 256_000L) * durationMs / 8000 * 11 / 10 + 16L * 1024 * 1024 }
     suspend fun export(item: GalleryMedia, recipe: VideoRecipe, progress: (Int?) -> Unit = {}): File {
         var generated: File? = null
         try { return withContext(Dispatchers.Main) {
@@ -31,6 +32,7 @@ class VideoExporter(private val context: Context) {
             }
             val info = SourceProbe.inspect(context, clips.first().source)
             val composition = VideoCompositionFactory.create(item, recipe, info, context)
+            requireMessage(context.cacheDir.usableSpace > 2 * estimatedBytes(recipe, recipe.outputDuration(item)), R.string.video_export_space)
             val output = File.createTempFile("luma_export_", ".mp4", context.cacheDir)
             generated = output
             check(output.delete())

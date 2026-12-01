@@ -38,7 +38,8 @@ fun CreativeScreen(media:List<GalleryMedia>,onBack:()->Unit,onCollage:(List<Gall
     val scanning=analysis.task?.active==true
     val count=analysis.task?.done?:0
     val total=analysis.task?.total?:0
-    val moods=analysis.moods
+    val current=remember(media) {media.associateBy {it.id}}
+    val moods=remember(analysis.moods,current) {analysis.moods?.mapNotNull {mood->current[mood.media.id]?.takeIf {!it.isVideo}?.let {mood.copy(media=it)}}}
     val memories=remember(media,LocalDate.now()) {mediaMemories(media)}
     if(pick) PhotoChoiceDialog(media.filter {!it.isVideo},2,9,{pick=false}) {photos->pick=false;onCollage(photos,0xFFF8F7FA)}
     selectedMood?.let {mood->PhotoChoiceDialog(moods.orEmpty().filter {it.mood==mood}.sortedByDescending {it.score}.map {it.media},2,9,{selectedMood=null}) {photos->selectedMood=null;onCollage(photos,mood.background)}}
@@ -69,7 +70,7 @@ fun CreativeScreen(media:List<GalleryMedia>,onBack:()->Unit,onCollage:(List<Gall
                     TextButton(onClick=onPause) {Text(strings.getString(R.string.background_pause))}
                 }
                 if(analysis.task?.status in listOf(de.luma.gallery.data.AnalysisStatus.PAUSED,de.luma.gallery.data.AnalysisStatus.FAILED)) OutlinedButton(onClick=onResume) {Text(strings.getString(R.string.background_resume))}
-                analysis.task?.error?.let {Text(it,color=MaterialTheme.colorScheme.error)}
+                (analysis.error ?: analysis.task?.error)?.let {Text(it,color=MaterialTheme.colorScheme.error)}
             }
             if(moods!=null && PhotoMood.entries.none {mood->moods.orEmpty().count {it.mood==mood}>=2}) item {Text(strings.getString(R.string.moods_empty))}
             items(PhotoMood.entries.filter {mood->moods.orEmpty().count {it.mood==mood}>=2}) {mood->

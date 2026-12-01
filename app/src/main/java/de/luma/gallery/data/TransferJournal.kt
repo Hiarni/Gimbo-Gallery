@@ -31,8 +31,8 @@ internal data class TransferTask(val source: String, val destination: String, va
             val task = TransferTask(uri(j.getString("source")), uri(j.getString("destination")), j.getBoolean("move"), verified = j.getBoolean("verified"), sourceParent = if (j.isNull("sourceParent")) null else uri(j.getString("sourceParent")))
             for (i in 0 until a.length()) {
                 val n = a.getJSONObject(i); val parent = n.getInt("parent"); require(parent >= -1 && parent < i && (i == 0) == (parent == -1))
-                val node = TransferNode(uri(n.getString("source")), parent, documentName(n.getString("name")), n.getString("mime"), n.getInt("flags"),
-                    if (n.isNull("target")) null else uri(n.getString("target")), if (n.isNull("targetName")) null else documentName(n.getString("targetName")),
+                val node = TransferNode(uri(n.getString("source")), parent, storedName(n.getString("name")), n.getString("mime"), n.getInt("flags"),
+                    if (n.isNull("target")) null else uri(n.getString("target")), if (n.isNull("targetName")) null else storedName(n.getString("targetName")),
                     n.getLong("size"), if (n.isNull("hash")) null else n.getString("hash"), n.getBoolean("deleting"), n.getBoolean("removed"))
                 require(node.mime.length in 1..256 && node.size >= -1 && (node.hash == null || node.hash!!.matches(Regex("[a-f0-9]{64}"))))
                 require(!node.removed || node.deleting); require(!node.deleting || task.verified && task.move)

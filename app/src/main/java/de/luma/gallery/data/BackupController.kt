@@ -36,11 +36,21 @@ object BackupController {
     internal fun archiveSource(context:Context,task:JSONObject):File?=task.optString("source").takeIf {it.matches(Regex("gimbo-backup-[a-f0-9-]+\\.zip"))}?.let {File(context.filesDir,it)}
     private fun discard(context:Context,task:JSONObject,keep:File?=null,keepUri:Uri?=null) {
         listOfNotNull(archiveFile(context,task.getString("id")),archiveSource(context,task)).filter {it!=keep}.forEach {it.delete()}
-        ArchiveRestoreJournal(context,task.getString("id")).use {it.delete()}
+        ArchiveRestoreJournal(context,task.getString("id")).use {journal->
+            if(task.optString("status")!="COMPLETE" && task.optString("operation")==BackupOperation.ARCHIVE_RESTORE.name)
+                runCatching {journal.unverified()}.getOrDefault(emptyList()).forEach {runCatching {DocumentsContract.deleteDocument(context.contentResolver,Uri.parse(it))}}
+            journal.delete()
+        }
         val uri=task.optString("uri").takeIf {it.isNotBlank()}?.let(Uri::parse)
-        if(uri!=null && uri!=keepUri && task.optString("status")!="COMPLETE" && task.optString("operation") in listOf(BackupOperation.ARCHIVE_WRITE.name,BackupOperation.PROJECT_WRITE.name))
+        if(uri!=null && uri!=keepUri && !task.optBoolean("preexisting") && task.optString("status")!="COMPLETE" && task.optString("operation") in listOf(BackupOperation.ARCHIVE_WRITE.name,BackupOperation.PROJECT_WRITE.name))
             runCatching {DocumentsContract.deleteDocument(context.contentResolver,uri)}
     }
+    internal fun cleanOrphans(context:Context,keep:Set<File>) {
+        context.filesDir.listFiles()?.filter {it.isFile && it.name.matches(Regex("gimbo-backup-[a-f0-9-]+\\.zip")) && it !in keep}?.forEach {it.delete()}
+    }
+    fun existingBytes(context:Context,uri:Uri):Long=try {
+        context.contentResolver.query(uri,arrayOf(android.provider.OpenableColumns.SIZE),null,null,null)?.use {if(it.moveToFirst() && !it.isNull(0)) it.getLong(0) else 0L} ?: 0L
+    } catch(e:Exception) {0L}
     private fun previousUri(task:JSONObject?)=task?.optString("uri")?.takeIf {it.isNotBlank()}?.let(Uri::parse)
     suspend fun start(context:Context,operation:BackupOperation,uri:Uri?=null,media:List<GalleryMedia> = emptyList(),review:BackupReview?=null,archive:ArchiveReview?=null)=mutex.withLock {
         check(!state.value.running)
@@ -51,10 +61,12 @@ object BackupController {
         withContext(Dispatchers.IO) {
             val previous=runCatching {read(context)}.getOrNull()
             val snapshot=if(operation in listOf(BackupOperation.ARCHIVE_WRITE,BackupOperation.PROJECT_WRITE)) ProjectBackup(ProjectDatabase.get(context)).snapshot() else review?.let(ProjectBackup::encode)
+            val preexisting=uri!=null && operation in listOf(BackupOperation.ARCHIVE_WRITE,BackupOperation.PROJECT_WRITE) && existingBytes(context,uri)>0
             val task=JSONObject().put("id",UUID.randomUUID().toString()).put("operation",operation.name).put("uri",uri?.toString())
-                .put("media",JSONArray(media.map(RecipeJson::media))).put("backup",snapshot).put("source",archive?.file?.name).put("status","RUNNING")
+                .put("media",JSONArray(media.map(RecipeJson::media))).put("backup",snapshot).put("source",archive?.file?.name).put("status","RUNNING").put("preexisting",preexisting)
             write(context,task)
             previous?.let {old->runCatching {discard(context,old,archive?.file,uri)};if(previousUri(old)!=uri) releaseUnusedPermission(context,previousUri(old))}
+            cleanOrphans(context,setOfNotNull(archive?.file))
         }
         launch(context)
     }
@@ -69,14 +81,14 @@ object BackupController {
         val task=withContext(Dispatchers.IO) {read(context)} ?: return@withLock
         when(task.getString("status")) {
             "RUNNING"->if(TaskRecovery.eligible(context,"backup")) launch(context) else update(state.value.copy(interrupted=true))
-            "REVIEW"->loadReview(context,task)
+            "REVIEW"->if(state.value.archive?.file!=archiveFile(context,task.getString("id")) && state.value.backup==null) loadReview(context,task)
             "PAUSED","FAILED"->update(state.value.copy(interrupted=true))
         }
     }
     internal suspend fun loadReview(context:Context,task:JSONObject) {
         val operation=BackupOperation.valueOf(task.getString("operation"))
         if(operation==BackupOperation.ARCHIVE_READ) {
-            val review=MediaArchive(context,ProjectBackup(ProjectDatabase.get(context))).validate(archiveFile(context,task.getString("id")))
+            val review=MediaArchive(context,ProjectBackup(ProjectDatabase.get(context))).validate(archiveFile(context,task.getString("id")),content=false)
             update(state.value.copy(running=false,interrupted=false,archive=review,backup=null))
         } else update(state.value.copy(running=false,interrupted=false,backup=ProjectBackup.decode(task.getString("backup")),archive=null))
     }
@@ -93,6 +105,7 @@ object BackupController {
             val task=read(context)
             task?.let {discard(context,it)}
             journal(context).delete()
+            cleanOrphans(context,emptySet())
             releaseUnusedPermission(context,previousUri(task))
         }
         state.value.archive?.file?.takeIf {it.name.startsWith("gimbo-backup-") && it.parentFile==context.filesDir}?.delete()

@@ -108,7 +108,7 @@ internal class DocumentTreeTransfer(private val resolver: ContentResolver, priva
             requireMessage(depth <= MAX_DEPTH && result.size < MAX_ENTRIES, R.string.folder_transfer_too_large)
             val node = Node(entry, parentId)
             requireMessage(seen.add(node.id), R.string.folder_transfer_unsupported)
-            documentName(entry.name)
+            requireMessage(runCatching { storedName(entry.name) }.isSuccess, R.string.folder_transfer_unsupported)
             requireMessage(entry.mime.isNotBlank() && entry.flags and DocumentsContract.Document.FLAG_VIRTUAL_DOCUMENT == 0, R.string.folder_transfer_unsupported)
             result += node
             if (entry.directory) for (child in tools.children(entry.uri)) visit(child, node.id, depth + 1)

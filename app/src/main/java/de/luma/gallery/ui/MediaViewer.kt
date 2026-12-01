@@ -50,9 +50,12 @@ internal fun MediaViewer(item: GalleryMedia, state: GalleryState, onBack: () -> 
     val previous by rememberUpdatedState(canPrevious)
     val next by rememberUpdatedState(canNext)
     Box(Modifier.fillMaxSize().background(Color.Black)) {
-        Box(Modifier.fillMaxSize().semantics {customActions=listOf(
+        Box(Modifier.fillMaxSize().semantics {
+            onClick(label=strings.getString(R.string.viewer_toggle_controls)) {controls=!controls;true}
+            customActions=listOf(
             CustomAccessibilityAction(strings.getString(R.string.previous_media)) {if(previous) {move(-1);true} else false},
-            CustomAccessibilityAction(strings.getString(R.string.next_media)) {if(next) {move(1);true} else false})
+            CustomAccessibilityAction(strings.getString(R.string.next_media)) {if(next) {move(1);true} else false},
+            CustomAccessibilityAction(strings.getString(R.string.viewer_toggle_controls)) {controls=!controls;true})
         }.pointerInput(item.id) {
             awaitEachGesture {
                 awaitFirstDown(requireUnconsumed = false)
@@ -63,10 +66,10 @@ internal fun MediaViewer(item: GalleryMedia, state: GalleryState, onBack: () -> 
                     val pan = event.calculatePan()
                     val factor = event.calculateZoom()
                     if(nativeControls) continue
-                    if (event.changes.count { it.pressed } > 1 || zoom > 1.01f) {
+                    if (!item.isVideo && (event.changes.count { it.pressed } > 1 || zoom > 1.01f)) {
                         transformed = true
                         val scaled = zoom * factor
-                        if (!item.isVideo) exiting = scaled < .72f
+                        exiting = scaled < .72f
                         zoom = scaled.coerceIn(.65f,6f)
                         offset = if (zoom <= 1.01f) Offset.Zero else Offset(
                             (offset.x + pan.x).coerceIn(-size.width * (zoom-1)/2, size.width * (zoom-1)/2),
@@ -89,7 +92,7 @@ internal fun MediaViewer(item: GalleryMedia, state: GalleryState, onBack: () -> 
             if (item.isVideo) {
                 if (videoError == null) key(item.id) { VideoPlayer(item,onError={videoError=it},autoPlay=state.settingsReady && state.settings.autoPlayVideos,showControls=controls,onSurfaceTap={controls=!controls},controlInsetPx=if(controls) playerInset else 0) }
                 else Text(videoError!!, Modifier.padding(24.dp), color = Color.White)
-            } else AsyncImage(coil.request.ImageRequest.Builder(context).data(item.uri).memoryCacheKey("${item.uri}:viewer:${state.libraryRevision}:${item.size}").build(), item.name, Modifier.fillMaxSize().graphicsLayer {
+            } else AsyncImage(coil.request.ImageRequest.Builder(context).data(item.uri).memoryCacheKey("${item.uri}:viewer:${state.thumbnailRevision}:${item.dateModified}:${item.size}").build(), item.name, Modifier.fillMaxSize().graphicsLayer {
                 scaleX = zoom; scaleY = zoom; translationX = offset.x; translationY = offset.y
             }, contentScale = ContentScale.Fit)
         }

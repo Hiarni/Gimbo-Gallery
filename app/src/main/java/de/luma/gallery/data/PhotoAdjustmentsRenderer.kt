@@ -7,6 +7,7 @@ import kotlin.math.pow
 import kotlin.math.roundToInt
 
 object PhotoAdjustmentsRenderer {
+    internal fun chromaWeight(saturation: Float, lightness: Float) = ((1f - kotlin.math.abs(2f * lightness - 1f)) * saturation / .1f).coerceIn(0f, 1f).let { it * it * (3 - 2 * it) }
     fun apply(bitmap: Bitmap, hsl: PhotoHsl, masks: List<PhotoMask>, check: () -> Unit, originX: Int = 0, originY: Int = 0, frameWidth: Int = bitmap.width, frameHeight: Int = bitmap.height) {
         val row = IntArray(bitmap.width); val channels = FloatArray(3)
         val exposure = masks.map { mask -> IntArray(256) { byte ->
@@ -22,7 +23,7 @@ object PhotoAdjustmentsRenderer {
                 val alpha = pixel ushr 24
                 if (!hsl.neutral) {
                     ColorUtils.colorToHSL(pixel, channels)
-                    val hue = channels[0]; val chroma = (channels[1] / .1f).coerceIn(0f, 1f).let { it * it * (3 - 2 * it) }; var hueDelta = 0f; var satDelta = 0f; var lightDelta = 0f
+                    val hue = channels[0]; val chroma = chromaWeight(channels[1], channels[2]); var hueDelta = 0f; var satDelta = 0f; var lightDelta = 0f
                     hsl.bands.forEachIndexed { band, adjustment ->
                         val delta = kotlin.math.abs(hue - band * 60f)
                         val weight = (1f - minOf(delta, 360f - delta) / 60f).coerceAtLeast(0f) * chroma

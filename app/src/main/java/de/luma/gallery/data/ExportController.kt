@@ -40,9 +40,10 @@ object ExportController {
     suspend fun inspect(context: Context) = mutex.withLock {
         if (state.value.running) return@withLock
         withContext(Dispatchers.IO) { context.cacheDir.listFiles()?.filter { (it.name.startsWith("luma_export_") && it.extension == "mp4") || it.name.startsWith("luma_tile_") }?.forEach { it.delete() } }
-        try { read(context)?.let { request -> update(state.value.copy(interrupted = true, completed = request.completed, total = request.outputCount)) } }
-        catch (error: Exception) { update(state.value.copy(interrupted = true)); throw error }
+        try { read(context)?.let { request -> if (!state.value.running) update(state.value.copy(interrupted = true, completed = request.completed, total = request.outputCount)) } }
+        catch (error: Exception) { if (!state.value.running) update(state.value.copy(interrupted = true)); throw error }
     }
+    internal suspend fun markServiceRunning() = mutex.withLock { update(state.value.copy(running = true, interrupted = false)) }
     suspend fun start(context: Context, request: ExportRequest) = mutex.withLock {
         requireMessage(!state.value.running && !state.value.interrupted, R.string.export_already_pending)
         write(context, request)

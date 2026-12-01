@@ -67,6 +67,35 @@ class SafeReplacementTest {
         assertTrue(runCatching {SafeReplacement(app).replace(task.copy(options=PhotoExportOptions(format=PhotoFormat.PNG)))}.isFailure)
         assertArrayEquals(before,provider.file.readBytes());assertEquals(0,provider.writes)
     }
+    @Test fun overwriteKeepsFullResolutionAndAllPhotoDataWhateverTheCopyOptionsSay()=runBlocking {
+        val image=Bitmap.createBitmap(1500,30,Bitmap.Config.ARGB_8888).apply {eraseColor(Color.GREEN)}
+        provider.file.outputStream().use {image.compress(Bitmap.CompressFormat.JPEG,95,it)};image.recycle()
+        androidx.exifinterface.media.ExifInterface(provider.file).apply {
+            setAttribute(androidx.exifinterface.media.ExifInterface.TAG_DATETIME_ORIGINAL,"2024:05:01 10:11:12");setAttribute(androidx.exifinterface.media.ExifInterface.TAG_DATETIME,"2024:05:01 10:11:12")
+            setAttribute(androidx.exifinterface.media.ExifInterface.TAG_GPS_LATITUDE,"52/1,30/1,0/1");setAttribute(androidx.exifinterface.media.ExifInterface.TAG_GPS_LATITUDE_REF,"N")
+            setAttribute(androidx.exifinterface.media.ExifInterface.TAG_ARTIST,"Tester");saveAttributes()
+        }
+        SafeReplacement(app).replace(task.copy(items=listOf(task.items.single().copy(size=provider.file.length())),photo=PhotoRecipe(saturation=.5f),options=PhotoExportOptions(maxEdge=1280,quality=90,metadata=MetadataMode.NONE)))
+        val bounds=android.graphics.BitmapFactory.Options().apply {inJustDecodeBounds=true};android.graphics.BitmapFactory.decodeFile(provider.file.path,bounds)
+        assertEquals(1500,bounds.outWidth);assertEquals(30,bounds.outHeight)
+        val exif=androidx.exifinterface.media.ExifInterface(provider.file)
+        assertEquals("2024:05:01 10:11:12",exif.getAttribute(androidx.exifinterface.media.ExifInterface.TAG_DATETIME_ORIGINAL))
+        assertEquals("N",exif.getAttribute(androidx.exifinterface.media.ExifInterface.TAG_GPS_LATITUDE_REF));assertNotNull(exif.latLong)
+        assertEquals("Tester",exif.getAttribute(androidx.exifinterface.media.ExifInterface.TAG_ARTIST))
+    }
+    @Test fun overwriteOptionsPickTheSmallestSizeThatKeepsEveryPixel() {
+        val chosen=PhotoExportOptions(maxEdge=1280,quality=80,metadata=MetadataMode.NONE)
+        assertEquals(PhotoExportOptions(maxEdge=4096,quality=80,metadata=MetadataMode.CAMERA_AND_LOCATION),SafeReplacement.overwriteOptions(chosen,4032,3024))
+        assertEquals(8192,SafeReplacement.overwriteOptions(chosen,8000,6000).maxEdge);assertEquals(1280,SafeReplacement.overwriteOptions(chosen,640,480).maxEdge)
+        assertEquals(16384,SafeReplacement.overwriteOptions(chosen,20000,100).maxEdge)
+        assertEquals(MetadataMode.NONE,SafeReplacement.overwriteOptions(chosen.copy(format=PhotoFormat.PNG),100,100).metadata)
+    }
+    @Test fun interruptedCommitAfterTheDraftWasClearedBringsTheDraftBackWithTheOriginal()=runBlocking {
+        val before=provider.file.readBytes();GalleryRepository(app).saveRecipe("original",task.photo!!)
+        val replacement=SafeReplacement(app,clearDraft={GalleryRepository(app).clearDraft(it);throw java.io.IOException("Process stopped")})
+        assertTrue(runCatching {replacement.replace(task)}.isFailure)
+        assertArrayEquals(before,provider.file.readBytes());assertEquals(task.photo,GalleryRepository(app).loadRecipe("original"))
+    }
     class WritableProvider:ContentProvider() {
         lateinit var file:File;var writes=0;var failNextWrite=false
         override fun onCreate()=true

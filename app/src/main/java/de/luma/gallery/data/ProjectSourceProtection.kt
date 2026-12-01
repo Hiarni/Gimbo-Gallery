@@ -10,6 +10,7 @@ import org.json.JSONArray
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.withLock
 
 internal class ProjectSourceProtection(private val context:Context,private val database:ProjectDatabase=ProjectDatabase.get(context)) {
     private val folder get()=File(context.filesDir,"luma-project-sources")
@@ -67,11 +68,48 @@ internal class ProjectSourceProtection(private val context:Context,private val d
     suspend fun cleanupUnused()=withContext(Dispatchers.IO) {
         database.withTransaction {
             val rows=database.projects().all()
-            val references=rows.map {it.sourceUri}+rows.map {it.recipeJson}+prefs.all.filterKeys {it.startsWith("videoRecipe:")}.values.map {it.toString()}
+            val references=rows.map {it.sourceUri}+rows.map {it.recipeJson}+prefs.all.filterKeys {it.startsWith("videoRecipe:")}.values.map {it.toString()}+
+                listOf("luma-export.json","luma-export.json.bak").map {File(context.filesDir,it)}.filter {it.isFile}.map {it.readText().replace("\\","")}
             folder.listFiles()?.filter {it.isFile && it.name.matches(Regex("[a-f0-9-]{36}\\.(jpg|png|mp4)"))}?.forEach {file->
                 val uri=uri(file)
                 if(references.none {it==uri || it.contains(uri) || it.contains(uri.replace("/","\\/"))}) file.delete()
             }
         }
+    }
+}
+
+internal object VideoGrants {
+    private const val KEY="videoGrants"
+    private val taken=java.util.Collections.synchronizedSet(mutableSetOf<String>())
+    private val mutex=kotlinx.coroutines.sync.Mutex()
+    private fun prefs(context:Context)=context.getSharedPreferences("luma",0)
+    private fun record(context:Context,change:(Set<String>)->Set<String>)=synchronized(this) {val prefs=prefs(context);prefs.edit().putStringSet(KEY,change(prefs.getStringSet(KEY,emptySet())!!.toSet())).apply()}
+    fun take(context:Context,uri:Uri) {
+        taken+=uri.toString();record(context) {it+uri.toString()}
+        context.contentResolver.takePersistableUriPermission(uri,android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    }
+    internal fun unused(candidates:Collection<String>,texts:List<String>,imports:Set<String>)=candidates.filter {uri->
+        val escaped=uri.replace("/","\\/");uri !in imports && texts.none {it.contains(uri) || it.contains(escaped)}
+    }
+    private suspend fun release(context:Context,candidates:Collection<String>)=withContext(Dispatchers.IO) {
+        if(candidates.isEmpty()) return@withContext emptyList<String>()
+        val prefs=prefs(context)
+        val rows=try {ProjectDatabase.get(context).projects().all()} catch(e:Exception) {if(e is kotlinx.coroutines.CancellationException) throw e;return@withContext emptyList<String>()}
+        val texts=prefs.all.values.filterIsInstance<String>()+rows.flatMap {listOf(it.sourceUri,it.recipeJson)}+
+            listOf("luma-export.json","luma-export.json.bak").map {File(context.filesDir,it)}.filter {it.isFile}.map {it.readText().replace("\\","")}
+        unused(candidates,texts,prefs.getStringSet("imports",emptySet())!!).onEach {uri->
+            runCatching {context.contentResolver.releasePersistableUriPermission(Uri.parse(uri),android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)}
+        }
+    }
+    suspend fun releaseIfUnused(context:Context,uri:Uri)=mutex.withLock {
+        val released=release(context,listOf(uri.toString()))
+        if(released.isNotEmpty()) {taken-=uri.toString();record(context) {it-uri.toString()}}
+    }
+    suspend fun sweep(context:Context)=mutex.withLock {
+        val recorded=prefs(context).getStringSet(KEY,emptySet())!!.toSet()
+        val held=withContext(Dispatchers.IO) {runCatching {context.contentResolver.persistedUriPermissions.map {it.uri.toString()}.toSet()}.getOrDefault(recorded)}
+        val released=release(context,recorded.filter {it in held && it !in taken}).toSet()
+        val gone=recorded.filter {it !in held && it !in taken}.toSet()
+        if(released.isNotEmpty() || gone.isNotEmpty()) record(context) {it-released-gone}
     }
 }

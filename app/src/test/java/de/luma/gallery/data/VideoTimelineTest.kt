@@ -36,7 +36,9 @@ class VideoTimelineTest {
         val first=graph.sequences[0].editedMediaItems;val second=graph.sequences[1].editedMediaItems
         assertEquals(2,first.size);assertEquals(3,second.size)
         assertEquals(3_000_000L,second[0].durationUs)
-        assertEquals(2f,second[1].speedProvider.getSpeed(0),0f)
+        val speed=second[1].effects.videoEffects.first() as androidx.media3.effect.TimestampAdjustment
+        assertEquals(2f,speed.speedProvider.getSpeed(0),0f)
+        var mapped=-1L;speed.timestampMap.calculateOutputTimeUs(5_000_000) {mapped=it};assertEquals(4_000_000L,mapped)
         assertEquals(3_000_000L,second[2].durationUs)
         assertTrue(graph.videoCompositorSettings is CrossfadeCompositor)
     }

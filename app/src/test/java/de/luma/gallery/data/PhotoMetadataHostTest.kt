@@ -37,6 +37,25 @@ class PhotoMetadataHostTest {
             assertArrayEquals(original, files[0].readBytes())
         } finally { files.forEach { it.delete() } }
     }
+    @Test fun copiesKeepCaptureDatesAndOverwriteKeepsDescriptiveTagsToo() {
+        val context = RuntimeEnvironment.getApplication()
+        val files = List(3) { File.createTempFile("metadata_", ".jpg", context.cacheDir) }
+        try {
+            val bitmap = Bitmap.createBitmap(40, 20, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.GREEN) }
+            try { files.forEach { file -> file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.JPEG, 95, it) } } } finally { bitmap.recycle() }
+            ExifInterface(files[0].path).apply { setAttribute(ExifInterface.TAG_DATETIME, "2024:05:01 10:11:12"); setAttribute(ExifInterface.TAG_DATETIME_DIGITIZED, "2024:05:01 10:11:12")
+                setAttribute(ExifInterface.TAG_OFFSET_TIME, "+02:00"); setAttribute(ExifInterface.TAG_ARTIST, "Tester"); setAttribute(ExifInterface.TAG_GPS_IMG_DIRECTION, "90/1"); setLatLong(52.52, 13.405); saveAttributes() }
+            val source = GalleryMedia("photo", Uri.fromFile(files[0]), "Original.jpg", "", 0)
+            PhotoMetadata.copy(context, source, Uri.fromFile(files[1]), MetadataMode.CAMERA, 40, 20)
+            val copy = ExifInterface(files[1].path)
+            assertEquals("2024:05:01 10:11:12", copy.getAttribute(ExifInterface.TAG_DATETIME_DIGITIZED)); assertEquals("+02:00", copy.getAttribute(ExifInterface.TAG_OFFSET_TIME))
+            assertNull(copy.getAttribute(ExifInterface.TAG_ARTIST)); assertNull(copy.getAttribute(ExifInterface.TAG_GPS_IMG_DIRECTION))
+            PhotoMetadata.copy(context, source, Uri.fromFile(files[2]), MetadataMode.CAMERA_AND_LOCATION, 40, 20, preserveAll = true)
+            val overwrite = ExifInterface(files[2].path)
+            assertEquals("Tester", overwrite.getAttribute(ExifInterface.TAG_ARTIST)); assertEquals("90/1", overwrite.getAttribute(ExifInterface.TAG_GPS_IMG_DIRECTION))
+            assertArrayEquals(doubleArrayOf(52.52, 13.405), overwrite.latLong, .00001)
+        } finally { files.forEach { it.delete() } }
+    }
     @Test fun revokedMediaLocationPermissionStopsGpsCopyBeforeTouchingTheDestination() {
         val context = RuntimeEnvironment.getApplication()
         org.robolectric.Shadows.shadowOf(context).denyPermissions(android.Manifest.permission.ACCESS_MEDIA_LOCATION)

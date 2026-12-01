@@ -12,6 +12,69 @@
 
 </div>
 
+## 0.96 Beta
+- Cloud-Sicherung liest nur noch neue und geänderte Fotos und lädt nichts mehr herunter, dadurch kommt sie auch im Hintergrund voran
+- Offene Tresor-Aufgaben lassen sich verwerfen
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Gallery@main/docs/badges/fix-de-49.svg" alt="49 Fehlerbehebungen – Liste anzeigen"></picture></summary>
+
+<br>
+
+| Bereich | Was jetzt besser ist |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Galerie-8B5CF6?style=flat-square" alt="Galerie"></picture> | Importverweis entfernen nimmt Projekten und Videoclips nicht mehr den Dateizugriff |
+| <picture><img src="https://img.shields.io/badge/Galerie-8B5CF6?style=flat-square" alt="Galerie"></picture> | Sehr große Importe werden mit Hinweis abgelehnt, statt ältere Zugriffe wie den Sicherungsordner zu verdrängen |
+| <picture><img src="https://img.shields.io/badge/Galerie-8B5CF6?style=flat-square" alt="Galerie"></picture> | Vorschaubilder laden nicht mehr bei jeder Medienänderung im System neu, ein langsamer Cloud-Anbieter blockiert die Galerie nicht mehr |
+| <picture><img src="https://img.shields.io/badge/Galerie-8B5CF6?style=flat-square" alt="Galerie"></picture> | Bestätigungsdialoge überstehen das Drehen, auch beim Löschen unter Android 10 |
+| <picture><img src="https://img.shields.io/badge/Galerie-8B5CF6?style=flat-square" alt="Galerie"></picture> | Löschungen im Hintergrund schließen nicht mehr den offenen Editor und leeren nicht die ganze Auswahl |
+| <picture><img src="https://img.shields.io/badge/Galerie-8B5CF6?style=flat-square" alt="Galerie"></picture> | Tippen auf die Analyse-Benachrichtigung zeigt die Ergebnisse sichtbar an |
+| <picture><img src="https://img.shields.io/badge/Galerie-8B5CF6?style=flat-square" alt="Galerie"></picture> | Eine Zwei-Finger-Geste auf einem Video schaltet das Wischen nicht mehr ab |
+| <picture><img src="https://img.shields.io/badge/Galerie-8B5CF6?style=flat-square" alt="Galerie"></picture> | Tagesüberschriften nutzen in jeder Sprache die passende Datumsform, Benachrichtigungen unter Android 10–12 die gewählte App-Sprache |
+| <picture><img src="https://img.shields.io/badge/Galerie-8B5CF6?style=flat-square" alt="Galerie"></picture> | Die Betrachter-Steuerung ist mit TalkBack erreichbar, Pfeile zeigen in Arabisch, Hebräisch und Persisch richtig herum |
+| <picture><img src="https://img.shields.io/badge/Galerie-8B5CF6?style=flat-square" alt="Galerie"></picture> | Sortier- und Importverweis-Dialog im richtigen Farbschema, Benachrichtigungseinstellungen öffnen ohne Absturz |
+| <picture><img src="https://img.shields.io/badge/Galerie-8B5CF6?style=flat-square" alt="Galerie"></picture> | Dateiwerkzeuge zeigen beim Öffnen keine alte Meldung mehr und geben alte Ordnerfreigaben wieder ab |
+| <picture><img src="https://img.shields.io/badge/Verschieben-14B8A6?style=flat-square" alt="Verschieben"></picture> | Die Abfrage zum Abschließen des Verschiebens erscheint auch nach einem anderen Dialog oder Export, Verschieben wird nicht still zur Kopie |
+| <picture><img src="https://img.shields.io/badge/Verschieben-14B8A6?style=flat-square" alt="Verschieben"></picture> | Kopieren und Verschieben gehen nach der Ordnerwahl nicht mehr verloren, Abbrechen fragt erst nach |
+| <picture><img src="https://img.shields.io/badge/Verschieben-14B8A6?style=flat-square" alt="Verschieben"></picture> | Dateien mit sehr langen Namen lassen sich kopieren, die Dateiendung bleibt erhalten |
+| <picture><img src="https://img.shields.io/badge/Verschieben-14B8A6?style=flat-square" alt="Verschieben"></picture> | Ein Kopierauftrag lässt sich fortsetzen, auch wenn ein Original danach bearbeitet wurde |
+| <picture><img src="https://img.shields.io/badge/Tresor-EF4444?style=flat-square" alt="Tresor"></picture> | Drehen sperrt den Tresor jetzt wirklich nicht mehr, die Importliste bleibt erhalten |
+| <picture><img src="https://img.shields.io/badge/Tresor-EF4444?style=flat-square" alt="Tresor"></picture> | Ein verlorener Schlüssel führt zum Zurücksetzen statt zu einem dauerhaft gesperrten Tresor, das Zurücksetzen ist absturzsicher |
+| <picture><img src="https://img.shields.io/badge/Tresor-EF4444?style=flat-square" alt="Tresor"></picture> | „Originale entfernen“ prüft jede Datei einzeln mit Fortschritt und meldet genau, was erhalten blieb |
+| <picture><img src="https://img.shields.io/badge/Tresor-EF4444?style=flat-square" alt="Tresor"></picture> | Kopien im Tresor behalten die Ortsdaten der Fotos |
+| <picture><img src="https://img.shields.io/badge/Tresor-EF4444?style=flat-square" alt="Tresor"></picture> | Der Fehler einer abgebrochenen Aufgabe bleibt sichtbar, eine beschädigte Datei sperrt den Tresor nicht mehr aus |
+| <picture><img src="https://img.shields.io/badge/Tresor-EF4444?style=flat-square" alt="Tresor"></picture> | Vorschaubilder im Tresor werden zwischengespeichert, verwaiste Dateien aufgeräumt |
+| <picture><img src="https://img.shields.io/badge/Fotoeditor-F59E0B?style=flat-square" alt="Fotoeditor"></picture> | „Original überschreiben“ behält volle Auflösung, Aufnahmedatum, Ort und Kameradaten |
+| <picture><img src="https://img.shields.io/badge/Fotoeditor-F59E0B?style=flat-square" alt="Fotoeditor"></picture> | Abdeckungen, Texte, Zeichnungen und Masken wandern beim Zuschneiden mit |
+| <picture><img src="https://img.shields.io/badge/Fotoeditor-F59E0B?style=flat-square" alt="Fotoeditor"></picture> | Die HSL-Regler färben fast graue Schatten und Lichter nicht mehr ein |
+| <picture><img src="https://img.shields.io/badge/Fotoeditor-F59E0B?style=flat-square" alt="Fotoeditor"></picture> | Klonen, Reparieren und Schärfen sehen in Vorschau und großem Export gleich aus |
+| <picture><img src="https://img.shields.io/badge/Fotoeditor-F59E0B?style=flat-square" alt="Fotoeditor"></picture> | Große Exporte prüfen vorab den freien Speicher, sehr große Reparaturstriche melden sich verständlich |
+| <picture><img src="https://img.shields.io/badge/Fotoeditor-F59E0B?style=flat-square" alt="Fotoeditor"></picture> | Wird das Überschreiben unterbrochen, kommen Original und Bearbeitung zurück |
+| <picture><img src="https://img.shields.io/badge/Fotoeditor-F59E0B?style=flat-square" alt="Fotoeditor"></picture> | Rückgängig, Wiederholen und Überschreiben überstehen das Drehen des Geräts |
+| <picture><img src="https://img.shields.io/badge/Fotoeditor-F59E0B?style=flat-square" alt="Fotoeditor"></picture> | Maskenregler haben passende Namen und Prozentwerte, Collagen werden in voller Schärfe gespeichert |
+| <picture><img src="https://img.shields.io/badge/Videoeditor-EC4899?style=flat-square" alt="Videoeditor"></picture> | Clips mit geändertem Tempo landen im Export an der richtigen Stelle, stumme Clips mit Tempo hängen nicht mehr |
+| <picture><img src="https://img.shields.io/badge/Videoeditor-EC4899?style=flat-square" alt="Videoeditor"></picture> | Blenden sitzen in der Vorschau an der richtigen Stelle, Bildunterschriften erscheinen bei Überblendungen nicht doppelt |
+| <picture><img src="https://img.shields.io/badge/Videoeditor-EC4899?style=flat-square" alt="Videoeditor"></picture> | „Quelle ersetzen“ nimmt geteilte und duplizierte Clips mit, ein defektes Projekt blendet nicht mehr alle aus |
+| <picture><img src="https://img.shields.io/badge/Videoeditor-EC4899?style=flat-square" alt="Videoeditor"></picture> | Clipkarten zeigen gerundetes Tempo und die echte Länge, der Editor ist mit TalkBack bedienbar und übersteht das Drehen |
+| <picture><img src="https://img.shields.io/badge/Videoeditor-EC4899?style=flat-square" alt="Videoeditor"></picture> | Dateizugriffe des Videoeditors werden wieder freigegeben |
+| <picture><img src="https://img.shields.io/badge/Export-3B82F6?style=flat-square" alt="Export"></picture> | „1080p“ meint die kurze Seite, Hochkant-Videos werden in 1080×1920 exportiert |
+| <picture><img src="https://img.shields.io/badge/Export-3B82F6?style=flat-square" alt="Export"></picture> | Der Video-Export prüft vorab den freien Speicher, ein unterbrochener Export verliert seine Quelle nicht mehr |
+| <picture><img src="https://img.shields.io/badge/Sicherung-10B981?style=flat-square" alt="Sicherung"></picture> | Die Cloud-Sicherung fasst bis zu 20.000 Elemente, alte Versionen blockieren sie nicht mehr |
+| <picture><img src="https://img.shields.io/badge/Sicherung-10B981?style=flat-square" alt="Sicherung"></picture> | Elemente auf einer nicht eingesteckten SD-Karte werden nicht mehr zum Löschen vorgeschlagen, lokale Sicherungsordner brauchen kein Netz |
+| <picture><img src="https://img.shields.io/badge/Sicherung-10B981?style=flat-square" alt="Sicherung"></picture> | Wiederhergestellte Archiv-Elemente erscheinen nicht mehr doppelt, die Wiederherstellung startet ohne lange Prüfung |
+| <picture><img src="https://img.shields.io/badge/Sicherung-10B981?style=flat-square" alt="Sicherung"></picture> | Ein gelöschtes oder unlesbares Element bricht die Sicherung nicht mehr ab, es wird übersprungen und gemeldet |
+| <picture><img src="https://img.shields.io/badge/Sicherung-10B981?style=flat-square" alt="Sicherung"></picture> | Vor dem Überschreiben einer vorhandenen Sicherungsdatei fragt die App nach, halbe Dateien werden aufgeräumt |
+| <picture><img src="https://img.shields.io/badge/Sicherung-10B981?style=flat-square" alt="Sicherung"></picture> | „Jetzt sichern“ wirkt sofort, Benachrichtigungen bei Sicherung und Übertragung aktualisieren sich ruhiger |
+| <picture><img src="https://img.shields.io/badge/Analyse-0EA5E9?style=flat-square" alt="Analyse"></picture> | Große Duplikat- und Stimmungsanalysen laufen ohne wachsende Pausen durch |
+| <picture><img src="https://img.shields.io/badge/Analyse-0EA5E9?style=flat-square" alt="Analyse"></picture> | Ein kurzer Lesefehler oder das Umschalten der Optionen löscht keine fertigen Ergebnisse mehr |
+| <picture><img src="https://img.shields.io/badge/Analyse-0EA5E9?style=flat-square" alt="Analyse"></picture> | Gelöschte Dateien verschwinden aus den Duplikat-Ergebnissen, der Bericht bleibt erhalten |
+| <picture><img src="https://img.shields.io/badge/Analyse-0EA5E9?style=flat-square" alt="Analyse"></picture> | Die Duplikatsuche vergleicht Fotos samt Ortsdaten, Zähltexte stimmen auch für eine einzelne Datei |
+| <picture><img src="https://img.shields.io/badge/Analyse-0EA5E9?style=flat-square" alt="Analyse"></picture> | Farbstimmungen zeigen keine gelöschten oder archivierten Fotos mehr |
+| <picture><img src="https://img.shields.io/badge/Aussortieren-D946EF?style=flat-square" alt="Aussortieren"></picture> | Ein angefangenes Aussortieren wird nicht ohne Rückfrage ersetzt, Archiv und Favoriten gelten erst nach bestätigtem Löschen |
+| <picture><img src="https://img.shields.io/badge/Papierkorb-E5A00D?style=flat-square" alt="Papierkorb"></picture> | Papierkorb-Fristen bleiben bei Teilzugriff erhalten und überstehen das Beenden der App während der Bestätigung |
+
+</details>
+
 ## 0.95 Beta
 - Tresor lässt sich zurücksetzen, wenn nach einer Änderung der Gerätesperre die Schlüssel ungültig sind
 

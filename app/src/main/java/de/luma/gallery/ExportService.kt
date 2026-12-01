@@ -52,6 +52,7 @@ class ExportService : Service() {
             var fileReplaced=false
             var message: String? = null
             try {
+                ExportController.markServiceRunning()
                 val task = requireNotNull(ExportController.read(this@ExportService))
                 request = task
                 val repository = GalleryRepository(this@ExportService)

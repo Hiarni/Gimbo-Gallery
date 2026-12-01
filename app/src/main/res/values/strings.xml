@@ -19,7 +19,7 @@
     <string name="album_load_failed">Your albums could not be loaded. Please reopen the app.</string>
     <string name="album_local_hint">A local collection. Your files are not moved or copied.</string>
     <plurals name="album_media_added">
-        <item quantity="one">1 item assigned to the album.</item>
+        <item quantity="one">%1$d item assigned to the album.</item>
         <item quantity="other">%1$d items assigned to the album.</item>
     </plurals>
     <string name="album_missing">This album has already been removed.</string>
@@ -74,13 +74,12 @@
     <string name="curves">Curves</string>
     <string name="curves_hint">Drag points up or down. Alternatively, select a tone and use the slider.</string>
     <string name="dark_theme">Dark</string>
-    <string name="day_heading_pattern">EEEE, MMMM d, yyyy</string>
     <string name="delete_action_hint">These items will be permanently deleted.</string>
     <string name="delete_action_title">Delete permanently?</string>
     <string name="details">Details</string>
     <string name="device_folders">Folders on this device</string>
     <plurals name="device_media_count">
-        <item quantity="one">1 item · on your device</item>
+        <item quantity="one">%1$d item · on your device</item>
         <item quantity="other">%1$d items · on your device</item>
     </plurals>
     <string name="duplicate_media_selection">A file was selected more than once.</string>
@@ -133,10 +132,12 @@
     <string name="image_open_failed">This image could not be opened. Its format may not be supported.</string>
     <string name="image_save_failed">The image could not be saved.</string>
     <string name="import_failed">Import failed. Open the file again using the file picker.</string>
+    <string name="import_too_many">Too many files selected. Android keeps access to only a limited number of picked files (still free: %1$d). Select fewer files or remove imported references first.</string>
+    <string name="transfer_sources_missing">Some selected files are no longer available. Nothing was copied or moved. Select the files again.</string>
     <string name="move_location_required">Moving needs access to location data in your photos, otherwise it would be lost. Allow access or copy the files instead.</string>
     <string name="media_action_wait_export">Please wait until the current export has finished.</string>
     <plurals name="import_partial">
-        <item quantity="one">1 file could not be added. The others were added.</item>
+        <item quantity="one">%1$d file could not be added. The others were added.</item>
         <item quantity="other">%1$d files could not be added. The others were added.</item>
     </plurals>
     <string name="vault_key_invalidated">Android has permanently invalidated the vault key, for example because the screen lock was removed. The encrypted files can no longer be opened.</string>
@@ -144,9 +145,17 @@
     <string name="vault_reset_hint">Deletes all encrypted files in the vault and creates a new, empty vault. Originals in your gallery are not affected.</string>
     <string name="vault_copy_damaged">The encrypted copy could not be verified. The original has been kept.</string>
     <plurals name="vault_items_failed">
-        <item quantity="one">1 item could not be processed and was skipped.</item>
+        <item quantity="one">%1$d item could not be processed and was skipped.</item>
         <item quantity="other">%1$d items could not be processed and were skipped.</item>
     </plurals>
+    <plurals name="vault_originals_kept">
+        <item quantity="one">%1$d original was kept because it changed or could not be verified.</item>
+        <item quantity="other">%1$d originals were kept because they changed or could not be verified.</item>
+    </plurals>
+    <string name="vault_verify_locked">The vault was locked during the check. No originals were removed.</string>
+    <string name="vault_verifying">Checking originals… %1$d/%2$d</string>
+    <string name="vault_discard_task">Discard task</string>
+    <string name="vault_task_damaged">The saved vault task could not be read. Discard it to continue.</string>
     <string name="import_label">Import</string>
     <string name="imported">Imported</string>
     <string name="invalid_album_name">Enter an album name with 1 to 80 characters.</string>
@@ -183,7 +192,7 @@
     <string name="media_added">Media added</string>
     <string name="media_already_assigned">These items are already in the album.</string>
     <plurals name="media_count">
-        <item quantity="one">1 item</item>
+        <item quantity="one">%1$d item</item>
         <item quantity="other">%1$d items</item>
     </plurals>
     <string name="media_load_failed">Media could not be loaded. Check access.</string>
@@ -192,7 +201,7 @@
     <string name="mirror">Mirror</string>
     <string name="missing_album_sources_hint">Assignments stay saved. Open your media under Photos or check access.</string>
     <plurals name="missing_assignment_hint">
-        <item quantity="one">1 assignment is currently hidden. Check media access or trash. The assignment is preserved.</item>
+        <item quantity="one">%1$d assignment is currently hidden. Check media access or trash. The assignment is preserved.</item>
         <item quantity="other">%1$d assignments are currently hidden. Check media access or trash. Assignments are preserved.</item>
     </plurals>
 
@@ -224,6 +233,7 @@
     <string name="png_hint">PNG preserves transparency and is lossless. The file may be much larger.</string>
     <string name="precise_adjustment">Adjust precisely</string>
     <string name="previous_media">Previous item</string>
+    <string name="viewer_toggle_controls">Show or hide controls</string>
     <string name="privacy_hint">Gallery and editing work locally. When sharing or opening cloud storage, you choose which files to access or share.</string>
     <string name="privacy_title">Your media stays with you.</string>
     <string name="project_actions">Actions for %1$s</string>
@@ -250,7 +260,7 @@
     <string name="remove_album_title">Remove album?</string>
     <string name="remove_assignment">Remove assignment</string>
     <plurals name="remove_assignments_hint">
-        <item quantity="one">1 assignment will be removed from this collection. Your original files and other albums are preserved.</item>
+        <item quantity="one">%1$d assignment will be removed from this collection. Your original files and other albums are preserved.</item>
         <item quantity="other">%1$d assignments will be removed from this collection. Your original files and other albums are preserved.</item>
     </plurals>
     <string name="remove_from_album">Remove from album</string>
@@ -283,6 +293,7 @@
     <string name="save_project">Save project</string>
     <string name="save_video_copy">Save video as copy</string>
     <string name="saving_copy">Saving a copy …</string>
+    <string name="replacing_original">Replacing original …</string>
     <string name="search">Search</string>
     <string name="search_empty_hint">Try another filter or search term.</string>
     <string name="search_hint">Name, album or month</string>
@@ -294,7 +305,7 @@
     <string name="selected_count" tools:ignore="PluralsCandidate">%1$d selected</string>
     <string name="selection_actions">Selection actions</string>
     <plurals name="selection_location_hint">
-        <item quantity="one">1 item · Files stay in their original location.</item>
+        <item quantity="one">%1$d item · Files stay in their original location.</item>
         <item quantity="other">%1$d items · Files stay in their original location.</item>
     </plurals>
     <string name="settings">Settings</string>
@@ -384,7 +395,8 @@
     <string name="markup_pixelate_hint">Pixelation may leave details visible. Use an opaque cover for sensitive areas.</string>
     <string name="markup_cover_hint">The exported copy covers this area. The original and saved project still retain the source image.</string>
     <string name="markup_canvas">Drawing area</string>
-    <string name="crop_overlays_hint">Text and drawing objects appear on the final crop.</string>
+    <string name="crop_overlays_hint">Text, drawing objects and masks move with the crop. Objects that end up completely outside the crop are removed.</string>
+    <string name="perspective_overlays_hint">Perspective changes do not move text, drawing objects or masks. Check covered areas again afterwards.</string>
     <string name="invalid_settings">Invalid appearance settings.</string>
     <string name="settings_save_failed">Settings could not be saved. The last saved values will be restored.</string>
     <string name="settings_load_failed">Saved settings could not be read. Appearance changes and photo export are unavailable until they can be loaded.</string>
@@ -470,9 +482,13 @@
     <string name="remove_music">Remove music</string>
     <string name="music_volume">Music volume</string>
     <string name="music_preview_hint">The timeline preview includes music, volume, fades and speed. Clip preview focuses on the selected clip.</string>
-    <string name="audio_fade_in">Audio fade-in · seconds per clip</string>
-    <string name="audio_fade_out">Audio fade-out · seconds per clip</string>
-    <string name="video_resolution">Export height · codec fallback may reduce it</string>
+    <string name="audio_fade_in">Audio fade-in at start (s)</string>
+    <string name="audio_fade_out">Audio fade-out at end (s)</string>
+    <string name="track_fade_in">Fade-in (s)</string>
+    <string name="track_fade_out">Fade-out (s)</string>
+    <string name="trim_range">Clip start and end</string>
+    <string name="video_export_space">Not enough free storage for this video export. Free up space or choose a lower bitrate or resolution.</string>
+    <string name="video_resolution">Export resolution (short side) · codec fallback may reduce it</string>
     <string name="video_bitrate">Requested video bitrate</string>
     <string name="video_import_failed">The clip or audio file could not be added. Select a readable file; a project can contain up to 20 clips.</string>
     <string name="invalid_export_request">This export request is invalid.</string>
@@ -597,6 +613,11 @@
     <string name="mask_draw_canvas">Draw the selected lasso or brush mask on this preview. Position and size sliders are available below.</string>
     <string name="video_master_volume">Master volume keyframe</string>
     <string name="mask_point">Point %1$d</string>
+    <string name="mask_point_x" formatted="false">Point horizontal position (%)</string>
+    <string name="mask_point_y" formatted="false">Point vertical position (%)</string>
+    <string name="mask_center_x" formatted="false">Mask center horizontal (%)</string>
+    <string name="mask_center_y" formatted="false">Mask center vertical (%)</string>
+    <string name="mask_brush_size" formatted="false">Brush size (%)</string>
     <string name="mask_point_add">Add point</string>
     <string name="mask_point_remove">Remove point</string>
     <string name="backup_cancelled">Backup cancelled. Verified restore copies were kept. An unfinished archive cannot be restored.</string>
@@ -655,7 +676,8 @@
     <string name="cloud_choose_folder">Choose backup folder</string>
     <string name="cloud_change_folder">Change backup folder</string>
     <string name="cloud_folder_changed">The backup folder or a file was moved externally. Reconnect the folder before continuing.</string>
-    <string name="cloud_limit">This backup supports up to 5,000 files, including previous versions.</string>
+    <string name="cloud_limit">This backup supports up to 20,000 photos and videos. If older versions fill it up, review cloud deletions.</string>
+    <string name="cloud_interrupted">Android stopped the last backup early. It continues with the next run; verified copies have been kept.</string>
     <string name="cloud_conflict">A cloud copy was changed externally. It has been kept; check it before continuing.</string>
     <string name="cloud_failed">Backup could not finish. Verified copies have been kept.</string>
     <string name="cloud_progress">%1$d / %2$d · %3$s</string>
@@ -685,7 +707,10 @@
     <string name="retention_system_limit">Choose 1–30 days, or 0 for immediate deletion. Android sets its own maximum trash expiry; Gimbo Galerie cannot promise a longer system retention or silently delete other apps\' media.</string>
     <string name="trash_retention">Trash retention</string>
     <string name="trash_due_title">Trash retention has expired</string>
-    <string name="trash_due_hint">Open Gimbo Galerie to review deletion of %1$d files.</string>
+    <plurals name="trash_due_hint">
+        <item quantity="one">Open Gimbo Galerie to review deletion of %1$d file.</item>
+        <item quantity="other">Open Gimbo Galerie to review deletion of %1$d files.</item>
+    </plurals>
     <string name="selection_limits">Copy: up to 5,000 files. Delete/move: up to 200 per action. Photo batch editing: up to 100.</string>
     <string name="audio">Audio</string>
     <string name="color_and_text">Colour &amp; text</string>
@@ -693,6 +718,9 @@
     <string name="favorite_not_saved">Not a favourite</string>
     <string name="media_grid">Media grid</string>
     <string name="move_finish_title">Finish moving</string>
+    <string name="move_keep_originals_title">Keep the originals?</string>
+    <string name="move_keep_originals_hint">The copies are already in the destination folder. If you keep the originals, the files exist twice.</string>
+    <string name="move_keep_originals">Keep originals</string>
     <string name="move_verified_hint">The destination copies have been verified. Remove the originals now? Cancelling keeps both copies and originals.</string>
     <string name="preview_unavailable">Preview unavailable</string>
     <string name="app_trash_deadline">Gimbo Galerie review due: %1$s (confirmation required)</string>
@@ -714,6 +742,7 @@
     <string name="overwrite_original">Overwrite original</string>
     <string name="overwrite_review">Replace “%1$s” with the edited version? A local recovery copy protects interrupted writes. Once replacing begins it cannot be cancelled.</string>
     <string name="overwrite_format_hint">Overwriting requires the original file format: JPEG, PNG or MP4. Use a copy for other formats.</string>
+    <string name="overwrite_keeps_original">Overwriting keeps the full resolution and the photo data (date, location, camera). Size and metadata choices only apply to copies.</string>
     <string name="overwrite_permission_hint">Write or metadata access was not granted. Your original is unchanged; grant access or save a copy.</string>
     <string name="copy_verify_failed">File verification failed. Recovery data has been retained.</string>
     <string name="delete_folder_review">Permanently delete folder “%1$s” and ALL its contents? This folder operation bypasses the gallery trash.</string>
@@ -829,7 +858,16 @@
     <string name="duplicates_scan">Start scan</string>
     <string name="duplicates_hashing">Checking file contents…</string>
     <string name="duplicates_comparing">Comparing image previews…</string>
-    <string name="duplicates_result">%1$d files checked · %2$d groups · %3$d not fully readable</string>
+    <plurals name="duplicates_checked">
+        <item quantity="one">%1$d file checked</item>
+        <item quantity="other">%1$d files checked</item>
+    </plurals>
+    <plurals name="duplicates_groups">
+        <item quantity="one">%1$d group</item>
+        <item quantity="other">%1$d groups</item>
+    </plurals>
+    <string name="duplicates_unreadable">%1$d not fully readable</string>
+    <string name="duplicates_settings_changed">Changed settings apply when you start a new scan.</string>
     <string name="duplicates_none">No matching duplicates found.</string>
     <string name="duplicates_select_extras">Select extra identical copies</string>
     <string name="duplicates_similar_hint">Possible matches, not proven identical files. Compare the photos before selecting anything.</string>
@@ -872,6 +910,10 @@
     <string name="background_resume">Continue saved task</string>
     <string name="background_task_failed">The task could not continue. Your progress has been saved.</string>
     <string name="review_resume">Continue sorting</string>
+    <string name="review_replace_title">Replace unfinished sort-through?</string>
+    <string name="review_replace_hint">An unfinished sort-through still has choices that were not applied. Starting a new one discards them.</string>
+    <string name="review_replace">Start new</string>
+    <string name="analysis_results_waiting">The results are ready. Go back to see them.</string>
     <string name="review_start">Sort through photos</string>
     <string name="confirm_selection_hint">Swipe to review. Tap a preview to keep or select an item.</string>
     <string name="confirm_select_media">Item %1$d of %2$d</string>
@@ -927,4 +969,17 @@
     <string name="open_source_licenses">Open-source licenses</string>
     <string name="open_source_licenses_hint">Gimbo Galerie is free software under the MIT License. It uses the following open-source components, each under its own license.</string>
     <string name="backup_space_needed">Not enough free storage to read this archive. Free up space and try again.</string>
+    <string name="backup_restore_space">Not enough free storage in the chosen folder to restore this archive. Free up space or choose another folder.</string>
+    <string name="backup_too_large">The library is too large for one media archive (at most 100,000 files and 100 GB).</string>
+    <string name="backup_replaces_existing">This replaces the existing file. If the new backup fails, the old one is lost.</string>
+    <string name="backup_replace_title">Replace existing file?</string>
+    <string name="backup_replace">Replace</string>
+    <plurals name="backup_saved_skipped">
+        <item quantity="one">Backup saved. %1$d missing or unreadable file was skipped.</item>
+        <item quantity="other">Backup saved. %1$d missing or unreadable files were skipped.</item>
+    </plurals>
+    <plurals name="backup_projects_skipped">
+        <item quantity="one">%1$d project that uses them was left out.</item>
+        <item quantity="other">%1$d projects that use them were left out.</item>
+    </plurals>
 </resources>

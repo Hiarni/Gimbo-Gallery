@@ -12,7 +12,7 @@ import androidx.compose.ui.unit.dp
 object LumaIcons {
     val Lock by lazy {icon("Tresor","M5,10H19V22H5ZM8,10V6A4,4 0,0 1,16,6V10M12,15V18")}
     val Stop by lazy {icon("Pause","M8,5V19M16,5V19")}
-    private fun icon(name: String, paths: String): ImageVector = ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f)
+    private fun icon(name: String, paths: String, mirror: Boolean = false): ImageVector = ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f, autoMirror = mirror)
         .addPath(PathParser().parsePathString(paths).toNodes(), fill = null, stroke = SolidColor(Color.Black),
             strokeLineWidth = 1.7f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round).build()
 
@@ -24,8 +24,8 @@ object LumaIcons {
     val Brush by lazy { icon("Zeichnen", "M9,15L19,3L22,6L12,17M9,15C3,12 8,22 2,21C10,26 16,21 12,17") }
     val Layers by lazy { icon("Ebenen", "M2,8L12,2L22,8L12,14ZM2,13L12,19L22,13M2,18L12,24L22,18") }
     val Mask by lazy { icon("Auswahl", "M3,8V3H8M16,3H21V8M21,16V21H16M8,21H3V16M17,12A5,5 0,1 1,7,12A5,5 0,1 1,17,12") }
-    val ArrowBack by lazy { icon("Zurück", "M19,12H5M12,5L5,12L12,19") }
-    val ArrowForward by lazy { icon("Weiter", "M5,12H19M12,5L19,12L12,19") }
+    val ArrowBack by lazy { icon("Zurück", "M19,12H5M12,5L5,12L12,19", true) }
+    val ArrowForward by lazy { icon("Weiter", "M5,12H19M12,5L19,12L12,19", true) }
     val PhotoLibrary by lazy { icon("Medien", "M6,4H20V18H6ZM3,7V21H17M7,15L11,10L15,15L17,12L20,16M14,7H15") }
     val FolderOpen by lazy { icon("Album", "M3,7V5H9L11,7H21V10M3,7V20H19L22,10H7L3,20") }
     val Search by lazy { icon("Suche", "M17,10A7,7 0,1 1,3,10A7,7 0,1 1,17,10M15,15L21,21") }
@@ -47,9 +47,9 @@ object LumaIcons {
     val Check by lazy { icon("Bestätigen", "M4,12L9,17L20,6") }
     val DeleteOutline by lazy { icon("Papierkorb", "M3,6H21M9,6V3H15V6M5,6L6,21H18L19,6M10,10V17M14,10V17") }
     val PrivacyTip by lazy { icon("Privat", "M12,2L21,6V12C21,17 16,21 12,23C8,21 3,17 3,12V6ZM8,12L11,15L16,9") }
-    val Undo by lazy { icon("Rückgängig", "M9,5L3,11L9,17M3,11H15C21,11 23,18 19,21") }
+    val Undo by lazy { icon("Rückgängig", "M9,5L3,11L9,17M3,11H15C21,11 23,18 19,21", true) }
     val Refresh by lazy {icon("Aktualisieren", "M20,7V3M20,7H16M20,7A9,9 0,1 0,21,15")}
-    val Redo by lazy { icon("Wiederholen", "M15,5L21,11L15,17M21,11H9C3,11 1,18 5,21") }
+    val Redo by lazy { icon("Wiederholen", "M15,5L21,11L15,17M21,11H9C3,11 1,18 5,21", true) }
     val Compare by lazy { icon("Vergleich", "M12,2V22M9,5H3V19H9M15,5H21V19H15") }
     val Rotate90DegreesCw by lazy { icon("Drehen", "M3,11A9,9 0,1 1,12,21M3,11V4M3,11H10M10,10H17V17H10Z") }
     val Flip by lazy { icon("Spiegeln", "M12,2V22M3,18L9,5V18ZM21,18L15,5V18Z") }

@@ -36,6 +36,7 @@ import de.luma.gallery.model.CropBounds
 import de.luma.gallery.model.boundsFor
 import de.luma.gallery.model.rotatedClockwise
 import de.luma.gallery.model.mirrored
+import de.luma.gallery.model.recroppedFrom
 import de.luma.gallery.model.withText
 import de.luma.gallery.model.withMarkup
 import de.luma.gallery.model.PhotoMarkup
@@ -48,16 +49,23 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 
+internal object PhotoHistoryStore {
+    private var token: String? = null
+    private var saved: History<PhotoRecipe>? = null
+    @Synchronized fun restore(token: String, present: PhotoRecipe): History<PhotoRecipe> = saved?.takeIf { this.token == token && it.present == present } ?: History(present = present)
+    @Synchronized fun save(token: String, history: History<PhotoRecipe>) { this.token = token; saved = history }
+}
+
 @Composable
 fun PhotoEditor(item: GalleryMedia, vm: GalleryViewModel, session: EditorSession, onBack: () -> Unit) {
     val strings = appStrings()
     val context = LocalContext.current
     val appState by vm.state.collectAsStateWithLifecycle()
-    var history by remember(session.token) { mutableStateOf(History(present = session.photo ?: PhotoRecipe())) }
+    var history by remember(session.token) { mutableStateOf(PhotoHistoryStore.restore(session.token, session.photo ?: PhotoRecipe())) }
     var draft by remember(history.present) { mutableStateOf(history.present) }
     var tab by rememberSaveable(item.id) { mutableStateOf(PhotoToolPage.LIGHT) }
     var original by rememberSaveable(item.id) { mutableStateOf(false) }
-    var exportDialog by remember { mutableStateOf(false) }
+    var exportDialog by rememberSaveable(session.token) { mutableStateOf(false) }
     var projectDialog by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var preciseCrop by rememberSaveable(item.id) { mutableStateOf(false) }
@@ -103,6 +111,7 @@ fun PhotoEditor(item: GalleryMedia, vm: GalleryViewModel, session: EditorSession
     val accept: (History<PhotoRecipe>) -> Unit = {
         val changed = it.present != history.present
         history = it
+        PhotoHistoryStore.save(session.token, it)
         if (changed) vm.photoDraft(session, it.present)
     }
     val commit: (PhotoRecipe) -> Unit = { accept(history.commit(it)) }
@@ -116,12 +125,13 @@ fun PhotoEditor(item: GalleryMedia, vm: GalleryViewModel, session: EditorSession
     val project = appState.projects.find { it.id == session.projectId }
     val imageAspect = source?.let { if (draft.quarterTurns.mod(2) == 0) it.width.toFloat() / it.height else it.height.toFloat() / it.width } ?: 1f
     val bounds = draft.boundsFor(imageAspect)
+    val commitCrop: (PhotoRecipe) -> Unit = { commit(it.recroppedFrom(history.present, imageAspect)) }
     val previewContent: @Composable (Modifier) -> Unit = { modifier ->
         Box(modifier.padding(16.dp).clip(RoundedCornerShape(16.dp))
             .background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
             val preview = if (original) source else edited
             if (preview != null && tab == PhotoToolPage.CROP && !original && !appState.exporting) CropPreview(preview, bounds, draft.cropRatio != null,
-                onChange = { draft = draft.copy(cropBounds = it) }, onFinish = { commit(draft) })
+                onChange = { draft = draft.copy(cropBounds = it) }, onFinish = { commitCrop(draft) })
             else if (preview != null && tab == PhotoToolPage.MASKS && !original && !appState.exporting) PhotoMaskPreview(preview,
                 draft.masks.find { it.id == selectedMaskId } ?: draft.masks.firstOrNull(),
                 onChange = { mask -> draft = draft.copy(masks = draft.masks.map { if (it.id == mask.id) mask else it }) }, onFinish = { commit(draft) })
@@ -178,11 +188,13 @@ fun PhotoEditor(item: GalleryMedia, vm: GalleryViewModel, session: EditorSession
                         Text(strings.getString(R.string.perspective_hint), style = MaterialTheme.typography.bodySmall)
 
                         Text(strings.getString(R.string.crop_drag_hint), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        if (draft.markups.isNotEmpty()) Text(strings.getString(R.string.crop_overlays_hint), style = MaterialTheme.typography.bodySmall)
+                        if (draft.markups.isNotEmpty() || draft.masks.isNotEmpty()) Text(strings.getString(R.string.crop_overlays_hint), style = MaterialTheme.typography.bodySmall)
                         else if (draft.texts.isNotEmpty()) Text(strings.getString(R.string.crop_text_hint), style = MaterialTheme.typography.bodySmall)
+                        if ((draft.markups.isNotEmpty() || draft.masks.isNotEmpty() || draft.texts.isNotEmpty()) && (draft.perspectiveX != 0f || draft.perspectiveY != 0f))
+                            Text(strings.getString(R.string.perspective_overlays_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             items(listOf(strings.getString(R.string.free_crop) to null, "1:1" to 1f, "4:3" to 4f/3, "3:4" to 3f/4, "16:9" to 16f/9, "9:16" to 9f/16)) { (label, ratio) ->
-                                FilterChip(draft.cropRatio == ratio, { commit(draft.copy(cropRatio = ratio,
+                                FilterChip(draft.cropRatio == ratio, { commitCrop(draft.copy(cropRatio = ratio,
                                     cropBounds = if (ratio == null) bounds else CropBounds.centered(imageAspect, ratio))) }, { Text(label) })
                             }
                         }
@@ -195,15 +207,15 @@ fun PhotoEditor(item: GalleryMedia, vm: GalleryViewModel, session: EditorSession
                             val maximum = CropBounds.centered(imageAspect, draft.cropRatio)
                             EditorSlider(if (draft.cropRatio == null) strings.getString(R.string.width) else strings.getString(R.string.size), (bounds.width / maximum.width).coerceIn(.05f, 1f), .05f..1f,
                                 onChange = { draft = draft.copy(cropBounds = bounds.withSize(maximum.width * it,
-                                    if (draft.cropRatio == null) bounds.height else maximum.height * it)) }, onFinish = { commit(draft) })
+                                    if (draft.cropRatio == null) bounds.height else maximum.height * it)) }, onFinish = { commitCrop(draft) })
                             if (draft.cropRatio == null) EditorSlider(strings.getString(R.string.height), bounds.height, .05f..1f,
-                                onChange = { draft = draft.copy(cropBounds = bounds.withSize(bounds.width, it)) }, onFinish = { commit(draft) })
+                                onChange = { draft = draft.copy(cropBounds = bounds.withSize(bounds.width, it)) }, onFinish = { commitCrop(draft) })
                             EditorSlider(strings.getString(R.string.horizontal_position), if (bounds.width >= 1) 0f else bounds.left / (1 - bounds.width), 0f..1f,
-                                onChange = { draft = draft.copy(cropBounds = bounds.move(it * (1 - bounds.width) - bounds.left, 0f)) }, onFinish = { commit(draft) })
+                                onChange = { draft = draft.copy(cropBounds = bounds.move(it * (1 - bounds.width) - bounds.left, 0f)) }, onFinish = { commitCrop(draft) })
                             EditorSlider(strings.getString(R.string.vertical_position), if (bounds.height >= 1) 0f else bounds.top / (1 - bounds.height), 0f..1f,
-                                onChange = { draft = draft.copy(cropBounds = bounds.move(0f, it * (1 - bounds.height) - bounds.top)) }, onFinish = { commit(draft) })
+                                onChange = { draft = draft.copy(cropBounds = bounds.move(0f, it * (1 - bounds.height) - bounds.top)) }, onFinish = { commitCrop(draft) })
                         }
-                        TextButton(onClick = { commit(draft.copy(cropBounds = CropBounds.centered(imageAspect, draft.cropRatio))) }) { Text(strings.getString(R.string.reset_crop)) }
+                        TextButton(onClick = { commitCrop(draft.copy(cropBounds = CropBounds.centered(imageAspect, draft.cropRatio))) }) { Text(strings.getString(R.string.reset_crop)) }
                     }
                     PhotoToolPage.FILTERS -> PhotoFilters(source,draft,{draft=it},{commit(draft)},commit)
                 }
@@ -243,7 +255,7 @@ fun ExportStatus(onCancel: () -> Unit, snapshot: de.luma.gallery.data.ExportSnap
         else LinearProgressIndicator(Modifier.fillMaxWidth())
         snapshot?.let { Text(strings.getString(R.string.export_count, it.completed, it.total)) }
         Spacer(Modifier.height(12.dp))
-        Text(strings.getString(R.string.saving_copy), style = MaterialTheme.typography.bodySmall)
+        Text(strings.getString(if (snapshot?.overwriting == true) R.string.replacing_original else R.string.saving_copy), style = MaterialTheme.typography.bodySmall)
         TextButton(onClick = onCancel) { Text(strings.getString(R.string.cancel)) }
     }
 }

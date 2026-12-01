@@ -19,42 +19,76 @@ data class ArchiveReview(val file: File, val backup: BackupReview, val media: Li
     val totalBytes get() = media.sumOf { it.bytes }
 }
 
+data class ArchiveWriteResult(val skipped: Int = 0, val projectsSkipped: Int = 0)
+internal fun archiveReferences(project: EditorProject): List<String> = listOf(project.source.uri.toString()) + project.video?.extraClips.orEmpty().map { it.source.uri.toString() } +
+    listOfNotNull(project.video?.music?.uri) + project.video?.audioTracks.orEmpty().map { it.music.uri } + project.video?.overlays.orEmpty().mapNotNull { it.imageUri }
+internal fun libraryUri(media: Uri?, mime: String): Uri? {
+    if (media == null || media.authority != android.provider.MediaStore.AUTHORITY) return null
+    val id = media.lastPathSegment?.toLongOrNull() ?: return null
+    val collection = if (mime.startsWith("video/")) android.provider.MediaStore.Video.Media.getContentUri(android.provider.MediaStore.VOLUME_EXTERNAL)
+        else if (mime.startsWith("image/")) android.provider.MediaStore.Images.Media.getContentUri(android.provider.MediaStore.VOLUME_EXTERNAL) else return null
+    return android.content.ContentUris.withAppendedId(collection, id)
+}
+
 class MediaArchive(private val context: Context, private val backups: ProjectBackup) {
     private val resolver = context.contentResolver
-    suspend fun write(uri: Uri, library: List<GalleryMedia>,snapshot:String?=null,progress:(Int,Int)->Unit={_,_->},discardOnFailure:Boolean=true) = withContext(Dispatchers.IO) {
+    suspend fun write(uri: Uri, library: List<GalleryMedia>,snapshot:String?=null,progress:(Int,Int)->Unit={_,_->},discardOnFailure:Boolean=true): ArchiveWriteResult = withContext(Dispatchers.IO) {
         try { writeArchive(uri,library,snapshot,progress) }
-        catch (e: Throwable) { if (discardOnFailure) withContext(NonCancellable) { runCatching { DocumentsContract.deleteDocument(resolver, uri) } }; throw e }
+        catch (e: Throwable) { withContext(NonCancellable) { if (discardOnFailure) runCatching { DocumentsContract.deleteDocument(resolver, uri) } else runCatching { resolver.openOutputStream(uri, "wt")?.close() } }; throw e }
     }
-    private suspend fun writeArchive(uri: Uri, library: List<GalleryMedia>,snapshot:String?,progress:(Int,Int)->Unit) = withContext(Dispatchers.IO) {
+    private fun readable(source: GalleryMedia): Pair<String, InputStream>? {
+        val mime = if (source.isDemo) "image/jpeg" else try { resolver.getType(source.uri).orEmpty() } catch (_: SecurityException) { "" }
+        if (mime.isEmpty()) return null
+        requireMessage(mime.startsWith("image/") || mime.startsWith("video/") || mime.startsWith("audio/"), R.string.backup_invalid)
+        return try { mime to open(source) } catch (_: FileNotFoundException) { null } catch (_: SecurityException) { null }
+    }
+    private suspend fun writeArchive(uri: Uri, library: List<GalleryMedia>,snapshot:String?,progress:(Int,Int)->Unit): ArchiveWriteResult = withContext(Dispatchers.IO) {
         val review = ProjectBackup.decode(snapshot ?: backups.snapshot())
         val referenced = review.projects.flatMap { p -> listOf(p.source) + p.video?.extraClips.orEmpty().map { it.source } +
             listOfNotNull(p.video?.music?.let { GalleryMedia(it.uri, Uri.parse(it.uri), it.name, "", 0, durationMs = it.durationMs) }) +
             p.video?.audioTracks.orEmpty().map { GalleryMedia(it.music.uri, Uri.parse(it.music.uri), it.music.name, "", 0, durationMs = it.music.durationMs) } +
             p.video?.overlays.orEmpty().mapNotNull { o -> o.imageUri?.let { GalleryMedia(it,Uri.parse(it),"Overlay.png","",0) } } }
         val sources = (library + referenced).distinctBy { it.uri.toString() }
-        requireMessage(sources.size <= MAX_FILES, R.string.backup_invalid)
+        requireMessage(sources.size <= MAX_FILES && sources.sumOf { it.size.coerceAtLeast(0) } <= MAX_TOTAL, R.string.backup_too_large)
+        val needed = referenced.mapTo(HashSet()) { it.uri.toString() }
+        val missing = mutableSetOf<String>()
+        var skipped = 0
         var total = 0L
         val entries = mutableListOf<ArchiveMedia>()
-        resolver.openOutputStream(uri, "wt")?.use { raw -> ZipOutputStream(BufferedOutputStream(raw)).use { zip ->
+        val projects = resolver.openOutputStream(uri, "wt")?.use { raw -> ZipOutputStream(BufferedOutputStream(raw)).use { zip ->
             zip.setLevel(0)
             for ((index, source) in sources.withIndex()) {
                 ensureActive()
-                val entry = "media/$index"
-                val mime = if (source.isDemo) "image/jpeg" else resolver.getType(source.uri).orEmpty()
-                requireMessage(mime.startsWith("image/") || mime.startsWith("video/") || mime.startsWith("audio/"), R.string.backup_invalid)
-                zip.putNextEntry(ZipEntry(entry))
-                val result = open(source).use { input -> copy(input, zip, MAX_FILE) }
+                val opened = readable(source)
+                if (opened == null) { if (source.uri.toString() in needed) missing += source.uri.toString() else skipped++; progress(index+1,sources.size); continue }
+                val entry = "media/${entries.size}"
+                val result = opened.second.use { input -> zip.putNextEntry(ZipEntry(entry)); copy(input, zip, MAX_FILE) }
                 zip.closeEntry(); total += result.first
-                requireMessage(total <= MAX_TOTAL, R.string.backup_invalid)
-                entries += ArchiveMedia(source, entry, mime, result.first, result.second)
+                requireMessage(total <= MAX_TOTAL, R.string.backup_too_large)
+                entries += ArchiveMedia(source, entry, opened.first, result.first, result.second)
                 progress(index+1,sources.size)
             }
-            val manifest = JSONObject().put("format", "luma-media").put("version", 1).put("backup", JSONObject(ProjectBackup.encode(review)))
-                .put("media", JSONArray(entries.map { e -> JSONObject().put("source", RecipeJson.media(e.source)).put("entry", e.entry)
-                    .put("mime", e.mime).put("bytes", e.bytes).put("sha256", e.hash) })).toString().toByteArray()
-            requireMessage(manifest.size <= MAX_MANIFEST, R.string.backup_invalid)
-            zip.putNextEntry(ZipEntry("manifest.json")); zip.write(manifest); zip.closeEntry()
+            val kept = review.projects.filter { p -> archiveReferences(p).none { it in missing } }
+            val written = entries.mapTo(HashSet()) { it.source.uri.toString() }
+            skipped += missing.count { ref -> ref !in written }
+            zip.putNextEntry(ZipEntry("manifest.json"))
+            val manifest = LimitedOutput(zip, MAX_MANIFEST.toLong())
+            manifest.write("{\"format\":\"luma-media\",\"version\":1,\"backup\":".toByteArray())
+            manifest.write(ProjectBackup.encode(BackupReview(kept, review.albums)).toByteArray())
+            manifest.write(",\"media\":[".toByteArray())
+            entries.forEachIndexed { i, e -> ensureActive(); if (i > 0) manifest.write(','.code)
+                manifest.write(JSONObject().put("source", RecipeJson.media(e.source)).put("entry", e.entry).put("mime", e.mime).put("bytes", e.bytes).put("sha256", e.hash).toString().toByteArray()) }
+            manifest.write("]}".toByteArray())
+            zip.closeEntry()
+            kept.size
         } } ?: throw IOException()
+        ArchiveWriteResult(skipped, review.projects.size - projects)
+    }
+    private class LimitedOutput(private val output: OutputStream, private val limit: Long) : OutputStream() {
+        private var written = 0L
+        private fun reserve(count: Int) { written += count; requireMessage(written <= limit, R.string.backup_too_large) }
+        override fun write(b: Int) { reserve(1); output.write(b) }
+        override fun write(b: ByteArray, off: Int, len: Int) { reserve(len); output.write(b, off, len) }
     }
     suspend fun read(uri: Uri,file:File=File(context.cacheDir,"luma_backup_${UUID.randomUUID()}.zip")): ArchiveReview = withContext(Dispatchers.IO) {
         if(file.isFile) {
@@ -67,7 +101,7 @@ class MediaArchive(private val context: Context, private val backups: ProjectBac
             validate(file)
         } catch (e: Throwable) { file.delete(); throw e }
     }
-    internal suspend fun validate(file: File): ArchiveReview = withContext(Dispatchers.IO) {
+    internal suspend fun validate(file: File, content: Boolean = true): ArchiveReview = withContext(Dispatchers.IO) {
         ZipFile(file).use { zip ->
             requireMessage(zip.size() in 1..MAX_FILES + 1, R.string.backup_invalid)
             val names = zip.entries().toList().map { it.name }
@@ -86,12 +120,13 @@ class MediaArchive(private val context: Context, private val backups: ProjectBac
                 requireMessage(entry == "media/$index" && size in 0..MAX_FILE && hash.matches(Regex("[a-f0-9]{64}")) && mime.length <= 256 &&
                     (mime.startsWith("image/") || mime.startsWith("video/") || mime.startsWith("audio/")), R.string.backup_invalid)
                 total += size; requireMessage(total <= MAX_TOTAL, R.string.backup_invalid)
-                val result = zip.getInputStream(requireNotNull(zip.getEntry(entry))).use { copy(it, null, size) }
-                requireMessage(result.first == size && result.second == hash, R.string.backup_invalid)
+                val stored = requireNotNull(zip.getEntry(entry))
+                if (content) { val result = zip.getInputStream(stored).use { copy(it, null, size) }; requireMessage(result.first == size && result.second == hash, R.string.backup_invalid) }
+                else requireMessage(stored.size == -1L || stored.size == size, R.string.backup_invalid)
                 ArchiveMedia(RecipeJson.readMedia(m.getJSONObject("source")), entry, mime, size, hash)
             }
             requireMessage(entries.map { it.source.uri.toString() }.distinct().size == entries.size, R.string.backup_invalid)
-            val refs = backup.projects.flatMap { p -> listOf(p.source.uri.toString()) + p.video?.extraClips.orEmpty().map { it.source.uri.toString() } + listOfNotNull(p.video?.music?.uri) + p.video?.audioTracks.orEmpty().map { it.music.uri } + p.video?.overlays.orEmpty().mapNotNull { it.imageUri } }
+            val refs = backup.projects.flatMap(::archiveReferences)
             requireMessage(refs.all { ref -> entries.any { it.source.uri.toString() == ref } }, R.string.backup_invalid)
             ArchiveReview(file, backup, entries)
         }
@@ -101,38 +136,49 @@ class MediaArchive(private val context: Context, private val backups: ProjectBac
     private suspend fun restoreChecked(checked:ArchiveReview,tree:Uri,journal:ArchiveRestoreJournal?,progress:(Int,Int)->Unit):List<Uri> = withContext(Dispatchers.IO) {
         val tools = DocumentTools(context)
         val parent = tools.root(tree)
+        if (journal?.folder == null) freeBytes(tree)?.let { requireMessage(it >= checked.totalBytes + 64L * 1024 * 1024, R.string.backup_restore_space) }
         val name=journal?.folderName ?: DocumentTools.freeName("Gimbo-Galerie-Restore",tools.children(parent).map {it.name.lowercase(java.util.Locale.ROOT)}.toSet())
         val folder=journal?.folder?.let(Uri::parse) ?: tools.children(parent).firstOrNull {journal!=null && it.directory && (it.name==name || it.name=="Gimbo-Restore-${journal.id}")}?.uri ?: tools.createFolder(parent,name)
         journal?.folder=folder.toString()
         val remapped = linkedMapOf<String, GalleryMedia>()
         val ids = mutableMapOf<String, String>()
+        val imports = mutableListOf<Uri>()
         var group = folder
+        var groupFiles = emptyMap<String, Uri>()
         val reservedNames = mutableSetOf<String>()
         ZipFile(checked.file).use { zip -> for ((index, m) in checked.media.withIndex()) {
             ensureActive()
             if (index % 1000 == 0) {
                 val groupName=(index / 1000 + 1).toString().padStart(4,'0')
                 group=tools.children(folder).firstOrNull {journal!=null && it.directory && it.name==groupName}?.uri ?: tools.createFolder(folder,groupName)
+                groupFiles = if (journal != null) tools.children(group).filter { !it.directory }.associate { it.name to it.uri } else emptyMap()
                 reservedNames.clear()
             }
-            val safeName = runCatching { documentName(m.source.name) }.getOrDefault("Media")
-            val filename=journal?.name(index) ?: DocumentTools.freeName(safeName,reservedNames)
+            val filename=journal?.name(index) ?: DocumentTools.freeName(m.source.name,reservedNames)
             journal?.plan(index,filename)
-            val target=journal?.target(index)?.let(Uri::parse) ?: tools.children(group).firstOrNull {journal!=null && !it.directory && it.name==filename}?.uri ?: requireNotNull(DocumentsContract.createDocument(resolver,group,m.mime,filename))
+            var target=journal?.target(index)?.let(Uri::parse)?.takeIf { tools.find(it) != null }
+            val done=target!=null && journal?.done(index)==true
+            if (target == null) { journal?.done(index, false); target = groupFiles[filename] ?: requireNotNull(DocumentsContract.createDocument(resolver,group,m.mime,filename)) }
             journal?.target(index,target.toString())
             var verified = false
             try {
-                val alreadyVerified=journal!=null && runCatching {tools.fingerprint(target)==DocumentTools.Fingerprint(m.bytes,m.hash)}.getOrDefault(false)
+                val alreadyVerified=done || journal!=null && runCatching {tools.fingerprint(target)==DocumentTools.Fingerprint(m.bytes,m.hash)}.getOrDefault(false)
                 if(!alreadyVerified) zip.getInputStream(zip.getEntry(m.entry)).use { input -> resolver.openOutputStream(target, "wt")?.use { output ->
                     val result = copy(input, output, m.bytes)
                     requireMessage(result.first == m.bytes && result.second == m.hash, R.string.backup_invalid)
                 } ?: throw IOException() }
-                requireMessage(tools.fingerprint(target) == DocumentTools.Fingerprint(m.bytes, m.hash), R.string.copy_verification_failed)
+                if (!done) requireMessage(tools.fingerprint(target) == DocumentTools.Fingerprint(m.bytes, m.hash), R.string.copy_verification_failed)
                 verified = true
-                val restored = m.source.copy(id = target.toString(), uri = target, name = tools.describe(target).name, size = m.bytes, isDemo = false)
+                journal?.done(index, true)
+                val indexed = if (m.mime.startsWith("image/") || m.mime.startsWith("video/")) libraryUri(runCatching { android.provider.MediaStore.getMediaUri(context, target) }.getOrNull(), m.mime) else null
+                val restored = m.source.copy(id = (indexed ?: target).toString(), uri = indexed ?: target, name = tools.describe(target).name, size = m.bytes, isDemo = false, isImported = if (indexed != null) false else m.source.isImported)
+                if (indexed == null && (m.mime.startsWith("image/") || m.mime.startsWith("video/"))) imports += target
                 reservedNames += restored.name.lowercase(java.util.Locale.ROOT)
                 remapped[m.source.uri.toString()] = restored; ids[m.source.id] = restored.id
                 progress(index+1,checked.media.size)
+            } catch (e: Throwable) {
+                if (e !is CancellationException && !verified && journal != null) withContext(NonCancellable) { if (runCatching { DocumentsContract.deleteDocument(resolver, target) }.getOrDefault(false)) journal?.forget(index) }
+                throw e
             } finally { if (!verified && journal==null) withContext(NonCancellable) { runCatching { DocumentsContract.deleteDocument(resolver, target) } } }
         } }
         val projects = checked.backup.projects.map { p -> p.copy(source = remapped.getValue(p.source.uri.toString()),
@@ -146,10 +192,19 @@ class MediaArchive(private val context: Context, private val backups: ProjectBac
         }
         val albums = checked.backup.albums.map { a -> a.copy(mediaIds = a.mediaIds.mapNotNull { ids[it] ?: remapped[it]?.id }.toSet()) }
         val uris = checked.media.filter { it.mime.startsWith("image/") || it.mime.startsWith("video/") }.map { remapped.getValue(it.source.uri.toString()).uri }
-        GalleryRepository(context).registerGranted(uris)
+        if (imports.isNotEmpty()) GalleryRepository(context).registerGranted(imports)
         backups.restore(BackupReview(projects, albums),journal?.id)
         uris
     }
+    private fun freeBytes(tree: Uri): Long? = try {
+        if (tree.authority != "com.android.externalstorage.documents") null else {
+            val volume = DocumentsContract.getTreeDocumentId(tree).substringBefore(':')
+            val storage = context.getSystemService(android.os.storage.StorageManager::class.java)
+            val directory = if (volume.equals("primary", true)) android.os.Environment.getExternalStorageDirectory()
+                else if (android.os.Build.VERSION.SDK_INT >= 30) storage.storageVolumes.firstOrNull { it.uuid.equals(volume, true) }?.directory else null
+            directory?.usableSpace?.takeIf { it > 0 }
+        }
+    } catch (_: Exception) { null }
     private fun open(source: GalleryMedia): InputStream = if (source.isDemo) context.assets.open(source.uri.path!!.removePrefix("/android_asset/")) else OriginalStreams.open(context, source.uri)
     private suspend fun copy(input: InputStream, output: OutputStream?, limit: Long): Pair<Long, String> {
         val digest = MessageDigest.getInstance("SHA-256"); val buffer = ByteArray(65536); var total = 0L

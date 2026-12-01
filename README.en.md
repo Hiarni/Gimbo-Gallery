@@ -8,7 +8,7 @@
 
 **Gallery. Editor. Your ideas.**
 
-![Version](https://img.shields.io/badge/Version-0.95_Beta-5b6cff)
+![Version](https://img.shields.io/badge/Version-0.96_Beta-5b6cff)
 ![Android](https://img.shields.io/badge/Android-10%2B-3ddc84?logo=android&logoColor=white)
 ![Kotlin](https://img.shields.io/badge/Kotlin-Jetpack_Compose-7f52ff?logo=kotlin&logoColor=white)
 ![License](https://img.shields.io/badge/License-MIT-f5a623)
@@ -44,7 +44,7 @@ Completely free: no ads, no purchases, no accounts, no telemetry.
 
 ## Build
 
-Requirements: JDK 17+, Android SDK 36 with Build Tools 36.0.0, SDK path in `local.properties`.
+Requirements: JDK 17 to 24 (Gradle 8.13 does not run on newer versions), Android SDK 36 with Build Tools 36.0.0, SDK path in `local.properties`.
 
 ```sh
 ./gradlew assembleDebug

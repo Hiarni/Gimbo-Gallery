@@ -35,13 +35,15 @@ object PhotoEngine {
         } finally { if (flattened !== bitmap) flattened.recycle() }
     }
 
-    fun decode(context: Context, uri: Uri, maxEdge: Int): Bitmap {
+    fun decode(context: Context, uri: Uri, maxEdge: Int): Bitmap = decode(context, uri) { _, _ -> maxEdge }
+
+    fun decode(context: Context, uri: Uri, maxEdge: (Int, Int) -> Int): Bitmap {
         val source = if (uri.scheme == "file" && uri.path.orEmpty().startsWith("/android_asset/")) {
             ImageDecoder.createSource(context.assets, uri.path!!.removePrefix("/android_asset/"))
         } else ImageDecoder.createSource(context.contentResolver, uri)
         return ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
             decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
-            val (width, height) = fitWithin(info.size.width, info.size.height, maxEdge)
+            val (width, height) = fitWithin(info.size.width, info.size.height, maxEdge(info.size.width, info.size.height))
             val pixels = width.toLong() * height
             requireMessage(pixels * 4 < Int.MAX_VALUE && pixels * 20 < bitmapBudget(context), R.string.image_memory_limit)
             decoder.setTargetSize(width, height)
@@ -69,7 +71,7 @@ object PhotoEngine {
         val result = createBitmap(crop.width, crop.height)
         try {
                 Canvas(result).drawBitmap(source, matrix, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply { colorFilter = colorFilter(recipe) })
-                adjust(result, recipe, checkActive)
+                adjust(result, recipe, checkActive, detailScale = maxOf(source.width, source.height) / PREVIEW_EDGE)
                 for (key in recipe.layerKeys()) {
                     if (key.startsWith("text:")) PhotoTextRenderer.draw(result, recipe.texts.filter { "text:${it.id}" == key }, checkActive)
                     else PhotoMarkupRenderer.draw(result, recipe.markups.filter { "mark:${it.id}" == key }, checkActive)
@@ -101,13 +103,15 @@ object PhotoEngine {
                 }
         return ColorMatrixColorFilter(color)
     }
+    internal const val PREVIEW_EDGE = 1280f
+    internal fun sharpenStep(detailScale: Float) = if (detailScale.isFinite()) detailScale.roundToInt().coerceIn(1, 16) else 1
     internal fun adjust(bitmap: Bitmap, recipe: PhotoRecipe, checkActive: () -> Unit, originX: Int = 0, originY: Int = 0,
-        frameWidth: Int = bitmap.width, frameHeight: Int = bitmap.height) {
+        frameWidth: Int = bitmap.width, frameHeight: Int = bitmap.height, detailScale: Float = 1f) {
                 if (recipe.exposure != 0f) applyExposure(bitmap, recipe.exposure, checkActive)
                 if (recipe.highlights != 0f || recipe.shadows != 0f) applyTones(bitmap, recipe.highlights, recipe.shadows, checkActive)
                 if (!recipe.curves.isNeutral) applyCurves(bitmap, recipe.curves, checkActive)
                 if (!recipe.hsl.neutral || recipe.masks.isNotEmpty()) PhotoAdjustmentsRenderer.apply(bitmap, recipe.hsl, recipe.masks, checkActive, originX, originY, frameWidth, frameHeight)
-                if (recipe.sharpness != 0f) applySharpness(bitmap, recipe.sharpness, checkActive)
+                if (recipe.sharpness != 0f) applySharpness(bitmap, recipe.sharpness, checkActive, sharpenStep(detailScale))
     }
 
 
@@ -181,17 +185,15 @@ object PhotoEngine {
 
 
 
-    private fun applySharpness(bitmap: Bitmap, strength: Float, checkActive: () -> Unit) {
-        val width = bitmap.width
-        var previous = IntArray(width)
-        var current = IntArray(width)
-        var next = IntArray(width)
+    private fun applySharpness(bitmap: Bitmap, strength: Float, checkActive: () -> Unit, step: Int = 1) {
+        val width = bitmap.width; val height = bitmap.height; val count = 2 * step + 1
+        val rows = Array(count) { IntArray(width) }
         val output = IntArray(width)
-        bitmap.getPixels(current, 0, width, 0, 0, width, 1)
-        current.copyInto(previous)
-        bitmap.getPixels(next, 0, width, 0, minOf(1, bitmap.height - 1), width, 1)
-        for (y in 0 until bitmap.height) {
+        fun load(y: Int) = bitmap.getPixels(rows[y % count], 0, width, 0, y, width, 1)
+        for (y in 0..minOf(step, height - 1)) load(y)
+        for (y in 0 until height) {
             checkActive()
+            val previous = rows[(y - step).coerceAtLeast(0) % count]; val current = rows[y % count]; val next = rows[(y + step).coerceAtMost(height - 1) % count]
             for (x in 0 until width) {
                 val pixel = current[x]
                 if (pixel ushr 24 == 0) { output[x] = pixel; continue }
@@ -200,7 +202,7 @@ object PhotoEngine {
                 for (dy in -1..1) {
                     val line = when (dy) { -1 -> previous; 0 -> current; else -> next }
                     for (dx in -1..1) {
-                        val neighbor = line[(x + dx).coerceIn(0, width - 1)]
+                        val neighbor = line[(x + dx * step).coerceIn(0, width - 1)]
                         val weight = (neighbor ushr 24).toFloat() * (if (dy == 0) 2 else 1) * (if (dx == 0) 2 else 1)
                         sum += luminance(neighbor) * weight
                         total += weight
@@ -213,10 +215,7 @@ object PhotoEngine {
                 output[x] = (pixel and -0x1000000) or (channel(16) shl 16) or (channel(8) shl 8) or channel(0)
             }
             bitmap.setPixels(output, 0, width, 0, y, width, 1)
-            val reusable = previous
-            previous = current; current = next; next = reusable
-            if (y + 2 < bitmap.height) bitmap.getPixels(next, 0, width, 0, y + 2, width, 1)
-            else current.copyInto(next)
+            if (y + step + 1 < height) load(y + step + 1)
         }
     }
 

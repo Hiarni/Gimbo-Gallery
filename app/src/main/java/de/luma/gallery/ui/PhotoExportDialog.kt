@@ -24,7 +24,7 @@ import kotlin.math.roundToInt
 @Composable
 fun PhotoExportDialog(initial: PhotoExportOptions, onDismiss: () -> Unit, onExport: (PhotoExportOptions) -> Unit, extraHint: String? = null, needsMediaLocation: Boolean = false, overwriteItem:de.luma.gallery.model.GalleryMedia?=null,onOverwrite:((PhotoExportOptions)->Unit)?=null) {
     val strings = appStrings()
-    var options by remember { mutableStateOf(initial) }
+    var options by androidx.compose.runtime.saveable.rememberSaveable(stateSaver = exportOptionsSaver) { mutableStateOf(initial) }
     val context = LocalContext.current
     var locationDenied by remember { mutableStateOf(false) }
     var requestingLocation by remember { mutableStateOf(false) }
@@ -75,7 +75,10 @@ fun PhotoExportDialog(initial: PhotoExportOptions, onDismiss: () -> Unit, onExpo
                     Text(strings.getString(R.string.metadata_location_hint), style = MaterialTheme.typography.bodySmall)
             } else Text(strings.getString(R.string.metadata_png_hint), style = MaterialTheme.typography.bodySmall)
             Text(strings.getString(R.string.export_photo_location), style = MaterialTheme.typography.bodySmall)
-            if(overwriteItem!=null && onOverwrite!=null && context.contentResolver.getType(overwriteItem.uri)!=options.format.mime)
-                Text(strings.getString(R.string.overwrite_format_hint),style=MaterialTheme.typography.bodySmall)
+            if(overwriteItem!=null && onOverwrite!=null) Text(strings.getString(if(context.contentResolver.getType(overwriteItem.uri)!=options.format.mime) R.string.overwrite_format_hint else R.string.overwrite_keeps_original),style=MaterialTheme.typography.bodySmall)
     }
 }
+
+private val exportOptionsSaver = androidx.compose.runtime.saveable.listSaver<PhotoExportOptions, Any>(
+    save = { listOf(it.format.name, it.maxEdge, it.quality, it.metadata.name) },
+    restore = { PhotoExportOptions(PhotoFormat.valueOf(it[0] as String), it[1] as Int, it[2] as Int, MetadataMode.valueOf(it[3] as String)) })

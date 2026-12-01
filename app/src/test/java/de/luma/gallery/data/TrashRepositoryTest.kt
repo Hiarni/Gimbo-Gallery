@@ -34,10 +34,33 @@ class TrashRepositoryTest {
     @Before fun setup() {
         app = RuntimeEnvironment.getApplication()
         app.getSharedPreferences("luma", 0).edit().clear().commit()
+        app.getSharedPreferences("luma-trash-policy", 0).edit().clear().commit()
         provider = TestMediaProvider()
         provider.attachInfo(app, ProviderInfo().apply { authority = "media" })
         ShadowContentResolver.registerProviderInternal("media", provider)
         repository = TrashRepository(app)
+        org.robolectric.Shadows.shadowOf(app).grantPermissions(android.Manifest.permission.READ_MEDIA_IMAGES, android.Manifest.permission.READ_MEDIA_VIDEO)
+    }
+
+    @Test fun partialMediaAccessKeepsRetentionDeadlinesOfInvisibleTrashItems() = runBlocking {
+        org.robolectric.Shadows.shadowOf(app).denyPermissions(android.Manifest.permission.READ_MEDIA_VIDEO)
+        val retention = TrashRetention(app); retention.record(listOf(media(7)), 2, 1000)
+        provider.rows += Row(1)
+        val limited = repository.load()
+        assertTrue(limited.accessLimited); assertNotNull(retention.deadline(media(7)))
+        org.robolectric.Shadows.shadowOf(app).grantPermissions(android.Manifest.permission.READ_MEDIA_VIDEO); Thread.sleep(5)
+        assertFalse(repository.load().accessLimited); assertNull(retention.deadline(media(7)))
+    }
+
+    @Test fun retentionKeysIgnoreTheVolumeNameAndOldKeysAreMigrated() {
+        val exported = media(9).copy(uri = Uri.parse("content://media/external_primary/images/media/9"))
+        TrashRetention(app).record(listOf(exported), 1, 1000)
+        assertEquals(listOf(media(9)), TrashRetention(app).due(listOf(TrashMedia(media(9))), 1000 + 86_400_000))
+        app.getSharedPreferences("luma-trash-policy", 0).edit().clear().putLong("content://media/external_primary/video/media/4", 5000).putLong("recorded:content://media/external_primary/video/media/4", 1).commit()
+        val migrated = TrashRetention(app)
+        assertEquals(5000L, migrated.deadline(media(4, true)))
+        assertEquals(setOf("video/4", "recorded:video/4"), app.getSharedPreferences("luma-trash-policy", 0).all.keys)
+        migrated.forget(listOf(media(4, true))); assertTrue(app.getSharedPreferences("luma-trash-policy", 0).all.isEmpty())
     }
 
     @Test fun queryIncludesOnlyTrashedPublishedPhotosAndVideosAndKeepsExpiryAndMetadata() = runBlocking {

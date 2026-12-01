@@ -15,6 +15,7 @@ data class GalleryMedia(
     val size: Long = 0,
     val isDemo: Boolean = false,
     val isImported: Boolean = false,
+    val dateModified: Long = 0,
 )
 
 enum class MediaFilter(val labelRes: Int) {

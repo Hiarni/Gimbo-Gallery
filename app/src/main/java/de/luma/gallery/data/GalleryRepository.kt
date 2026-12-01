@@ -26,11 +26,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-class GalleryRepository(private val context: Context) {
+class GalleryRepository(private val context: Context, private val projectDatabase: ProjectDatabase? = null) {
     private val resolver = context.contentResolver
     private val strings get() = de.luma.gallery.localization.localizedResources(context)
     private val prefs = context.getSharedPreferences("luma", Context.MODE_PRIVATE)
@@ -53,6 +55,8 @@ class GalleryRepository(private val context: Context) {
                 if (video) MediaStore.Video.Media.BUCKET_DISPLAY_NAME else MediaStore.Images.Media.BUCKET_DISPLAY_NAME,
             )
             if (video) projection += MediaStore.Video.Media.DURATION
+            projection += MediaStore.MediaColumns.DATE_MODIFIED
+            val modifiedColumn = projection.lastIndex
             val selection = if (Build.VERSION.SDK_INT >= 30) "is_pending = 0 AND is_trashed = 0" else "is_pending = 0"
 
             try {
@@ -84,7 +88,7 @@ class GalleryRepository(private val context: Context) {
                             val taken = cursor.getLong(5).takeIf { it > 0 } ?: cursor.getLong(2) * 1000
                             items += GalleryMedia(uri.toString(), uri, cursor.getString(1) ?: strings.getString(R.string.unnamed),
                                 cursor.getString(6) ?: strings.getString(R.string.pictures), taken, video,
-                                if (video) cursor.getLong(7) else 0, cursor.getLong(3))
+                                if (video) cursor.getLong(7) else 0, cursor.getLong(3), dateModified = cursor.getLong(modifiedColumn))
                         }
                     }
 
@@ -95,36 +99,69 @@ class GalleryRepository(private val context: Context) {
             } catch (_: SecurityException) {   }
         }
         val imports = prefs.getStringSet("imports", emptySet())!!.toSet()
+        val described = java.util.concurrent.ConcurrentHashMap<String, Result<GalleryMedia>>()
+        val copies = java.util.concurrent.ConcurrentHashMap<String, String>()
+        val job = describeScope.launch { imports.forEach { value ->
+            mediaStoreCopy(value.toUri())?.let { copies[value] = mediaKey(it) }
+            described[value] = runCatching { describe(value.toUri(), cachedImport(value)) }
+        } }
+        withTimeoutOrNull(IMPORT_DESCRIBE_TIMEOUT_MS) { job.join() }
+        val known = items.mapTo(HashSet()) { it.uri }
+        val libraryKeys = items.mapTo(HashSet()) { mediaKey(it.uri) }
         imports.forEach { value ->
-            val uri = value.toUri()
-            runCatching { describe(uri) }.getOrNull()?.let { item ->
-                if (items.none { it.uri == uri }) items += item
+            if (copies[value]?.let { it in libraryKeys } == true) return@forEach
+            val result = described[value]
+            val item = when {
+                result == null -> cachedImport(value)
+                result.isSuccess -> result.getOrThrow().also { if (it != cachedImport(value)) cacheImport(it) }
+                else -> null
             }
+            if (item != null && known.add(item.uri)) items += item
         }
         items.sortedByDescending { it.timestamp }
     }
+
+    private fun mediaKey(uri: Uri) = "${uri.pathSegments.getOrNull(1)}/${uri.lastPathSegment}"
+    private fun mediaStoreCopy(uri: Uri): Uri? = if (uri.authority in listOf("com.android.externalstorage.documents", "com.android.providers.media.documents"))
+        runCatching { MediaStore.getMediaUri(context, uri) }.getOrNull()?.takeIf { it.authority == "media" } else null
+    private fun cachedImport(value: String): GalleryMedia? = prefs.getString(IMPORT_META + value, null)?.let { text -> runCatching {
+        val json = org.json.JSONObject(text)
+        GalleryMedia(value, value.toUri(), json.getString("name"), strings.getString(R.string.imported_media_collection), 0, json.getBoolean("video"), json.getLong("duration"), json.getLong("size"), isImported = true)
+    }.getOrNull() }
+    private fun cacheImport(item: GalleryMedia) { prefs.edit { putString(IMPORT_META + item.id, org.json.JSONObject().put("name", item.name).put("video", item.isVideo).put("duration", item.durationMs).put("size", item.size).toString()) } }
+
+    internal suspend fun uriStillUsed(uri: String): Boolean = withContext(Dispatchers.IO) {
+        val escaped = uri.replace("/", "\\/")
+        fun mentions(text: String?) = text != null && (text.contains(uri) || text.contains(escaped))
+        uri in importedReferences() || prefs.all.any { (key, value) -> !key.startsWith(IMPORT_META) && value is String && mentions(value) } ||
+            runCatching { (projectDatabase ?: ProjectDatabase.get(context)).projects().all().any { it.sourceUri == uri || mentions(it.recipeJson) } }.getOrDefault(true)
+    }
+    internal suspend fun releaseUnused(uri: Uri) { if (!uriStillUsed(uri.toString())) runCatching { resolver.releasePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) } }
 
     fun importedReferences():Set<String> = prefs.getStringSet("imports",emptySet())!!.toSet()
 
     suspend fun forgetReferences(ids:Set<String>)=withContext(Dispatchers.IO) {importsMutex.withLock {
         val existing=importedReferences()
-        check(prefs.edit().putStringSet("imports",existing-ids).commit())
-        (existing intersect ids).forEach {id->runCatching {resolver.releasePersistableUriPermission(id.toUri(),Intent.FLAG_GRANT_READ_URI_PERMISSION)}}
+        check(prefs.edit().putStringSet("imports",existing-ids).also {editor->ids.forEach {editor.remove(IMPORT_META+it)}}.commit())
+        (existing intersect ids).forEach {id->releaseUnused(id.toUri())}
     }}
 
     suspend fun import(uris: List<Uri>):List<Exception> = withContext(Dispatchers.IO) {importsMutex.withLock {
         val persistent = prefs.getStringSet("imports", emptySet())!!.toMutableSet()
         val failures = mutableListOf<Exception>()
+        val held = runCatching { resolver.persistedUriPermissions.map { it.uri.toString() }.toSet() }.getOrDefault(emptySet())
+        val budget = if (Build.VERSION.SDK_INT >= 30) 400 else 100
+        requireMessage(held.size + uris.count { it.toString() !in held } <= budget, R.string.import_too_many, (budget - held.size).coerceAtLeast(0))
         uris.forEach { uri ->
             ensureActive()
             try {
                 resolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                describe(uri)
+                cacheImport(describe(uri))
                 persistent += uri.toString()
             } catch (error: Exception) {
                 if (error is kotlinx.coroutines.CancellationException) throw error
                 failures += error
-                if (uri.toString() !in persistent) runCatching { resolver.releasePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+                if (uri.toString() !in persistent && uri.toString() !in held) releaseUnused(uri)
             }
         }
         check(prefs.edit().putStringSet("imports",persistent).commit())
@@ -134,11 +171,11 @@ class GalleryRepository(private val context: Context) {
 
     internal suspend fun registerGranted(uris: List<Uri>) = withContext(Dispatchers.IO) {importsMutex.withLock {
         val persistent = prefs.getStringSet("imports", emptySet())!!.toMutableSet()
-        uris.forEach { describe(it); persistent += it.toString() }
+        uris.forEach { cacheImport(describe(it)); persistent += it.toString() }
         check(prefs.edit().putStringSet("imports",persistent).commit())
     }}
 
-    internal fun describe(uri: Uri): GalleryMedia {
+    internal fun describe(uri: Uri, cached: GalleryMedia? = null): GalleryMedia {
         val mime = resolver.getType(uri).orEmpty()
         requireMessage(mime.startsWith("image/") || mime.startsWith("video/"), R.string.not_media_file)
         var name = strings.getString(R.string.import_label)
@@ -150,7 +187,7 @@ class GalleryRepository(private val context: Context) {
             }
         }
         val video = mime.startsWith("video/")
-        val duration = if (video) MediaMetadataRetriever().use { retriever ->
+        val duration = if (video && cached?.isVideo == true && cached.size == size && size > 0) cached.durationMs else if (video) MediaMetadataRetriever().use { retriever ->
             retriever.setDataSource(context, uri)
             retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0
         } else 0
@@ -260,5 +297,10 @@ class GalleryRepository(private val context: Context) {
             throw error
         }
     }
-    private companion object {val importsMutex=Mutex()}
+    private companion object {
+        val importsMutex=Mutex()
+        val describeScope=kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob()+Dispatchers.IO)
+        const val IMPORT_META="importMeta:"
+        const val IMPORT_DESCRIBE_TIMEOUT_MS=3000L
+    }
 }

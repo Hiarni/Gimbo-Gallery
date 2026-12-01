@@ -33,14 +33,17 @@ object VaultController {
         val master=repository.unlock()
         var resumeKey:ByteArray?=null
         try {
-            val items=repository.items(master);val pending=repository.pending(master)
+            val (items,broken)=repository.scan(master);val read=runCatching {repository.pending(master)};val pending=read.getOrNull();val damagedTask=read.isFailure
+            if(pending==null && !damagedTask && !state.value.running) runCatching {repository.removeOrphans()}
             ensureActive()
+            val strings=de.luma.gallery.localization.localizedResources(context)
+            val message=if(damagedTask) strings.getString(de.luma.gallery.R.string.vault_task_damaged) else if(broken>0) strings.getQuantityString(de.luma.gallery.R.plurals.vault_items_failed,broken,broken) else null
             synchronized(monitor) {
                 if(generation!=version) throw CancellationException("Vault locked")
                 if(pending!=null && !pending.optBoolean("paused",false) && TaskRecovery.eligible(context,"vault") && !state.value.running) resumeKey=master.copyOf()
                 key?.fill(0);key=master;generation++
-                update {it.copy(unlocked=true,items=items,pending=pending!=null,operation=pending?.optString("operation","IMPORT")?:state.value.operation,
-                    done=pending?.optInt("done",0)?:state.value.done,total=pending?.optJSONArray("media")?.length()?:state.value.total,error=null)}
+                update {it.copy(unlocked=true,items=items,pending=pending!=null || damagedTask,operation=pending?.optString("operation","IMPORT")?:state.value.operation,
+                    done=pending?.optInt("done",0)?:if(damagedTask) 0 else state.value.done,total=pending?.optJSONArray("media")?.length()?:if(damagedTask) 0 else state.value.total,error=message)}
             }
         } catch(e:Throwable) {master.fill(0);resumeKey?.fill(0);throw e}
         resumeKey?.let {taskKey->
@@ -54,17 +57,26 @@ object VaultController {
         }
     }
     fun lock(context:Context) {
-        synchronized(monitor) {generation++;key?.fill(0);key=null;update {it.copy(unlocked=false,items=emptyList(),error=null)}}
+        synchronized(monitor) {generation++;key?.fill(0);key=null;thumbnails.evictAll();update {it.copy(unlocked=false,items=emptyList(),error=null)}}
         VaultRepository(context).clearPreviews()
     }
     suspend fun refresh(context:Context)=withContext(Dispatchers.IO) {
         val master=runCatching {keyCopy()}.getOrNull() ?: return@withContext
         val version=synchronized(monitor) {generation}
         try {
-            val repository=VaultRepository(context);val items=repository.items(master);val pending=repository.pending(master)!=null
-            synchronized(monitor) {if(version==generation && key!=null) update {it.copy(items=items,pending=pending,error=if(pending) null else it.error)}}
+            val repository=VaultRepository(context);val items=repository.items(master);val pending=runCatching {repository.pending(master)!=null}.getOrDefault(true)
+            synchronized(monitor) {if(version==generation && key!=null) update {it.copy(items=items,pending=pending)}}
         } finally {master.fill(0)}
     }
+    suspend fun discard(context:Context)=taskMutex.withLock {withContext(Dispatchers.IO) {
+        require(!state.value.running)
+        val master=keyCopy()
+        try {
+            val repository=VaultRepository(context);repository.clearPending();TaskRecovery.automatic(context,"vault",false);repository.removeOrphans()
+            update {it.copy(pending=false,done=0,total=0,error=null)}
+        } finally {master.fill(0)}
+        refresh(context)
+    }}
     suspend fun start(context:Context,media:List<GalleryMedia>)=taskMutex.withLock {withContext(Dispatchers.IO) {
         require(media.isNotEmpty() && media.size<=5000 && !state.value.running && !state.value.pending)
         val master=keyCopy()
@@ -87,7 +99,16 @@ object VaultController {
         val version=synchronized(monitor) {require(key!=null);generation}
         return {synchronized(monitor) {check(key!=null && generation==version)}}
     }
+    private val thumbnails=object:android.util.LruCache<String,android.graphics.Bitmap>((Runtime.getRuntime().maxMemory()/16).coerceIn(4L shl 20,32L shl 20).toInt()) {
+        override fun sizeOf(key:String,value:android.graphics.Bitmap)=value.allocationByteCount
+    }
     suspend fun bitmap(context:Context,item:VaultItem,maxSide:Int=384):android.graphics.Bitmap?=withContext(Dispatchers.IO) {
+        val name="${item.id}:$maxSide";val cacheable=maxSide<=512
+        if(cacheable) synchronized(monitor) {if(key!=null) thumbnails.get(name)?.let {return@withContext it}}
+        val version=synchronized(monitor) {generation}
+        decode(context,item,maxSide)?.also {image->if(cacheable) synchronized(monitor) {if(key!=null && generation==version) thumbnails.put(name,image)}}
+    }
+    private suspend fun decode(context:Context,item:VaultItem,maxSide:Int):android.graphics.Bitmap?=withContext(Dispatchers.IO) {
         val master=keyCopy()
         try {
             VaultRepository(context).dataSource(master,item,sessionCheck()).use {source->
@@ -128,7 +149,7 @@ object VaultController {
     }
     suspend fun reset(context:Context)=taskMutex.withLock {withContext(Dispatchers.IO) {
         require(!state.value.running)
-        synchronized(monitor) {generation++;key?.fill(0);key=null;processingKey?.fill(0);processingKey=null}
+        synchronized(monitor) {generation++;key?.fill(0);key=null;processingKey?.fill(0);processingKey=null;thumbnails.evictAll()}
         VaultRepository(context).reset()
         TaskRecovery.automatic(context,"vault",false)
         update {VaultSnapshot()}
@@ -145,10 +166,10 @@ object VaultController {
             checkSession();target
         } catch(e:Throwable) {target.delete();throw e} finally {master.fill(0)}
     }
-    suspend fun verifyOriginals(context:Context,items:List<VaultItem>):List<GalleryMedia> = withContext(Dispatchers.IO) {
-        val check=sessionCheck();val master=keyCopy()
+    suspend fun verifyOriginals(context:Context,items:List<VaultItem>,onProgress:(done:Int,total:Int)->Unit={_,_->}):VaultVerification = withContext(Dispatchers.IO) {
+        val (check,master)=try {sessionCheck() to keyCopy()} catch(_:IllegalArgumentException) {de.luma.gallery.localization.messageError(de.luma.gallery.R.string.vault_verify_locked)}
         try {
-            VaultRepository(context).verifyOriginals(master,items,check)
+            VaultRepository(context).verifyOriginals(master,items,check,onProgress)
         } finally {master.fill(0)}
     }
     suspend fun remove(context:Context,items:List<VaultItem>)=taskMutex.withLock {withContext(Dispatchers.IO) {

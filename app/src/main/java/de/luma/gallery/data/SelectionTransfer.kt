@@ -50,28 +50,37 @@ internal class SelectionTransfer(private val context:Context) {
         val journal=SelectionJournal(context);val tools=DocumentTools(context);val root=tools.root(Uri.parse(initial.tree))
         var task=initial
         requireMessage(!task.move || task.copies.all { canManageMedia(it.media) },R.string.local_media_only)
-        val children=tools.children(root).map { it.uri.toString() }.toSet()
-        task.copies.filter { it.target!=null }.forEach { n ->
+        val listing=tools.children(root)
+        val children=listing.map { it.uri.toString() }.toSet()
+        val names=listing.mapTo(mutableSetOf()) { it.name.lowercase(java.util.Locale.ROOT) }
+        requireMessage(listing.size<5000,R.string.folder_too_large)
+        if(!task.move) task=task.copy(copies=task.copies.map { if(it.target!=null && it.target !in children) it.copy(target=null,size=-1,hash=null) else it })
+        else task.copies.filter { it.target!=null }.forEach { n ->
             requireMessage(n.target in children,R.string.copy_verification_failed)
             requireMessage(tools.fingerprint(Uri.parse(n.target))==DocumentTools.Fingerprint(n.size,n.hash!!),R.string.copy_verification_failed)
-            requireMessage(tools.fingerprint(n.media.uri)==DocumentTools.Fingerprint(n.size,n.hash),R.string.copy_source_changed)
+            requireMessage(tools.fingerprint(n.media.uri,true)==DocumentTools.Fingerprint(n.size,n.hash),R.string.copy_source_changed)
         }
-        task.copies.indices.forEach { i ->
-            currentCoroutineContext().ensureActive()
-            val n=task.copies[i]
-            progress(DocumentTransferProgress(DocumentTransferPhase.COPYING,i,task.copies.size,n.media.name))
-            if(n.target==null) {
-                val mime=context.contentResolver.getType(n.media.uri).orEmpty()
-                requireMessage(mime.startsWith("image/")||mime.startsWith("video/"),R.string.not_media_file)
-                val copy=tools.copyVerified(DocumentEntry(n.media.uri,n.media.name,mime,0),root)
-                requireMessage(tools.fingerprint(n.media.uri)==copy.fingerprint,R.string.copy_source_changed)
-                task=task.copy(copies=task.copies.toMutableList().also { it[i]=n.copy(target=copy.uri.toString(),size=copy.fingerprint.size,hash=copy.fingerprint.sha256) })
-                withContext(NonCancellable) { journal.write(task) }
+        var saved=android.os.SystemClock.elapsedRealtime();var dirty=false
+        try {
+            task.copies.indices.forEach { i ->
+                currentCoroutineContext().ensureActive()
+                val n=task.copies[i]
+                progress(DocumentTransferProgress(DocumentTransferPhase.COPYING,i,task.copies.size,n.media.name))
+                if(n.target==null) {
+                    val mime=context.contentResolver.getType(n.media.uri).orEmpty()
+                    requireMessage(mime.startsWith("image/")||mime.startsWith("video/"),R.string.not_media_file)
+                    val copy=tools.copyVerified(DocumentEntry(n.media.uri,n.media.name,mime,0),root,names,task.move)
+                    if(task.move) requireMessage(tools.fingerprint(n.media.uri,true)==copy.fingerprint,R.string.copy_source_changed)
+                    task=task.copy(copies=task.copies.toMutableList().also { it[i]=n.copy(target=copy.uri.toString(),size=copy.fingerprint.size,hash=copy.fingerprint.sha256) })
+                    dirty=true
+                    val now=android.os.SystemClock.elapsedRealtime()
+                    if(task.move || now-saved>=2000) { withContext(NonCancellable) { journal.write(task) };saved=now;dirty=false }
+                }
             }
-        }
-        task.copies.forEach { n ->
+        } finally { if(dirty) withContext(NonCancellable) { runCatching { journal.write(task) } } }
+        if(task.move) task.copies.forEach { n ->
             requireMessage(tools.fingerprint(Uri.parse(n.target))==DocumentTools.Fingerprint(n.size,n.hash!!),R.string.copy_verification_failed)
-            if(task.move) requireMessage(tools.fingerprint(n.media.uri)==DocumentTools.Fingerprint(n.size,n.hash),R.string.copy_source_changed)
+            requireMessage(tools.fingerprint(n.media.uri,true)==DocumentTools.Fingerprint(n.size,n.hash),R.string.copy_source_changed)
         }
         if(task.move) { journal.write(task.copy(waiting=true)); task.copies.map { it.media } }
         else { journal.delete();emptyList() }
@@ -83,7 +92,7 @@ internal class SelectionTransfer(private val context:Context) {
             requireMessage(n.target in children,R.string.copy_verification_failed)
             val expected=DocumentTools.Fingerprint(n.size,n.hash!!)
             requireMessage(tools.fingerprint(Uri.parse(n.target))==expected,R.string.copy_verification_failed)
-            requireMessage(tools.fingerprint(n.media.uri)==expected,R.string.copy_source_changed)
+            requireMessage(tools.fingerprint(n.media.uri,true)==expected,R.string.copy_source_changed)
         };task.copies.map { it.media }
     }
 }

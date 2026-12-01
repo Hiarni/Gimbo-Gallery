@@ -7,7 +7,7 @@ data class DuplicateFile(val media:GalleryMedia,val sha256:String,val bytes:Long
 data class DuplicateGroup(val id:String,val kind:DuplicateKind,val files:List<DuplicateFile>) {
     init {require(files.size>=2 && files.map {it.media.id}.distinct().size==files.size)}
 }
-data class DuplicateReport(val groups:List<DuplicateGroup>,val checked:Int,val unavailable:Int) {
+data class DuplicateReport(val groups:List<DuplicateGroup>,val checked:Int,val unavailable:Int,val original:Boolean=false) {
     init {require(groups.flatMap {it.files}.map {it.media.id}.distinct().size==groups.sumOf {it.files.size})}
     fun safeSelection(ids:Set<String>):List<DuplicateFile> {
         require(ids.isNotEmpty() && ids.size<=MEDIA_ACTION_LIMIT)

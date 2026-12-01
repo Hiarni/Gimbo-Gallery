@@ -12,6 +12,69 @@
 
 </div>
 
+## 0.96 Beta
+- Cloud backup only reads new and changed photos and no longer downloads anything, so it also makes progress in the background
+- Pending vault tasks can be discarded
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Gallery@main/docs/badges/fix-en-49.svg" alt="49 bug fixes – Show list"></picture></summary>
+
+<br>
+
+| Area | What is better now |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Gallery-8B5CF6?style=flat-square" alt="Gallery"></picture> | Removing an import reference no longer takes file access away from projects and video clips |
+| <picture><img src="https://img.shields.io/badge/Gallery-8B5CF6?style=flat-square" alt="Gallery"></picture> | Very large imports are refused with a hint instead of pushing out older access such as the backup folder |
+| <picture><img src="https://img.shields.io/badge/Gallery-8B5CF6?style=flat-square" alt="Gallery"></picture> | Thumbnails no longer reload on every system media change, a slow cloud provider no longer blocks the gallery |
+| <picture><img src="https://img.shields.io/badge/Gallery-8B5CF6?style=flat-square" alt="Gallery"></picture> | Confirmation dialogs survive rotation, including deletion on Android 10 |
+| <picture><img src="https://img.shields.io/badge/Gallery-8B5CF6?style=flat-square" alt="Gallery"></picture> | Background deletions no longer close the open editor or clear the whole selection |
+| <picture><img src="https://img.shields.io/badge/Gallery-8B5CF6?style=flat-square" alt="Gallery"></picture> | Tapping the analysis notification now visibly shows the results |
+| <picture><img src="https://img.shields.io/badge/Gallery-8B5CF6?style=flat-square" alt="Gallery"></picture> | A two-finger gesture on a video no longer disables swiping |
+| <picture><img src="https://img.shields.io/badge/Gallery-8B5CF6?style=flat-square" alt="Gallery"></picture> | Day headings use the right date format in every language, notifications on Android 10–12 use the chosen app language |
+| <picture><img src="https://img.shields.io/badge/Gallery-8B5CF6?style=flat-square" alt="Gallery"></picture> | Viewer controls are reachable with TalkBack, arrows point the right way in Arabic, Hebrew and Persian |
+| <picture><img src="https://img.shields.io/badge/Gallery-8B5CF6?style=flat-square" alt="Gallery"></picture> | Sort and import-reference dialogs use the right color scheme, notification settings open without crashing |
+| <picture><img src="https://img.shields.io/badge/Gallery-8B5CF6?style=flat-square" alt="Gallery"></picture> | File tools no longer show an old message when opened and give back old folder permissions |
+| <picture><img src="https://img.shields.io/badge/Move-14B8A6?style=flat-square" alt="Move"></picture> | The prompt to finish moving appears even after another dialog or export, moving no longer silently turns into a copy |
+| <picture><img src="https://img.shields.io/badge/Move-14B8A6?style=flat-square" alt="Move"></picture> | Copying and moving are no longer lost after choosing the folder, cancelling asks first |
+| <picture><img src="https://img.shields.io/badge/Move-14B8A6?style=flat-square" alt="Move"></picture> | Files with very long names can be copied and keep their extension |
+| <picture><img src="https://img.shields.io/badge/Move-14B8A6?style=flat-square" alt="Move"></picture> | A copy job can be resumed even if an original was edited afterwards |
+| <picture><img src="https://img.shields.io/badge/Vault-EF4444?style=flat-square" alt="Vault"></picture> | Rotating now really no longer locks the vault, and the import list is kept |
+| <picture><img src="https://img.shields.io/badge/Vault-EF4444?style=flat-square" alt="Vault"></picture> | A lost key leads to the reset option instead of a permanently locked vault, and resetting is crash-safe |
+| <picture><img src="https://img.shields.io/badge/Vault-EF4444?style=flat-square" alt="Vault"></picture> | “Remove originals” checks each file separately with progress and reports exactly what was kept |
+| <picture><img src="https://img.shields.io/badge/Vault-EF4444?style=flat-square" alt="Vault"></picture> | Vault copies keep the photos' location data |
+| <picture><img src="https://img.shields.io/badge/Vault-EF4444?style=flat-square" alt="Vault"></picture> | The error of an aborted task stays visible, a damaged file no longer locks you out of the vault |
+| <picture><img src="https://img.shields.io/badge/Vault-EF4444?style=flat-square" alt="Vault"></picture> | Vault thumbnails are cached and orphaned files are cleaned up |
+| <picture><img src="https://img.shields.io/badge/Photo_editor-F59E0B?style=flat-square" alt="Photo editor"></picture> | “Overwrite original” keeps full resolution, capture date, location and camera data |
+| <picture><img src="https://img.shields.io/badge/Photo_editor-F59E0B?style=flat-square" alt="Photo editor"></picture> | Covers, text, drawings and masks move with the image when cropping |
+| <picture><img src="https://img.shields.io/badge/Photo_editor-F59E0B?style=flat-square" alt="Photo editor"></picture> | The HSL sliders no longer tint near-grey shadows and highlights |
+| <picture><img src="https://img.shields.io/badge/Photo_editor-F59E0B?style=flat-square" alt="Photo editor"></picture> | Clone, heal and sharpening look the same in the preview and in large exports |
+| <picture><img src="https://img.shields.io/badge/Photo_editor-F59E0B?style=flat-square" alt="Photo editor"></picture> | Large exports check free storage first, very large repair strokes show a clear message |
+| <picture><img src="https://img.shields.io/badge/Photo_editor-F59E0B?style=flat-square" alt="Photo editor"></picture> | If overwriting is interrupted, both the original and your edits come back |
+| <picture><img src="https://img.shields.io/badge/Photo_editor-F59E0B?style=flat-square" alt="Photo editor"></picture> | Undo, redo and overwrite survive rotating the device |
+| <picture><img src="https://img.shields.io/badge/Photo_editor-F59E0B?style=flat-square" alt="Photo editor"></picture> | Mask sliders have fitting names and percentages, collages are saved at full sharpness |
+| <picture><img src="https://img.shields.io/badge/Video_editor-EC4899?style=flat-square" alt="Video editor"></picture> | Clips with changed speed land at the right time in the export, muted clips with speed no longer hang |
+| <picture><img src="https://img.shields.io/badge/Video_editor-EC4899?style=flat-square" alt="Video editor"></picture> | Fades sit at the right place in the preview, captions are no longer doubled during crossfades |
+| <picture><img src="https://img.shields.io/badge/Video_editor-EC4899?style=flat-square" alt="Video editor"></picture> | “Replace source” also updates split and duplicated clips, one broken project no longer hides all others |
+| <picture><img src="https://img.shields.io/badge/Video_editor-EC4899?style=flat-square" alt="Video editor"></picture> | Clip cards show rounded speed and the real length, the editor works with TalkBack and survives rotation |
+| <picture><img src="https://img.shields.io/badge/Video_editor-EC4899?style=flat-square" alt="Video editor"></picture> | The video editor gives back file access it no longer needs |
+| <picture><img src="https://img.shields.io/badge/Export-3B82F6?style=flat-square" alt="Export"></picture> | “1080p” means the short side, portrait videos export at 1080×1920 |
+| <picture><img src="https://img.shields.io/badge/Export-3B82F6?style=flat-square" alt="Export"></picture> | Video export checks free storage first, an interrupted export no longer loses its source |
+| <picture><img src="https://img.shields.io/badge/Backup-10B981?style=flat-square" alt="Backup"></picture> | Cloud backup holds up to 20,000 items and old versions no longer block it |
+| <picture><img src="https://img.shields.io/badge/Backup-10B981?style=flat-square" alt="Backup"></picture> | Items on a removed SD card are no longer offered for deletion, local backup folders need no network |
+| <picture><img src="https://img.shields.io/badge/Backup-10B981?style=flat-square" alt="Backup"></picture> | Restored archive items no longer appear twice, restoring starts without a long check |
+| <picture><img src="https://img.shields.io/badge/Backup-10B981?style=flat-square" alt="Backup"></picture> | A deleted or unreadable item no longer stops the backup, it is skipped and reported |
+| <picture><img src="https://img.shields.io/badge/Backup-10B981?style=flat-square" alt="Backup"></picture> | The app asks before overwriting an existing backup file, half-written files are cleaned up |
+| <picture><img src="https://img.shields.io/badge/Backup-10B981?style=flat-square" alt="Backup"></picture> | “Back up now” works right away, backup and transfer notifications update more calmly |
+| <picture><img src="https://img.shields.io/badge/Analysis-0EA5E9?style=flat-square" alt="Analysis"></picture> | Large duplicate and mood scans run without growing pauses |
+| <picture><img src="https://img.shields.io/badge/Analysis-0EA5E9?style=flat-square" alt="Analysis"></picture> | A brief read error or changing the options no longer wipes finished results |
+| <picture><img src="https://img.shields.io/badge/Analysis-0EA5E9?style=flat-square" alt="Analysis"></picture> | Deleted files disappear from the duplicate results while the report is kept |
+| <picture><img src="https://img.shields.io/badge/Analysis-0EA5E9?style=flat-square" alt="Analysis"></picture> | Duplicate search compares photos including location data, counters read correctly for a single file |
+| <picture><img src="https://img.shields.io/badge/Analysis-0EA5E9?style=flat-square" alt="Analysis"></picture> | Color moods no longer show deleted or archived photos |
+| <picture><img src="https://img.shields.io/badge/Review-D946EF?style=flat-square" alt="Review"></picture> | An unfinished sort-through is not replaced without asking, archive and favorites apply only after deletion is confirmed |
+| <picture><img src="https://img.shields.io/badge/Trash-E5A00D?style=flat-square" alt="Trash"></picture> | Trash deadlines are kept with partial access and survive the app closing during the confirmation |
+
+</details>
+
 ## 0.95 Beta
 - The vault can be reset when its keys became invalid after a screen lock change
 

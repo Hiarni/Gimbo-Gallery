@@ -38,13 +38,15 @@ internal class TiledPhotoExporter(private val context: Context, private val regi
                 val frame=normalize();val fw=frame.width().roundToInt().coerceAtLeast(1);val fh=frame.height().roundToInt().coerceAtLeast(1)
                 if(recipe.perspectiveX!=0f || recipe.perspectiveY!=0f)matrix.postConcat(PhotoPerspective.matrix(fw,fh,recipe.perspectiveX,recipe.perspectiveY))
                 val crop=recipe.boundsFor(fw.toFloat()/fh).pixels(fw,fh);matrix.postTranslate(-crop.x.toFloat(),-crop.y.toFloat())
+                requireMessage(context.cacheDir.usableSpace>spaceNeeded(crop.width,crop.height,options.format),R.string.storage_unavailable)
+                val detail=maxOf(fw,fh)/PhotoEngine.PREVIEW_EDGE;val pad=PhotoEngine.sharpenStep(detail)+1
                 val inverse=Matrix();check(matrix.invert(inverse))
                 val file=File.createTempFile("luma_tile_",".argb",context.cacheDir);files+=file
                 val initial=DiskRaster(file,crop.width,crop.height);raster=initial
                 var sample=1;while(sample*2 <= 1/scale)sample*=2
                 for(y in 0 until crop.height step DiskRaster.TILE)for(x in 0 until crop.width step DiskRaster.TILE) {
                     check();val w=minOf(DiskRaster.TILE,crop.width-x);val h=minOf(DiskRaster.TILE,crop.height-y)
-                    val left=maxOf(0,x-2);val top=maxOf(0,y-2);val right=minOf(crop.width,x+w+2);val bottom=minOf(crop.height,y+h+2)
+                    val left=maxOf(0,x-pad);val top=maxOf(0,y-pad);val right=minOf(crop.width,x+w+pad);val bottom=minOf(crop.height,y+h+pad)
                     val bitmap=Bitmap.createBitmap(right-left,bottom-top,Bitmap.Config.ARGB_8888)
                     try {
                         val raw=RectF(left.toFloat(),top.toFloat(),right.toFloat(),bottom.toFloat());inverse.mapRect(raw)
@@ -57,11 +59,11 @@ internal class TiledPhotoExporter(private val context: Context, private val regi
                                 Canvas(bitmap).drawBitmap(decoded,local,Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply{colorFilter=PhotoEngine.colorFilter(recipe)})
                             } finally { decoded.recycle() }
                         }
-                        PhotoEngine.adjust(bitmap,recipe,check,left,top,crop.width,crop.height)
+                        PhotoEngine.adjust(bitmap,recipe,check,left,top,crop.width,crop.height,detail)
                         initial.write(bitmap,x,y,x-left,y-top,w,h)
                     } finally {bitmap.recycle()}
                 }
-            } finally {region.close()}
+            } finally {region.close();source.delete()}
             for(key in recipe.layerKeys()) {
                 check();val current=requireNotNull(raster)
                 val text=recipe.texts.find{"text:${it.id}"==key};val mark=recipe.markups.find{"mark:${it.id}"==key}
@@ -88,5 +90,8 @@ internal class TiledPhotoExporter(private val context: Context, private val regi
             if(options.format==PhotoFormat.PNG)RasterEncoders.png(result,output,check) else RasterEncoders.jpeg(result,options.quality,output,check)
             result.width to result.height
         } finally {raster?.close();files.forEach{it.delete()} }
+    }
+    companion object {
+        internal fun spaceNeeded(width: Int,height: Int,format: PhotoFormat): Long { val raster=width.toLong()*height*4;return raster*2+(if(format==PhotoFormat.PNG) raster else raster/4)+(64L shl 20) }
     }
 }

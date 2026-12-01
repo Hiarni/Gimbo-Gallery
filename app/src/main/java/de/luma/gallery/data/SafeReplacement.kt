@@ -13,6 +13,18 @@ import java.security.MessageDigest
 
 internal class SafeReplacement(private val context:Context,private val clearDraft:suspend (String)->Unit={id->GalleryRepository(context).clearDraft(id)}) {
     private val resolver=context.contentResolver
+    private val drafts=context.getSharedPreferences("luma",Context.MODE_PRIVATE)
+    private fun draftKeys(id:String)=listOf("recipe:$id","videoRecipe:$id")
+    private fun draftSnapshot(id:String)=JSONObject().apply {draftKeys(id).forEach {key->drafts.getString(key,null)?.let {put(key,it)}}}
+    private fun restoreDraft(saved:JSONObject) {
+        val id=saved.optString("draftId").takeIf {it.isNotEmpty()} ?: return;val values=saved.optJSONObject("draft") ?: return
+        val edit=drafts.edit();draftKeys(id).forEach {key->if(values.has(key)) edit.putString(key,values.getString(key))};check(edit.commit())
+    }
+    private fun overwriteOptions(chosen:PhotoExportOptions,file:File):PhotoExportOptions {
+        val bounds=android.graphics.BitmapFactory.Options().apply {inJustDecodeBounds=true};android.graphics.BitmapFactory.decodeFile(file.path,bounds)
+        requireMessage(bounds.outWidth>0 && bounds.outHeight>0,R.string.source_invalid)
+        return overwriteOptions(chosen,bounds.outWidth,bounds.outHeight)
+    }
     private fun directory(id:String)=File(context.filesDir,"luma-replacement-$id").also {require(java.util.UUID.fromString(id).toString()==id)}
     private fun hash(file:File)=file.inputStream().use {digest(it)}
     private fun hash(uri:Uri)=requireNotNull(resolver.openInputStream(android.provider.MediaStore.setRequireOriginal(uri))).use {digest(it)}
@@ -50,17 +62,17 @@ internal class SafeReplacement(private val context:Context,private val clearDraf
         write(journal,JSONObject().put("uri",item.uri.toString()).put("original",old.name).put("originalHash",originalHash).put("phase","PREPARING"))
         val source=item.copy(uri=Uri.fromFile(old),isDemo=false)
         if(task.photo!=null) {
-            val options=task.options
+            val options=overwriteOptions(task.options,old)
             if(options.maxEdge>=8192) {
                 val dimensions=edited.outputStream().use {TiledPhotoExporter(context).render(source,task.photo,options,it)}
-                if(options.format==PhotoFormat.JPEG) PhotoMetadata.copy(context,source,Uri.fromFile(edited),options.metadata,dimensions.first,dimensions.second)
+                if(options.format==PhotoFormat.JPEG) PhotoMetadata.copy(context,source,Uri.fromFile(edited),options.metadata,dimensions.first,dimensions.second,true)
             } else {
                 val active=currentCoroutineContext()
                 val bitmap=PhotoEngine.decode(context,source.uri,options.maxEdge)
                 val rendered=try {PhotoEngine.render(bitmap,task.photo) {active.ensureActive()}} finally {bitmap.recycle()}
                 try {
                     edited.outputStream().use {PhotoEngine.encode(rendered,options,it)}
-                    if(options.format==PhotoFormat.JPEG) PhotoMetadata.copy(context,source,Uri.fromFile(edited),options.metadata,rendered.width,rendered.height)
+                    if(options.format==PhotoFormat.JPEG) PhotoMetadata.copy(context,source,Uri.fromFile(edited),options.metadata,rendered.width,rendered.height,true)
                 } finally {rendered.recycle()}
             }
         } else {
@@ -72,7 +84,7 @@ internal class SafeReplacement(private val context:Context,private val clearDraf
         currentCoroutineContext().ensureActive()
         requireMessage(hash(item.uri)==originalHash,R.string.copy_source_changed)
         val saved=JSONObject().put("uri",item.uri.toString()).put("original",old.name).put("originalHash",originalHash)
-            .put("editedHash",editedHash).put("phase","WRITING")
+            .put("editedHash",editedHash).put("phase","WRITING").put("draftId",item.id).put("draft",draftSnapshot(item.id))
         ProjectSourceProtection(context).protect(item,old,task.id)
         requireMessage(hash(item.uri)==originalHash,R.string.copy_source_changed)
         currentCoroutineContext().ensureActive()
@@ -108,7 +120,13 @@ internal class SafeReplacement(private val context:Context,private val clearDraf
         requireMessage(hash(original)==saved.getString("originalHash"),R.string.copy_verify_failed)
         copy(original,uri)
         requireMessage(hash(uri)==saved.getString("originalHash"),R.string.copy_verify_failed)
+        restoreDraft(saved)
         write(journal,saved.put("phase","RESTORED"))
     }
     fun cleanup(id:String) {directory(id).deleteRecursively()}
+    companion object {
+        private val edges=listOf(1280,1920,2560,4096,8192,16384)
+        internal fun overwriteOptions(chosen:PhotoExportOptions,width:Int,height:Int)=chosen.copy(maxEdge=edges.firstOrNull {it>=maxOf(width,height)} ?: edges.last(),
+            metadata=if(chosen.format==PhotoFormat.JPEG) MetadataMode.CAMERA_AND_LOCATION else MetadataMode.NONE)
+    }
 }

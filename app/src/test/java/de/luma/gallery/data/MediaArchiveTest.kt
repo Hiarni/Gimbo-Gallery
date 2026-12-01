@@ -128,6 +128,37 @@ class MediaArchiveTest {
         assertArrayEquals(bytes,context.contentResolver.openInputStream(restored.last())!!.use{it.readBytes()})
     }
 
+    @Test fun missingLibraryItemsAreSkippedAndProjectsWithMissingSourcesAreLeftOut():Unit=runBlocking {
+        val gone=GalleryMedia("gone",uri("gone"),"Gone.jpg","",0)
+        ProjectRepository(database).save(source,"Kept",photo=PhotoRecipe());ProjectRepository(database).save(GalleryMedia("lost",uri("lost"),"Lost.jpg","",0),"Lost",photo=PhotoRecipe())
+        val target=DocumentsContract.createDocument(context.contentResolver,uri("target"),"application/zip","Skip.zip")!!
+        val result=archive.write(target,listOf(source,gone))
+        assertEquals(ArchiveWriteResult(2,1),result)
+        val review=archive.read(target)
+        assertEquals(listOf("Photo.jpg"),review.media.map{it.source.name});assertEquals(listOf("Kept"),review.backup.projects.map{it.name})
+        assertEquals(review.media.size,archive.validate(review.file,content=false).media.size)
+    }
+    @Test fun tooLargeLibraryIsRejectedBeforeTheDestinationIsTouched():Unit=runBlocking {
+        val target=DocumentsContract.createDocument(context.contentResolver,uri("target"),"application/zip","Big.zip")!!
+        val huge=source.copy(size=MediaArchive.MAX_TOTAL+1)
+        val failure=runCatching{archive.write(target,listOf(huge),discardOnFailure=false)}.exceptionOrNull()
+        assertEquals(de.luma.gallery.R.string.backup_too_large,(failure as de.luma.gallery.localization.ResourceFailure).messageRes)
+        assertEquals(0L,provider.records.getValue(DocumentsContract.getDocumentId(target)).file!!.length())
+    }
+    @Test fun failedRestoreRemovesTheUnverifiedCopyAndTracksVerifiedOnes():Unit=runBlocking {
+        val file=save();val checked=archive.validate(file)
+        ArchiveRestoreJournal(context,"test-failure").use {journal->
+            val before=provider.records.keys.toSet();provider.corruptNewReads=true
+            assertTrue(runCatching{archive.restore(checked,tree,journal)}.isFailure)
+            assertNull(journal.target(0));assertTrue(journal.unverified().isEmpty())
+            assertTrue(provider.records.filterKeys{it !in before}.values.none{it.file!=null})
+            provider.corruptNewReads=false
+            archive.restore(checked,tree,journal)
+            assertTrue(journal.done(0));assertTrue(journal.unverified().isEmpty())
+            journal.delete()
+        }
+        context.deleteDatabase("gimbo-restore.db")
+    }
     @Test fun interruptedArchiveRestoreReusesVerifiedCopiesAndRestoresProjectsOnce():Unit=runBlocking {
         ProjectRepository(database).save(source,"Draft",photo=PhotoRecipe())
         val file=save();val checked=archive.validate(file)

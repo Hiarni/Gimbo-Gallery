@@ -115,4 +115,24 @@ class PhotoGeometryTest {
             assertThrows(IllegalArgumentException::class.java) { make() }
         }
     }
+
+    @Test fun croppingMovesOverlaysWithTheImageContentAndDropsObjectsOutside() {
+        val cover = PhotoMarkup("cover", MarkupKind.COVER, listOf(MarkupPoint(.6f, .4f), MarkupPoint(.8f, .6f)))
+        val gone = PhotoMarkup("gone", MarkupKind.ARROW, listOf(MarkupPoint(.1f, .1f), MarkupPoint(.2f, .2f)))
+        val text = PhotoText("text", "Hi", x = .75f, y = .5f, size = .05f)
+        val mask = PhotoMask("mask", x = .75f, y = .5f, width = .2f, height = .4f)
+        val before = PhotoRecipe(markups = listOf(cover, gone), texts = listOf(text), masks = listOf(mask))
+        assertSame(before, before.recroppedFrom(before, 1f))
+        val after = before.copy(cropBounds = CropBounds(.5f, 0f, 1f, 1f)).recroppedFrom(before, 1f)
+        assertEquals(listOf("cover"), after.markups.map { it.id })
+        assertEquals(.2f, after.markups[0].left, .00001f); assertEquals(.6f, after.markups[0].right, .00001f); assertEquals(.4f, after.markups[0].top, .00001f)
+        assertEquals(.03f, after.markups[0].width, .00001f)
+        assertEquals(.5f, after.texts[0].x, .00001f); assertEquals(.1f, after.texts[0].size, .00001f)
+        assertEquals(.5f, after.masks[0].x, .00001f); assertEquals(.4f, after.masks[0].width, .00001f); assertEquals(.4f, after.masks[0].height, .00001f)
+        val widened = after.copy(cropBounds = null).recroppedFrom(after, 1f)
+        assertEquals(.6f, widened.markups[0].left, .00001f); assertEquals(.8f, widened.markups[0].right, .00001f)
+        assertEquals(.75f, widened.texts[0].x, .00001f); assertEquals(.05f, widened.texts[0].size, .00001f)
+        val ratio = before.copy(cropRatio = 1f).recroppedFrom(before, 2f)
+        assertEquals(.7f, ratio.markups.single { it.id == "cover" }.left, .0001f); assertEquals(listOf("cover"), ratio.markups.map { it.id })
+    }
 }

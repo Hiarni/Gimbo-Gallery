@@ -13,7 +13,7 @@ import kotlinx.coroutines.withContext
 import java.security.MessageDigest
 
 
-data class DocumentEntry(val uri: Uri, val name: String, val mime: String, val flags: Int) {
+data class DocumentEntry(val uri: Uri, val name: String, val mime: String, val flags: Int, val size: Long = -1) {
     val directory get() = mime == DocumentsContract.Document.MIME_TYPE_DIR
     val renameable get() = flags and DocumentsContract.Document.FLAG_SUPPORTS_RENAME != 0
     val deletable get() = flags and DocumentsContract.Document.FLAG_SUPPORTS_DELETE != 0
@@ -22,6 +22,13 @@ data class DocumentEntry(val uri: Uri, val name: String, val mime: String, val f
 fun documentName(value: String): String = value.trim().also {
     requireMessage(it.isNotEmpty() && it.length <= 120 && it !in listOf(".", "..") && it.none { c -> c.isISOControl() || c == '/' || c == '\\' }, R.string.invalid_file_name)
 }
+fun copyName(value: String): String {
+    val cleaned = value.map { if (it.isISOControl() || it == '/' || it == '\\') '_' else it }.joinToString("").trim().takeUnless { it.isEmpty() || it == "." || it == ".." } ?: "Media"
+    if (cleaned.length <= 120) return cleaned
+    val dot = cleaned.lastIndexOf('.').takeIf { it > 0 && cleaned.length - it <= 20 } ?: cleaned.length
+    return cleaned.take(120 - (cleaned.length - dot)).trimEnd().ifEmpty { "Media" } + cleaned.substring(dot)
+}
+internal fun storedName(value: String): String = value.also { require(it.isNotBlank() && it.length <= 1024 && '/' !in it) }
 internal fun permissionKey(value: String?): String? = value?.takeIf { it.isNotBlank() }?.let { text -> val uri = Uri.parse(text)
     if (DocumentsContract.isTreeUri(uri)) DocumentsContract.buildTreeDocumentUri(uri.authority.orEmpty(), DocumentsContract.getTreeDocumentId(uri)).toString() else text }
 internal fun releaseUnusedPermission(context: Context, uri: Uri?) {
@@ -49,20 +56,20 @@ class DocumentTools(context: Context) {
             catch (e: IllegalArgumentException) { if (missing(uri)) return@withContext null; throw e }
             catch (e: SecurityException) { if (missing(uri)) return@withContext null; throw e }
         if (query == null) { if (missing(uri)) return@withContext null; throw java.io.IOException() }
-        query.use { cursor -> if (!cursor.moveToFirst()) null else DocumentEntry(uri, cursor.getString(1), cursor.getString(2), cursor.getInt(3)) }
+        query.use { cursor -> if (!cursor.moveToFirst()) null else DocumentEntry(uri, cursor.getString(1), cursor.getString(2), cursor.getInt(3), if (cursor.isNull(4)) -1 else cursor.getLong(4)) }
     }
     private fun missing(uri: Uri): Boolean = try {
         DocumentsContract.isTreeUri(uri) && DocumentsContract.getDocumentId(uri) != DocumentsContract.getTreeDocumentId(uri) &&
             resolver.query(root(uri), COLUMNS, android.os.Bundle(), null)?.use { it.moveToFirst() } == true
     } catch (_: Exception) { false }
-    suspend fun children(parent: Uri): List<DocumentEntry> = withContext(Dispatchers.IO) {
+    suspend fun children(parent: Uri, limit: Int = 5000): List<DocumentEntry> = withContext(Dispatchers.IO) {
         val result = mutableListOf<DocumentEntry>()
         val query = DocumentsContract.buildChildDocumentsUriUsingTree(parent, DocumentsContract.getDocumentId(parent))
         resolver.query(query, COLUMNS, android.os.Bundle(), null)?.use { cursor ->
             while (cursor.moveToNext()) {
                 currentCoroutineContext().ensureActive()
-                requireMessage(result.size < 5000, R.string.folder_too_large)
-                result += DocumentEntry(DocumentsContract.buildDocumentUriUsingTree(parent, cursor.getString(0)), cursor.getString(1), cursor.getString(2), cursor.getInt(3))
+                requireMessage(result.size < limit, R.string.folder_too_large)
+                result += DocumentEntry(DocumentsContract.buildDocumentUriUsingTree(parent, cursor.getString(0)), cursor.getString(1), cursor.getString(2), cursor.getInt(3), if (cursor.isNull(4)) -1 else cursor.getLong(4))
             }
         } ?: throw java.io.IOException()
         result.sortedWith(compareBy<DocumentEntry> { !it.directory }.thenBy { it.name.lowercase(java.util.Locale.ROOT) })
@@ -102,10 +109,10 @@ class DocumentTools(context: Context) {
 
     internal data class VerifiedCopy(val uri: Uri, val fingerprint: Fingerprint)
     internal data class Fingerprint(val size: Long, val sha256: String)
-    internal suspend fun fingerprint(uri: Uri): Fingerprint {
+    internal suspend fun fingerprint(uri: Uri, strict: Boolean = false): Fingerprint {
         val digest = MessageDigest.getInstance("SHA-256")
         var size = 0L
-        OriginalStreams.open(context, uri).use { input ->
+        OriginalStreams.open(context, uri, strict).use { input ->
             val buffer = ByteArray(64 * 1024)
             while (true) {
                 currentCoroutineContext().ensureActive()
@@ -117,19 +124,24 @@ class DocumentTools(context: Context) {
         return Fingerprint(size, digest.digest().joinToString("") { "%02x".format(it) })
     }
 
-    internal suspend fun copyVerified(source: DocumentEntry, target: Uri): VerifiedCopy {
+    internal suspend fun names(target: Uri, limit: Int = 5000): MutableSet<String> {
         val parent = describe(target)
-        requireMessage(parent.directory && parent.canCreate && source.uri != target, R.string.provider_action_unsupported)
-        val entries = children(target)
-        requireMessage(entries.size < 5000, R.string.folder_too_large)
-        val existing = entries.map { it.name.lowercase(java.util.Locale.ROOT) }.toSet()
+        requireMessage(parent.directory && parent.canCreate, R.string.provider_action_unsupported)
+        val entries = children(target, limit)
+        requireMessage(entries.size < limit, R.string.folder_too_large)
+        return entries.mapTo(mutableSetOf()) { it.name.lowercase(java.util.Locale.ROOT) }
+    }
+    internal suspend fun copyVerified(source: DocumentEntry, target: Uri, known: MutableSet<String>? = null, strict: Boolean = false): VerifiedCopy {
+        requireMessage(source.uri != target, R.string.provider_action_unsupported)
+        val existing = known ?: names(target)
         val name = freeName(source.name, existing)
         val created = requireNotNull(DocumentsContract.createDocument(resolver, target, source.mime, name))
+        existing += name.lowercase(java.util.Locale.ROOT)
         var verified = false
         try {
             val digest = MessageDigest.getInstance("SHA-256")
             var size = 0L
-            OriginalStreams.open(context, source.uri).use { input ->
+            OriginalStreams.open(context, source.uri, strict).use { input ->
                 resolver.openOutputStream(created, "wt")?.use { output ->
                     val buffer = ByteArray(64 * 1024)
                     while (true) {
@@ -141,7 +153,7 @@ class DocumentTools(context: Context) {
                 } ?: throw java.io.IOException()
             }
             val expected = Fingerprint(size, digest.digest().joinToString("") { "%02x".format(it) })
-            requireMessage(expected == fingerprint(created), R.string.copy_verification_failed)
+            requireMessage(expected == fingerprint(created, strict), R.string.copy_verification_failed)
             currentCoroutineContext().ensureActive()
             verified = true
             return VerifiedCopy(created, expected)
@@ -153,9 +165,9 @@ class DocumentTools(context: Context) {
     }
     companion object {
         private val COLUMNS = arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID, DocumentsContract.Document.COLUMN_DISPLAY_NAME,
-            DocumentsContract.Document.COLUMN_MIME_TYPE, DocumentsContract.Document.COLUMN_FLAGS)
+            DocumentsContract.Document.COLUMN_MIME_TYPE, DocumentsContract.Document.COLUMN_FLAGS, DocumentsContract.Document.COLUMN_SIZE)
         fun freeName(original: String, existing: Set<String>): String {
-            val name = documentName(original)
+            val name = copyName(original)
             if (name.lowercase(java.util.Locale.ROOT) !in existing) return name
             val dot = name.lastIndexOf('.').takeIf { it > 0 && name.length - it <= 20 } ?: name.length
             val base = name.take(dot); val extension = name.substring(dot)

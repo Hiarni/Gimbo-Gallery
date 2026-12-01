@@ -3,6 +3,7 @@ package de.luma.gallery.data
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.provider.DocumentsContract
 import androidx.core.content.ContextCompat
 import de.luma.gallery.TransferService
 import kotlinx.coroutines.Dispatchers
@@ -44,7 +45,7 @@ object TransferController {
     }
     suspend fun verifyMove(context: Context) = SelectionTransfer(context).verifyMove()
     suspend fun finishMove(context: Context) = mutex.withLock {
-        withContext(Dispatchers.IO) { SelectionJournal(context).delete() }
+        withContext(Dispatchers.IO) { val tree = runCatching { SelectionJournal(context).read()?.tree }.getOrNull(); SelectionJournal(context).delete(); tree?.let { releaseUnusedPermission(context, Uri.parse(it)) } }
         update(state.value.copy(moveSources=emptyList(),interrupted=false))
     }
     suspend fun resume(context: Context) = mutex.withLock { check(!state.value.running); launch(context) }
@@ -57,8 +58,14 @@ object TransferController {
     suspend fun discard(context: Context) = mutex.withLock {
         check(!state.value.running)
         TaskRecovery.automatic(context,"transfer",false)
-        withContext(Dispatchers.IO) { TransferJournal(context).delete(); SelectionJournal(context).delete();DocumentActionJournal(context).delete() }
+        withContext(Dispatchers.IO) {
+            runCatching { TransferJournal(context).read() }.getOrNull()?.let { task -> if (!task.verified) partialTargets(task).forEach { runCatching { DocumentsContract.deleteDocument(context.contentResolver, Uri.parse(it)) } } }
+            val tree = runCatching { SelectionJournal(context).read()?.tree }.getOrNull()
+            TransferJournal(context).delete(); SelectionJournal(context).delete();DocumentActionJournal(context).delete()
+            tree?.let { releaseUnusedPermission(context, Uri.parse(it)) }
+        }
         update(state.value.copy(interrupted = false, progress = null, moveSources = emptyList()))
     }
+    internal fun partialTargets(task: TransferTask) = task.nodes.filter { !it.directory && it.target != null && it.hash == null }.mapNotNull { it.target }
     fun cancel(context: Context) { TaskRecovery.automatic(context,"transfer",false); if (state.value.running) context.startService(Intent(context, TransferService::class.java).setAction(TransferService.CANCEL)) }
 }

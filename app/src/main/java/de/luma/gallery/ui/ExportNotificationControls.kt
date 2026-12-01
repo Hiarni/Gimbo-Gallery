@@ -28,7 +28,13 @@ fun ExportNotificationControls() {
     }
     Text(strings.getString(R.string.export_notifications_hint), style = MaterialTheme.typography.bodySmall)
     if (Build.VERSION.SDK_INT >= 33 && !granted) OutlinedButton(onClick = { permission.launch(Manifest.permission.POST_NOTIFICATIONS) }) { Text(strings.getString(R.string.export_notifications_enable)) }
-    TextButton(onClick = { context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)) }) {
+    TextButton(onClick = { openNotificationSettings(context) }) {
         Text(strings.getString(R.string.notification_settings))
     }
+}
+
+internal fun openNotificationSettings(context: android.content.Context) {
+    val app = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+    val details = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.fromParts("package", context.packageName, null))
+    if (runCatching { context.startActivity(app) }.isFailure) runCatching { context.startActivity(details) }
 }

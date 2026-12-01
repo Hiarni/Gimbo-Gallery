@@ -42,7 +42,9 @@ class VideoToolsTest {
         assertEquals(size.width,presentation.configure(1080,960).width)
         assertEquals(size.height,presentation.configure(1080,960).height)
         val portrait=VideoCompositionFactory.outputSize(recipe.copy(aspectRatio=9f/16),SourceInfo(1920,1080))
-        assertEquals(SourceInfo(606,1080),portrait)
+        assertEquals(SourceInfo(1080,1920),portrait)
+        assertEquals(SourceInfo(1080,1920),VideoCompositionFactory.outputSize(VideoRecipe(0,10_000),SourceInfo(1080,1920)))
+        assertEquals(SourceInfo(2160,3840),VideoCompositionFactory.outputSize(VideoRecipe(0,10_000,outputHeight=2160),SourceInfo(1080,1920)))
         assertEquals(SourceInfo(4096,1024),VideoCompositionFactory.outputSize(VideoRecipe(0,10_000,outputHeight=2160,aspectRatio=4f),SourceInfo(1920,1080)))
         assertEquals(VideoEffects.visual(recipe,size.width,size.height).map {it.javaClass},effects.map {it.javaClass})
     }
@@ -80,7 +82,7 @@ class VideoToolsTest {
             val exportClip = export.sequences.single().editedMediaItems.single()
             assertEquals(exportClip.mediaItem.clippingConfiguration, previewClip.mediaItem.clippingConfiguration)
             assertEquals(exportClip.durationUs, previewClip.durationUs)
-            assertEquals(exportClip.speedProvider.getSpeed(0), previewClip.speedProvider.getSpeed(0), 0f)
+            assertEquals((exportClip.effects.videoEffects.first() as androidx.media3.effect.TimestampAdjustment).speedProvider.getSpeed(0), previewClip.speedProvider.getSpeed(0), 0f)
             assertEquals(3500L, recipe.outputDuration(source))
             val previewCanvas = previewClip.effects.videoEffects.filterIsInstance<Presentation>().single().configure(3840, 2160)
             val exportCanvas = exportClip.effects.videoEffects.filterIsInstance<Presentation>().single().configure(3840, 2160)
@@ -88,6 +90,7 @@ class VideoToolsTest {
             assertEquals(size.height, previewCanvas.height)
             val exportSize = VideoCompositionFactory.outputSize(recipe, info)
             assertEquals(exportSize.height, exportCanvas.height)
+            if (ratio in .5f..2f) assertEquals(2160, minOf(exportSize.width, exportSize.height))
             assertTrue(maxOf(exportSize.width, exportSize.height) <= 4096 && exportSize.width % 2 == 0 && exportSize.height % 2 == 0)
             assertEquals(ratio, exportSize.width.toFloat() / exportSize.height, .01f)
         }

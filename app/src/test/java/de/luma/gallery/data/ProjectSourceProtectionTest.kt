@@ -52,4 +52,21 @@ class ProjectSourceProtectionTest {
         val draft=RecipeJson.readVideo(app.getSharedPreferences("luma",0).getString("videoRecipe:other",null)!!)
         assertEquals(uri,draft.overlays.single().imageUri)
     }
+    @Test fun pendingExportJournalKeepsTheProtectedCopyUntilItIsGone()=runBlocking {
+        val source=photo();val video=GalleryMedia("video",Uri.parse("content://media/external/video/media/2"),"Video.mp4","Camera",0,true,5000)
+        val recipe=VideoRecipe(0,5000,overlays=listOf(VideoOverlay("overlay",imageUri=source.uri.toString(),startMs=0,endMs=1000)))
+        val id=repository.save(video,"Composition",video=recipe)
+        val protection=ProjectSourceProtection(app,database)
+        protection.protect(source,original,UUID.randomUUID().toString())
+        val saved=repository.find(id)!!;val file=File(app.filesDir,"luma-project-sources/${Uri.parse(saved.video!!.overlays.single().imageUri).lastPathSegment}")
+        try {
+            ExportController.write(app,ExportRequest(items=listOf(video),video=saved.video))
+            repository.delete(id);protection.cleanupUnused();assertTrue(file.exists())
+            ExportController.remove(app);protection.cleanupUnused();assertFalse(file.exists())
+        } finally {ExportController.remove(app)}
+    }
+    @Test fun onlyUnreferencedVideoGrantsAreReleased() {
+        val texts=listOf(RecipeJson.video(VideoRecipe(0,1000,music=VideoMusic("content://docs/music/1","Song",1000))),"""{"items":[{"uri":"content:\/\/docs\/clip\/2"}]}""")
+        assertEquals(listOf("content://docs/free/4"),VideoGrants.unused(listOf("content://docs/music/1","content://docs/clip/2","content://docs/import/3","content://docs/free/4"),texts,setOf("content://docs/import/3")))
+    }
 }

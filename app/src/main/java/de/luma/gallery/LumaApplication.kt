@@ -10,6 +10,7 @@ class LumaApplication: Application(), coil.ImageLoaderFactory, androidx.work.Con
         .components { add(coil.decode.VideoFrameDecoder.Factory()) }.build()
     override fun onCreate() {
         super.onCreate()
+        de.luma.gallery.localization.AppLanguage.attach(this)
         de.luma.gallery.data.VaultRepository(this).clearPreviews()
         if(getDatabasePath("gimbo-analysis.db").exists()) kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob()+kotlinx.coroutines.Dispatchers.IO).launch {
             runCatching {de.luma.gallery.data.AnalysisController.recover(this@LumaApplication)}

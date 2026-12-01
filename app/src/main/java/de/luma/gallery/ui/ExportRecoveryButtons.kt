@@ -23,7 +23,7 @@ import kotlinx.coroutines.CancellationException
 @Composable
 fun ExportRecoveryButtons(onResume:()->Unit,onDiscard:()->Unit) {
     val context=LocalContext.current;val strings=appStrings();val scope=rememberCoroutineScope()
-    var discard by remember {mutableStateOf(false)};var busy by remember {mutableStateOf(false)};var error by remember {mutableStateOf(false)}
+    var discard by remember {mutableStateOf(false)};var busy by remember {mutableStateOf(false)};var error by remember {mutableStateOf(false)};var invalid by remember {mutableStateOf(false)}
     var pendingUri by remember {mutableStateOf<Uri?>(null)}
     val resume by rememberUpdatedState(onResume);val remove by rememberUpdatedState(onDiscard)
     fun action() {if(discard) remove() else resume()}
@@ -44,7 +44,7 @@ fun ExportRecoveryButtons(onResume:()->Unit,onDiscard:()->Unit) {
         busy=true;discard=removing
         scope.launch {
             try {
-                val task=try {ExportController.read(context)} catch(e:Exception) {if(e is CancellationException || !removing) throw e;null}
+                val task=try {ExportController.read(context)} catch(e:Exception) {if(e is CancellationException) throw e;if(!removing) {busy=false;invalid=true;return@launch};null}
                 if(task?.overwrite==true && task.completed==0 && (!removing || de.luma.gallery.data.SafeReplacement(context).needsRecovery(task.id))) {
                     val uri=task.items.single().uri
                     if(ContextCompat.checkSelfPermission(context,Manifest.permission.ACCESS_MEDIA_LOCATION)!=PackageManager.PERMISSION_GRANTED) {pendingUri=uri;metadata.launch(Manifest.permission.ACCESS_MEDIA_LOCATION)}
@@ -59,4 +59,6 @@ fun ExportRecoveryButtons(onResume:()->Unit,onDiscard:()->Unit) {
     }
     if(error) AlertDialog(onDismissRequest={error=false},title={Text(strings.getString(R.string.check_access))},text={Text(strings.getString(R.string.export_recovery_access))},
         confirmButton={TextButton(onClick={error=false}) {Text(strings.getString(R.string.close))}})
+    if(invalid) AlertDialog(onDismissRequest={invalid=false},text={Text(strings.getString(R.string.invalid_export_request))},
+        confirmButton={TextButton(onClick={invalid=false}) {Text(strings.getString(R.string.close))}})
 }

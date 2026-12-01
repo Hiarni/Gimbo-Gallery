@@ -90,6 +90,19 @@ private fun PhotoRecipe.overlaysMapped(swap: Boolean, map: (MarkupPoint) -> Mark
 fun PhotoRecipe.rotatedClockwise() = overlaysMapped(true) { MarkupPoint(1 - it.y, it.x) }.copy(quarterTurns = (quarterTurns + if (flipHorizontal) -1 else 1).mod(4),
     cropRatio = cropRatio?.let { 1 / it },
     cropBounds = cropBounds?.rotateClockwise(), perspectiveX = 0f - perspectiveY, perspectiveY = perspectiveX)
+fun PhotoRecipe.recroppedFrom(before: PhotoRecipe, imageAspect: Float): PhotoRecipe {
+    val old = before.boundsFor(imageAspect); val new = boundsFor(imageAspect)
+    if (old == new) return this
+    fun x(value: Float) = (old.left + value * old.width - new.left) / new.width
+    fun y(value: Float) = (old.top + value * old.height - new.top) / new.height
+    fun point(p: MarkupPoint) = MarkupPoint(x(p.x).coerceIn(0f, 1f), y(p.y).coerceIn(0f, 1f))
+    val scale = minOf(old.width * imageAspect, old.height) / minOf(new.width * imageAspect, new.height)
+    return copy(markups = markups.filter { x(it.right) >= 0f && x(it.left) <= 1f && y(it.bottom) >= 0f && y(it.top) <= 1f }.map {
+            it.copy(points = it.points.map(::point), sample = point(it.sample), width = (it.width * scale).coerceIn(.002f, .1f), blockSize = (it.blockSize * scale).coerceIn(.01f, .2f)) },
+        texts = texts.map { it.copy(x = x(it.x).coerceIn(0f, 1f), y = y(it.y).coerceIn(0f, 1f), size = (it.size * scale).coerceIn(.025f, .2f)) },
+        masks = masks.map { if (it.shape == MaskShape.LUMINANCE || it.shape == MaskShape.COLOR) it else it.copy(x = x(it.x).coerceIn(0f, 1f), y = y(it.y).coerceIn(0f, 1f),
+            width = (it.width * old.width / new.width).coerceIn(.01f, 1f), height = (it.height * old.height / new.height).coerceIn(.01f, 1f)) })
+}
 fun PhotoRecipe.mirrored() = overlaysMapped(false) { MarkupPoint(1 - it.x, it.y) }.copy(flipHorizontal = !flipHorizontal, cropBounds = cropBounds?.mirror(), perspectiveX = 0f - perspectiveX)
 
 enum class PhotoFormat(val label: String, val mime: String, val extension: String) {

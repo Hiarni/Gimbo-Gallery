@@ -16,15 +16,24 @@ import java.util.concurrent.TimeUnit
 object CloudScheduler {
     private const val PERIODIC="luma-cloud-periodic"
     private const val MANUAL="luma-cloud-manual"
+    private const val LOCAL_AUTHORITY="com.android.externalstorage.documents"
     fun configure(context:Context,config:CloudStatus) {
         val manager=WorkManager.getInstance(context)
         if(!config.automatic || config.tree==null) {manager.cancelUniqueWork(PERIODIC);return}
-        val constraints=Constraints.Builder().setRequiredNetworkType(if(config.wifi) NetworkType.UNMETERED else NetworkType.CONNECTED)
+        val constraints=Constraints.Builder().setRequiredNetworkType(network(config))
             .setRequiresCharging(config.charging).setRequiresBatteryNotLow(true).build()
         manager.enqueueUniquePeriodicWork(PERIODIC,ExistingPeriodicWorkPolicy.UPDATE,
             PeriodicWorkRequestBuilder<CloudBackupWorker>(config.hours.toLong(),TimeUnit.HOURS).setConstraints(constraints).build())
     }
-    fun now(context:Context) {WorkManager.getInstance(context).enqueueUniqueWork(MANUAL,ExistingWorkPolicy.KEEP,OneTimeWorkRequestBuilder<CloudBackupWorker>().build())}
+    internal fun network(config:CloudStatus)=if(config.tree?.let {android.net.Uri.parse(it).authority}==LOCAL_AUTHORITY) NetworkType.NOT_REQUIRED else if(config.wifi) NetworkType.UNMETERED else NetworkType.CONNECTED
+    internal fun manualPolicy(states:List<WorkInfo.State>)=if(states.any {it==WorkInfo.State.RUNNING}) ExistingWorkPolicy.KEEP else ExistingWorkPolicy.REPLACE
+    fun now(context:Context) {
+        val manager=WorkManager.getInstance(context);val existing=manager.getWorkInfosForUniqueWork(MANUAL)
+        existing.addListener({
+            val policy=try {manualPolicy(existing.get().map {it.state})} catch(_:Exception) {ExistingWorkPolicy.KEEP}
+            manager.enqueueUniqueWork(MANUAL,policy,OneTimeWorkRequestBuilder<CloudBackupWorker>().build())
+        },Runnable::run)
+    }
     fun cancel(context:Context) {
         WorkManager.getInstance(context).cancelUniqueWork(MANUAL)
         val repository=CloudBackup(context);repository.save(repository.status().copy(automatic=false))
@@ -63,9 +72,14 @@ class CloudBackupWorker(context:Context,params:WorkerParameters):CoroutineWorker
         if(repository.status().tree==null) return Result.failure()
         return try {
             promote()
-            repository.synchronize { done,total,name -> show(done,total,name);setProgress(workDataOf("done" to done,"total" to total)) }
+            var reported=0L
+            repository.synchronize { done,total,name -> show(done,total,name)
+                val now=android.os.SystemClock.elapsedRealtime();if(now-reported>=500 || done>=total) {reported=now;setProgress(workDataOf("done" to done,"total" to total))} }
             Result.success()
-        } catch(e:CancellationException) {throw e}
+        } catch(e:CancellationException) {
+            if(isStopped && (android.os.Build.VERSION.SDK_INT<31 || stopReason!=WorkInfo.STOP_REASON_CANCELLED_BY_APP)) runCatching {repository.message(strings.getString(R.string.cloud_interrupted))}
+            throw e
+        }
         catch(e:Exception) {repository.message(e.userMessage(strings,R.string.cloud_failed));if(runAttemptCount<2) Result.retry() else Result.failure()}
     }
 }
@@ -80,7 +94,7 @@ class TrashReminderWorker(context:Context,params:WorkerParameters):CoroutineWork
                 manager.createNotificationChannel(NotificationChannel("luma-trash",strings.getString(R.string.trash),NotificationManager.IMPORTANCE_DEFAULT))
                 val pending=PendingIntent.getActivity(context,23,Intent(context,MainActivity::class.java),PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
                 try {manager.notify(2004,NotificationCompat.Builder(context,"luma-trash").setSmallIcon(R.drawable.ic_notification).setContentTitle(strings.getString(R.string.trash_due_title))
-                    .setContentText(strings.getString(R.string.trash_due_hint,due.size)).setContentIntent(pending).setAutoCancel(true).build())}catch(_:SecurityException) { }
+                    .setContentText(strings.getQuantityString(R.plurals.trash_due_hint,due.size,due.size)).setContentIntent(pending).setAutoCancel(true).build())}catch(_:SecurityException) { }
             };Result.success()
         } catch(e:CancellationException) {throw e} catch(_:Exception) {Result.retry()}
     }

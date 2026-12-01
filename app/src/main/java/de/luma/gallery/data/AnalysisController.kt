@@ -21,6 +21,7 @@ import java.util.concurrent.TimeUnit
 
 object AnalysisController {
     private val mutex=Mutex()
+    private val revision=java.util.concurrent.atomic.AtomicLong()
     private val changes=MutableSharedFlow<Unit>(replay=1,extraBufferCapacity=1)
     internal fun changed() {changes.tryEmit(Unit)}
     private fun name(kind:AnalysisKind)="gimbo-analysis-${kind.name}"
@@ -57,25 +58,35 @@ object AnalysisController {
         AnalysisStore(context).use {store->if(store.task(kind)?.active!=true) store.clear(kind)}
         changed()
     }}
-    fun observe(context:Context,kind:AnalysisKind):Flow<AnalysisSnapshot> = flow {
-        var previous:AnalysisTask?=null
-        var cached=AnalysisSnapshot()
-        combine(changes.onStart {emit(Unit)},WorkManager.getInstance(context).getWorkInfosForUniqueWorkFlow(name(kind))) {_,_->Unit}
-            .collect {
-                val snapshot=withContext(Dispatchers.IO) {AnalysisStore(context).use {store->
-                    val task=store.task(kind)
-                    if(task==previous) cached else store.snapshot(kind)
-                }}
-                previous=snapshot.task;cached=snapshot;emit(snapshot)
-            }
-    }.retryWhen {error,attempt->
-        if(error is CancellationException) return@retryWhen false
-        val strings=localizedResources(context)
-        val message=if(error is OutOfMemoryError) strings.getString(R.string.image_memory_limit) else error.userMessage(strings,R.string.background_task_failed)
-        emit(AnalysisSnapshot(AnalysisTask("unavailable",kind,false,false,AnalysisStatus.FAILED,error=message)))
-        delay(minOf(30_000L,1_000L shl attempt.coerceAtMost(5L).toInt()))
-        true
-    }.distinctUntilChanged()
+    suspend fun removeDuplicateMembers(context:Context,ids:Set<String>)=mutex.withLock {withContext(Dispatchers.IO) {
+        if(AnalysisStore(context).use {it.removeMembers(AnalysisKind.DUPLICATES,ids)}) {revision.incrementAndGet();changed()}
+    }}
+    internal fun continueLater(context:Context,task:AnalysisTask)=enqueue(context,task,ExistingWorkPolicy.APPEND_OR_REPLACE)
+    fun observe(context:Context,kind:AnalysisKind):Flow<AnalysisSnapshot> {
+        var last:AnalysisSnapshot?=null
+        return flow {
+            var previous:AnalysisTask?=null
+            var seen=-1L
+            var cached=AnalysisSnapshot()
+            combine(changes.onStart {emit(Unit)},WorkManager.getInstance(context).getWorkInfosForUniqueWorkFlow(name(kind))) {_,_->Unit}
+                .collect {
+                    val current=revision.get()
+                    val snapshot=withContext(Dispatchers.IO) {AnalysisStore(context).use {store->
+                        val task=store.task(kind)
+                        if(task==previous && current==seen) cached else store.snapshot(kind)
+                    }}
+                    previous=snapshot.task;seen=current;cached=snapshot;last=snapshot;emit(snapshot)
+                }
+        }.retryWhen {error,attempt->
+            if(error is CancellationException) return@retryWhen false
+            val strings=localizedResources(context)
+            val message=if(error is OutOfMemoryError) strings.getString(R.string.image_memory_limit) else error.userMessage(strings,R.string.background_task_failed)
+            emit(failedSnapshot(last,message))
+            delay(minOf(30_000L,1_000L shl attempt.coerceAtMost(5L).toInt()))
+            true
+        }.distinctUntilChanged()
+    }
+    internal fun failedSnapshot(last:AnalysisSnapshot?,message:String)=(last ?: AnalysisSnapshot()).let {it.copy(task=it.task?.copy(error=message),error=message)}
 }
 
 class AnalysisWorker(context:Context,params:WorkerParameters):CoroutineWorker(context,params) {
@@ -135,8 +146,8 @@ class AnalysisWorker(context:Context,params:WorkerParameters):CoroutineWorker(co
                 } finally {noticeJob.cancelAndJoin()}
                 AnalysisController.changed();Result.success()
             } catch(e:AnalysisYield) {
-                store.task(kind)?.takeIf {it.id==task.id && it.active}?.let {store.transition(it,AnalysisStatus.QUEUED)}
-                AnalysisController.changed();Result.retry()
+                store.task(kind)?.takeIf {it.id==task.id && it.active}?.let {if(store.transition(it,AnalysisStatus.QUEUED)) AnalysisController.continueLater(applicationContext,it)}
+                AnalysisController.changed();Result.success()
             } catch(e:CancellationException) {
                 withContext(NonCancellable) {
                     store.task(kind)?.takeIf {it.id==task.id && it.active}?.let {store.transition(it,AnalysisStatus.QUEUED)}

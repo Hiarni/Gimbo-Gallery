@@ -74,14 +74,16 @@ fun FileToolsScreen(onBack: () -> Unit, onChanged: () -> Unit,requestedFolder:St
         }
     }
     LaunchedEffect(Unit) {if(stack.isNotEmpty()) run {reload()}}
-    LaunchedEffect(transfer.event) {if(transfer.event>0) {status=transfer.message;runCatching {reload()};onChanged()}}
+    var seenEvent by rememberSaveable {mutableLongStateOf(TransferController.state.value.event)}
+    LaunchedEffect(transfer.event) {if(transfer.event!=seenEvent) {seenEvent=transfer.event;status=transfer.message;runCatching {reload()};onChanged()}}
     fun grant(uri: Uri) {
         try { context.contentResolver.takePersistableUriPermission(uri,
             Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION) }
         catch (_: SecurityException) { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
     }
     val treePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
-        if (uri != null) run { grant(uri); stack = listOf(tools.root(uri)); reload() }
+        if (uri != null) run { val previous = stack.firstOrNull(); grant(uri); stack = listOf(tools.root(uri)); reload()
+            previous?.takeIf { old -> listOfNotNull(uri, destination?.uri).none { permissionKey(it.toString()) == permissionKey(old.toString()) } }?.let { old -> withContext(Dispatchers.IO) { releaseUnusedPermission(context, old) } } }
     }
     val targetPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null) run { grant(uri); destination = tools.describe(tools.root(uri)) }

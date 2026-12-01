@@ -146,4 +146,24 @@ class ProjectRepositoryTest {
         assertEquals(video, repository.find(id)!!.source)
         assertEquals("New name", repository.find(id)!!.name)
     }
+
+    @Test fun replacingSourceAlsoMovesSplitPartsAndUnreadableRowsDoNotHideOthers() = runBlocking {
+        val video = source.copy(isVideo = true, durationMs = 5000)
+        val split = VideoRecipe(0, 5000).splitClip(video, "primary", 2500)
+        val other = VideoClip("other", video.copy(id = "other", uri = Uri.parse("content://test/other")), 0, 1000)
+        val id = repository.save(video, "Clip", video = split.copy(extraClips = split.extraClips + other))
+        val replacement = video.copy(id = "new", uri = Uri.parse("content://test/new"), durationMs = 6000)
+        repository.replaceSource(repository.find(id)!!, replacement)
+        val clips = repository.find(id)!!.video!!.orderedClips(replacement)
+        assertEquals(3, clips.size)
+        assertTrue(clips.filter { it.id != "other" }.all { it.source == replacement })
+        assertEquals(other.source, clips.single { it.id == "other" }.source)
+        val reviewed = repository.find(id)!!
+        assertTrue(runCatching { repository.replaceSource(reviewed, replacement.copy(id = "short", uri = Uri.parse("content://test/short"), durationMs = 4000)) }.isFailure)
+        assertEquals(reviewed, repository.find(id))
+        val broken = repository.save(source, "Kaputt", photo = PhotoRecipe())
+        database.projects().updateRecipe(broken, """{"version":99}""", ++time)
+        assertEquals(listOf(id), repository.projects.first().map { it.id })
+        assertEquals(listOf("Clip"), ProjectBackup.decode(ProjectBackup(database).snapshot()).projects.map { it.name })
+    }
 }

@@ -48,6 +48,17 @@ class CreativeFlowTest {
         compose.onNodeWithText("Weiter").performClick()
         assertEquals(listOf(photos[1],photos[0]),selected)
     }
+    @Test fun colorMoodsOnlyShowPhotosThatAreStillInTheLibrary() {
+        val gone=GalleryMedia("gone",Uri.parse("content://media/external/images/media/99"),"Gone.png","Camera",0)
+        val moods=listOf(MoodPhoto(photos[0],PhotoMood.WARM,1f),MoodPhoto(photos[1],PhotoMood.WARM,.9f),MoodPhoto(gone,PhotoMood.WARM,.8f),
+            MoodPhoto(photos[0],PhotoMood.COOL,.5f),MoodPhoto(gone,PhotoMood.COOL,.4f))
+        val analysis=de.luma.gallery.data.AnalysisSnapshot(de.luma.gallery.data.AnalysisTask("m",de.luma.gallery.data.AnalysisKind.MOODS,false,false,de.luma.gallery.data.AnalysisStatus.COMPLETE),moods=moods)
+        compose.setContent {LumaTheme(AppSettings()) {CreativeScreen(photos,{},{_,_->},analysis) {_,_->}}}
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Warme Töne"))
+        compose.onNodeWithText("Warme Töne").assertExists()
+        compose.onNodeWithText("Kühle Töne").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Gone.png").assertDoesNotExist()
+    }
     @Test fun collagePreviewControlsAndExportUseTheCurrentLayoutAndTransforms() {
         var exported:CollageSpec?=null;var exportSources:List<GalleryMedia>?=null
         compose.setContent {LumaTheme(AppSettings()) {Surface(color=MaterialTheme.colorScheme.background) {CollageEditor(photos,photos,0xFFF8F7FA,false,{}, {items,spec,_->exportSources=items;exported=spec})}}}

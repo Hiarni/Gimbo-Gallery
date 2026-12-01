@@ -64,7 +64,9 @@ class VideoCompositionTest {
         assertEquals(2, composition.sequences.size)
         val clips = composition.sequences[0].editedMediaItems
         assertEquals(2, clips.size)
-        assertEquals(2f, clips[1].speedProvider.getSpeed(0), 0f)
+        assertEquals(androidx.media3.common.audio.SpeedProvider.DEFAULT, clips[1].speedProvider)
+        assertEquals(2f, (clips[1].effects.videoEffects.first() as androidx.media3.effect.TimestampAdjustment).speedProvider.getSpeed(0), 0f)
+        assertTrue(clips[1].effects.audioProcessors.first() is androidx.media3.common.audio.SpeedChangingAudioProcessor)
         assertEquals(10_000_000L, clips[0].durationUs)
         assertEquals(3000L, clips[0].mediaItem.clippingConfiguration.endPositionMs)
         assertEquals(1000L, clips[1].mediaItem.clippingConfiguration.startPositionMs)
@@ -113,5 +115,53 @@ class VideoCompositionTest {
         assertTrue(runCatching { ExportRequest.read(request.json().replace("\"version\":1", "\"version\":2")) }.isFailure)
         assertTrue(runCatching { request.copy(completed = 3) }.isFailure)
         assertTrue(runCatching { ExportRequest(items = listOf(source), photo = PhotoRecipe()) }.isFailure)
+    }
+    private fun mapped(adjustment: androidx.media3.effect.TimestampAdjustment, inputUs: Long): Long { var result = -1L; adjustment.timestampMap.calculateOutputTimeUs(inputUs) { result = it }; return result }
+    @Test fun exportSpeedOfLaterClipsKeepsTheirTimelinePositionAndNeedsNoAudioTrack() {
+        val second = VideoClip("second", source.copy(id = "second", uri = Uri.parse("content://test/second")), 0, 4000, speed = 2f, mute = true)
+        val recipe = VideoRecipe(0, 10_000, mute = true, extraClips = listOf(second), transitionMs = 500)
+        val clips = VideoCompositionFactory.create(source, recipe, SourceInfo(1920, 1080)).sequences.single().editedMediaItems
+        assertTrue(clips[0].effects.videoEffects.none { it is androidx.media3.effect.TimestampAdjustment })
+        val adjustment = clips[1].effects.videoEffects.first() as androidx.media3.effect.TimestampAdjustment
+        assertEquals(10_000_000L, mapped(adjustment, 10_000_000))
+        assertEquals(11_000_000L, mapped(adjustment, 12_000_000))
+        assertEquals(12_000_000L, mapped(adjustment, 14_000_000))
+        assertEquals(2_000_000L, adjustment.getDurationAfterEffectApplied(4_000_000))
+        val fade = clips[1].effects.videoEffects.filterIsInstance<VideoFade>().single()
+        assertEquals(0f, fade.getMatrix(mapped(adjustment, 10_000_000), false)[0], 0f)
+        assertEquals(1f, fade.getMatrix(mapped(adjustment, 12_000_000), false)[0], 0f)
+        val preview = VideoCompositionFactory.create(source, recipe, SourceInfo(1920, 1080), preview = true).sequences.single().editedMediaItems
+        assertEquals(2f, preview[1].speedProvider.getSpeed(0), 0f)
+        assertTrue(preview[1].effects.videoEffects.none { it is androidx.media3.effect.TimestampAdjustment })
+    }
+    @Test fun crossfadeChannelOffsetsIncludeGapsAndSpeedAdjustedDurations() {
+        val a = VideoClip("a", source, 0, 4000); val b = VideoClip("b", source, 0, 4000, speed = 2f); val c = VideoClip("c", source, 0, 3000)
+        val timeline = VideoRecipe(0, 4000, includeSource = false, extraClips = listOf(a, b, c), crossfadeMs = 1000).timeline(source)
+        assertEquals(listOf(0L, 3000L, 4000L), timeline.map { it.startMs })
+        assertEquals(listOf(0L, 3_000_000L, 4_000_000L), VideoCompositionFactory.clipOffsetsUs(timeline, true))
+        assertEquals(listOf(0L, 4_000_000L, 6_000_000L), VideoCompositionFactory.clipOffsetsUs(timeline, false))
+        assertEquals(3_500_000L, VideoEffects.speedAdjustedUs(4_000_000, 3_000_000, 2f))
+    }
+    @Test fun clipFadesFollowTimelinePositionInPreviewAndStartAtZeroInExport() {
+        fun gain(processor: VolumeAudioProcessor, offsetUs: Long): Int {
+            processor.configure(AudioProcessor.AudioFormat(1000, 1, C.ENCODING_PCM_16BIT)); processor.flush(AudioProcessor.StreamMetadata(offsetUs))
+            processor.queueInput(ByteBuffer.allocateDirect(2).order(ByteOrder.nativeOrder()).putShort(10_000).apply { flip() })
+            return processor.output.order(ByteOrder.nativeOrder()).getShort(0).toInt()
+        }
+        assertEquals(10_000, gain(VolumeAudioProcessor(1f, 5000, 0, 1000, originUs = 4_000_000), 4_000_000))
+        assertEquals(5000, gain(VolumeAudioProcessor(1f, 5000, 1000, originUs = 4_000_000, speed = 2f), 2_250_000))
+        assertEquals(0, gain(VolumeAudioProcessor(1f, 5000, 1000, originUs = 4_000_000, speed = 2f), 0))
+        val track = VideoAudioTrack("t", VideoMusic("content://test/song", "Song", 20_000, 1f), timelineStartMs = 2000, lengthMs = 6000, fadeInMs = 1000)
+        val composition = VideoCompositionFactory.create(source, VideoRecipe(0, 10_000, audioTracks = listOf(track)), SourceInfo(1920, 1080), preview = true)
+        val processor = composition.sequences.last().editedMediaItems.first { it.effects.audioProcessors.isNotEmpty() }.effects.audioProcessors.single() as VolumeAudioProcessor
+        assertEquals(5000, gain(processor, 2_500_000))
+    }
+    @Test fun captionIsDrawnOnceForTheWholeTimeline() {
+        val extra = VideoClip("second", source.copy(uri = Uri.parse("content://test/second")), 0, 4000)
+        val recipe = VideoRecipe(0, 4000, caption = PhotoText("caption", "Hi", background = true), extraClips = listOf(extra), crossfadeMs = 1000)
+        val composition = VideoCompositionFactory.create(source, recipe, SourceInfo(1920, 1080))
+        assertTrue(composition.sequences.flatMap { it.editedMediaItems }.none { item -> item.effects.videoEffects.any { it is androidx.media3.effect.OverlayEffect } })
+        assertEquals(1, composition.effects.videoEffects.count { it is androidx.media3.effect.OverlayEffect })
+        assertTrue(VideoEffects.visual(recipe).any { it is androidx.media3.effect.OverlayEffect })
     }
 }

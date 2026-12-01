@@ -43,11 +43,13 @@ fun CollageEditor(initial:List<GalleryMedia>,library:List<GalleryMedia>,backgrou
     var exporting by remember {mutableStateOf(false)}
     var error by remember {mutableStateOf<String?>(null)}
     var preview by remember {mutableStateOf<Bitmap?>(null)}
+    val decoded=remember {java.util.concurrent.ConcurrentHashMap<String,Bitmap>()}
+    DisposableEffect(Unit) {onDispose {decoded.clear()}}
     val liveSpec by rememberUpdatedState(spec)
     val livePhotos by rememberUpdatedState(photos)
     LaunchedEffect(Unit) {
         snapshotFlow {Pair(liveSpec,livePhotos)}.conflate().collect {(current,sources)->
-            if(sources.size==current.tiles.size) try {preview=CollageEngine.render(context,sources,current,1000);error=null}
+            if(sources.size==current.tiles.size) try {preview=CollageEngine.render(context,sources,current,1000,decoded);error=null}
             catch(e:Exception) {if(e is CancellationException) throw e;error=strings.getString(R.string.image_edit_failed)}
             catch(e:OutOfMemoryError) {error=strings.getString(R.string.image_memory_limit)}
         }

@@ -41,35 +41,47 @@ fun VaultScreen(library:List<GalleryMedia>,initialSources:List<GalleryMedia>,onB
     val scope=rememberCoroutineScope()
     var error by remember {mutableStateOf<String?>(null)}
     var opening by remember {mutableStateOf(false)}
-    var imports by remember(initialSources) {mutableStateOf(initialSources)}
+    val known=remember(initialSources,library) {(initialSources+library).associateBy {it.id}}
+    val idSaver=remember {androidx.compose.runtime.saveable.Saver<MutableState<List<String>>,ArrayList<String>>({if(it.value.size<=2000) ArrayList(it.value) else null},{mutableStateOf(it)})}
+    var importIds by androidx.compose.runtime.saveable.rememberSaveable(initialSources,saver=idSaver) {mutableStateOf(initialSources.map {it.id})}
+    val imports=remember(importIds,known) {importIds.mapNotNull {known[it]}}
+    fun setImports(items:List<GalleryMedia>) {importIds=items.map {it.id}}
+    var locating by androidx.compose.runtime.saveable.rememberSaveable(saver=idSaver) {mutableStateOf(emptyList())}
     var picking by remember {mutableStateOf(false)}
     var pickLibrary by remember {mutableStateOf<List<GalleryMedia>?>(null)}
     var albumMenu by remember {mutableStateOf(false)}
     var selected by remember {mutableStateOf(emptySet<String>())}
     var removing by remember {mutableStateOf(false)}
-    var viewed by remember {mutableStateOf<VaultItem?>(null)}
+    var viewedId by androidx.compose.runtime.saveable.rememberSaveable {mutableStateOf<String?>(null)}
+    val viewed=state.items.firstOrNull {it.id==viewedId}
     var authenticating by remember {mutableStateOf<CancellationSignal?>(null)}
     var invalidated by remember {mutableStateOf(false)}
     var resetting by remember {mutableStateOf(false)}
-    fun operation(block:suspend ()->Unit) {scope.launch {try {block()} catch(e:Exception) {if(e is CancellationException) throw e;error=e.userMessage(strings,R.string.vault_failed);invalidated=(e as? de.luma.gallery.localization.ResourceFailure)?.messageRes==R.string.vault_key_invalidated} catch(e:OutOfMemoryError) {error=strings.getString(R.string.image_memory_limit)}}}
+    fun operation(block:suspend ()->Unit) {error=null;scope.launch {try {block()} catch(e:Exception) {if(e is CancellationException) throw e;error=e.userMessage(strings,R.string.vault_failed);invalidated=(e as? de.luma.gallery.localization.ResourceFailure)?.messageRes==R.string.vault_key_invalidated} catch(e:OutOfMemoryError) {error=strings.getString(R.string.image_memory_limit)}}}
     fun unlock() {
         if((activity as? androidx.lifecycle.LifecycleOwner)?.lifecycle?.currentState?.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)!=true) return
-        opening=true;operation {try {VaultController.unlock(context)} finally {opening=false}}}
+        opening=true;invalidated=false;operation {try {VaultController.unlock(context)} finally {opening=false}}}
+    fun secure(sources:List<GalleryMedia>) {operation {VaultController.start(context,sources)}}
+    val location=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {_->val ids=locating;locating=emptyList();ids.mapNotNull {known[it]}.takeIf {it.isNotEmpty()}?.let(::secure)}
     val credential=rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {result->if(result.resultCode==android.app.Activity.RESULT_OK) unlock()}
     val keyguard=context.getSystemService(KeyguardManager::class.java)
-    DisposableEffect(Unit) {onDispose {authenticating?.cancel();VaultController.lock(context)}}
-    LaunchedEffect(state.unlocked) {if(!state.unlocked) {selected=emptySet();viewed=null;removing=false}}
+    DisposableEffect(Unit) {onDispose {authenticating?.cancel();if(activity?.isChangingConfigurations!=true) VaultController.lock(context)}}
+    LaunchedEffect(state.unlocked) {if(!state.unlocked) {selected=emptySet();viewedId=null;removing=false}}
     LaunchedEffect(state.running) {if(!state.running && state.unlocked) VaultController.refresh(context)}
     ImmersiveMedia(viewed!=null && state.unlocked)
     if(viewed!=null && state.unlocked) {
-        VaultViewer(requireNotNull(viewed),autoPlay,onBack={viewed=null})
+        VaultViewer(viewed,autoPlay,onBack={viewedId=null})
         return
     }
-    if(picking && state.unlocked) MediaChoiceDialog((pickLibrary?:library).filter {!it.isDemo},1,5000,strings.getString(R.string.vault_add),{picking=false}) {items->picking=false;imports=items}
-    LaunchedEffect(imports,state.unlocked) {if(state.unlocked && imports.size>5000) {pickLibrary=imports;imports=emptyList();picking=true}}
-    if(imports.isNotEmpty() && state.unlocked) CompactDialog(strings.getString(R.string.vault_add),{imports=emptyList()},actions={
-        TextButton(onClick={imports=emptyList()}) {Text(strings.getString(R.string.cancel))}
-        Button(onClick={val sources=imports;imports=emptyList();operation {VaultController.start(context,sources)}},enabled=!state.running && !state.pending) {Text(strings.getString(R.string.vault_secure))}
+    if(picking && state.unlocked) MediaChoiceDialog((pickLibrary?:library).filter {!it.isDemo},1,5000,strings.getString(R.string.vault_add),{picking=false}) {items->picking=false;setImports(items)}
+    LaunchedEffect(imports,state.unlocked) {if(state.unlocked && imports.size>5000) {pickLibrary=imports;setImports(emptyList());picking=true}}
+    if(imports.isNotEmpty() && state.unlocked) CompactDialog(strings.getString(R.string.vault_add),{setImports(emptyList())},actions={
+        TextButton(onClick={setImports(emptyList())}) {Text(strings.getString(R.string.cancel))}
+        Button(onClick={val sources=imports;setImports(emptyList())
+            if(Build.VERSION.SDK_INT>=29 && sources.any {it.uri.authority==android.provider.MediaStore.AUTHORITY} && androidx.core.content.ContextCompat.checkSelfPermission(context,android.Manifest.permission.ACCESS_MEDIA_LOCATION)!=android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                locating=sources.map {it.id};try {location.launch(android.Manifest.permission.ACCESS_MEDIA_LOCATION)} catch(_:Exception) {locating=emptyList();secure(sources)}
+            } else secure(sources)
+        },enabled=!state.running && !state.pending) {Text(strings.getString(R.string.vault_secure))}
     }) {
         Text(strings.getQuantityString(R.plurals.media_count,imports.size,imports.size))
         Text(strings.getString(R.string.vault_originals_hint))
@@ -121,7 +133,7 @@ fun VaultScreen(library:List<GalleryMedia>,initialSources:List<GalleryMedia>,onB
                     OutlinedButton(onClick={albumMenu=true},enabled=!state.running && !state.pending) {Icon(LumaIcons.FolderOpen,null);Text(strings.getString(R.string.album))}
                     DropdownMenu(albumMenu,{albumMenu=false}) {
                         library.filter {!it.isImported && !it.isDemo}.groupBy {it.album}.toSortedMap().forEach {(album,media)->
-                            DropdownMenuItem(text={Text(album)},onClick={albumMenu=false;imports=media})
+                            DropdownMenuItem(text={Text(album)},onClick={albumMenu=false;setImports(media)})
                         }
                     }
                 }
@@ -130,13 +142,16 @@ fun VaultScreen(library:List<GalleryMedia>,initialSources:List<GalleryMedia>,onB
                 LinearProgressIndicator(progress={if(state.total==0) 0f else state.done.toFloat()/state.total},modifier=Modifier.fillMaxWidth())
                 Text(strings.getString(R.string.review_progress,state.done,state.total))
                 TextButton(onClick={VaultController.pause(context)}) {Text(strings.getString(R.string.background_pause))}
-            } else if(state.pending) TextButton(onClick={operation {VaultController.resume(context)}}) {Text(strings.getString(R.string.background_resume))}
+            } else if(state.pending) Row(Modifier.padding(horizontal=8.dp)) {
+                TextButton(onClick={operation {VaultController.resume(context)}}) {Text(strings.getString(R.string.background_resume))}
+                TextButton(onClick={operation {VaultController.discard(context)}}) {Text(strings.getString(R.string.vault_discard_task))}
+            }
             (error?:state.error)?.let {Text(it,Modifier.padding(16.dp),color=MaterialTheme.colorScheme.error)}
             if(state.items.isEmpty()) Text(strings.getString(R.string.vault_empty),Modifier.padding(24.dp))
             LazyVerticalGrid(GridCells.Adaptive(108.dp),Modifier.weight(1f),contentPadding=PaddingValues(12.dp),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                 items(state.items,key={it.id}) {item->
                     Box(Modifier.aspectRatio(1f).clip(RoundedCornerShape(18.dp)).clickable {
-                        if(selected.isEmpty()) viewed=item else selected=if(item.id in selected) selected-item.id else selected+item.id
+                        if(selected.isEmpty()) viewedId=item.id else selected=if(item.id in selected) selected-item.id else selected+item.id
                     }) {
                         VaultThumbnail(item,Modifier.fillMaxSize())
                         RoundCheckbox(item.id in selected,{selected=if(it) selected+item.id else selected-item.id},Modifier.align(Alignment.TopEnd),enabled=!state.running)
@@ -150,7 +165,7 @@ fun VaultScreen(library:List<GalleryMedia>,initialSources:List<GalleryMedia>,onB
                 androidx.compose.foundation.lazy.LazyRow(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                     item {OutlinedButton(onClick={operation {VaultController.export(context,chosen);selected=emptySet()}},enabled=!state.running && !state.pending) {Text(strings.getString(R.string.vault_restore_gallery))}}
                     item {TextButton(onClick={onRemoveOriginals(chosen.filter {canManageMedia(it.media)}.take(MEDIA_ACTION_LIMIT))},enabled=!state.running && chosen.count {canManageMedia(it.media)} in 1..MEDIA_ACTION_LIMIT) {Text(strings.getString(R.string.vault_remove_originals))}}
-                    item {TextButton(onClick={removing=true},enabled=!state.running) {Text(strings.getString(R.string.delete))}}
+                    item {TextButton(onClick={removing=true},enabled=!state.running && !state.pending) {Text(strings.getString(R.string.delete))}}
                 }
             }
             Text(strings.getString(R.string.vault_originals_hint),Modifier.padding(horizontal=16.dp,vertical=8.dp),style=MaterialTheme.typography.bodySmall)

@@ -55,20 +55,20 @@ fun PhotoMaskControls(recipe: PhotoRecipe, onChange: (PhotoRecipe) -> Unit, onFi
             } }
             val point=mask.points[pointIndex]
             fun updatePoint(value: MarkupPoint) = updated(mask.copy(points=mask.points.mapIndexed { index,old -> if(index==pointIndex)value else old }))
-            EditorSlider(strings.getString(R.string.sample_horizontal),point.x,0f..1f,{onChange(updatePoint(point.copy(x=it)))},onFinish)
-            EditorSlider(strings.getString(R.string.sample_vertical),point.y,0f..1f,{onChange(updatePoint(point.copy(y=it)))},onFinish)
+            EditorSlider(strings.getString(R.string.mask_point_x),point.x*100,0f..100f,{onChange(updatePoint(point.copy(x=(it/100).coerceIn(0f,1f))))},onFinish)
+            EditorSlider(strings.getString(R.string.mask_point_y),point.y*100,0f..100f,{onChange(updatePoint(point.copy(y=(it/100).coerceIn(0f,1f))))},onFinish)
             Row {
                 TextButton(onClick={onCommit(updated(mask.copy(points=mask.points+MarkupPoint(.5f,.5f))))},enabled=mask.points.size<256) { Text(strings.getString(R.string.mask_point_add)) }
                 TextButton(onClick={onCommit(updated(mask.copy(points=mask.points.filterIndexed{index,_->index!=pointIndex})))},enabled=mask.points.size>if(mask.shape==MaskShape.FREEHAND)3 else 1) { Text(strings.getString(R.string.mask_point_remove)) }
             }
         }
-        if (mask.shape == MaskShape.BRUSH) EditorSlider(strings.getString(R.string.markup_width), mask.brushSize, .005f.. .25f, { onChange(updated(mask.copy(brushSize = it))) }, onFinish)
+        if (mask.shape == MaskShape.BRUSH) EditorSlider(strings.getString(R.string.mask_brush_size), mask.brushSize * 100, .5f..25f, { onChange(updated(mask.copy(brushSize = (it / 100).coerceIn(.005f, .25f)))) }, onFinish)
         if (mask.shape in listOf(MaskShape.LUMINANCE, MaskShape.COLOR)) {
             EditorSlider(strings.getString(R.string.mask_range_start), mask.rangeStart, 0f..1f, { onChange(updated(mask.copy(rangeStart = it, rangeEnd = maxOf(it, mask.rangeEnd)))) }, onFinish)
             EditorSlider(strings.getString(R.string.mask_range_end), mask.rangeEnd, 0f..1f, { onChange(updated(mask.copy(rangeEnd = it, rangeStart = minOf(it, mask.rangeStart)))) }, onFinish)
         }
-        EditorSlider(strings.getString(R.string.text_horizontal_position), mask.x, 0f..1f, { onChange(updated(mask.copy(x = it))) }, onFinish)
-        EditorSlider(strings.getString(R.string.text_vertical_position), mask.y, 0f..1f, { onChange(updated(mask.copy(y = it))) }, onFinish)
+        EditorSlider(strings.getString(R.string.mask_center_x), mask.x * 100, 0f..100f, { onChange(updated(mask.copy(x = (it / 100).coerceIn(0f, 1f)))) }, onFinish)
+        EditorSlider(strings.getString(R.string.mask_center_y), mask.y * 100, 0f..100f, { onChange(updated(mask.copy(y = (it / 100).coerceIn(0f, 1f)))) }, onFinish)
         EditorSlider(strings.getString(R.string.mask_width), mask.width, .01f..1f, { onChange(updated(mask.copy(width = it))) }, onFinish)
         EditorSlider(strings.getString(R.string.mask_height), mask.height, .01f..1f, { onChange(updated(mask.copy(height = it))) }, onFinish)
         EditorSlider(strings.getString(R.string.mask_feather), mask.feather, 0f..1f, { onChange(updated(mask.copy(feather = it))) }, onFinish)

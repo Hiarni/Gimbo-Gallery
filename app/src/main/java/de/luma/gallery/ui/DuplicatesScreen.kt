@@ -48,12 +48,13 @@ fun DuplicatesScreen(state:GalleryState,selection:Set<String>,onSelection:(Set<S
                 Text(strings.getString(R.string.duplicates_hint),style=MaterialTheme.typography.bodySmall)
                 Row(verticalAlignment=Alignment.CenterVertically) {
                     Text(strings.getString(R.string.duplicates_include_similar),Modifier.weight(1f))
-                    Switch(similar,{similar=it;onReset();onSelection(emptySet())},enabled=!state.duplicateScanning && !checking)
+                    Switch(similar,{similar=it},enabled=!state.duplicateScanning && !checking)
                 }
                 Row(verticalAlignment=Alignment.CenterVertically) {
                     Text(strings.getString(R.string.duplicates_include_archive),Modifier.weight(1f))
-                    Switch(archived,{archived=it;onReset();onSelection(emptySet())},enabled=!state.duplicateScanning && !checking)
+                    Switch(archived,{archived=it},enabled=!state.duplicateScanning && !checking)
                 }
+                state.duplicateTask?.takeIf {!it.active && (it.similar!=similar || it.archived!=archived)}?.let {Text(strings.getString(R.string.duplicates_settings_changed),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.primary)}
                 if(state.duplicateScanning) {
                     Text(strings.getString(if(state.duplicateComparing) R.string.duplicates_comparing else R.string.duplicates_hashing))
                     LinearProgressIndicator(progress={if(state.duplicateTotal==0) 0f else state.duplicateDone.toFloat()/state.duplicateTotal},modifier=Modifier.fillMaxWidth())
@@ -68,7 +69,7 @@ fun DuplicatesScreen(state:GalleryState,selection:Set<String>,onSelection:(Set<S
                 state.duplicateError?.let {Text(it,color=MaterialTheme.colorScheme.error)}
             }
             if(report!=null) item {
-                Text(strings.getString(R.string.duplicates_result,report.checked,report.groups.size,report.unavailable),style=MaterialTheme.typography.bodySmall)
+                Text(listOf(strings.getQuantityString(R.plurals.duplicates_checked,report.checked,report.checked),strings.getQuantityString(R.plurals.duplicates_groups,report.groups.size,report.groups.size),strings.getString(R.string.duplicates_unreadable,report.unavailable)).joinToString(" · "),style=MaterialTheme.typography.bodySmall)
                 if(report.groups.isEmpty()) Text(strings.getString(R.string.duplicates_none),style=MaterialTheme.typography.titleMedium)
                 else {
                     LazyRow(horizontalArrangement=Arrangement.spacedBy(6.dp)) {

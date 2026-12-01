@@ -8,7 +8,7 @@
 
 **Galerie. Editor. Deine Ideen.**
 
-![Version](https://img.shields.io/badge/Version-0.95_Beta-5b6cff)
+![Version](https://img.shields.io/badge/Version-0.96_Beta-5b6cff)
 ![Android](https://img.shields.io/badge/Android-10%2B-3ddc84?logo=android&logoColor=white)
 ![Kotlin](https://img.shields.io/badge/Kotlin-Jetpack_Compose-7f52ff?logo=kotlin&logoColor=white)
 ![Lizenz](https://img.shields.io/badge/Lizenz-MIT-f5a623)
@@ -44,7 +44,7 @@ Komplett kostenlos: keine Werbung, keine Käufe, keine Konten, keine Telemetrie.
 
 ## Bauen
 
-Voraussetzungen: JDK 17+, Android SDK 36 mit Build Tools 36.0.0, SDK-Pfad in `local.properties`.
+Voraussetzungen: JDK 17 bis 24 (Gradle 8.13 läuft nicht mit neueren Versionen), Android SDK 36 mit Build Tools 36.0.0, SDK-Pfad in `local.properties`.
 
 ```sh
 ./gradlew assembleDebug

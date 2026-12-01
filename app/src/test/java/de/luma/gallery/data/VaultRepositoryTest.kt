@@ -77,12 +77,54 @@ class VaultRepositoryTest {
     }
     @Test fun sourceRemovalVerificationRejectsEditedOrMissingOriginals():Unit=runBlocking {
         val item=secure()
-        assertEquals(listOf(item.media),repository.verifyOriginals(key,listOf(item)))
+        assertEquals(VaultVerification(listOf(item.media),0,0),repository.verifyOriginals(key,listOf(item)))
         source.appendBytes(byteArrayOf(42))
-        assertTrue(runCatching {repository.verifyOriginals(key,listOf(item))}.isFailure)
+        assertEquals(VaultVerification(emptyList(),1,0),repository.verifyOriginals(key,listOf(item)))
         assertEquals(1,repository.items(key).size)
         source.delete()
-        assertTrue(runCatching {repository.verifyOriginals(key,listOf(item))}.isFailure)
+        assertEquals(VaultVerification(emptyList(),1,0),repository.verifyOriginals(key,listOf(item)))
+    }
+    @Test fun verificationChecksEachItemSeparatelyAndReportsProgress():Unit=runBlocking {
+        val good=secure();val other=File(context.cacheDir,"second-test.bin").apply {writeBytes(ByteArray(5000) {it.toByte()})}
+        try {
+            val changed=repository.import(key,UUID.randomUUID().toString(),GalleryMedia("second",Uri.fromFile(other),other.name,"Private album",1,size=other.length()))
+            val damaged=secure();RandomAccessFile(File(directory,"${damaged.id}.media"),"rw").use {file->file.seek(42);val value=file.read();file.seek(42);file.write(value xor 1)}
+            other.appendBytes(byteArrayOf(1))
+            val progress=ArrayList<Pair<Int,Int>>()
+            val result=repository.verifyOriginals(key,listOf(good,changed,damaged,good.copy(id=UUID.randomUUID().toString())),onProgress={done,total->progress+=done to total})
+            assertEquals(listOf(good.media),result.verified);assertEquals(1,result.changed);assertEquals(2,result.damaged);assertEquals(3,result.kept)
+            assertEquals((0..4).map {it to 4},progress)
+        } finally {other.delete()}
+    }
+    @Test fun aLockDuringVerificationIsReportedAsLockedNotAsChanged():Unit=runBlocking {
+        val item=secure()
+        val failure=runCatching {repository.verifyOriginals(key,listOf(item),check={error("locked")})}.exceptionOrNull()
+        assertEquals(de.luma.gallery.R.string.vault_verify_locked,(failure as de.luma.gallery.localization.ResourceFailure).messageRes)
+    }
+    @Test fun damagedMetadataIsSkippedAndOrphanedCopiesAreRemoved():Unit=runBlocking {
+        val item=secure();val broken=secure()
+        File(directory,"${broken.id}.meta").writeBytes(ByteArray(40))
+        val (items,failed)=repository.scan(key)
+        assertEquals(listOf(item),items);assertEquals(1,failed)
+        File(directory,"${broken.id}.meta").delete();File(directory,"orphan.part").writeBytes(ByteArray(3))
+        repository.removeOrphans()
+        assertFalse(File(directory,"${broken.id}.media").exists());assertFalse(File(directory,"orphan.part").exists())
+        assertTrue(File(directory,"${item.id}.media").exists());assertEquals(listOf(item),repository.items(key))
+    }
+    @Test fun aFailedImportLeavesNoInvisibleCopyBehind():Unit=runBlocking {
+        val id=UUID.randomUUID().toString()
+        assertTrue(runCatching {repository.import(key,id,GalleryMedia("gone",Uri.fromFile(File(context.cacheDir,"missing.bin")),"missing.bin","Private album",0))}.isFailure)
+        assertFalse(File(directory,"$id.media").exists());assertFalse(File(directory,"$id.part").exists())
+    }
+    @Test fun aLostKeystoreKeyIsReportedAsInvalidatedAndResetDeletesTheKeyEnvelopeLast() {
+        assertFalse(VaultRepository.keyLost(envelope=false,alias=false,data=false))
+        assertFalse(VaultRepository.keyLost(envelope=false,alias=true,data=false))
+        assertFalse(VaultRepository.keyLost(envelope=true,alias=true,data=true))
+        assertTrue(VaultRepository.keyLost(envelope=true,alias=false,data=false))
+        assertTrue(VaultRepository.keyLost(envelope=true,alias=false,data=true))
+        assertTrue(VaultRepository.keyLost(envelope=false,alias=true,data=true))
+        val order=listOf("key","a.media","pending","key.bak","a.meta","b.part","pending.bak").sortedBy {VaultRepository.resetOrder(it)}
+        assertEquals(setOf("a.meta","pending","pending.bak"),order.take(3).toSet());assertEquals(setOf("key","key.bak"),order.takeLast(2).toSet())
     }
 
     @Test fun retriedVaultDeletionIsIdempotentAndKeepsPublicOriginals():Unit=runBlocking {

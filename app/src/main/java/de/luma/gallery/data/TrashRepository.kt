@@ -2,13 +2,16 @@ package de.luma.gallery.data
 
 import de.luma.gallery.localization.*
 import de.luma.gallery.R
+import android.Manifest
 import android.content.ContentResolver
 import android.content.ContentUris
 import android.content.Context
 import android.content.IntentSender
+import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import android.provider.MediaStore
+import androidx.core.content.ContextCompat
 import de.luma.gallery.model.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
@@ -23,7 +26,7 @@ class TrashRepository(private val context: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) throw MessageStateException(R.string.trash_platform_unavailable)
         val started = System.currentTimeMillis()
         val items = mutableListOf<TrashMedia>()
-        var limited = false
+        var limited = !fullAccess()
         for (video in listOf(false, true)) {
             val collection = if (video) MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL)
                 else MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL)
@@ -56,6 +59,8 @@ class TrashRepository(private val context: Context) {
         TrashSnapshot(items.sortedWith(compareBy<TrashMedia> { it.expiresAt ?: Long.MAX_VALUE }.thenBy { it.media.name }), limited)
     }
 
+    private fun fullAccess() = (if (Build.VERSION.SDK_INT >= 33) listOf(Manifest.permission.READ_MEDIA_IMAGES, Manifest.permission.READ_MEDIA_VIDEO)
+        else listOf(Manifest.permission.READ_EXTERNAL_STORAGE)).all { ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED }
 
     fun request(action: MediaAction, items: List<GalleryMedia>): IntentSender {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) throw MessageStateException(R.string.trash_platform_unavailable)

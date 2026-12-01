@@ -16,6 +16,7 @@ class BackupService:Service() {
     private val scope=CoroutineScope(SupervisorJob()+Dispatchers.Main.immediate)
     private var job:Job?=null
     private var paused=false
+    private var shown=0L
     private val wake by lazy {TaskWakeLock(this,"backup")}
     private val strings get()=localizedResources(this)
     private fun notice():android.app.Notification {
@@ -49,9 +50,11 @@ class BackupService:Service() {
                     val backup=ProjectBackup(ProjectDatabase.get(this@BackupService))
                     val archive=MediaArchive(this@BackupService,backup)
                     val uri=request.optString("uri").takeIf {it.isNotBlank()}?.let(Uri::parse)
-                    val progress:(Int,Int)->Unit={done,total->BackupController.update(BackupController.state.value.copy(done=done,total=total));getSystemService(NotificationManager::class.java).notify(2015,notice())}
+                    val progress:(Int,Int)->Unit={done,total->BackupController.update(BackupController.state.value.copy(done=done,total=total))
+                        val now=android.os.SystemClock.elapsedRealtime();if(now-shown>=500 || done>=total) {shown=now;runCatching {getSystemService(NotificationManager::class.java).notify(2015,notice())}}}
+                    var written:ArchiveWriteResult?=null
                     when(operation) {
-                        BackupOperation.ARCHIVE_WRITE->{val sources=request.getJSONArray("media");archive.write(requireNotNull(uri),(0 until sources.length()).map {RecipeJson.readMedia(sources.getJSONObject(it))},request.getString("backup"),progress,discardOnFailure=false)}
+                        BackupOperation.ARCHIVE_WRITE->{val sources=request.getJSONArray("media");written=archive.write(requireNotNull(uri),(0 until sources.length()).map {RecipeJson.readMedia(sources.getJSONObject(it))},request.getString("backup"),progress,discardOnFailure=false)}
                         BackupOperation.ARCHIVE_READ->{archive.read(requireNotNull(uri),BackupController.archiveFile(this@BackupService,id));request.put("status","REVIEW")}
                         BackupOperation.ARCHIVE_RESTORE->{
                             val file=requireNotNull(BackupController.archiveSource(this@BackupService,request))
@@ -73,6 +76,8 @@ class BackupService:Service() {
                     else {
                         BackupController.update(BackupController.state.value.copy(archive=null,backup=null))
                         message=strings.getString(if(operation in listOf(BackupOperation.PROJECT_RESTORE,BackupOperation.ARCHIVE_RESTORE)) R.string.backup_restored else R.string.backup_saved)
+                        written?.takeIf {it.skipped>0}?.let {result->message=strings.getQuantityString(R.plurals.backup_saved_skipped,result.skipped,result.skipped)+
+                            (if(result.projectsSkipped>0) " "+strings.getQuantityString(R.plurals.backup_projects_skipped,result.projectsSkipped,result.projectsSkipped) else "")}
                     }
                 }
             } catch(e:CancellationException) {
@@ -85,7 +90,7 @@ class BackupService:Service() {
             } catch(e:OutOfMemoryError) {
                 TaskRecovery.automatic(this@BackupService,"backup",false)
                 withContext(Dispatchers.IO) {task?.let {it.put("status","FAILED");BackupController.write(this@BackupService,it)}}
-                message=strings.getString(R.string.image_memory_limit)
+                message=strings.getString(R.string.backup_failed)
             } finally {
                 val status=task?.optString("status")
                 BackupController.update(BackupController.state.value.copy(running=false,interrupted=status in listOf("RUNNING","PAUSED","FAILED"),event=BackupController.state.value.event+1,message=message))

@@ -16,6 +16,7 @@ class TransferService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var job: Job? = null
     private val wake by lazy { TaskWakeLock(this,"transfer") }
+    private var shown = 0L
     private val strings get() = localizedResources(this)
     private val manager get() = getSystemService(NotificationManager::class.java)
     override fun onBind(intent: Intent?): IBinder? = null
@@ -42,7 +43,8 @@ class TransferService : Service() {
             try {
                 val progress: suspend (DocumentTransferProgress) -> Unit = { p ->
                     TransferController.update(TransferController.state.value.copy(running = true, progress = p))
-                    withContext(Dispatchers.Main) { manager.notify(NOTICE, notification(p)) }
+                    val now = android.os.SystemClock.elapsedRealtime()
+                    if (now - shown >= 500 || p.completed >= p.total) { shown = now; withContext(Dispatchers.Main) { runCatching { manager.notify(NOTICE, notification(p)) } } }
                 }
                 val selected = withContext(Dispatchers.IO) { SelectionJournal(this@TransferService).read() }
                 val document=withContext(Dispatchers.IO) {DocumentActionJournal(this@TransferService).read()}
@@ -50,6 +52,7 @@ class TransferService : Service() {
                 else if (selected != null) {
                     val sources = SelectionTransfer(this@TransferService).run(selected, progress)
                     TransferController.update(TransferController.state.value.copy(moveSources=sources))
+                    if (!selected.move) withContext(Dispatchers.IO) { releaseUnusedPermission(this@TransferService, android.net.Uri.parse(selected.tree)) }
                 } else {
                     val journal = TransferJournal(this@TransferService)
                     val task = withContext(Dispatchers.IO) { requireNotNull(journal.read()) }

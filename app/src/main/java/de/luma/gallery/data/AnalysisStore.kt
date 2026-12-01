@@ -15,7 +15,7 @@ data class AnalysisTask(val id:String,val kind:AnalysisKind,val similar:Boolean,
     val comparing:Boolean=false,val done:Int=0,val total:Int=0,val error:String?=null) {
     val active get()=status==AnalysisStatus.QUEUED || status==AnalysisStatus.RUNNING
 }
-data class AnalysisSnapshot(val task:AnalysisTask?=null,val report:DuplicateReport?=null,val moods:List<MoodPhoto>?=null)
+data class AnalysisSnapshot(val task:AnalysisTask?=null,val report:DuplicateReport?=null,val moods:List<MoodPhoto>?=null,val error:String?=null)
 
 internal class AnalysisStore(context:Context):SQLiteOpenHelper(context.applicationContext,"gimbo-analysis.db",null,1) {
     override fun onCreate(db:SQLiteDatabase) {
@@ -70,11 +70,12 @@ internal class AnalysisStore(context:Context):SQLiteOpenHelper(context.applicati
         writableDatabase.insertWithOnConflict("checkpoints",null,ContentValues().apply {put("job",task.id);put("phase",phase);put("key",key);put("value",value?.toString())},SQLiteDatabase.CONFLICT_REPLACE)
     }
     fun checkpoints(task:AnalysisTask)=object:DuplicateScanner.Checkpoints {
-        override fun file(media:GalleryMedia):Pair<Boolean,DuplicateFile?> {
-            val cached=checkpoint(task,"hash",media.uri.toString())
+        private fun phase(original:Boolean)=if(original) "hash-original" else "hash"
+        override fun file(media:GalleryMedia,original:Boolean):Pair<Boolean,DuplicateFile?> {
+            val cached=checkpoint(task,phase(original),media.uri.toString())
             return cached.first to cached.second?.let {DuplicateFile(media,it.getString("hash"),it.getLong("bytes"))}
         }
-        override fun saveFile(media:GalleryMedia,file:DuplicateFile?)=saveCheckpoint(task,"hash",media.uri.toString(),file?.let {
+        override fun saveFile(media:GalleryMedia,file:DuplicateFile?,original:Boolean)=saveCheckpoint(task,phase(original),media.uri.toString(),file?.let {
             JSONObject().put("hash",it.sha256).put("bytes",it.bytes)
         })
         override fun visual(digest:String):Pair<Boolean,DuplicateScanner.Visual?> {
@@ -86,23 +87,42 @@ internal class AnalysisStore(context:Context):SQLiteOpenHelper(context.applicati
             JSONObject().put("hash",it.hash).put("ratio",it.ratio).put("pixels",JSONArray(it.pixels.toList()))
         })
     }
+    private fun writeGroups(task:AnalysisTask,report:DuplicateReport) {
+        writableDatabase.delete("groups_found","job=?",arrayOf(task.id));writableDatabase.delete("members_found","job=?",arrayOf(task.id))
+        report.groups.forEachIndexed {groupIndex,group->
+            writableDatabase.insertOrThrow("groups_found",null,ContentValues().apply {put("job",task.id);put("position",groupIndex);put("id",group.id);put("kind",group.kind.name)})
+            group.files.forEachIndexed {index,file->writableDatabase.insertOrThrow("members_found",null,ContentValues().apply {
+                put("job",task.id);put("group_position",groupIndex);put("position",index)
+                put("value",JSONObject().put("media",RecipeJson.media(file.media)).put("hash",file.sha256).put("bytes",file.bytes).toString())
+            })}
+        }
+    }
+    private fun result(report:DuplicateReport)=JSONObject().put("checked",report.checked).put("unavailable",report.unavailable).put("original",report.original).toString()
     fun complete(task:AnalysisTask,report:DuplicateReport?=null) = transaction {
         val current=task(task.kind)
         if(current?.id!=task.id || !current.active) return@transaction
-        if(report!=null) {
-            writableDatabase.delete("groups_found","job=?",arrayOf(task.id));writableDatabase.delete("members_found","job=?",arrayOf(task.id))
-            report.groups.forEachIndexed {groupIndex,group->
-                writableDatabase.insertOrThrow("groups_found",null,ContentValues().apply {put("job",task.id);put("position",groupIndex);put("id",group.id);put("kind",group.kind.name)})
-                group.files.forEachIndexed {index,file->writableDatabase.insertOrThrow("members_found",null,ContentValues().apply {
-                    put("job",task.id);put("group_position",groupIndex);put("position",index)
-                    put("value",JSONObject().put("media",RecipeJson.media(file.media)).put("hash",file.sha256).put("bytes",file.bytes).toString())
-                })}
-            }
-        }
+        if(report!=null) writeGroups(task,report)
         writableDatabase.update("jobs",ContentValues().apply {
             put("status",AnalysisStatus.COMPLETE.name);putNull("error")
-            put("result",report?.let {JSONObject().put("checked",it.checked).put("unavailable",it.unavailable).toString()})
+            put("result",report?.let(::result))
         },"id=?",arrayOf(task.id))
+    }
+    fun removeMembers(kind:AnalysisKind,ids:Set<String>):Boolean {
+        var changed=false
+        transaction {
+            val snapshot=snapshot(kind);val task=snapshot.task;val report=snapshot.report
+            if(task==null || report==null || ids.isEmpty() || report.groups.none {group->group.files.any {it.media.id in ids}}) return@transaction
+            val groups=report.groups.mapNotNull {group->
+                val files=group.files.filter {it.media.id !in ids}
+                if(files.size<2) null else if(files.size==group.files.size) group
+                else DuplicateGroup(if(files.any {it.media.id==group.id}) group.id else files.first().media.id,if(files.map {it.sha256}.distinct().size==1) DuplicateKind.EXACT else group.kind,files)
+            }
+            val updated=report.copy(groups=groups)
+            writeGroups(task,updated)
+            writableDatabase.update("jobs",ContentValues().apply {put("result",result(updated))},"id=?",arrayOf(task.id))
+            changed=true
+        }
+        return changed
     }
     fun snapshot(kind:AnalysisKind):AnalysisSnapshot {
         val task=task(kind) ?: return AnalysisSnapshot()
@@ -119,6 +139,6 @@ internal class AnalysisStore(context:Context):SQLiteOpenHelper(context.applicati
             }
         }}
         val result=readableDatabase.query("jobs",arrayOf("result"),"id=?",arrayOf(task.id),null,null,null).use {c->check(c.moveToFirst());JSONObject(c.getString(0))}
-        return AnalysisSnapshot(task,DuplicateReport(groups,result.getInt("checked"),result.getInt("unavailable")))
+        return AnalysisSnapshot(task,DuplicateReport(groups,result.getInt("checked"),result.getInt("unavailable"),result.optBoolean("original",false)))
     }
 }

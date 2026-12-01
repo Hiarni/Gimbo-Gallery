@@ -107,8 +107,10 @@ fun GalleryApp(vm: GalleryViewModel) {
     }
     var duplicateChecking by remember {mutableStateOf(false)}
     var vaultOpen by rememberSaveable {mutableStateOf(false)}
-    var vaultRemoval by remember {mutableStateOf(emptyList<de.luma.gallery.data.VaultItem>())}
-    var vaultSources by remember {mutableStateOf(emptyList<GalleryMedia>())}
+    var vaultVerifying by remember {mutableStateOf<Pair<Int,Int>?>(null)}
+    var vaultSources by remember {mutableStateOf(vm.vaultSources)}
+    SideEffect {vm.vaultSources=vaultSources}
+    var vaultLocationPending by remember {mutableStateOf<List<de.luma.gallery.data.VaultItem>?>(null)}
     DisposableEffect(vaultOpen,activity) {
         if(vaultOpen) activity?.window?.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
         onDispose {if(vaultOpen) activity?.window?.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)}
@@ -117,12 +119,7 @@ fun GalleryApp(vm: GalleryViewModel) {
     var duplicatePreviewIds by rememberSaveable {mutableStateOf<List<String>?>(null)}
     var duplicateSelection by rememberSaveable {mutableStateOf(emptyList<String>())}
     var creativeOpen by rememberSaveable {mutableStateOf(false)}
-    val launchRequest by vm.launchRequest.collectAsStateWithLifecycle()
-    LaunchedEffect(launchRequest) {
-        when(launchRequest) {"DUPLICATES"->duplicatesOpen=true;"MOODS"->creativeOpen=true}
-        if(launchRequest!=null) vm.launchRequest.value=null
-    }
-    var creativeIds by rememberSaveable {mutableStateOf<List<String>?>(null)}
+    var creativeIds by rememberSaveable(stateSaver=boundedIds) {mutableStateOf<List<String>?>(null)}
     var creativeTitle by rememberSaveable {mutableStateOf("")}
     var collageIds by rememberSaveable {mutableStateOf<List<String>?>(null)}
     var collageBackground by rememberSaveable {mutableLongStateOf(0xFFF8F7FA)}
@@ -130,7 +127,6 @@ fun GalleryApp(vm: GalleryViewModel) {
     var savedReview by remember {mutableStateOf(reviewDraft.read())}
     var reviewIds by rememberSaveable {mutableStateOf<List<String>?>(null)}
     val extrasLibrary=remember(state.media,state.archived) {state.media.filter {it.id !in state.archived}}
-    ImmersiveMedia(openedId != null || collageIds!=null || reviewIds!=null)
     var album by rememberSaveable { mutableStateOf<String?>(null) }
     var importsOpen by rememberSaveable {mutableStateOf(false)}
     var importsToRemove by remember {mutableStateOf<Set<String>?>(null)}
@@ -142,11 +138,14 @@ fun GalleryApp(vm: GalleryViewModel) {
     val uiScope = rememberCoroutineScope()
     var archivedOpen by rememberSaveable { mutableStateOf(false) }
     var headerVisible by rememberSaveable { mutableStateOf(true) }
-    var transferIds by rememberSaveable { mutableStateOf(emptyList<String>()) }
+    var transferIds by rememberSaveable(stateSaver=boundedTransferIds) { mutableStateOf(emptyList<String>()) }
     var transferMove by rememberSaveable { mutableStateOf(false) }
-    var moveDeletion by rememberSaveable { mutableStateOf(false) }
-    var actionOrigin by remember { mutableStateOf(ActionOrigin.PLAIN) }
+    var transferTargetUri by rememberSaveable { mutableStateOf<String?>(null) }
+    var moveKeep by rememberSaveable { mutableStateOf(false) }
+    var moveChecking by remember { mutableStateOf(false) }
+    val moveFinishing by vm.moveFinishing.collectAsStateWithLifecycle()
     var runningOrigin by rememberSaveable { mutableStateOf(ActionOrigin.PLAIN) }
+    var runningIds by rememberSaveable { mutableStateOf(emptyList<String>()) }
     var selection by remember { mutableStateOf(vm.gallerySelection) }
     SideEffect {vm.gallerySelection=selection}
     var batchItems by remember { mutableStateOf<List<GalleryMedia>?>(null) }
@@ -187,20 +186,30 @@ fun GalleryApp(vm: GalleryViewModel) {
         replaceProjectId = null
         if (uri != null && id != null) vm.prepareSourceReplacement(id, uri)
     }
-    val archiveWriter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri -> if (uri != null) vm.saveMediaArchive(uri) }
+    var backupReplace by remember { mutableStateOf<Pair<Boolean,Uri>?>(null) }
+    fun saveBackupFile(archive: Boolean, uri: Uri) = uiScope.launch {
+        val existing = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { de.luma.gallery.data.BackupController.existingBytes(context, uri) }
+        if (existing > 0) backupReplace = archive to uri else if (archive) vm.saveMediaArchive(uri) else vm.saveBackup(uri)
+    }
+    val archiveWriter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri -> if (uri != null) saveBackupFile(true, uri) }
     val archiveReader = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) vm.readMediaArchive(uri) }
     val archiveTarget = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri -> if (uri != null) vm.restoreMediaArchive(uri) }
-    val backupWriter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri -> if (uri != null) vm.saveBackup(uri) }
+    val backupWriter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri -> if (uri != null) saveBackupFile(false, uri) }
     val backupReader = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) vm.readBackup(uri) }
     val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         if (uris.isNotEmpty()) vm.import(uris)
     }
     val transferTarget = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
-        if (uri != null) {
-            val items = state.media.filter { it.id in transferIds }
-            if (items.size == transferIds.size && items.isNotEmpty()) vm.startSelectionTransfer(items, uri, transferMove)
-        }
-        transferIds = emptyList()
+        if (uri != null) transferTargetUri = uri.toString() else transferIds = emptyList()
+    }
+    LaunchedEffect(transferTargetUri, state.loading) {
+        val target = transferTargetUri ?: return@LaunchedEffect
+        if (state.loading) return@LaunchedEffect
+        transferTargetUri = null
+        val ids = transferIds; transferIds = emptyList()
+        val items = state.media.filter { it.id in ids }
+        if (items.size == ids.size && items.isNotEmpty()) vm.startSelectionTransfer(items, Uri.parse(target), transferMove)
+        else snackbar.showSnackbar(strings.getString(R.string.transfer_sources_missing))
     }
     val transferLocation = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted || !transferMove) transferTarget.launch(null)
@@ -214,28 +223,32 @@ fun GalleryApp(vm: GalleryViewModel) {
     }
     fun afterMediaAction(success:Boolean,restore:Boolean=false) {
         val origin=runningOrigin;runningOrigin=ActionOrigin.PLAIN
-        if(success && !restore) {selection=emptySet();openedId=null;editing=false;vm.closeEditor()}
-        if(success && origin==ActionOrigin.DUPLICATES) {vm.resetDuplicateResults();duplicateSelection=emptyList()}
-        if(success && origin==ActionOrigin.REVIEW) {reviewDraft.clear();savedReview=null}
-        if(moveDeletion) {moveDeletion=false;uiScope.launch {de.luma.gallery.data.TransferController.finishMove(context)}}
+        val ids=runningIds.toSet();runningIds=emptyList()
+        if(success && !restore) {
+            selection=selection-ids
+            if(openedId!=null && openedId in ids) {openedId=null;editing=false;vm.closeEditor()}
+            if(origin==ActionOrigin.DUPLICATES && ids.isEmpty()) vm.resetDuplicateResults()
+            else if(origin==ActionOrigin.DUPLICATES || vm.state.value.duplicateReport!=null) vm.removeDuplicateMembers(ids)
+            duplicateSelection=duplicateSelection-ids;duplicatePreviewIds=duplicatePreviewIds?.minus(ids)
+        }
+        if(success && origin==ActionOrigin.REVIEW) {reviewDraft.read()?.let {applyReviewMarks(vm,it)};reviewDraft.clear();savedReview=null}
+        if(origin==ActionOrigin.MOVE) vm.finishMove()
     }
     val trashLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
-        val action = vm.state.value.pendingMediaAction?.action
-        vm.completeMediaAction(result.resultCode == Activity.RESULT_OK)
-        afterMediaAction(result.resultCode == Activity.RESULT_OK && vm.lastMediaActionSucceeded, action == MediaAction.RESTORE)
+        val pending = vm.state.value.pendingMediaAction
+        val confirmed = result.resultCode == Activity.RESULT_OK
+        vm.completeMediaAction(confirmed)
+        afterMediaAction(confirmed && (vm.lastMediaActionSucceeded || pending == null && runningIds.isNotEmpty()), pending?.action == MediaAction.RESTORE)
     }
-    var legacySender by remember { mutableStateOf<android.content.IntentSender?>(null) }
-    val legacyLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
-        uiScope.launch {
-            if(result.resultCode==Activity.RESULT_OK) legacySender=vm.deleteLegacyNext() else vm.completeMediaAction(false)
-            if(vm.state.value.pendingMediaAction==null) afterMediaAction(vm.lastMediaActionSucceeded)
-        }
-    }
+    val legacyLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result -> vm.continueLegacyDelete(result.resultCode==Activity.RESULT_OK) }
+    val legacySender by vm.legacySender.collectAsStateWithLifecycle()
     LaunchedEffect(legacySender) {
-        legacySender?.let { sender -> legacySender=null
-            try {legacyLauncher.launch(IntentSenderRequest.Builder(sender).build())} catch(_:Exception) {vm.completeMediaAction(false,launchFailed=true);afterMediaAction(false)}
+        legacySender?.let { sender -> vm.legacySender.value=null
+            try {legacyLauncher.launch(IntentSenderRequest.Builder(sender).build())} catch(_:Exception) {vm.legacyLaunchFailed()}
         }
     }
+    val legacyEvent by vm.legacyEvent.collectAsStateWithLifecycle()
+    LaunchedEffect(legacyEvent) { if(legacyEvent>vm.handledLegacyEvent) {vm.handledLegacyEvent=legacyEvent;afterMediaAction(vm.lastMediaActionSucceeded)} }
     val requestAccess: () -> Unit = {
         val permissions = if (Build.VERSION.SDK_INT >= 34) arrayOf(
             Manifest.permission.READ_MEDIA_IMAGES, Manifest.permission.READ_MEDIA_VIDEO,
@@ -253,6 +266,7 @@ fun GalleryApp(vm: GalleryViewModel) {
     DisposableEffect(owner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) { permissionsVersion++; vm.refresh() }
+            if (event == Lifecycle.Event.ON_START || event == Lifecycle.Event.ON_STOP) vm.libraryVisible(event == Lifecycle.Event.ON_START)
         }
         owner.lifecycle.addObserver(observer)
         onDispose { owner.lifecycle.removeObserver(observer) }
@@ -260,6 +274,17 @@ fun GalleryApp(vm: GalleryViewModel) {
     LaunchedEffect(Unit) { vm.messages.collect { snackbar.showSnackbar(it) } }
     LaunchedEffect(transfer.event) { if (transfer.event > vm.handledTransferEvent) { vm.handledTransferEvent=transfer.event; vm.refresh(); transfer.message?.let { snackbar.showSnackbar(it) } } }
     val opened = state.editor?.source?.takeIf { it.id == openedId } ?: state.media.find { it.id == openedId }
+    ImmersiveMedia(opened != null || collageIds!=null || reviewIds!=null)
+    LaunchedEffect(opened == null, state.loading) { if (openedId != null && opened == null && !state.loading) { openedId = null; editing = false } }
+    val launchRequest by vm.launchRequest.collectAsStateWithLifecycle()
+    LaunchedEffect(launchRequest) {
+        val request = launchRequest ?: return@LaunchedEffect
+        vm.launchRequest.value = null
+        collageIds = null; reviewIds = null
+        if (!editing) openedId = null
+        if (request == "MOODS") { duplicatesOpen = false; duplicatePreviewIds = null; creativeOpen = true } else duplicatesOpen = true
+        if (editing || vaultOpen) snackbar.showSnackbar(strings.getString(R.string.analysis_results_waiting))
+    }
     LaunchedEffect(state.editor?.token) {
         state.editor?.let { openedId = it.source.id; editing = true; settingsOpen = false }
     }
@@ -268,16 +293,21 @@ fun GalleryApp(vm: GalleryViewModel) {
         editing = false
         vm.closeEditor()
     }
-    var mediaAction by remember { mutableStateOf<PendingMediaAction?>(null) }
-    fun requestMediaAction(action:PendingMediaAction,origin:ActionOrigin=ActionOrigin.PLAIN) {mediaAction=action;actionOrigin=origin}
-    LaunchedEffect(transfer.moveSources) {
-        if(transfer.moveSources.isNotEmpty() && vm.state.value.pendingMediaAction==null && mediaAction==null) {
-            moveDeletion=true; requestMediaAction(PendingMediaAction(MediaAction.DELETE,transfer.moveSources),ActionOrigin.MOVE)
-        }
+    var mediaRequest by remember { mutableStateOf(vm.mediaRequest) }
+    SideEffect {vm.mediaRequest=mediaRequest}
+    fun requestMediaAction(action:PendingMediaAction,origin:ActionOrigin=ActionOrigin.PLAIN,vault:List<de.luma.gallery.data.VaultItem> = emptyList()) {mediaRequest=MediaRequest(action,origin,vault)}
+    val vaultLocation = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        val originals = vaultLocationPending; vaultLocationPending = null
+        if (!originals.isNullOrEmpty()) mediaRequest = MediaRequest(PendingMediaAction(MediaAction.DELETE, originals.map { it.media }), ActionOrigin.VAULT, originals)
+    }
+    val moveBlocked=moveKeep || moveChecking || moveFinishing || runningOrigin==ActionOrigin.MOVE
+    LaunchedEffect(transfer.moveSources, state.pendingMediaAction==null, mediaRequest==null, state.exporting, moveBlocked) {
+        if(transfer.moveSources.isNotEmpty() && !moveBlocked && vm.state.value.pendingMediaAction==null && mediaRequest==null && !vm.state.value.exporting)
+            requestMediaAction(PendingMediaAction(MediaAction.DELETE,transfer.moveSources),ActionOrigin.MOVE)
     }
     LaunchedEffect(trashOpen) { if (trashOpen) vm.refreshTrash() }
-    LaunchedEffect(state.trash,state.trashLoading) {
-        if(!state.trashLoading && !vm.trashPrompted && mediaAction==null && !moveDeletion && vm.dueTrash().isNotEmpty()) {
+    LaunchedEffect(state.trash,state.trashLoading,mediaRequest==null,transfer.moveSources.isEmpty()) {
+        if(!state.trashLoading && !vm.trashPrompted && mediaRequest==null && transfer.moveSources.isEmpty() && vm.dueTrash().isNotEmpty()) {
             vm.trashPrompted=true; requestMediaAction(PendingMediaAction(MediaAction.DELETE,vm.dueTrash()))
         }
     }
@@ -302,16 +332,14 @@ fun GalleryApp(vm: GalleryViewModel) {
             else -> { album = null; virtualAlbumId = null;importsOpen=false }
         }
     }
-    importsToRemove?.let {ids->CompactDialog(strings.getString(R.string.remove_import_references),{importsToRemove=null},actions={
-        TextButton(onClick={importsToRemove=null}) {Text(strings.getString(R.string.cancel))}
-        TextButton(onClick={importsToRemove=null;openedId=null;selection=emptySet();importsOpen=false;vm.forgetImportedReferences(ids)},enabled=!state.removingImports) {Text(strings.getString(R.string.remove_import_references))}
-    }) {Text(strings.getString(R.string.remove_import_references_hint));Text(strings.getQuantityString(R.plurals.media_count,ids.size,ids.size))}}
-    if(sorting) MediaSortDialog(state.settings,{sorting=false}) {vm.settings(it)}
-    fun startReview(items:List<GalleryMedia>) {
+    var reviewReplaceIds by remember {mutableStateOf<List<String>?>(null)}
+    fun startReview(items:List<GalleryMedia>,replace:Boolean=false) {
         val ids=items.filter(::canManageMedia).take(MEDIA_ACTION_LIMIT).map {it.id}
         if(ids.isEmpty()) uiScope.launch {snackbar.showSnackbar(strings.getString(R.string.review_no_files))}
+        else if(!replace && reviewDraft.read()?.decisions?.isNotEmpty()==true) reviewReplaceIds=ids
         else {reviewDraft.save(ReviewSession(ids));savedReview=reviewDraft.read();reviewIds=ids;selection=emptySet()}
     }
+    fun resumeReview() {reviewDraft.read()?.let {draft->savedReview=draft;reviewIds=draft.ids;selection=emptySet()}}
     val selectionSummary: @Composable () -> Unit = {
         SelectionSummary(selection.size, {selection=emptySet()}, {
             selection=if(visibleMedia.isNotEmpty() && visibleMedia.all {it.id in selection}) emptySet() else selection+visibleMedia.map {it.id}
@@ -350,6 +378,19 @@ fun GalleryApp(vm: GalleryViewModel) {
         }
     }
     LumaTheme(state.settings) {
+        importsToRemove?.let {ids->CompactDialog(strings.getString(R.string.remove_import_references),{importsToRemove=null},actions={
+            TextButton(onClick={importsToRemove=null}) {Text(strings.getString(R.string.cancel))}
+            TextButton(onClick={importsToRemove=null;openedId=null;selection=emptySet();importsOpen=false;vm.forgetImportedReferences(ids)},enabled=!state.removingImports) {Text(strings.getString(R.string.remove_import_references))}
+        }) {Text(strings.getString(R.string.remove_import_references_hint));Text(strings.getQuantityString(R.plurals.media_count,ids.size,ids.size))}}
+        if(sorting) MediaSortDialog(state.settings,{sorting=false}) {vm.settings(it)}
+        backupReplace?.let {(archive,uri)->CompactDialog(strings.getString(R.string.backup_replace_title),{backupReplace=null},actions={
+            TextButton(onClick={backupReplace=null}) {Text(strings.getString(R.string.cancel))}
+            Button(onClick={backupReplace=null;if(archive) vm.saveMediaArchive(uri) else vm.saveBackup(uri)}) {Text(strings.getString(R.string.backup_replace))}
+        }) {Text(strings.getString(R.string.backup_replaces_existing))}}
+        reviewReplaceIds?.let {ids->CompactDialog(strings.getString(R.string.review_replace_title),{reviewReplaceIds=null},actions={
+            TextButton(onClick={reviewReplaceIds=null;resumeReview()}) {Text(strings.getString(R.string.review_resume))}
+            Button(onClick={reviewReplaceIds=null;startReview(state.media.filter {it.id in ids},replace=true)}) {Text(strings.getString(R.string.review_replace))}
+        }) {Text(strings.getString(R.string.review_replace_hint))}}
         batchItems?.let { items -> BatchPhotoDialog(items, state.projects, state.exportOptions, { batchItems = null },
             { recipe, options -> vm.exportPhotos(items, recipe, options); batchItems = null; selection = emptySet() }) }
 
@@ -382,8 +423,7 @@ fun GalleryApp(vm: GalleryViewModel) {
                             reviewEnabled=savedReview!=null || (if(selection.isEmpty()) visibleMedia else chosenMedia).any(::canManageMedia),
                             reviewResume=savedReview!=null) {index->
                             if(index==2) {
-                                val draft=reviewDraft.read()
-                                if(draft!=null) {savedReview=draft;reviewIds=draft.ids;selection=emptySet()}
+                                if(reviewDraft.read()!=null && selection.isEmpty()) resumeReview()
                                 else startReview(if(selection.isEmpty()) visibleMedia else chosenMedia)
                             } else {
                                 if(index!=page || album!=null || virtualAlbumId!=null || importsOpen || archivedOpen || creativeIds!=null || filter==MediaFilter.FAVORITES || filter==MediaFilter.SCREENSHOTS) {
@@ -413,7 +453,11 @@ fun GalleryApp(vm: GalleryViewModel) {
                     val screenContent: @Composable () -> Unit = {
                     when {
                         vaultOpen -> VaultScreen(state.media.filter {!it.isDemo},vaultSources,{vaultOpen=false;vaultSources=emptyList()},autoPlay=state.settings.autoPlayVideos) {originals->
-                            if(originals.isNotEmpty()) {vaultRemoval=originals;requestMediaAction(PendingMediaAction(MediaAction.DELETE,originals.map {it.media}),ActionOrigin.VAULT)}
+                            if(vaultVerifying!=null || vaultLocationPending!=null) Unit else if(mediaRequest!=null || state.pendingMediaAction!=null) uiScope.launch {snackbar.showSnackbar(strings.getString(R.string.system_confirmation_busy))}
+                            else if(originals.isNotEmpty()) {
+                                if(originals.any {it.media.uri.authority=="media"} && ContextCompat.checkSelfPermission(context,Manifest.permission.ACCESS_MEDIA_LOCATION)!=PackageManager.PERMISSION_GRANTED) {vaultLocationPending=originals;vaultLocation.launch(Manifest.permission.ACCESS_MEDIA_LOCATION)}
+                                else requestMediaAction(PendingMediaAction(MediaAction.DELETE,originals.map {it.media}),ActionOrigin.VAULT,originals)
+                            }
                         }
                         state.settingsLoading && opened == null && !settingsOpen -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
                         opened != null && editing && editor != null -> key(editor.token) {
@@ -438,12 +482,10 @@ fun GalleryApp(vm: GalleryViewModel) {
                         }
                         reviewIds!=null -> CompositionLocalProvider(LocalReviewDraft provides reviewDraft) {
                             ReviewScreen(reviewIds.orEmpty(),state.media,state.settings,{reviewIds=null;reviewDraft.clear();savedReview=null}) {session->
-                            val archive=session.selected(ReviewAction.ARCHIVE);if(archive.isNotEmpty()) vm.archive(archive,true)
-                            val favorites=session.selected(ReviewAction.FAVORITE)-state.favorites;if(favorites.isNotEmpty()) vm.favoriteAll(favorites)
                             val removals=state.media.filter {it.id in session.selected(ReviewAction.REMOVE) && canManageMedia(it)}
                             reviewIds=null
                             if(removals.isNotEmpty()) {reviewDraft.save(session);savedReview=reviewDraft.read();requestMediaAction(PendingMediaAction(if(state.settings.trashDays==0 || Build.VERSION.SDK_INT<30) MediaAction.DELETE else MediaAction.TRASH,removals),ActionOrigin.REVIEW)}
-                            else {reviewDraft.clear();savedReview=null}
+                            else {applyReviewMarks(vm,session);reviewDraft.clear();savedReview=null}
                         }
                         }
                         duplicatesOpen -> DuplicatesScreen(state,duplicateSelection.toSet(),{duplicateSelection=it.toList()},
@@ -521,7 +563,7 @@ fun GalleryApp(vm: GalleryViewModel) {
                                         val galleryGrid=rememberSaveable(query,saver=androidx.compose.foundation.lazy.grid.LazyGridState.Saver) {androidx.compose.foundation.lazy.grid.LazyGridState()}
                                         MediaGrid(visible, sessionColumns, state.favorites, selection,
                                         onAtTop = { if(selection.isEmpty()) headerVisible = it }, onColumns = { sessionColumns = it; vm.galleryColumns = it; if (state.settings.rememberGrid) vm.settings(state.settings.copy(columns = it)) },
-                                        onSelection = { selection = it }, animate = state.settings.thumbnailAnimations, revision = state.libraryRevision, gridState=galleryGrid, groupByDay = state.settings.groupByDay && state.settings.sort == MediaSort.DATE,
+                                        onSelection = { selection = it }, animate = state.settings.thumbnailAnimations, revision = state.thumbnailRevision, gridState=galleryGrid, groupByDay = state.settings.groupByDay && state.settings.sort == MediaSort.DATE,
                                         onOpen = { item -> if (selection.isEmpty()) openedId = item.id else selection = selection.toggle(item.id) },
                                         onSelect = { selection = selection.toggle(it.id) }) }
                                 }
@@ -530,6 +572,12 @@ fun GalleryApp(vm: GalleryViewModel) {
                     }
                     }
                     if(screenKey==null) screenContent() else (if(screenKey==collectionKey()) mediaScrollStates else scrollStates).SaveableStateProvider(screenKey,screenContent)
+                vaultVerifying?.let {(done,total)->Surface(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(16.dp).widthIn(max=560.dp).fillMaxWidth().testTag("vault_verifying"),shape=RoundedCornerShape(20.dp),color=MaterialTheme.colorScheme.surfaceContainerHigh,tonalElevation=6.dp) {
+                    Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                        Text(strings.getString(R.string.vault_verifying,done,total),style=MaterialTheme.typography.bodyMedium)
+                        if(total>0) LinearProgressIndicator(progress={done.toFloat()/total},Modifier.fillMaxWidth()) else LinearProgressIndicator(Modifier.fillMaxWidth())
+                    }
+                }}
                 }
             }
             albumPickerIds?.let { ids -> AlbumPickerDialog(state.albums, ids.size, state.albumsLoading, state.albumsError, state.savingAlbum,
@@ -541,41 +589,50 @@ fun GalleryApp(vm: GalleryViewModel) {
                     virtualAlbumId?.let { vm.removeFromAlbum(it, ids) }; removeAlbumIds = null; selection = emptySet()
                 }, enabled = !state.savingAlbum && virtualAlbumId != null) { Text(strings.getString(R.string.remove_assignment)) } },
                 dismissButton = { TextButton(onClick = { removeAlbumIds = null }) { Text(strings.getString(R.string.cancel)) } }) }
-            val moving=actionOrigin==ActionOrigin.MOVE
-            mediaAction?.let { pending -> MediaActionDialog(pending, moving=moving, onDismiss = {
-                mediaAction = null;vaultRemoval=emptyList()
-                if(moving) { moveDeletion=false; uiScope.launch { de.luma.gallery.data.TransferController.finishMove(context) } }
-                actionOrigin=ActionOrigin.PLAIN
+            if(moveKeep) CompactDialog(strings.getString(R.string.move_keep_originals_title),{moveKeep=false},actions={
+                TextButton(onClick={moveKeep=false}) {Text(strings.getString(R.string.back))}
+                Button(onClick={moveKeep=false;vm.finishMove()}) {Text(strings.getString(R.string.move_keep_originals))}
+            }) {Text(strings.getString(R.string.move_keep_originals_hint))}
+            mediaRequest?.let { request -> val pending=request.action; MediaActionDialog(pending, moving=request.origin==ActionOrigin.MOVE, onDismiss = {
+                mediaRequest = null
+                if(request.origin==ActionOrigin.MOVE) moveKeep=true
             }, onConfirm = {confirmedItems->
-                mediaAction = null
-                val origin=actionOrigin;actionOrigin=ActionOrigin.PLAIN
-                val vaultItems=vaultRemoval;vaultRemoval=emptyList()
+                mediaRequest = null
+                val origin=request.origin
                 val confirmedIds=confirmedItems.map {it.id}.toSet()
+                when(origin) {ActionOrigin.MOVE->moveChecking=true;ActionOrigin.DUPLICATES->duplicateChecking=true;ActionOrigin.VAULT->vaultVerifying=0 to confirmedIds.size;else->{}}
                 uiScope.launch {
-                    var started=false
+                    var finishMove=origin==ActionOrigin.MOVE
                     try {
                         val items = when(origin) {
-                            ActionOrigin.VAULT->de.luma.gallery.data.VaultController.verifyOriginals(context,vaultItems.filter {it.media.id in confirmedIds})
+                            ActionOrigin.VAULT->{
+                                val result=de.luma.gallery.data.VaultController.verifyOriginals(context,request.vault.filter {it.media.id in confirmedIds}) {done,total->vaultVerifying=done to total}
+                                vaultVerifying=null
+                                if(result.kept>0) launch {snackbar.showSnackbar(strings.getQuantityString(R.plurals.vault_originals_kept,result.kept,result.kept))}
+                                result.verified
+                            }
                             ActionOrigin.DUPLICATES->vm.verifyDuplicateRemoval(confirmedIds)
                             ActionOrigin.MOVE->de.luma.gallery.data.TransferController.verifyMove(context).filter {it.id in confirmedIds}
                             else->confirmedItems
                         }
                         if(items!=null && items.isNotEmpty()) {
-                            if(Build.VERSION.SDK_INT==29 && pending.action==MediaAction.DELETE) {
-                                runningOrigin=origin;started=true
-                                vm.beginLegacyDelete(items);legacySender=vm.deleteLegacyNext()
-                                if(vm.state.value.pendingMediaAction==null && legacySender==null) afterMediaAction(vm.lastMediaActionSucceeded)
-                            } else vm.prepareMediaAction(pending.action, items)?.let { sender ->
-                                runningOrigin=origin;started=true
+                            val busy=vm.state.value.exporting || vm.state.value.pendingMediaAction!=null
+                            runningOrigin=origin;runningIds=items.map {it.id}
+                            val started=if(Build.VERSION.SDK_INT==29 && pending.action==MediaAction.DELETE) vm.startLegacyDelete(items)
+                            else vm.prepareMediaAction(pending.action, items)?.let { sender ->
                                 try { trashLauncher.launch(IntentSenderRequest.Builder(sender).build()) }
                                 catch (_: Exception) { vm.completeMediaAction(success = false, launchFailed = true);afterMediaAction(false) }
-                            }
+                                true
+                            } ?: false
+                            if(started) finishMove=false
+                            else {runningOrigin=ActionOrigin.PLAIN;runningIds=emptyList();if(busy) finishMove=false}
                         }
                     } catch(e: Exception) {
-                        if(e is kotlinx.coroutines.CancellationException) throw e
-                        snackbar.showSnackbar(e.userMessage(strings,if(origin==ActionOrigin.VAULT) R.string.vault_original_changed else R.string.copy_source_changed))
+                        if(e is kotlinx.coroutines.CancellationException) {finishMove=false;throw e}
+                        snackbar.showSnackbar(e.userMessage(strings,if(origin==ActionOrigin.VAULT) R.string.file_action_failed else R.string.copy_source_changed))
                     } finally {
-                        if(!started && origin==ActionOrigin.MOVE) {moveDeletion=false;de.luma.gallery.data.TransferController.finishMove(context)}
+                        when(origin) {ActionOrigin.MOVE->moveChecking=false;ActionOrigin.DUPLICATES->duplicateChecking=false;ActionOrigin.VAULT->vaultVerifying=null;else->{}}
+                        if(finishMove) vm.finishMove()
                     }
                 }
             }) }
@@ -584,6 +641,19 @@ fun GalleryApp(vm: GalleryViewModel) {
 }
 
 private fun Set<String>.toggle(id: String) = if (id in this) this - id else this + id
+
+internal data class MediaRequest(val action:PendingMediaAction,val origin:ActionOrigin,val vault:List<de.luma.gallery.data.VaultItem> = emptyList())
+
+internal const val SAVED_ID_LIMIT = 1000
+private val boundedIds = androidx.compose.runtime.saveable.Saver<List<String>?,ArrayList<String>>(save={ids->ids?.takeIf {it.size<=SAVED_ID_LIMIT}?.let {ArrayList(it)}},restore={it})
+private val boundedTransferIds = androidx.compose.runtime.saveable.Saver<List<String>,ArrayList<String>>(save={ids->ids.takeIf {it.size<=SAVED_ID_LIMIT}?.let {ArrayList(it)}},restore={it})
+
+internal fun applyReviewMarks(vm:GalleryViewModel,session:ReviewSession) {
+    val archive=session.selected(ReviewAction.ARCHIVE);if(archive.isNotEmpty()) vm.archive(archive,true)
+    val favorites=session.selected(ReviewAction.FAVORITE)-vm.state.value.favorites;if(favorites.isNotEmpty()) vm.favoriteAll(favorites)
+}
+
+internal fun dayHeadingPattern(locale:Locale):String = android.icu.text.DateTimePatternGenerator.getInstance(locale).getBestPattern("EEEEdMMMMyyyy")
 
 internal enum class ActionOrigin { PLAIN, MOVE, VAULT, DUPLICATES, REVIEW }
 
@@ -628,7 +698,7 @@ internal fun MediaGrid(media: List<GalleryMedia>, columns: Int, favorites: Set<S
     val strings = appStrings()
     val locale = strings.appLocale
     val timeZone=java.util.TimeZone.getDefault()
-    val date = remember(locale,timeZone.id) { SimpleDateFormat(strings.getString(R.string.day_heading_pattern), locale).apply {this.timeZone=timeZone} }
+    val date = remember(locale,timeZone.id) { SimpleDateFormat(dayHeadingPattern(locale), locale).apply {this.timeZone=timeZone} }
     val groups = remember(media, groupByDay,timeZone.id) {
         val keyFormat=SimpleDateFormat("yyyy-MM-dd",Locale.ROOT).apply {this.timeZone=timeZone}
         if(groupByDay) media.groupBy {if(it.timestamp==0L) "unknown" else keyFormat.format(Date(it.timestamp))} else mapOf("all" to media)
@@ -648,12 +718,12 @@ internal fun MediaGrid(media: List<GalleryMedia>, columns: Int, favorites: Set<S
                     ids,selection,onSelection,Modifier.padding(top=12.dp,bottom=4.dp).testTag("day_selection:$key"))
             }
             items(group, key = { it.id }) { item ->
-                var thumbnailFailed by remember(item.uri, revision) { mutableStateOf(false) }
+                var thumbnailFailed by remember(item.uri, revision, item.dateModified) { mutableStateOf(false) }
                 Box(Modifier.aspectRatio(1f).clip(RoundedCornerShape(12.dp))
                     .background(MaterialTheme.colorScheme.surfaceVariant)
                     .clickable(onClick = { onOpen(item) })
                     .semantics { selected = item.id in selection; onLongClick {onSelect(item);true} }) {
-                    AsyncImage(ImageRequest.Builder(LocalContext.current).data(item.uri).memoryCacheKey("${item.uri}:$revision:${item.size}").crossfade(animate).build(),
+                    AsyncImage(ImageRequest.Builder(LocalContext.current).data(item.uri).memoryCacheKey("${item.uri}:$revision:${item.dateModified}:${item.size}").crossfade(animate).build(),
                         item.name, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, onError = { thumbnailFailed=true }, onSuccess={thumbnailFailed=false})
                     if (item.id in favorites) Icon(LumaIcons.Favorite, strings.getString(R.string.favorite), Modifier.align(Alignment.TopEnd).padding(8.dp).size(16.dp), tint = Color.White)
                     if(thumbnailFailed) Icon(if(item.isVideo) LumaIcons.PlayArrow else LumaIcons.PhotoLibrary, strings.getString(R.string.preview_unavailable), Modifier.align(Alignment.Center).size(36.dp),tint=MaterialTheme.colorScheme.onSurfaceVariant)

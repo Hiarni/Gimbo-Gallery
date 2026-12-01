@@ -124,6 +124,7 @@ class DocumentToolsTest {
                     "document_id" -> id; "_display_name" -> record.name; "mime_type" -> record.mime
                     "flags" -> flagOverrides[id] ?: (DocumentsContract.Document.FLAG_SUPPORTS_RENAME or DocumentsContract.Document.FLAG_SUPPORTS_DELETE or
                         (if (record.file == null) DocumentsContract.Document.FLAG_DIR_SUPPORTS_CREATE else 0))
+                    "_size" -> record.file?.length()
                     else -> null
                 } }.toTypedArray())
             }

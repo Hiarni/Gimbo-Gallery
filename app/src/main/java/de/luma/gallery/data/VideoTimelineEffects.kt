@@ -43,6 +43,7 @@ object VideoTimelineEffects {
                 }
             })
         }
+        VideoEffects.caption(recipe, height)?.let(::add)
         if (recipe.overlays.isNotEmpty()) add(OverlayEffect(recipe.overlays.map { o ->
             fun settings(timeUs: Long, imageWidth: Int? = null): OverlaySettings {
                 val active = timeUs/1000 >= o.startMs && timeUs/1000 < o.endMs
