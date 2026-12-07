@@ -63,6 +63,8 @@ python3 scripts/package_release.py
 - App-ID: `de.luma.gallery`
 - Kotlin, Jetpack Compose, Material 3, Room, WorkManager, Media3
 
+<p align="center"><img src="docs/banner.png" width="760" alt="Gimbo Galerie"></p>
+
 ## Lizenz und Rechtliches
 
 - **Lizenz:** [MIT](LICENSE) © 2026 Hiarni
