@@ -63,7 +63,7 @@ python3 scripts/package_release.py
 - App ID: `de.luma.gallery`
 - Kotlin, Jetpack Compose, Material 3, Room, WorkManager, Media3
 
-<p align="center"><img src="docs/banner.png" width="760" alt="Gimbo Gallery"></p>
+<p align="center"><img src="docs/banner.png" width="760" alt="Gimbo Galerie"></p>
 
 ## License and legal
 
