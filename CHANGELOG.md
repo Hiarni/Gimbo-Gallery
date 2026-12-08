@@ -2,7 +2,7 @@
 
 <img src="https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/svg/1f1e9-1f1ea.svg" width="18" alt="DE"> <b>Deutsch</b> &nbsp;·&nbsp; <img src="https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/svg/1f1ec-1f1e7.svg" width="18" alt="GB"> <a href="CHANGELOG.en.md">English</a>
 
-<img src="app/src/main/res/mipmap-xxxhdpi/ic_launcher.png" width="72" alt="Gimbo Galerie">
+<img src="docs/icon.png" width="72" alt="Gimbo Galerie">
 
 # Änderungen
 
@@ -11,6 +11,9 @@
 [**APK herunterladen**](../../releases/latest) · [**README**](README.md)
 
 </div>
+
+## 0.97 Beta
+- Neues App-Icon: eigene Farbe und großes Motiv, auf dem Startbildschirm und in Benachrichtigungen klar zu unterscheiden
 
 ## 0.96 Beta
 - Cloud-Sicherung liest nur noch neue und geänderte Fotos und lädt nichts mehr herunter, dadurch kommt sie auch im Hintergrund voran

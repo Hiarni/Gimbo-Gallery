@@ -2,7 +2,7 @@
 
 <img src="https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/svg/1f1e9-1f1ea.svg" width="18" alt="DE"> <a href="CHANGELOG.md">Deutsch</a> &nbsp;·&nbsp; <img src="https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/svg/1f1ec-1f1e7.svg" width="18" alt="GB"> <b>English</b>
 
-<img src="app/src/main/res/mipmap-xxxhdpi/ic_launcher.png" width="72" alt="Gimbo Galerie">
+<img src="docs/icon.png" width="72" alt="Gimbo Galerie">
 
 # Changelog
 
@@ -11,6 +11,9 @@
 [**Download APK**](../../releases/latest) · [**README**](README.en.md)
 
 </div>
+
+## 0.97 Beta
+- New app icon: its own colour and a large motif, easy to tell apart on the home screen and in notifications
 
 ## 0.96 Beta
 - Cloud backup only reads new and changed photos and no longer downloads anything, so it also makes progress in the background
