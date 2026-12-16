@@ -12,6 +12,27 @@
 
 </div>
 
+## 1.1.0
+- Mehr Platz: Kopfzeile ohne App-Namen, Fotos und Videos sitzen bei den Knöpfen, die Leiste verschwindet beim Scrollen und kommt beim Zurückscrollen wieder
+- Tagesüberschriften als „Heute“, „Gestern“ und Wochentag, beim Scrollen läuft das Datum mit, feineres Raster
+- Vollansicht mit unscharfem Fotohintergrund und Fotoleiste zum Springen, Schließen durch Wischen nach unten oder mit der Zurück-Geste
+- Papierkorb ohne doppelte Rückfrage, danach „Rückgängig“
+- Suche mit Vorschlägen: zuletzt gesucht, Monate und Ordner
+- Schnellzugriff in den Alben als Raster mit Zahlen, kurzes Vibrieren beim Auswählen
+- Startbild im gewählten Design statt weiß
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Gallery@main/docs/badges/fix-de-2.svg" alt="2 Fehlerbehebungen – Liste anzeigen"></picture></summary>
+
+<br>
+
+| Bereich | Was jetzt besser ist |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Galerie-8B5CF6?style=flat-square" alt="Galerie"></picture> | Gleichnamige Ordner auf Gerät und Speicherkarte erscheinen getrennt („Camera · Gerät“, „Camera · Speicherkarte“) statt als ein Ordner |
+| <picture><img src="https://img.shields.io/badge/Galerie-8B5CF6?style=flat-square" alt="Galerie"></picture> | Nach einem Neustart der App durch Android bleibt die Scrollposition erhalten, auch mit eigener Sortierung oder Spaltenzahl |
+
+</details>
+
 ## 1.0.0
 - Wichtig: Neuer Signierschlüssel und neue App-ID. 0.97 einmal deinstallieren (Tresor und Projekte vorher sichern), dann 1.0 installieren. Ab jetzt kommen Updates direkt in der App
 - Updates in der App: sucht auf Wunsch selbst nach neuen Versionen und installiert sie, abschaltbar unter Einstellungen → Updates

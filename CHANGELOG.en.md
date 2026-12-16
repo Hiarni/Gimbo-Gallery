@@ -12,6 +12,27 @@
 
 </div>
 
+## 1.1.0
+- More room: header without the app name, Photos and Videos sit next to the buttons, the bar hides while scrolling and comes back when scrolling up
+- Day headings as "Today", "Yesterday" and weekday, the date follows while scrolling, finer grid
+- Full-screen view with a blurred photo background and a photo strip to jump, close by swiping down or with the back gesture
+- Trash without a double confirmation, followed by "Undo"
+- Search with suggestions: recent searches, months and folders
+- Album shortcuts as a grid with counts, a short vibration when selecting
+- Splash screen in the chosen theme instead of white
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Gallery@main/docs/badges/fix-en-2.svg" alt="2 bug fixes – Show list"></picture></summary>
+
+<br>
+
+| Area | What is better now |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Gallery-8B5CF6?style=flat-square" alt="Gallery"></picture> | Folders with the same name on the device and the memory card show up separately ("Camera · Device", "Camera · Memory card") instead of as one |
+| <picture><img src="https://img.shields.io/badge/Gallery-8B5CF6?style=flat-square" alt="Gallery"></picture> | The scroll position survives Android restarting the app, also with a custom sort order or column count |
+
+</details>
+
 ## 1.0.0
 - Important: new signing key and new app ID. Uninstall 0.97 once (back up the vault and projects first), then install 1.0. From now on updates arrive right in the app
 - In-app updates: optionally checks for new versions and installs them, can be turned off under Settings → Updates
