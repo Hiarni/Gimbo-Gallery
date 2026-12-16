@@ -27,7 +27,7 @@ import de.luma.gallery.model.*
 import java.util.Calendar
 import kotlinx.coroutines.launch
 
-private class ReviewSource(val title:Int,val icon:ImageVector,val items:List<GalleryMedia>)
+private class ReviewSource(val title:Int,val icon:ImageVector,val items:List<GalleryMedia>,val storage:Boolean=false)
 
 // Startseite fürs Aussortieren: Fortsetzen, Quellen mit Anzahl, Alben
 @Composable
@@ -42,11 +42,11 @@ fun ReviewHome(media:List<GalleryMedia>,settings:AppSettings,resume:ReviewSessio
             item.timestamp>0 && it.get(Calendar.YEAR)<today.get(Calendar.YEAR) && minOf(gap,365-gap)<=3 && today.timeInMillis-item.timestamp>300L*86_400_000}
         listOf(
             ReviewSource(R.string.review_source_newest,LumaIcons.PhotoLibrary,pool),
-            ReviewSource(R.string.review_source_screenshots,LumaIcons.Screenshot,pool.filter {it.isScreenshot}),
+            ReviewSource(R.string.review_source_screenshots,LumaIcons.Screenshot,pool.filter {it.isScreenshot},true),
             // Screenshots älter als 30 Tage sind meist erledigt
-            ReviewSource(R.string.review_source_old_screenshots,LumaIcons.Screenshot,pool.filter {it.isScreenshot && it.timestamp>0 && it.timestamp<System.currentTimeMillis()-30L*86_400_000}.sortedByDescending {it.size}),
-            ReviewSource(R.string.review_source_videos,LumaIcons.PlayArrow,pool.filter {it.isVideo}.sortedByDescending {it.size}),
-            ReviewSource(R.string.review_source_large,LumaIcons.Storage,pool.sortedByDescending {it.size}),
+            ReviewSource(R.string.review_source_old_screenshots,LumaIcons.Screenshot,pool.filter {it.isScreenshot && it.timestamp>0 && it.timestamp<System.currentTimeMillis()-30L*86_400_000}.sortedByDescending {it.size},true),
+            ReviewSource(R.string.review_source_videos,LumaIcons.PlayArrow,pool.filter {it.isVideo}.sortedByDescending {it.size},true),
+            ReviewSource(R.string.review_source_large,LumaIcons.Storage,pool.sortedByDescending {it.size}.take(200),true),
             ReviewSource(R.string.review_source_on_this_day,LumaIcons.History,pool.filter(::sameDay)),
             ReviewSource(R.string.review_source_oldest,LumaIcons.Schedule,pool.reversed()),
             ReviewSource(R.string.review_source_random,LumaIcons.Shuffle,pool.shuffled()),
@@ -99,8 +99,8 @@ fun ReviewHome(media:List<GalleryMedia>,settings:AppSettings,resume:ReviewSessio
                     }
                     Column(Modifier.weight(1f)) {
                         Text(strings.getString(source.title),style=MaterialTheme.typography.titleSmall,maxLines=2,overflow=TextOverflow.Ellipsis)
-                        // Anzahl und Speicherbedarf: zeigt, wo sich Aufräumen lohnt
-                        val bytes=remember(source.items) {source.items.sumOf {it.size.coerceAtLeast(0)}}
+                        // Speicherbedarf nur bei Quellen, die zum Platzschaffen gedacht sind
+                        val bytes=remember(source.items) {if(source.storage) source.items.sumOf {it.size.coerceAtLeast(0)} else 0L}
                         Text(strings.getQuantityString(R.plurals.media_count,source.items.size,source.items.size)+(if(bytes>0) " · "+android.text.format.Formatter.formatShortFileSize(context,bytes) else ""),
                             style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
                     }

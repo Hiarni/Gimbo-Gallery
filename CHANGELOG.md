@@ -12,6 +12,34 @@
 
 </div>
 
+## 2.1.0
+- Unscharfe Fotos finden: neue Quelle beim Aussortieren, prüft die neuesten 500 Fotos auf Schärfe; bei ähnlichen Duplikaten behält „Bestes Foto behalten“ das schärfste
+- Speicher im Blick: Screenshots, alte Screenshots, Videos und größte Dateien zeigen, wie viel Platz sie belegen
+- Teilen ohne Standort: geteilte Fotos gehen als Kopie ohne GPS-Angaben hinaus, das Original bleibt unverändert (Einstellungen → Datenschutz)
+- Diashow in der Vollansicht, Widget „An diesem Tag“ für den Startbildschirm und „In den Tresor“ direkt aus anderen Apps über Teilen
+- Alben-Seite: Schnellzugriff und eigene Alben lassen sich ausblenden, alle Bereiche auf- und zuklappen, der Zustand bleibt gespeichert
+- Hintergrundaufgaben melden sich: Fortschritt als Pille mit Name und Prozent, Abschluss und Fehler als Benachrichtigung, auch wenn die App zu ist
+- Einheitlicher Stil für Duplikate, Dateien, Projekte, Papierkorb, Tresor, Videoeditor und Suche, auf breiten Bildschirmen mittig
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Gallery@main/docs/badges/fix-de-9.svg" alt="9 Fehlerbehebungen – Liste anzeigen"></picture></summary>
+
+<br>
+
+| Bereich | Was jetzt besser ist |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Hintergrund-3B82F6?style=flat-square" alt="Hintergrund"></picture> | Eine Duplikatsuche, die länger als 4 Minuten im Hintergrund lief, zeigte ab Android 12 keinen Fortschritt mehr |
+| <picture><img src="https://img.shields.io/badge/Hintergrund-3B82F6?style=flat-square" alt="Hintergrund"></picture> | Export, Sicherung, Tresor und Übertragung meldeten ihr Ende nur in der App, jetzt auch als Benachrichtigung |
+| <picture><img src="https://img.shields.io/badge/Duplikate-F59E0B?style=flat-square" alt="Duplikate"></picture> | Ein altes Duplikat-Ergebnis ließ sich nicht verwerfen |
+| <picture><img src="https://img.shields.io/badge/Archiv-8B5CF6?style=flat-square" alt="Archiv"></picture> | Archivieren in der Vollansicht passierte ohne Meldung und ohne Rückgängig |
+| <picture><img src="https://img.shields.io/badge/Dateien-10B981?style=flat-square" alt="Dateien"></picture> | Dateiwerkzeuge zeigten „Löschen“ als ersten Knopf jeder Zeile und das endgültige Löschen nicht in Rot |
+| <picture><img src="https://img.shields.io/badge/Tresor-EF4444?style=flat-square" alt="Tresor"></picture> | Im Tresor rutschte „Löschen“ auf Deutsch aus dem Bild, langes Drücken wählte nichts aus |
+| <picture><img src="https://img.shields.io/badge/Bedienung-EC4899?style=flat-square" alt="Bedienung"></picture> | Mehrere Schalter waren nur am Schalter selbst antippbar und für Screenreader nicht beschriftet |
+| <picture><img src="https://img.shields.io/badge/Bedienung-EC4899?style=flat-square" alt="Bedienung"></picture> | Die Vorschaubilder im Filmstreifen der Vollansicht waren zu klein zum Antippen |
+| <picture><img src="https://img.shields.io/badge/Texte-6B7280?style=flat-square" alt="Texte"></picture> | „1 Dateien gespeichert“ heißt jetzt „1 Datei gespeichert“ |
+
+</details>
+
 ## 2.0.0
 - Aussortieren als Hauptfunktion: eigener Reiter mit Startseite, Stapel nach Neueste, Screenshots, Videos, größten Dateien, „An diesem Tag“, Älteste, Zufall oder Album
 - Neuer Kartenstapel: großes Foto mit Datum und Größe, nach oben wischen für Favorit, Stempel und kurzes Vibrieren, große Knöpfe, Zähler für frei werdenden Speicher

@@ -8,7 +8,7 @@
 
 **Gallery. Editor. Your ideas.**
 
-![Version](https://img.shields.io/badge/Version-2.0.0-5b6cff)
+![Version](https://img.shields.io/badge/Version-2.1.0-5b6cff)
 ![Android](https://img.shields.io/badge/Android-10%2B-3ddc84?logo=android&logoColor=white)
 ![Kotlin](https://img.shields.io/badge/Kotlin-Jetpack_Compose-7f52ff?logo=kotlin&logoColor=white)
 ![License](https://img.shields.io/badge/License-MIT-f5a623)
@@ -28,7 +28,7 @@ Local photo and video gallery with a built-in editor. All media stays on your de
 The fastest way to tidy up your gallery: swipe photo by photo, like a deck of cards.
 
 - **Left** marks for deletion, **right** keeps, **up** makes it a favorite; what left and right do can be changed
-- Its own start page with stacks: newest, screenshots, videos, largest files, "On this day", oldest, random or any album
+- Its own start page with stacks: newest, blurry photos, screenshots, old screenshots, videos, largest files, "On this day", oldest, random or any album; space hogs show right away how much room they take
 - Stamps, a short vibration and a counter for the space you free up; undo at any time, pause and continue later
 - Nothing is deleted until you confirm the list at the end
 
@@ -44,12 +44,12 @@ The fastest way to tidy up your gallery: swipe photo by photo, like a deck of ca
 
 | Area | Content |
 | :--- | :--- |
-| **Gallery** | Zoomable grid with "Today", "Yesterday" and a date that follows the scroll, search with suggestions, favorites, archive, trash with undo, custom albums, device folders; full-screen view with a photo strip, swipe down to close; works as the default gallery for "Open with" and "Share to"; tablet layout |
+| **Gallery** | Zoomable grid with "Today", "Yesterday" and a date that follows the scroll, search with suggestions, favorites, archive, trash with undo, custom albums, device folders; full-screen view with a photo strip and slideshow, swipe down to close; "On this day" widget; works as the default gallery for "Open with" and "Share to"; tablet layout |
 | **Photo editor** | Crop, filters, tone curves, text, drawing, batch editing |
 | **Video editor** | Trimming, multiple clips, music, overlays, export |
 | **Sort out** | Card deck with swipes left, right and up, start page with stacks and albums, undo, continue later, summary at the end |
-| **Extras** | Collages, memories, color moods, duplicates (identical files and similar photos), customizable quick access with your own albums |
-| **Security** | Encrypted vault with device lock, local project backups, optional cloud backup |
+| **Extras** | Collages, memories, color moods, duplicates (identical files and similar photos, optionally keeping the sharpest), customizable, collapsible quick access with your own albums |
+| **Security** | Encrypted vault with device lock, also straight from other apps via "Share"; share photos without location; local project backups, optional cloud backup |
 | **Languages** | German and English, selectable in the app under Settings → Language; other system languages show English |
 
 Completely free: no ads, no purchases, no accounts, no telemetry. The app only asks GitHub for updates, which can be turned off under Settings → Updates.

@@ -187,7 +187,7 @@ class GalleryViewModel @JvmOverloads constructor(application: Application,
                 val task=snapshot.task
                 // Meldung nur beim Übergang laufend -> fertig, nicht beim ersten Laden eines alten Ergebnisses
                 if(wasRunning==true && task?.active!=true && snapshot.report!=null && snapshot.error==null && task?.error==null)
-                    mutableMessages.tryEmit(strings.getString(R.string.duplicates_finished,strings.getQuantityString(R.plurals.duplicates_groups,snapshot.report.groups.size,snapshot.report.groups.size)))
+                    mutableMessages.tryEmit(if(snapshot.report.groups.isEmpty()) strings.getString(R.string.duplicates_none) else strings.getString(R.string.duplicates_finished,strings.getQuantityString(R.plurals.duplicates_groups,snapshot.report.groups.size,snapshot.report.groups.size)))
                 wasRunning=task?.active==true
                 mutableState.update {it.copy(duplicateTask=task,duplicateScanning=task?.active==true,duplicateReport=snapshot.report,
                     duplicateComparing=task?.comparing==true,duplicateDone=task?.done?:0,duplicateTotal=task?.total?:0,duplicateError=snapshot.error ?: task?.error)}

@@ -12,6 +12,34 @@
 
 </div>
 
+## 2.1.0
+- Find blurry photos: a new source for sorting out checks the newest 500 photos for sharpness; for similar duplicates "Keep the sharpest" keeps the best one
+- Storage at a glance: screenshots, old screenshots, videos and largest files show how much space they take
+- Share without location: shared photos go out as a copy without GPS data, the original stays unchanged (Settings → Privacy)
+- Slideshow in the full view, an "On this day" home screen widget and "Add to vault" straight from other apps via share
+- Albums page: quick access and my albums can be hidden, every section collapses and remembers its state
+- Background tasks report back: progress as a pill with name and percent, completion and errors as a notification, even with the app closed
+- One style for duplicates, files, projects, trash, vault, video editor and search, centered on wide screens
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Gallery@main/docs/badges/fix-en-9.svg" alt="9 bug fixes – Show list"></picture></summary>
+
+<br>
+
+| Area | What is better now |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Background-3B82F6?style=flat-square" alt="Background"></picture> | A duplicate scan running in the background for more than 4 minutes stopped showing progress on Android 12 and later |
+| <picture><img src="https://img.shields.io/badge/Background-3B82F6?style=flat-square" alt="Background"></picture> | Export, backup, vault and transfer reported completion only inside the app, now also as a notification |
+| <picture><img src="https://img.shields.io/badge/Duplicates-F59E0B?style=flat-square" alt="Duplicates"></picture> | An old duplicate result could not be discarded |
+| <picture><img src="https://img.shields.io/badge/Archive-8B5CF6?style=flat-square" alt="Archive"></picture> | Archiving in the full view happened without a message and without undo |
+| <picture><img src="https://img.shields.io/badge/Files-10B981?style=flat-square" alt="Files"></picture> | File tools showed “Delete” as the first button of each row and permanent deletion not in red |
+| <picture><img src="https://img.shields.io/badge/Vault-EF4444?style=flat-square" alt="Vault"></picture> | In the vault “Delete” slid out of view in German, long press did not select |
+| <picture><img src="https://img.shields.io/badge/Usability-EC4899?style=flat-square" alt="Usability"></picture> | Several switches could only be tapped on the switch itself and had no label for screen readers |
+| <picture><img src="https://img.shields.io/badge/Usability-EC4899?style=flat-square" alt="Usability"></picture> | Filmstrip thumbnails in the full view were too small to tap |
+| <picture><img src="https://img.shields.io/badge/Texts-6B7280?style=flat-square" alt="Texts"></picture> | “1 files saved” now reads “1 file saved” |
+
+</details>
+
 ## 2.0.0
 - Sorting out is now a main feature: its own tab with a start page and stacks for newest, screenshots, videos, largest files, "On this day", oldest, random or an album
 - New card deck: big photo with date and size, swipe up for favorite, stamps and a short vibration, large buttons, a counter for the space you free up

@@ -8,7 +8,7 @@
 
 **Galerie. Editor. Deine Ideen.**
 
-![Version](https://img.shields.io/badge/Version-2.0.0-5b6cff)
+![Version](https://img.shields.io/badge/Version-2.1.0-5b6cff)
 ![Android](https://img.shields.io/badge/Android-10%2B-3ddc84?logo=android&logoColor=white)
 ![Kotlin](https://img.shields.io/badge/Kotlin-Jetpack_Compose-7f52ff?logo=kotlin&logoColor=white)
 ![Lizenz](https://img.shields.io/badge/Lizenz-MIT-f5a623)
@@ -28,7 +28,7 @@ Lokale Foto- und Videogalerie mit integriertem Editor. Alle Medien bleiben auf d
 Die schnellste Art, Ordnung in die Galerie zu bringen: Foto für Foto wischen, wie bei einem Kartenstapel.
 
 - **Links** zum Löschen vormerken, **rechts** behalten, **nach oben** als Favorit; was links und rechts passiert, ist einstellbar
-- Eigene Startseite mit Stapeln: Neueste, Screenshots, Videos, größte Dateien, „An diesem Tag“, Älteste, Zufall oder ein Album
+- Eigene Startseite mit Stapeln: Neueste, unscharfe Fotos, Screenshots, alte Screenshots, Videos, größte Dateien, „An diesem Tag“, Älteste, Zufall oder ein Album; Speicherfresser zeigen gleich, wie viel Platz sie belegen
 - Stempel, kurzes Vibrieren und Zähler, wie viel Speicher frei wird; jederzeit Rückgängig, Pause und später weitermachen
 - Nichts wird gelöscht, bis du am Ende die Liste bestätigst
 
@@ -44,12 +44,12 @@ Die schnellste Art, Ordnung in die Galerie zu bringen: Foto für Foto wischen, w
 
 | Bereich | Inhalt |
 | :--- | :--- |
-| **Galerie** | Zoombares Raster mit „Heute“, „Gestern“ und mitlaufendem Datum, Suche mit Vorschlägen, Favoriten, Archiv, Papierkorb mit Rückgängig, eigene Alben, Geräteordner; Vollansicht mit Fotoleiste, Schließen per Wischen nach unten; als Standard-Galerie für „Öffnen mit“ und „Teilen an“; Tablet-Ansicht |
+| **Galerie** | Zoombares Raster mit „Heute“, „Gestern“ und mitlaufendem Datum, Suche mit Vorschlägen, Favoriten, Archiv, Papierkorb mit Rückgängig, eigene Alben, Geräteordner; Vollansicht mit Fotoleiste und Diashow, Schließen per Wischen nach unten; Widget „An diesem Tag“; als Standard-Galerie für „Öffnen mit“ und „Teilen an“; Tablet-Ansicht |
 | **Fotoeditor** | Zuschnitt, Filter, Tonwertkurven, Text, Zeichnen, Stapelbearbeitung |
 | **Videoeditor** | Schnitt, mehrere Clips, Musik, Overlays, Export |
 | **Aussortieren** | Kartenstapel mit Wischgesten nach links, rechts und oben, Startseite mit Stapeln und Alben, Rückgängig, Weitermachen, Bilanz am Ende |
-| **Extras** | Collagen, Erinnerungen, Farbstimmungen, Duplikate (gleiche Dateien und ähnliche Fotos), anpassbarer Schnellzugriff mit eigenen Alben |
-| **Sicherheit** | Verschlüsselter Tresor mit Gerätesperre, lokale Projektsicherungen, optionale Cloudsicherung |
+| **Extras** | Collagen, Erinnerungen, Farbstimmungen, Duplikate (gleiche Dateien und ähnliche Fotos, auf Wunsch bleibt das schärfste), anpassbarer, aus- und zuklappbarer Schnellzugriff mit eigenen Alben |
+| **Sicherheit** | Verschlüsselter Tresor mit Gerätesperre, auch direkt über „Teilen“ aus anderen Apps; Fotos ohne Standort teilen; lokale Projektsicherungen, optionale Cloudsicherung |
 | **Sprachen** | Deutsch und Englisch, in der App unter Einstellungen → Sprache wählbar; andere Systemsprachen zeigen Englisch |
 
 Komplett kostenlos: keine Werbung, keine Käufe, keine Konten, keine Telemetrie. Nach Updates fragt die App nur GitHub, abschaltbar unter Einstellungen → Updates.

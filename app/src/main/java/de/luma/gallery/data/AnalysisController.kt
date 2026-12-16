@@ -138,7 +138,7 @@ class AnalysisWorker(context:Context,params:WorkerParameters):CoroutineWorker(co
                     if(kind==AnalysisKind.DUPLICATES) {
                         val report=DuplicateScanner.scan(applicationContext,sources,task.similar,store.checkpoints(task),::progress)
                         ensureActive();store.complete(task,report)
-                        finished(strings.getString(R.string.duplicates_finished,strings.getQuantityString(R.plurals.duplicates_groups,report.groups.size,report.groups.size)))
+                        finished(if(report.groups.isEmpty()) strings.getString(R.string.duplicates_none) else strings.getString(R.string.duplicates_finished,strings.getQuantityString(R.plurals.duplicates_groups,report.groups.size,report.groups.size)))
                     } else {
                         sources.forEachIndexed {index,media->
                             ensureActive()
