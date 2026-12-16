@@ -22,7 +22,7 @@ fun selectMedia(
     val words = query.searchKey().split(Regex("\\s+")).filter { it.isNotBlank() }
     val date = SimpleDateFormat("yyyy-MM-dd dd.MM.yyyy MMMM yyyy", locale)
     val result = media.filter { item ->
-        (album == null || item.album == album) &&
+        (album == null || item.folder == album) &&
             when (filter) {
                 MediaFilter.ALL -> true
                 MediaFilter.PHOTOS -> !item.isVideo

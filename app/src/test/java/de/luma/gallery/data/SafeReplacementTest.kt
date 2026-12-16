@@ -73,6 +73,7 @@ class SafeReplacementTest {
         androidx.exifinterface.media.ExifInterface(provider.file).apply {
             setAttribute(androidx.exifinterface.media.ExifInterface.TAG_DATETIME_ORIGINAL,"2024:05:01 10:11:12");setAttribute(androidx.exifinterface.media.ExifInterface.TAG_DATETIME,"2024:05:01 10:11:12")
             setAttribute(androidx.exifinterface.media.ExifInterface.TAG_GPS_LATITUDE,"52/1,30/1,0/1");setAttribute(androidx.exifinterface.media.ExifInterface.TAG_GPS_LATITUDE_REF,"N")
+            setAttribute(androidx.exifinterface.media.ExifInterface.TAG_GPS_LONGITUDE,"13/1,24/1,0/1");setAttribute(androidx.exifinterface.media.ExifInterface.TAG_GPS_LONGITUDE_REF,"E")
             setAttribute(androidx.exifinterface.media.ExifInterface.TAG_ARTIST,"Tester");saveAttributes()
         }
         SafeReplacement(app).replace(task.copy(items=listOf(task.items.single().copy(size=provider.file.length())),photo=PhotoRecipe(saturation=.5f),options=PhotoExportOptions(maxEdge=1280,quality=90,metadata=MetadataMode.NONE)))

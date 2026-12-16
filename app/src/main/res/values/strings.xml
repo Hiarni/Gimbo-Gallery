@@ -626,8 +626,8 @@
     <string name="move">Move</string>
     <string name="library_archive">Archive</string>
     <string name="unarchive">Unarchive</string>
-    <string name="create_color">Create a colour</string>
-    <string name="color_preview">Your accent colour</string>
+    <string name="create_color">Create a color</string>
+    <string name="color_preview">Your accent color</string>
     <string name="color_brightness">Brightness</string>
     <string name="hex_optional">Hex code (optional)</string>
     <string name="pinch_grid_hint">Pinch with two fingers to change the grid size.</string>
@@ -655,7 +655,7 @@
     <string name="info_owner">Created by app</string>
     <string name="info_lens">Lens</string>
     <string name="info_rotation">Orientation / rotation</string>
-    <string name="info_color_space">Colour space / standard</string>
+    <string name="info_color_space">Color space / standard</string>
     <string name="info_flash">Flash (EXIF value)</string>
     <string name="info_white_balance">White balance (EXIF value)</string>
     <string name="info_software">Processing software</string>
@@ -665,7 +665,7 @@
     <string name="info_bitrate">Bit rate (bit/s)</string>
     <string name="info_fps">Frame rate (fps)</string>
     <string name="info_created">Creation date</string>
-    <string name="info_transfer">Colour transfer / HDR standard</string>
+    <string name="info_transfer">Color transfer / HDR standard</string>
     <string name="info_duration">Duration</string>
     <string name="info_sample_rate">Audio sample rate (Hz)</string>
     <string name="info_channels">Audio channels</string>
@@ -681,6 +681,8 @@
     <string name="cloud_conflict">A cloud copy was changed externally. It has been kept; check it before continuing.</string>
     <string name="cloud_failed">Backup could not finish. Verified copies have been kept.</string>
     <string name="cloud_progress">%1$d / %2$d · %3$s</string>
+    <string name="folder_on_device">%1$s · Device</string>
+    <string name="folder_on_card">%1$s · Memory card</string>
     <string name="cloud_provider_hint">Choose an installed cloud provider, NAS or SD card through Android. The provider must support writable folders.</string>
     <string name="cloud_configured">A separate Gimbo Galerie backup folder is connected.</string>
     <string name="cloud_automatic">Automatic backup</string>
@@ -698,7 +700,7 @@
     <string name="cloud_no_deletions">No eligible cloud copies need deletion.</string>
     <string name="cloud_delete_review">Permanently delete %1$d app-created copies for locally removed media or previous versions? Other cloud files remain untouched.</string>
     <string name="privacy_details">Privacy information</string>
-    <string name="privacy_local">Media, edits, favourites, archive flags and settings are processed on this device. No Gimbo Galerie account, analytics service or developer upload is used. Remove saved projects or app data to erase local app records; original media belong to your storage.</string>
+    <string name="privacy_local">Media, edits, favorites, archive flags and settings are processed on this device. No Gimbo Galerie account, analytics service or developer upload is used. Remove saved projects or app data to erase local app records; original media belong to your storage.</string>
     <string name="privacy_cloud">Folder/cloud backup is optional and starts only after you choose a destination and start or enable it. The selected provider processes files under its own policy. Disable automatic backup to stop scheduled transfers. Copies already uploaded remain with the provider until removed.</string>
     <string name="privacy_rights">The developer receives no personal data, so there is no stored data to disclose, correct or delete. You remove local data by clearing the app data or uninstalling the app. The terms and privacy policy of the chosen provider apply to optional cloud backups. Full privacy policy: github.com/Hiarni/Gimbo-Gallery/blob/main/PRIVACY.en.md</string>
     <string name="retention_days">Days (0 = delete immediately)</string>
@@ -713,9 +715,9 @@
     </plurals>
     <string name="selection_limits">Copy: up to 5,000 files. Delete/move: up to 200 per action. Photo batch editing: up to 100.</string>
     <string name="audio">Audio</string>
-    <string name="color_and_text">Colour &amp; text</string>
-    <string name="favorite_is_saved">Saved as a favourite</string>
-    <string name="favorite_not_saved">Not a favourite</string>
+    <string name="color_and_text">Color &amp; text</string>
+    <string name="favorite_is_saved">Saved as a favorite</string>
+    <string name="favorite_not_saved">Not a favorite</string>
     <string name="media_grid">Media grid</string>
     <string name="move_finish_title">Finish moving</string>
     <string name="move_keep_originals_title">Keep the originals?</string>
@@ -956,7 +958,7 @@
     <string name="review_archive_bubble_2">Tucked away</string>
     <string name="review_archive_bubble_3">A quiet little spot</string>
     <string name="review_favorite_bubble_1">A heart for this</string>
-    <string name="review_favorite_bubble_2">Favourite moment!</string>
+    <string name="review_favorite_bubble_2">Favorite moment!</string>
     <string name="review_favorite_bubble_3">Totally your thing</string>
     <string name="review_skip_bubble_1">Next moment</string>
     <string name="review_skip_bubble_2">Maybe later</string>

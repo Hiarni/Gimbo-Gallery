@@ -672,6 +672,8 @@
     <string name="cloud_conflict">Eine Cloud-Kopie wurde extern verändert. Sie bleibt erhalten; bitte vor dem Fortsetzen prüfen.</string>
     <string name="cloud_failed">Die Sicherung konnte nicht beendet werden. Geprüfte Kopien bleiben erhalten.</string>
     <string name="cloud_progress">%1$d / %2$d · %3$s</string>
+    <string name="folder_on_device">%1$s · Gerät</string>
+    <string name="folder_on_card">%1$s · Speicherkarte</string>
     <string name="cloud_provider_hint">Cloudanbieter, NAS oder SD-Karte über Android wählen. Der Anbieter muss beschreibbare Ordner unterstützen.</string>
     <string name="cloud_configured">Ein eigener Gimbo Galerie-Sicherungsordner ist verbunden.</string>
     <string name="cloud_automatic">Automatische Sicherung</string>

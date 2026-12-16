@@ -57,6 +57,8 @@ class GalleryRepository(private val context: Context, private val projectDatabas
             if (video) projection += MediaStore.Video.Media.DURATION
             projection += MediaStore.MediaColumns.DATE_MODIFIED
             val modifiedColumn = projection.lastIndex
+            projection += MediaStore.MediaColumns.VOLUME_NAME
+            val volumeColumn = projection.lastIndex
             val selection = if (Build.VERSION.SDK_INT >= 30) "is_pending = 0 AND is_trashed = 0" else "is_pending = 0"
 
             try {
@@ -88,7 +90,8 @@ class GalleryRepository(private val context: Context, private val projectDatabas
                             val taken = cursor.getLong(5).takeIf { it > 0 } ?: cursor.getLong(2) * 1000
                             items += GalleryMedia(uri.toString(), uri, cursor.getString(1) ?: strings.getString(R.string.unnamed),
                                 cursor.getString(6) ?: strings.getString(R.string.pictures), taken, video,
-                                if (video) cursor.getLong(7) else 0, cursor.getLong(3), dateModified = cursor.getLong(modifiedColumn))
+                                if (video) cursor.getLong(7) else 0, cursor.getLong(3), dateModified = cursor.getLong(modifiedColumn),
+                                folder = "${cursor.getString(volumeColumn).orEmpty()}/${cursor.getString(4).orEmpty()}")
                         }
                     }
 

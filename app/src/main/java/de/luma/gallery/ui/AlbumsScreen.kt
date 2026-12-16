@@ -51,7 +51,13 @@ fun AlbumsScreen(albums: List<VirtualAlbum>, library: List<GalleryMedia>, loadin
     val deviceLibrary=library.filterNot {it.isImported}
     val byId=remember(library) {library.associateBy {it.id}}
     val orderedAlbums=albums.sortedWith(compareBy<VirtualAlbum> {order.indexOf("virtual:${it.id}").let {i->if(i<0) Int.MAX_VALUE else i}}.thenBy {it.name.lowercase()})
-    val folders = deviceLibrary.groupBy { it.album }.toList().sortedWith(compareBy<Pair<String,List<GalleryMedia>>> {order.indexOf("folder:${it.first}").let {i->if(i<0) Int.MAX_VALUE else i}}.thenBy {it.first.lowercase()})
+    // Ordner nach Speicherort und Pfad getrennt; alte Reihenfolgen nach Namen gelten weiter
+    val folders = deviceLibrary.groupBy { it.folder }.toList().sortedWith(compareBy<Pair<String,List<GalleryMedia>>> {(key,files)->
+        (order.indexOf("folder:$key").takeIf {it>=0} ?: order.indexOf("folder:${files.first().album}")).let {i->if(i<0) Int.MAX_VALUE else i}}.thenBy {it.second.first().album.lowercase()})
+    val sameNames = folders.groupingBy { it.second.first().album }.eachCount().filterValues { it > 1 }.keys
+    fun folderName(key:String) = folders.firstOrNull {it.first==key}?.second?.first()?.album ?: key
+    fun folderLabel(key:String) = folderName(key).let {name-> if(name !in sameNames) name
+        else strings.getString(if(key.startsWith(android.provider.MediaStore.VOLUME_EXTERNAL_PRIMARY)) R.string.folder_on_device else R.string.folder_on_card,name)}
     fun reorder(key:String,direction:Int) {
         val keys=if(key.startsWith("virtual:")) orderedAlbums.map {"virtual:${it.id}"} else folders.map {"folder:${it.first}"}
         val list=keys.toMutableList();val i=list.indexOf(key);val j=(i+direction).coerceIn(0,list.lastIndex)
@@ -60,7 +66,7 @@ fun AlbumsScreen(albums: List<VirtualAlbum>, library: List<GalleryMedia>, loadin
     val keys=orderedAlbums.map {"virtual:${it.id}"}+(if(importedReferences.isNotEmpty()) listOf("imports") else emptyList())+folders.map {"folder:${it.first}"}
     LaunchedEffect(keys) {selection=selection.intersect(keys.toSet())}
     val virtualSelection=selection.filter {it.startsWith("virtual:")}.map {it.removePrefix("virtual:")}.toSet()
-    val folderSelection=selection.filter {it.startsWith("folder:")}.map {it.removePrefix("folder:")}
+    val folderSelection=selection.filter {it.startsWith("folder:")}.map {folderName(it.removePrefix("folder:"))}
     fun toggle(key:String) {selection=if(key in selection) selection-key else selection+key}
     Column(Modifier.fillMaxSize()) {
     LazyVerticalGrid(GridCells.Fixed(columns.coerceIn(2,6)), state=grid,
@@ -166,25 +172,25 @@ fun AlbumsScreen(albums: List<VirtualAlbum>, library: List<GalleryMedia>, loadin
                     Modifier.padding(top = 8.dp), style = MaterialTheme.typography.bodySmall)
             }
         }
-        items(folders, key = { "folder:${it.first}" }) { (name, files) ->
-            val key="folder:$name"
+        items(folders, key = { "folder:${it.first}" }) { (folderKey, files) ->
+            val key="folder:$folderKey";val name=folderLabel(folderKey)
             Column {
                 Box(Modifier.border(if(key in selection) 2.dp else 0.dp,MaterialTheme.colorScheme.primary,RoundedCornerShape(16.dp)).semantics {selected=key in selection}) {
                     AlbumThumbnail(files,name,onSelect={toggle(key)}) {
-                        if(selection.isEmpty()) onFolder(name) else toggle(key)
+                        if(selection.isEmpty()) onFolder(folderKey) else toggle(key)
                     }
                     if(selection.isNotEmpty()) SelectionIndicator(if(key in selection) androidx.compose.ui.state.ToggleableState.On else androidx.compose.ui.state.ToggleableState.Off,Modifier.align(Alignment.TopStart).padding(8.dp),overMedia=true)
                 }
                 Row(verticalAlignment=Alignment.CenterVertically) {
-                    Text(name,Modifier.weight(1f).clickable {if(selection.isEmpty()) onFolder(name) else toggle(key)},fontWeight=FontWeight.Medium,maxLines=if(columns>3) 1 else 2,overflow=TextOverflow.Ellipsis)
+                    Text(name,Modifier.weight(1f).clickable {if(selection.isEmpty()) onFolder(folderKey) else toggle(key)},fontWeight=FontWeight.Medium,maxLines=if(columns>3) 1 else 2,overflow=TextOverflow.Ellipsis)
                     var folderMenu by remember {mutableStateOf(false)}
                     if(columns<=3) Box {
                         IconButton(onClick={folderMenu=true}) {Icon(LumaIcons.More,strings.getString(R.string.album_actions,name))}
                         DropdownMenu(folderMenu,{folderMenu=false}) {
                             if(onSecureMedia!=null) DropdownMenuItem(text={Text(strings.getString(R.string.vault_secure))},leadingIcon={Icon(LumaIcons.Lock,null)},enabled=files.isNotEmpty(),onClick={folderMenu=false;onSecureMedia(files)})
                             DropdownMenuItem(text={Text(strings.getString(R.string.select_album))},onClick={folderMenu=false;selection=selection+key})
-                            DropdownMenuItem(text={Text(strings.getString(R.string.manage_folder))},onClick={folderMenu=false;onManageFolder(name)})
-                            FolderAction.entries.forEach {action->DropdownMenuItem(text={Text(strings.getString(action.label))},onClick={folderMenu=false;onFolderAction(name,action)})}
+                            DropdownMenuItem(text={Text(strings.getString(R.string.manage_folder))},onClick={folderMenu=false;onManageFolder(folderName(folderKey))})
+                            FolderAction.entries.forEach {action->DropdownMenuItem(text={Text(strings.getString(action.label))},onClick={folderMenu=false;onFolderAction(folderName(folderKey),action)})}
                             DropdownMenuItem(text={Text(strings.getString(R.string.move_up))},onClick={folderMenu=false;reorder(key,-1)})
                             DropdownMenuItem(text={Text(strings.getString(R.string.move_down))},onClick={folderMenu=false;reorder(key,1)})
                         }

@@ -132,7 +132,7 @@ fun VaultScreen(library:List<GalleryMedia>,initialSources:List<GalleryMedia>,onB
                 Box {
                     OutlinedButton(onClick={albumMenu=true},enabled=!state.running && !state.pending) {Icon(LumaIcons.FolderOpen,null);Text(strings.getString(R.string.album))}
                     DropdownMenu(albumMenu,{albumMenu=false}) {
-                        library.filter {!it.isImported && !it.isDemo}.groupBy {it.album}.toSortedMap().forEach {(album,media)->
+                        library.filter {!it.isImported && !it.isDemo}.groupBy {it.folder}.values.sortedBy {it.first().album.lowercase()}.forEach {media->val album=media.first().album
                             DropdownMenuItem(text={Text(album)},onClick={albumMenu=false;setImports(media)})
                         }
                     }

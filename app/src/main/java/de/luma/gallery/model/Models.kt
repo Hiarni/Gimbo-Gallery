@@ -16,6 +16,8 @@ data class GalleryMedia(
     val isDemo: Boolean = false,
     val isImported: Boolean = false,
     val dateModified: Long = 0,
+    // Eindeutiger Ordner (Speicher + Pfad); gleichnamige Ordner auf Gerät und SD-Karte bleiben getrennt
+    val folder: String = album,
 )
 
 enum class MediaFilter(val labelRes: Int) {

@@ -29,4 +29,9 @@ class MediaSortingTest {
         assertEquals(listOf("a","b","c"),selectMedia(tied,MediaFilter.ALL,emptySet()).map {it.id})
         assertEquals(listOf("a","b","c"),selectMedia(tied.reversed(),MediaFilter.ALL,emptySet(),newestFirst=false).map {it.id})
     }
+    @Test fun sameNamedFoldersOnDeviceAndCardStaySeparate() {
+        val phone=GalleryMedia("p",Uri.EMPTY,"A.jpg","Camera",1,folder="external_primary/DCIM/Camera/")
+        val card=GalleryMedia("s",Uri.EMPTY,"B.jpg","Camera",2,folder="1234-ABCD/DCIM/Camera/")
+        assertEquals(listOf("s"),selectMedia(listOf(phone,card),MediaFilter.ALL,emptySet(),album=card.folder).map {it.id})
+    }
 }
