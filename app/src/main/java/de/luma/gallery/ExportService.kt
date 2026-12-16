@@ -83,7 +83,7 @@ class ExportService : Service() {
                     if(task.overwrite) SafeReplacement(this@ExportService).cleanup(task.id)
                 }
                 success = true
-                message = strings.getString(R.string.saved_files, task.outputCount)
+                message = strings.getQuantityString(R.plurals.saved_files, task.outputCount, task.outputCount)
             } catch (error: CancellationException) {
                 withContext(NonCancellable) {
                     val task=request
@@ -91,7 +91,7 @@ class ExportService : Service() {
                         try {
                             val finished=task.copy(completed=task.outputCount)
                             ExportController.write(this@ExportService,finished);request=finished;success=true
-                            message=strings.getString(R.string.saved_files,task.outputCount)
+                            message=strings.getQuantityString(R.plurals.saved_files,task.outputCount,task.outputCount)
                         } catch(e:Exception) {message=e.userMessage(strings,R.string.export_failed)}
                     } else {canceled=cancelRequested;message=strings.getString(if(canceled) R.string.export_canceled else R.string.export_interrupted)}
                 }

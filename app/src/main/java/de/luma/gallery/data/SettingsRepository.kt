@@ -32,6 +32,7 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
             it[REVIEW_GESTURES]=value.reviewGestures;it[REVIEW_LEFT]=value.reviewLeft.name;it[REVIEW_RIGHT]=value.reviewRight.name;it[REVIEW_PLAYFUL]=value.reviewPlayful;it[SYSTEM_COLORS]=value.systemColors;it[AUTO_PLAY] = value.autoPlayVideos; it[REMEMBER_GRID] = value.rememberGrid; it[TRASH_DAYS] = value.trashDays
             it[ANIMATIONS] = value.thumbnailAnimations; it[TOOLS] = value.toolOrder.joinToString(",")
             it[SHORTCUTS] = org.json.JSONArray(value.shortcuts.distinct().take(64)).toString()
+            it[HIDDEN_SECTIONS] = value.hiddenSections; it[COLLAPSED_SECTIONS] = value.collapsedSections
         }
     }
     suspend fun saveExport(value: PhotoExportOptions) { store.edit {
@@ -58,7 +59,9 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
             (raw[ALBUM_ORDER] as? String)?.let {runCatching {val array=org.json.JSONArray(it); (0 until minOf(array.length(),5000)).map {i->array.getString(i)}.distinct()}.getOrNull()}.orEmpty(), (raw[ALBUM_COLUMNS] as? Int)?.coerceIn(2,6) ?: 2, raw[AUTO_PLAY] as? Boolean ?: true, raw[REVIEW_GESTURES] as? Boolean ?: true,
             (raw[REVIEW_LEFT] as? String)?.let {runCatching {ReviewAction.valueOf(it)}.getOrNull()} ?: ReviewAction.REMOVE,
             (raw[REVIEW_RIGHT] as? String)?.let {runCatching {ReviewAction.valueOf(it)}.getOrNull()} ?: ReviewAction.KEEP, raw[REVIEW_PLAYFUL] as? Boolean ?: true, systemColors = raw[SYSTEM_COLORS] as? Boolean ?: false,
-            shortcuts = (raw[SHORTCUTS] as? String)?.let {runCatching {val array=org.json.JSONArray(it); (0 until minOf(array.length(),64)).map {i->array.getString(i)}.distinct()}.getOrNull()} ?: DEFAULT_SHORTCUTS), PhotoExportOptions(format, size, quality, metadata))
+            shortcuts = (raw[SHORTCUTS] as? String)?.let {runCatching {val array=org.json.JSONArray(it); (0 until minOf(array.length(),64)).map {i->array.getString(i)}.distinct()}.getOrNull()} ?: DEFAULT_SHORTCUTS,
+            hiddenSections = (raw[HIDDEN_SECTIONS] as? Set<*>)?.filterIsInstance<String>()?.toSet() ?: emptySet(),
+            collapsedSections = (raw[COLLAPSED_SECTIONS] as? Set<*>)?.filterIsInstance<String>()?.toSet() ?: emptySet()), PhotoExportOptions(format, size, quality, metadata))
     }
     private companion object {
         val SORT=stringPreferencesKey("mediaSort"); val GROUP=booleanPreferencesKey("groupByDay"); val ALBUM_ORDER=stringPreferencesKey("albumOrder")
@@ -66,7 +69,7 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
         val ANIMATIONS = booleanPreferencesKey("thumbnailAnimations"); val TOOLS = stringPreferencesKey("toolOrder")
         val THEME = stringPreferencesKey("theme"); val ACCENT = longPreferencesKey("accent")
         val REVIEW_GESTURES=booleanPreferencesKey("reviewGestures");val REVIEW_LEFT=stringPreferencesKey("reviewLeft");val REVIEW_RIGHT=stringPreferencesKey("reviewRight")
-        val REVIEW_PLAYFUL=booleanPreferencesKey("reviewPlayful"); val SYSTEM_COLORS=booleanPreferencesKey("systemColors"); val SHORTCUTS=stringPreferencesKey("shortcuts")
+        val REVIEW_PLAYFUL=booleanPreferencesKey("reviewPlayful"); val SYSTEM_COLORS=booleanPreferencesKey("systemColors"); val SHORTCUTS=stringPreferencesKey("shortcuts"); val HIDDEN_SECTIONS=stringSetPreferencesKey("hiddenSections"); val COLLAPSED_SECTIONS=stringSetPreferencesKey("collapsedSections")
         val AUTO_PLAY = booleanPreferencesKey("autoPlayVideos")
         val ALBUM_COLUMNS = intPreferencesKey("albumColumns")
         val COLUMNS = intPreferencesKey("columns"); val NEWEST = booleanPreferencesKey("newestFirst")

@@ -18,6 +18,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -36,7 +37,10 @@ fun AlbumsScreen(albums: List<VirtualAlbum>, library: List<GalleryMedia>, loadin
     onManageFolder:(String)->Unit={},columns:Int=2,onColumns:(Int)->Unit={},
     onFolderAction:(String,FolderAction)->Unit={name,_->onManageFolder(name)},onAtTop:(Boolean)->Unit={},importedReferences:Set<String> = emptySet(),onOpenImports:()->Unit={},onRemoveImports:(Set<String>)->Unit={},onScreenshots:(()->Unit)?=null,onCreative:(()->Unit)?=null,onDuplicates:(()->Unit)?=null,onTrash:(()->Unit)?=null,onArchive:(()->Unit)?=null,onVault:(()->Unit)?=null,onSecureMedia:((List<GalleryMedia>)->Unit)?=null,
     onFavorites:(()->Unit)?=null,favoriteCount:Int=0,onReview:(()->Unit)?=null,reviewResume:Boolean=false,
-    shortcutKeys:List<String> = DEFAULT_SHORTCUTS,onShortcuts:(List<String>)->Unit={}) {
+    shortcutKeys:List<String> = DEFAULT_SHORTCUTS,onShortcuts:(List<String>)->Unit={},
+    duplicateProgress:Float?=null,hiddenSections:Set<String> = emptySet(),collapsedSections:Set<String> = emptySet(),onCollapsed:(Set<String>)->Unit={}) {
+    fun sectionOpen(section:String)=section !in collapsedSections
+    fun toggleSection(section:String)=onCollapsed(if(sectionOpen(section)) collapsedSections+section else collapsedSections-section)
     var editingShortcuts by remember {mutableStateOf(false)}
     val strings = appStrings()
     var creating by remember { mutableStateOf(false) }
@@ -89,15 +93,15 @@ fun AlbumsScreen(albums: List<VirtualAlbum>, library: List<GalleryMedia>, loadin
             } else shortcutInfo[key]?.let {(label,icon,hue)->actions[key]?.let {open->
                 val count=when(key) {"screenshots"->library.count {it.isScreenshot};"favorites"->favoriteCount;else->null}
                 val text=strings.getString(if(key=="review" && reviewResume) R.string.review_resume else label)
-                Triple(key,{if(selection.isEmpty()) open()},@Composable {ShortcutTile(text,icon,hue,null,count,Modifier.fillMaxWidth())})
+                Triple(key,{if(selection.isEmpty()) open()},@Composable {ShortcutTile(text,icon,hue,null,count,Modifier.fillMaxWidth(),if(key=="duplicates") duplicateProgress else null)})
             }}
         }
-        item(key="smart",span={GridItemSpan(maxLineSpan)}) {
+        if("shortcuts" !in hiddenSections) item(key="smart",span={GridItemSpan(maxLineSpan)}) {
             Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
-                Row(verticalAlignment=Alignment.CenterVertically) {
-                    Text(strings.getString(R.string.library_shortcuts),Modifier.weight(1f),style=MaterialTheme.typography.titleSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                SectionHeader(strings.getString(R.string.library_shortcuts),sectionOpen("shortcuts"),{toggleSection("shortcuts")}) {
                     TextButton(onClick={editingShortcuts=true}) {Icon(LumaIcons.Tune,null,Modifier.size(18.dp));Spacer(Modifier.width(6.dp));Text(strings.getString(R.string.shortcuts_edit))}
                 }
+                if(sectionOpen("shortcuts")) {
                 // Quer und auf Tablets mehr Kacheln je Reihe statt vier gedehnte
                 val perRow=(androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp/100).coerceIn(4,8)
                 tiles.chunked(perRow).forEach {row-> Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
@@ -106,19 +110,19 @@ fun AlbumsScreen(albums: List<VirtualAlbum>, library: List<GalleryMedia>, loadin
                     }
                     repeat(perRow-row.size) {Spacer(Modifier.weight(1f))}
                 } }
+                }
             }
         }
-        item(span = { GridItemSpan(maxLineSpan) }) {
+        if("albums" !in hiddenSections) item(key="albums_header",span = { GridItemSpan(maxLineSpan) }) {
             Column {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text(strings.getString(R.string.my_albums), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                SectionHeader(strings.getString(R.string.my_albums),sectionOpen("albums"),{toggleSection("albums")}) {
                     TextButton(onClick = { creating = true }, enabled = !loading && error == null && !busy) { Text(strings.getString(R.string.new_album)) }
                 }
-                Text(strings.getString(R.string.album_intro),
+                if(sectionOpen("albums")) Text(strings.getString(R.string.album_intro),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (loading) LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 12.dp))
                 error?.let { Text(it, Modifier.padding(top = 12.dp), color = MaterialTheme.colorScheme.error) }
-                if (!loading && error == null && albums.isEmpty()) Surface(Modifier.fillMaxWidth().padding(top=12.dp),shape=RoundedCornerShape(20.dp),color=MaterialTheme.colorScheme.surfaceContainer) {
+                if (sectionOpen("albums") && !loading && error == null && albums.isEmpty()) Surface(Modifier.fillMaxWidth().padding(top=12.dp),shape=RoundedCornerShape(20.dp),color=MaterialTheme.colorScheme.surfaceContainer) {
                     Row(Modifier.padding(14.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
                         Icon(LumaIcons.PhotoLibrary,null,Modifier.size(28.dp),tint=MaterialTheme.colorScheme.primary)
                         Text(strings.getString(R.string.no_custom_albums),Modifier.weight(1f),style=MaterialTheme.typography.bodySmall)
@@ -127,7 +131,7 @@ fun AlbumsScreen(albums: List<VirtualAlbum>, library: List<GalleryMedia>, loadin
                 }
             }
         }
-        items(orderedAlbums, key = { "virtual:${it.id}" }) { album ->
+        items(if("albums" in hiddenSections || !sectionOpen("albums")) emptyList() else orderedAlbums, key = { "virtual:${it.id}" }) { album ->
             val available = remember(album.mediaIds,byId) {album.mediaIds.mapNotNull {byId[it]}.sortedByDescending {it.timestamp}}
             val key="virtual:${album.id}"
             Column {
@@ -185,12 +189,12 @@ fun AlbumsScreen(albums: List<VirtualAlbum>, library: List<GalleryMedia>, loadin
         item(span = { GridItemSpan(maxLineSpan) }) {
             Column {
                 HorizontalDivider(Modifier.padding(vertical = 8.dp))
-                Text(strings.getString(R.string.device_folders), style = MaterialTheme.typography.titleMedium)
-                if (folders.isEmpty()) Text(strings.getString(R.string.no_device_folders),
+                SectionHeader(strings.getString(R.string.device_folders),sectionOpen("folders"),{toggleSection("folders")}) {}
+                if (sectionOpen("folders") && folders.isEmpty()) Text(strings.getString(R.string.no_device_folders),
                     Modifier.padding(top = 8.dp), style = MaterialTheme.typography.bodySmall)
             }
         }
-        items(folders, key = { "folder:${it.first}" }) { (folderKey, files) ->
+        items(if(sectionOpen("folders")) folders else emptyList(), key = { "folder:${it.first}" }) { (folderKey, files) ->
             val key="folder:$folderKey";val name=folderLabel(folderKey)
             Column {
                 Box(Modifier.then(if(key in selection) Modifier.border(2.dp,MaterialTheme.colorScheme.primary,RoundedCornerShape(16.dp)) else Modifier).semantics {selected=key in selection}) {
@@ -316,4 +320,20 @@ fun AlbumPickerDialog(albums: List<VirtualAlbum>, count: Int, loading: Boolean, 
         if (creating || albums.isEmpty()) TextButton(onClick = { onCreate(albumName(name)) },
             enabled = valid && count > 0 && !busy && !loading && error == null) { Text(strings.getString(R.string.create_and_add)) }
     }, dismissButton = { TextButton(onClick = onDismiss) { Text(strings.getString(R.string.cancel)) } })
+}
+
+// Überschrift eines Bereichs: Antippen klappt auf und zu, rechts optional Knöpfe
+@Composable
+private fun SectionHeader(title:String,open:Boolean,onToggle:()->Unit,actions:@Composable RowScope.()->Unit) {
+    val strings=appStrings()
+    val rotation by androidx.compose.animation.core.animateFloatAsState(if(open) 0f else -90f,label="section")
+    Row(Modifier.fillMaxWidth().heightIn(min=48.dp),verticalAlignment=Alignment.CenterVertically) {
+        Row(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).clickable(role=androidx.compose.ui.semantics.Role.Button,onClick=onToggle)
+            .semantics(mergeDescendants=true) {stateDescription=strings.getString(if(open) R.string.section_expanded else R.string.section_collapsed)}
+            .padding(vertical=10.dp),verticalAlignment=Alignment.CenterVertically) {
+            Text(title,style=MaterialTheme.typography.titleMedium)
+            Icon(LumaIcons.ChevronDown,null,Modifier.padding(start=4.dp).size(20.dp).graphicsLayer {rotationZ=rotation},tint=MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        actions()
+    }
 }

@@ -743,7 +743,10 @@
     <string name="category_editor">Editor &amp; Werkzeugreihenfolge</string>
     <string name="category_export">Speichern &amp; Benachrichtigungen</string>
     <string name="category_storage">Speicher, Ordner &amp; Sicherungen</string>
-    <string name="saved_files">%1$d Dateien gespeichert</string>
+    <plurals name="saved_files">
+        <item quantity="one">%1$d Datei gespeichert</item>
+        <item quantity="other">%1$d Dateien gespeichert</item>
+    </plurals>
     <string name="choose_language">Sprache auswählen</string>
     <string name="filter_previews">Filtervorschauen</string>
     <string name="filter_preview">Filtervorschau: %1$s</string>
@@ -1020,7 +1023,7 @@
     <string name="language_title">Sprache</string>
     <string name="settings_appearance_summary">Design, Akzentfarbe und Sprache</string>
     <string name="settings_gallery_summary">Raster, Sortierung und Videos</string>
-    <string name="settings_shortcuts_summary">Kacheln in den Alben zeigen, ausblenden, ordnen</string>
+    <string name="settings_shortcuts_summary">Schnellzugriff und Alben auf der Alben-Seite</string>
     <string name="settings_review_summary">Wischrichtungen und Effekte</string>
     <string name="settings_editor_summary">Reihenfolge der Bearbeitungswerkzeuge</string>
     <string name="settings_export_summary">Format, Qualität und Hinweise</string>
@@ -1031,4 +1034,10 @@
     <string name="settings_privacy_summary">Ohne Konto, ohne Tracking</string>
     <string name="settings_update_summary">Nach neuer Version suchen</string>
     <string name="review_home_batch">Pro Runde bis zu %1$d Elemente, der Rest kommt beim nächsten Mal</string>
+    <string name="settings_show_shortcuts">Schnellzugriff anzeigen</string>
+    <string name="settings_show_albums">Eigene Alben anzeigen</string>
+    <string name="settings_albums_page">Alben-Seite</string>
+    <string name="duplicates_finished">Fertig: %1$s gefunden</string>
+    <string name="moods_finished">Fertig: Farbstimmungen sind bereit</string>
+    <string name="duplicates_discard">Ergebnis verwerfen</string>
 </resources>

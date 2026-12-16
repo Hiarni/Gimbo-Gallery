@@ -38,3 +38,15 @@ internal fun openNotificationSettings(context: android.content.Context) {
     val details = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.fromParts("package", context.packageName, null))
     if (runCatching { context.startActivity(app) }.isFailure) runCatching { context.startActivity(details) }
 }
+
+// Vor einer Hintergrundaufgabe einmal nach Benachrichtigungen fragen, sonst bleibt der Fortschritt unsichtbar; die Aufgabe startet in jedem Fall
+@Composable
+internal fun rememberWithNotifications(): (() -> Unit) -> Unit {
+    val context = LocalContext.current
+    var pending by remember { mutableStateOf<(() -> Unit)?>(null) }
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { pending?.invoke(); pending = null }
+    return { action ->
+        if (Build.VERSION.SDK_INT < 33 || ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) action()
+        else { pending = action; permission.launch(Manifest.permission.POST_NOTIFICATIONS) }
+    }
+}

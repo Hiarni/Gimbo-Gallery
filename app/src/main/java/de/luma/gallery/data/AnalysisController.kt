@@ -99,12 +99,22 @@ class AnalysisWorker(context:Context,params:WorkerParameters):CoroutineWorker(co
         val pending=PendingIntent.getActivity(applicationContext,30+kind.ordinal,intent,PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val notification=NotificationCompat.Builder(applicationContext,"gimbo-analysis").setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(strings.getString(if(kind==AnalysisKind.DUPLICATES) R.string.duplicates_title else R.string.moods_title))
-            .setContentText(if(task==null) strings.getString(R.string.background_continues) else strings.getString(R.string.review_progress,task.done,task.total))
+            .setContentText(if(task==null) strings.getString(R.string.background_continues) else (if(kind==AnalysisKind.DUPLICATES) strings.getString(if(task.comparing) R.string.duplicates_comparing else R.string.duplicates_hashing)+" " else "")+strings.getString(R.string.review_progress,task.done,task.total))
             .setContentIntent(pending).setOnlyAlertOnce(true).setOngoing(true).setProgress(task?.total?:0,task?.done?:0,task==null || task.total==0)
             .addAction(0,strings.getString(R.string.background_pause),PendingIntent.getBroadcast(applicationContext,40+kind.ordinal,Intent(applicationContext,de.luma.gallery.AnalysisActionReceiver::class.java).putExtra("kind",kind.name),PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)).build()
         return ForegroundInfo(2010+kind.ordinal,notification,ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
     }
     override suspend fun getForegroundInfo()=notice()
+    // Abschluss als eigene Meldung, die Fortschrittsmeldung verschwindet mit dem Dienst
+    private fun finished(text:String) {
+        if(!androidx.core.app.NotificationManagerCompat.from(applicationContext).areNotificationsEnabled()) return
+        val intent=Intent(applicationContext,MainActivity::class.java).putExtra("gimbo.analysis",kind.name)
+        val pending=PendingIntent.getActivity(applicationContext,50+kind.ordinal,intent,PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val notification=NotificationCompat.Builder(applicationContext,"gimbo-analysis").setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(strings.getString(if(kind==AnalysisKind.DUPLICATES) R.string.duplicates_title else R.string.moods_title)).setContentText(text)
+            .setContentIntent(pending).setAutoCancel(true).build()
+        try {applicationContext.getSystemService(NotificationManager::class.java).notify(2020+kind.ordinal,notification)} catch(_:SecurityException) {}
+    }
     override suspend fun doWork():Result = withContext(Dispatchers.IO) {
         AnalysisStore(applicationContext).use {store->
             val initial=store.task(kind) ?: return@withContext Result.success()
@@ -126,12 +136,17 @@ class AnalysisWorker(context:Context,params:WorkerParameters):CoroutineWorker(co
             }
             try {
                 val foreground=try {setForeground(notice(task));true} catch(e:Exception) {if(e is CancellationException) throw e;false}
-                val noticeJob=launch {while(isActive && foreground) {delay(1500);try {setForeground(notice(store.task(kind)))} catch(e:Exception) {if(e is CancellationException) throw e}}}
+                // Ohne Vordergrunddienst (Neustart nach 4 Minuten im Hintergrund, ab Android 12 verboten) bleibt der Fortschritt als normale Meldung sichtbar
+                val manager=applicationContext.getSystemService(NotificationManager::class.java)
+                fun show(info:ForegroundInfo)=try {manager.notify(info.notificationId,info.notification)} catch(_:SecurityException) {}
+                if(!foreground) show(notice(task))
+                val noticeJob=launch {while(isActive) {delay(1500);try {notice(store.task(kind)).let {if(foreground) setForeground(it) else show(it)}} catch(e:Exception) {if(e is CancellationException) throw e}}}
                 try {
                     val sources=store.sources(task)
                     if(kind==AnalysisKind.DUPLICATES) {
                         val report=DuplicateScanner.scan(applicationContext,sources,task.similar,store.checkpoints(task),::progress)
                         ensureActive();store.complete(task,report)
+                        finished(strings.getString(R.string.duplicates_finished,strings.getQuantityString(R.plurals.duplicates_groups,report.groups.size,report.groups.size)))
                     } else {
                         sources.forEachIndexed {index,media->
                             ensureActive()
@@ -142,8 +157,9 @@ class AnalysisWorker(context:Context,params:WorkerParameters):CoroutineWorker(co
                             progress(false,index+1,sources.size)
                         }
                         ensureActive();store.complete(task)
+                        finished(strings.getString(R.string.moods_finished))
                     }
-                } finally {noticeJob.cancelAndJoin()}
+                } finally {noticeJob.cancelAndJoin();if(!foreground) manager.cancel(2010+kind.ordinal)}
                 AnalysisController.changed();Result.success()
             } catch(e:AnalysisYield) {
                 store.task(kind)?.takeIf {it.id==task.id && it.active}?.let {if(store.transition(it,AnalysisStatus.QUEUED)) AnalysisController.continueLater(applicationContext,it)}
@@ -156,6 +172,7 @@ class AnalysisWorker(context:Context,params:WorkerParameters):CoroutineWorker(co
                 throw e
             } catch(e:OutOfMemoryError) {
                 store.task(kind)?.takeIf {it.id==task.id && it.active}?.let {store.transition(it,AnalysisStatus.FAILED,strings.getString(R.string.image_memory_limit))}
+                finished(strings.getString(R.string.image_memory_limit))
                 AnalysisController.changed();Result.failure()
             } catch(e:Exception) {
                 if(android.os.Build.VERSION.SDK_INT>=31 && e is android.app.ForegroundServiceStartNotAllowedException) {
@@ -163,6 +180,7 @@ class AnalysisWorker(context:Context,params:WorkerParameters):CoroutineWorker(co
                     AnalysisController.changed();Result.retry()
                 } else {
                     store.task(kind)?.takeIf {it.id==task.id && it.active}?.let {store.transition(it,AnalysisStatus.FAILED,e.userMessage(strings,R.string.background_task_failed))}
+                    finished(e.userMessage(strings,R.string.background_task_failed))
                     AnalysisController.changed();Result.failure()
                 }
             }

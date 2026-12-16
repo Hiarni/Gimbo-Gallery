@@ -55,6 +55,9 @@ data class AppSettings(
     val systemColors:Boolean = false,
     // Sichtbare Kacheln im Schnellzugriff der Alben, in dieser Reihenfolge; eigene Alben als "album:<id>", leer = ausgeblendet
     val shortcuts:List<String> = DEFAULT_SHORTCUTS,
+    // Bereiche der Alben-Seite ("shortcuts", "albums", "folders"): ausgeblendet bzw. zugeklappt
+    val hiddenSections:Set<String> = emptySet(),
+    val collapsedSections:Set<String> = emptySet(),
 )
 
 val DEFAULT_SHORTCUTS = listOf("favorites","review","vault","trash","archive","screenshots","creative","duplicates")

@@ -33,15 +33,19 @@ internal val shortcutInfo:Map<String,Triple<Int,ImageVector,Long>> get()=mapOf(
 
 // Gemeinsame Kachel: getöntes Feld mit Icon oder Albumcover, darunter der Name
 @Composable
-internal fun ShortcutTile(label:String,icon:ImageVector?,hue:Long?,cover:GalleryMedia?,count:Int?,modifier:Modifier=Modifier) {
+internal fun ShortcutTile(label:String,icon:ImageVector?,hue:Long?,cover:GalleryMedia?,count:Int?,modifier:Modifier=Modifier,progress:Float?=null) {
     Column(modifier,horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(6.dp)) {
         BadgedBox(badge={if(count!=null && count>0) Badge(containerColor=MaterialTheme.colorScheme.surfaceContainerHighest,contentColor=MaterialTheme.colorScheme.onSurface) {Text(if(count>999) "999+" else count.toString())}}) {
             val tint=hue?.let {Color(readableAccent(it.toInt(),MaterialTheme.colorScheme.surface.toArgb()))} ?: MaterialTheme.colorScheme.primary
+            // Laufende Hintergrundaufgabe (z. B. Duplikatsuche) als Ring um die Kachel
+            Box(contentAlignment=Alignment.Center) {
+            if(progress!=null) CircularProgressIndicator(progress={progress},Modifier.size(68.dp),color=tint,strokeWidth=3.dp,trackColor=tint.copy(alpha=.15f))
             Surface(shape=RoundedCornerShape(20.dp),color=hue?.let {Color(it).copy(alpha=.16f)} ?: MaterialTheme.colorScheme.surfaceContainerHigh) {
                 Box(Modifier.size(58.dp),contentAlignment=Alignment.Center) {
                     if(cover!=null) AsyncImage(cover.uri,null,Modifier.fillMaxSize().clip(RoundedCornerShape(20.dp)),contentScale=ContentScale.Crop)
                     else if(icon!=null) Icon(icon,null,Modifier.size(26.dp),tint=tint)
                 }
+            }
             }
         }
         Text(label,style=MaterialTheme.typography.labelMedium,maxLines=2,overflow=TextOverflow.Ellipsis,textAlign=androidx.compose.ui.text.style.TextAlign.Center)

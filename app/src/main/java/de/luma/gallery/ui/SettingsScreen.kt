@@ -74,8 +74,13 @@ fun SettingsScreen(state: GalleryState, onBack: () -> Unit, onSettings: (AppSett
                     Text(strings.getString(R.string.sort_media)+": "+strings.getString(state.settings.sort.labelRes))
                 }
             } } }
-            item { Box(column) { SettingsCategory(strings.getString(R.string.library_shortcuts), icon = LumaIcons.Grid, hue = 0xFF7C6CF0, summary = strings.getString(R.string.settings_shortcuts_summary)) {
-                ShortcutEditor(state.settings.shortcuts, state.albums) { onSettings(state.settings.copy(shortcuts = it)) }
+            item { Box(column) { SettingsCategory(strings.getString(R.string.settings_albums_page), icon = LumaIcons.Grid, hue = 0xFF7C6CF0, summary = strings.getString(R.string.settings_shortcuts_summary)) {
+                listOf("shortcuts" to R.string.settings_show_shortcuts, "albums" to R.string.settings_show_albums).forEach { (section, label) ->
+                    SettingSwitch(strings.getString(label), null, section !in state.settings.hiddenSections, state.settingsReady) {
+                        onSettings(state.settings.copy(hiddenSections = if (it) state.settings.hiddenSections - section else state.settings.hiddenSections + section))
+                    }
+                }
+                if ("shortcuts" !in state.settings.hiddenSections) ShortcutEditor(state.settings.shortcuts, state.albums) { onSettings(state.settings.copy(shortcuts = it)) }
             } } }
             item { Box(column) { SettingsCategory(strings.getString(R.string.review_title), icon = LumaIcons.Review, hue = 0xFFE0853A, summary = strings.getString(R.string.settings_review_summary)) {
                 ReviewGestureSettings(state.settings,state.settingsReady,onSettings)

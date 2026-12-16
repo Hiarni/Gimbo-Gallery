@@ -77,6 +77,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun GalleryApp(vm: GalleryViewModel) {
     val strings = appStrings()
+    val withNotifications = rememberWithNotifications()
     val transfer by de.luma.gallery.data.TransferController.state.collectAsStateWithLifecycle()
     val state by vm.state.collectAsStateWithLifecycle()
     LaunchedEffect(strings.configuration.locales.toLanguageTags()) { vm.refreshLocalizedErrors() }
@@ -542,7 +543,7 @@ fun GalleryApp(vm: GalleryViewModel) {
                                 duplicateChecking=true
                                 uiScope.launch {try {vm.verifyDuplicateRemoval(ids)?.let {items->requestMediaAction(PendingMediaAction(if(state.settings.trashDays==0 || Build.VERSION.SDK_INT<30) MediaAction.DELETE else MediaAction.TRASH,items),ActionOrigin.DUPLICATES)}} finally {duplicateChecking=false}}
                             })
-                        creativeOpen -> CreativeScreen(extrasLibrary,{creativeOpen=false},::startCollage,state.moodAnalysis,{vm.scanMoods(extrasLibrary)},vm::pauseMoods,vm::resumeMoods) {media,title->
+                        creativeOpen -> CreativeScreen(extrasLibrary,{creativeOpen=false},::startCollage,state.moodAnalysis,{withNotifications {vm.scanMoods(extrasLibrary)}},vm::pauseMoods,vm::resumeMoods) {media,title->
                             creativeIds=media.map {it.id};creativeTitle=title;creativeOpen=false;page=0;filter=MediaFilter.ALL;album=null;virtualAlbumId=null;importsOpen=false;archivedOpen=false;headerVisible=true
                         }
                         trashOpen -> TrashScreen(state.trash, state.trashLoading, state.trashError,
@@ -620,6 +621,8 @@ fun GalleryApp(vm: GalleryViewModel) {
                                     onFavorites={page=2;filter=MediaFilter.FAVORITES;creativeIds=null;archivedOpen=false;importsOpen=false;headerVisible=true;album=null;virtualAlbumId=null;selection=emptySet()},
                                     favoriteCount=state.favorites.size,onReview=::openReview,reviewResume=savedReview!=null,
                                     shortcutKeys=state.settings.shortcuts,onShortcuts={vm.settings(state.settings.copy(shortcuts=it))},
+                                    duplicateProgress=if(state.duplicateScanning) (if(state.duplicateTotal==0) 0f else state.duplicateDone.toFloat()/state.duplicateTotal) else null,
+                                    hiddenSections=state.settings.hiddenSections,collapsedSections=state.settings.collapsedSections,onCollapsed={vm.settings(state.settings.copy(collapsedSections=it))},
                                     onOpenImports={importsOpen=true;album=null;virtualAlbumId=null;filter=MediaFilter.ALL;selection=emptySet()},onRemoveImports={importsToRemove=it})
                                 // Erst nach den Einstellungen zeigen: Sortierung und Spalten bestimmen, welche Scrollposition wiederhergestellt wird
                                 state.settingsLoading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }

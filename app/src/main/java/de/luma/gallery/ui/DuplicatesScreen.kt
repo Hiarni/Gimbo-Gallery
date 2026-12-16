@@ -38,6 +38,7 @@ fun DuplicatesScreen(state:GalleryState,selection:Set<String>,onSelection:(Set<S
         Text(strings.getQuantityString(R.plurals.media_count,selection.size,selection.size))
         Text(strings.getString(R.string.duplicates_review_hint))
     }
+    val withNotifications=rememberWithNotifications()
     Column(Modifier.fillMaxSize().safeDrawingPadding()) {
         Row(Modifier.fillMaxWidth().padding(horizontal=8.dp),verticalAlignment=Alignment.CenterVertically) {
             IconButton(onClick=onBack) {Icon(LumaIcons.ArrowBack,strings.getString(R.string.back))}
@@ -61,11 +62,12 @@ fun DuplicatesScreen(state:GalleryState,selection:Set<String>,onSelection:(Set<S
                     Text(strings.getString(R.string.review_progress,state.duplicateDone,state.duplicateTotal))
                     Text(strings.getString(R.string.background_continues),style=MaterialTheme.typography.bodySmall)
                     OutlinedButton(onClick=onCancel,modifier=Modifier.fillMaxWidth()) {Text(strings.getString(R.string.background_pause))}
-                } else Button(onClick={onSelection(emptySet());onScan(similar,archived)},enabled=!checking && state.media.any {!it.isVideo && !it.isImported && canManageMedia(it)},modifier=Modifier.fillMaxWidth()) {Text(strings.getString(R.string.duplicates_scan))}
+                } else Button(onClick={onSelection(emptySet());withNotifications {onScan(similar,archived)}},enabled=!checking && state.media.any {!it.isVideo && !it.isImported && canManageMedia(it)},modifier=Modifier.fillMaxWidth()) {Text(strings.getString(R.string.duplicates_scan))}
                 if(state.duplicateTask?.status in listOf(de.luma.gallery.data.AnalysisStatus.PAUSED,de.luma.gallery.data.AnalysisStatus.FAILED)) {
                     OutlinedButton(onClick=onResume,modifier=Modifier.fillMaxWidth()) {Text(strings.getString(R.string.background_resume))}
                     Text(strings.getString(R.string.review_progress,state.duplicateDone,state.duplicateTotal),style=MaterialTheme.typography.bodySmall)
                 }
+                if(report!=null && !state.duplicateScanning) TextButton(onClick={onSelection(emptySet());onReset()},enabled=!checking) {Text(strings.getString(R.string.duplicates_discard))}
                 state.duplicateError?.let {Text(it,color=MaterialTheme.colorScheme.error)}
             }
             if(report!=null) item {

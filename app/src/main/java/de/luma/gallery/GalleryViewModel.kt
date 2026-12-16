@@ -179,14 +179,24 @@ class GalleryViewModel @JvmOverloads constructor(application: Application,
             }
         }
         viewModelScope.launch {
+            var wasRunning:Boolean?=null
             de.luma.gallery.data.AnalysisController.observe(application,de.luma.gallery.data.AnalysisKind.DUPLICATES).collect {snapshot->
                 val task=snapshot.task
+                // Meldung nur beim Übergang laufend -> fertig, nicht beim ersten Laden eines alten Ergebnisses
+                if(wasRunning==true && task?.active!=true && snapshot.report!=null && snapshot.error==null && task?.error==null)
+                    mutableMessages.tryEmit(strings.getString(R.string.duplicates_finished,strings.getQuantityString(R.plurals.duplicates_groups,snapshot.report.groups.size,snapshot.report.groups.size)))
+                wasRunning=task?.active==true
                 mutableState.update {it.copy(duplicateTask=task,duplicateScanning=task?.active==true,duplicateReport=snapshot.report,
                     duplicateComparing=task?.comparing==true,duplicateDone=task?.done?:0,duplicateTotal=task?.total?:0,duplicateError=snapshot.error ?: task?.error)}
             }
         }
         viewModelScope.launch {
-            de.luma.gallery.data.AnalysisController.observe(application,de.luma.gallery.data.AnalysisKind.MOODS).collect {snapshot->mutableState.update {it.copy(moodAnalysis=snapshot)}}
+            var wasRunning:Boolean?=null
+            de.luma.gallery.data.AnalysisController.observe(application,de.luma.gallery.data.AnalysisKind.MOODS).collect {snapshot->
+                if(wasRunning==true && snapshot.task?.active!=true && snapshot.moods!=null && snapshot.error==null && snapshot.task?.error==null) mutableMessages.tryEmit(strings.getString(R.string.moods_finished))
+                wasRunning=snapshot.task?.active==true
+                mutableState.update {it.copy(moodAnalysis=snapshot)}
+            }
         }
         viewModelScope.launch {
             var lastEvent=de.luma.gallery.data.BackupController.state.value.event

@@ -752,7 +752,10 @@
     <string name="category_editor">Editor &amp; tool order</string>
     <string name="category_export">Saving &amp; notifications</string>
     <string name="category_storage">Storage, folders &amp; backups</string>
-    <string name="saved_files">%1$d files saved</string>
+    <plurals name="saved_files">
+        <item quantity="one">%1$d file saved</item>
+        <item quantity="other">%1$d files saved</item>
+    </plurals>
     <string name="choose_language">Choose language</string>
     <string name="filter_previews">Filter previews</string>
     <string name="filter_preview">Filter preview: %1$s</string>
@@ -1029,7 +1032,7 @@
     <string name="language_title">Language</string>
     <string name="settings_appearance_summary">Theme, accent color and language</string>
     <string name="settings_gallery_summary">Grid, sorting and videos</string>
-    <string name="settings_shortcuts_summary">Show, hide and order the album tiles</string>
+    <string name="settings_shortcuts_summary">Quick access and albums on the Albums page</string>
     <string name="settings_review_summary">Swipe directions and effects</string>
     <string name="settings_editor_summary">Order of the editing tools</string>
     <string name="settings_export_summary">Format, quality and notifications</string>
@@ -1040,4 +1043,10 @@
     <string name="settings_privacy_summary">No account, no tracking</string>
     <string name="settings_update_summary">Check for a new version</string>
     <string name="review_home_batch">Each round takes up to %1$d items, the rest comes next time</string>
+    <string name="settings_show_shortcuts">Show quick access</string>
+    <string name="settings_show_albums">Show my albums</string>
+    <string name="settings_albums_page">Albums page</string>
+    <string name="duplicates_finished">Done: %1$s found</string>
+    <string name="moods_finished">Done: color moods are ready</string>
+    <string name="duplicates_discard">Discard result</string>
 </resources>
