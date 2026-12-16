@@ -58,6 +58,8 @@ data class AppSettings(
     // Bereiche der Alben-Seite ("shortcuts", "albums", "folders"): ausgeblendet bzw. zugeklappt
     val hiddenSections:Set<String> = emptySet(),
     val collapsedSections:Set<String> = emptySet(),
+    // Beim Teilen von Fotos GPS-Angaben entfernen (Kopie, Original bleibt)
+    val shareWithoutLocation:Boolean = true,
 )
 
 val DEFAULT_SHORTCUTS = listOf("favorites","review","vault","trash","archive","screenshots","creative","duplicates")

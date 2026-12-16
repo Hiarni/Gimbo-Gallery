@@ -5,6 +5,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import de.luma.gallery.GalleryState
 import de.luma.gallery.GalleryViewModel
@@ -28,11 +30,32 @@ internal fun GalleryTasks(state:GalleryState,transfer:TransferSnapshot,vm:Galler
     val count=listOf(duplicatePending,moodPending,transferPending,exportPending,backupPending,vault.running,cloud!=null).count {it}
     var expanded by remember {mutableStateOf(false)}
     if(count==0) return
-    TextButton(onClick={expanded=true},modifier=Modifier.fillMaxWidth().padding(horizontal=12.dp)) {
-        if(listOf(duplicate?.active==true,mood?.active==true,transfer.running,state.exporting,state.backupBusy,vault.running,cloud!=null).any {it}) {
-            CircularProgressIndicator(Modifier.size(16.dp),strokeWidth=2.dp);Spacer(Modifier.width(10.dp))
+    // Pille mit Name und Fortschritt der ersten Aufgabe; eine einzelne Aufgabe mit eigener Seite öffnet direkt
+    data class Line(val title:String,val done:Int,val total:Int,val active:Boolean,val open:(()->Unit)?)
+    val lines=listOfNotNull(
+        Line(strings.getString(R.string.duplicates_title),duplicate?.done?:0,duplicate?.total?:0,duplicate?.active==true,onDuplicates).takeIf {duplicatePending},
+        Line(strings.getString(R.string.moods_title),mood?.done?:0,mood?.total?:0,mood?.active==true,onMoods).takeIf {moodPending},
+        Line(strings.getString(R.string.transfer_channel),transfer.progress?.completed?:0,transfer.progress?.total?:0,transfer.running,onFiles).takeIf {transferPending},
+        Line(strings.getString(R.string.backup_title),state.backupSnapshot.done,state.backupSnapshot.total,state.backupBusy,null).takeIf {backupPending},
+        Line(strings.getString(R.string.export_notification_title),state.exportSnapshot.completed,state.exportSnapshot.total,state.exporting,null).takeIf {exportPending},
+        cloud?.let {Line(strings.getString(R.string.cloud_title),it.progress.getInt("done",0),it.progress.getInt("total",0),true,onCloud)},
+        Line(strings.getString(R.string.vault_title),vault.done,vault.total,true,onVault).takeIf {vault.running})
+    val first=lines.sortedByDescending {it.active}.first()
+    val fraction=if(first.total>0) first.done.toFloat()/first.total else null
+    val label=listOfNotNull(first.title,fraction?.let {"${(it*100).toInt()} %"},if(!first.active) strings.getString(R.string.background_paused_short) else null,
+        (lines.size-1).takeIf {it>0}?.let {"+$it"}).joinToString(" · ")
+    Box(Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=4.dp),contentAlignment=androidx.compose.ui.Alignment.Center) {
+        Surface(onClick={val only=lines.singleOrNull()?.open;if(only!=null) only() else expanded=true},shape=RoundedCornerShape(50),color=MaterialTheme.colorScheme.surfaceContainerHigh,
+            modifier=Modifier.heightIn(min=48.dp).semantics {contentDescription=strings.getString(R.string.background_tasks)+": "+label}) {
+            Row(Modifier.padding(horizontal=16.dp,vertical=10.dp),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
+                if(first.active) {
+                    if(fraction!=null) CircularProgressIndicator(progress={fraction},modifier=Modifier.size(18.dp),strokeWidth=2.5.dp,trackColor=MaterialTheme.colorScheme.primary.copy(alpha=.2f))
+                    else CircularProgressIndicator(Modifier.size(18.dp),strokeWidth=2.5.dp)
+                } else Icon(LumaIcons.Stop,null,Modifier.size(18.dp),tint=MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.width(10.dp))
+                Text(label,style=MaterialTheme.typography.labelLarge,maxLines=1,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            }
         }
-        Text(strings.getString(R.string.background_tasks)+" · $count")
     }
     if(expanded) CompactDialog(strings.getString(R.string.background_tasks),{expanded=false},actions={TextButton(onClick={expanded=false}) {Text(strings.getString(R.string.close))}}) {
         Column(verticalArrangement=Arrangement.spacedBy(12.dp)) {

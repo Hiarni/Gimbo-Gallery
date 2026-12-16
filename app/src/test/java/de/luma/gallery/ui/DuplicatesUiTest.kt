@@ -49,6 +49,16 @@ class DuplicatesUiTest {
         var selected by mutableStateOf(emptySet<String>())
         compose.setContent {LumaTheme(AppSettings()) {DuplicatesScreen(GalleryState(media=photos,duplicateReport=report(DuplicateKind.SIMILAR)),selected,{selected=it},{},{_,_->},{},{},{_,_->},{})}}
         compose.onNodeWithText("Zusätzliche identische Kopien markieren").assertDoesNotExist()
+        compose.onNodeWithText("Bestes Foto behalten").assertExists()
         assertTrue(selected.isEmpty())
+    }
+    @Test fun keepingTheSharpestMarksOnlyMeasuredBlurrierSimilarPhotos() {
+        val three=(1..3).map {GalleryMedia("$it",Uri.parse("content://media/external/images/media/$it"),"$it.jpg","Camera",0,size=100)}
+        val similar=DuplicateReport(listOf(DuplicateGroup("s",DuplicateKind.SIMILAR,three.map {DuplicateFile(it,"h$it",100)}),
+            DuplicateGroup("e",DuplicateKind.EXACT,(4..5).map {DuplicateFile(GalleryMedia("$it",Uri.parse("content://x/$it"),"$it.jpg","Camera",0),"same",100)})),5,0)
+        assertEquals(setOf("1","3"),similar.sharpestExtras(mapOf("1" to 10.0,"2" to 90.0,"3" to 50.0,"4" to 1.0)))
+        // Ohne Messwert wird nichts markiert, und die Gruppe behält immer ein Foto
+        assertEquals(setOf("1"),similar.sharpestExtras(mapOf("1" to 10.0,"2" to 90.0)))
+        assertTrue(similar.sharpestExtras(mapOf("1" to 10.0)).isEmpty())
     }
 }

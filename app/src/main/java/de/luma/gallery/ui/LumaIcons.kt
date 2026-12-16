@@ -62,6 +62,7 @@ object LumaIcons {
     val Review get() = Icons.Rounded.Swipe
     val More get() = Icons.Rounded.MoreVert
     val Storage get() = Icons.Rounded.Storage
+    val BlurOn get() = Icons.Rounded.BlurOn
     val Schedule get() = Icons.Rounded.Schedule
     val Shuffle get() = Icons.Rounded.Shuffle
     val Visibility get() = Icons.Rounded.Visibility

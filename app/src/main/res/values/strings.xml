@@ -1019,7 +1019,7 @@
     <string name="review_home_start">Start with the newest</string>
     <string name="review_source_newest">Newest</string>
     <string name="review_source_screenshots">Screenshots</string>
-    <string name="review_source_videos">Videos</string>
+    <string name="review_source_videos">Videos, largest first</string>
     <string name="review_source_large">Largest files</string>
     <string name="review_source_on_this_day">On this day</string>
     <string name="review_source_oldest">Oldest</string>
@@ -1049,4 +1049,40 @@
     <string name="duplicates_finished">Done: %1$s found</string>
     <string name="moods_finished">Done: color moods are ready</string>
     <string name="duplicates_discard">Discard result</string>
+    <string name="vault_finished">Vault task finished</string>
+    <plurals name="archived_items">
+        <item quantity="one">%1$d item archived</item>
+        <item quantity="other">%1$d items archived</item>
+    </plurals>
+    <plurals name="unarchived_items">
+        <item quantity="one">%1$d item restored from the archive</item>
+        <item quantity="other">%1$d items restored from the archive</item>
+    </plurals>
+    <string name="background_paused_short">paused</string>
+    <string name="search_history_remove">Remove %1$s from history</string>
+    <string name="share_failed">Could not prepare the photos for sharing</string>
+    <string name="share_no_location">Share photos without location</string>
+    <string name="share_no_location_hint">Shared photos go out as a copy without GPS data. The original stays unchanged. Videos are shared as they are.</string>
+    <string name="review_source_old_screenshots">Screenshots older than 30 days</string>
+    <string name="review_source_blurry">Blurry photos</string>
+    <string name="review_blurry_hint">Checks the newest 500 photos for sharpness</string>
+    <string name="review_blurry_none">No blurry photos found</string>
+    <string name="vault_share_label">Add to vault</string>
+    <string name="vault_share_failed">The shared files could not be received</string>
+
+    <string name="file_tools_folder">Folder</string>
+    <string name="file_tools_empty_title">This folder is empty</string>
+    <string name="file_tools_empty_hint">Create a folder here or choose another one.</string>
+    <string name="duplicates_keep_sharpest">Keep the sharpest</string>
+
+    <string name="slideshow">Slideshow</string>
+
+    <string name="widget_on_this_day_label">On this day</string>
+    <string name="widget_on_this_day_description">A photo taken on this day in an earlier year</string>
+    <string name="widget_on_this_day_empty">No photos from this day yet. Maybe next year!</string>
+    <string name="widget_on_this_day_permission">Open the gallery to allow access</string>
+    <plurals name="widget_on_this_day_years">
+        <item quantity="one">%1$d year ago</item>
+        <item quantity="other">%1$d years ago</item>
+    </plurals>
 </resources>

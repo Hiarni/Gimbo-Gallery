@@ -2,24 +2,38 @@ package de.luma.gallery.ui
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import de.luma.gallery.GalleryState
 import de.luma.gallery.R
+import de.luma.gallery.data.Sharpness
 import de.luma.gallery.model.*
+import kotlinx.coroutines.launch
 
+// Inhalt auf breiten Bildschirmen schmal und mittig halten, wie die Einstellungen
+internal fun Modifier.pageWidth(max:Dp=720.dp)=fillMaxWidth().wrapContentWidth().widthIn(max=max).fillMaxWidth()
+
+// Je ähnlicher Gruppe bleibt das schärfste Foto; Fotos ohne Messwert werden nie markiert, also bleibt jede Gruppe erhalten
+internal fun DuplicateReport.sharpestExtras(scores:Map<String,Double?>):Set<String> = groups.filter {it.kind==DuplicateKind.SIMILAR}.flatMap {group->
+    group.files.filter {scores[it.media.id]!=null}.sortedByDescending {scores[it.media.id]}.drop(1).map {it.media.id}
+}.take(MEDIA_ACTION_LIMIT).toSet()
+
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun DuplicatesScreen(state:GalleryState,selection:Set<String>,onSelection:(Set<String>)->Unit,onBack:()->Unit,
     onScan:(Boolean,Boolean)->Unit,onCancel:()->Unit,onReset:()->Unit,onPreview:(DuplicateGroup,GalleryMedia)->Unit,onRemove:(Set<String>)->Unit,checking:Boolean=false,onResume:()->Unit={}) {
@@ -30,6 +44,10 @@ fun DuplicatesScreen(state:GalleryState,selection:Set<String>,onSelection:(Set<S
     var review by remember {mutableStateOf(false)}
     var filter by rememberSaveable {mutableStateOf<DuplicateKind?>(null)}
     val report=state.duplicateReport
+    val currentReport by rememberUpdatedState(report)
+    val context=LocalContext.current
+    val scope=rememberCoroutineScope()
+    var sharpening by remember {mutableStateOf(false)}
     LaunchedEffect(report) {onSelection(selection.intersect(report?.groups.orEmpty().flatMap {it.files}.map {it.media.id}.toSet()))}
     if(review && report!=null) CompactDialog(strings.getString(R.string.duplicates_review_title),{review=false},actions={
         TextButton(onClick={review=false}) {Text(strings.getString(R.string.cancel))}
@@ -44,45 +62,61 @@ fun DuplicatesScreen(state:GalleryState,selection:Set<String>,onSelection:(Set<S
             IconButton(onClick=onBack) {Icon(LumaIcons.ArrowBack,strings.getString(R.string.back))}
             Text(strings.getString(R.string.duplicates_title),Modifier.weight(1f),style=MaterialTheme.typography.titleLarge)
         }
-        LazyColumn(Modifier.weight(1f),contentPadding=PaddingValues(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-            item {
-                Text(strings.getString(R.string.duplicates_hint),style=MaterialTheme.typography.bodySmall)
-                Row(verticalAlignment=Alignment.CenterVertically) {
-                    Text(strings.getString(R.string.duplicates_include_similar),Modifier.weight(1f))
-                    Switch(similar,{similar=it},enabled=!state.duplicateScanning && !checking)
-                }
-                Row(verticalAlignment=Alignment.CenterVertically) {
-                    Text(strings.getString(R.string.duplicates_include_archive),Modifier.weight(1f))
-                    Switch(archived,{archived=it},enabled=!state.duplicateScanning && !checking)
-                }
-                state.duplicateTask?.takeIf {!it.active && (it.similar!=similar || it.archived!=archived)}?.let {Text(strings.getString(R.string.duplicates_settings_changed),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.primary)}
-                if(state.duplicateScanning) {
-                    Text(strings.getString(if(state.duplicateComparing) R.string.duplicates_comparing else R.string.duplicates_hashing))
-                    LinearProgressIndicator(progress={if(state.duplicateTotal==0) 0f else state.duplicateDone.toFloat()/state.duplicateTotal},modifier=Modifier.fillMaxWidth())
-                    Text(strings.getString(R.string.review_progress,state.duplicateDone,state.duplicateTotal))
-                    Text(strings.getString(R.string.background_continues),style=MaterialTheme.typography.bodySmall)
-                    OutlinedButton(onClick=onCancel,modifier=Modifier.fillMaxWidth()) {Text(strings.getString(R.string.background_pause))}
-                } else Button(onClick={onSelection(emptySet());withNotifications {onScan(similar,archived)}},enabled=!checking && state.media.any {!it.isVideo && !it.isImported && canManageMedia(it)},modifier=Modifier.fillMaxWidth()) {Text(strings.getString(R.string.duplicates_scan))}
-                if(state.duplicateTask?.status in listOf(de.luma.gallery.data.AnalysisStatus.PAUSED,de.luma.gallery.data.AnalysisStatus.FAILED)) {
-                    OutlinedButton(onClick=onResume,modifier=Modifier.fillMaxWidth()) {Text(strings.getString(R.string.background_resume))}
-                    Text(strings.getString(R.string.review_progress,state.duplicateDone,state.duplicateTotal),style=MaterialTheme.typography.bodySmall)
-                }
-                if(report!=null && !state.duplicateScanning) TextButton(onClick={onSelection(emptySet());onReset()},enabled=!checking) {Text(strings.getString(R.string.duplicates_discard))}
-                state.duplicateError?.let {Text(it,color=MaterialTheme.colorScheme.error)}
-            }
-            if(report!=null) item {
-                Text(listOf(strings.getQuantityString(R.plurals.duplicates_checked,report.checked,report.checked),strings.getQuantityString(R.plurals.duplicates_groups,report.groups.size,report.groups.size),strings.getString(R.string.duplicates_unreadable,report.unavailable)).joinToString(" · "),style=MaterialTheme.typography.bodySmall)
-                if(report.groups.isEmpty()) Text(strings.getString(R.string.duplicates_none),style=MaterialTheme.typography.titleMedium)
-                else {
-                    LazyRow(horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-                        item {FilterChip(filter==null,{filter=null},{Text(strings.getString(R.string.all))})}
-                        items(DuplicateKind.entries) {kind->FilterChip(filter==kind,{filter=kind},{Text(strings.getString(kind.labelRes))})}
+        val full:LazyGridItemSpanScope.()->GridItemSpan={GridItemSpan(maxLineSpan)}
+        // Auf breiten Bildschirmen stehen die Dateien nebeneinander, Steuerung und Überschriften über die ganze Breite
+        LazyVerticalGrid(GridCells.Adaptive(320.dp),Modifier.weight(1f).pageWidth(1100.dp),contentPadding=PaddingValues(16.dp),horizontalArrangement=Arrangement.spacedBy(12.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+            item(span=full) {
+                Surface(Modifier.pageWidth(),shape=RoundedCornerShape(24.dp),color=MaterialTheme.colorScheme.surfaceContainer) {
+                    Column(Modifier.padding(horizontal=16.dp,vertical=12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
+                        Text(strings.getString(R.string.duplicates_hint),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                        SettingSwitch(strings.getString(R.string.duplicates_include_similar),null,similar,!state.duplicateScanning && !checking) {similar=it}
+                        SettingSwitch(strings.getString(R.string.duplicates_include_archive),null,archived,!state.duplicateScanning && !checking) {archived=it}
+                        state.duplicateTask?.takeIf {!it.active && (it.similar!=similar || it.archived!=archived)}?.let {Text(strings.getString(R.string.duplicates_settings_changed),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.primary)}
+                        if(state.duplicateScanning) {
+                            Text(strings.getString(if(state.duplicateComparing) R.string.duplicates_comparing else R.string.duplicates_hashing))
+                            LinearProgressIndicator(progress={if(state.duplicateTotal==0) 0f else state.duplicateDone.toFloat()/state.duplicateTotal},modifier=Modifier.fillMaxWidth())
+                            Text(strings.getString(R.string.review_progress,state.duplicateDone,state.duplicateTotal))
+                            Text(strings.getString(R.string.background_continues),style=MaterialTheme.typography.bodySmall)
+                            OutlinedButton(onClick=onCancel,modifier=Modifier.fillMaxWidth()) {Text(strings.getString(R.string.background_pause))}
+                        } else Button(onClick={onSelection(emptySet());withNotifications {onScan(similar,archived)}},enabled=!checking && state.media.any {!it.isVideo && !it.isImported && canManageMedia(it)},modifier=Modifier.fillMaxWidth()) {Text(strings.getString(R.string.duplicates_scan))}
+                        if(state.duplicateTask?.status in listOf(de.luma.gallery.data.AnalysisStatus.PAUSED,de.luma.gallery.data.AnalysisStatus.FAILED)) {
+                            OutlinedButton(onClick=onResume,modifier=Modifier.fillMaxWidth()) {Text(strings.getString(R.string.background_resume))}
+                            Text(strings.getString(R.string.review_progress,state.duplicateDone,state.duplicateTotal),style=MaterialTheme.typography.bodySmall)
+                        }
+                        if(report!=null && !state.duplicateScanning) TextButton(onClick={onSelection(emptySet());onReset()},enabled=!checking) {Text(strings.getString(R.string.duplicates_discard))}
+                        state.duplicateError?.let {Text(it,color=MaterialTheme.colorScheme.error)}
                     }
-                    if(report.groups.any {it.kind==DuplicateKind.EXACT}) TextButton(onClick={onSelection(report.exactExtras())},enabled=!checking) {Text(strings.getString(R.string.duplicates_select_extras))}
+                }
+            }
+            if(report!=null) item(span=full) {
+                Column {
+                    Text(listOf(strings.getQuantityString(R.plurals.duplicates_checked,report.checked,report.checked),strings.getQuantityString(R.plurals.duplicates_groups,report.groups.size,report.groups.size),strings.getString(R.string.duplicates_unreadable,report.unavailable)).joinToString(" · "),style=MaterialTheme.typography.bodySmall)
+                    if(report.groups.isEmpty()) Text(strings.getString(R.string.duplicates_none),style=MaterialTheme.typography.titleMedium)
+                    else {
+                        LazyRow(horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+                            item {FilterChip(filter==null,{filter=null},{Text(strings.getString(R.string.all))})}
+                            items(DuplicateKind.entries) {kind->FilterChip(filter==kind,{filter=kind},{Text(strings.getString(kind.labelRes))})}
+                        }
+                        FlowRow(verticalArrangement=Arrangement.Center) {
+                            if(report.groups.any {it.kind==DuplicateKind.EXACT}) TextButton(onClick={onSelection(report.exactExtras())},enabled=!checking && !sharpening) {Text(strings.getString(R.string.duplicates_select_extras))}
+                            if(report.groups.any {it.kind==DuplicateKind.SIMILAR}) TextButton(onClick={
+                                sharpening=true
+                                scope.launch {
+                                    try {
+                                        val scores=report.groups.filter {it.kind==DuplicateKind.SIMILAR}.flatMap {it.files}.associate {it.media.id to Sharpness.score(context,it.media)}
+                                        if(currentReport===report) onSelection(report.sharpestExtras(scores))
+                                    } finally {sharpening=false}
+                                }
+                            },enabled=!checking && !sharpening) {
+                                if(sharpening) {CircularProgressIndicator(Modifier.size(16.dp),strokeWidth=2.dp);Spacer(Modifier.width(8.dp))}
+                                Text(strings.getString(R.string.duplicates_keep_sharpest))
+                            }
+                        }
+                    }
                 }
             }
             report?.groups.orEmpty().filter {filter==null || it.kind==filter}.forEach {group->
-                item(key="group:${group.id}") {
+                item(key="group:${group.id}",span=full) {
                     Column(Modifier.fillMaxWidth().padding(top=8.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
                         Text(strings.getString(group.kind.labelRes),style=MaterialTheme.typography.titleMedium)
                         if(group.kind==DuplicateKind.SIMILAR) Text(strings.getString(R.string.duplicates_similar_hint),style=MaterialTheme.typography.bodySmall)
@@ -91,13 +125,13 @@ fun DuplicatesScreen(state:GalleryState,selection:Set<String>,onSelection:(Set<S
                 val remaining=group.files.count {it.media.id !in selection}
                 items(group.files,key={"file:${it.media.id}"}) {file->
                     val id=file.media.id;val checked=id in selection
-                    Surface(shape=RoundedCornerShape(20.dp),color=MaterialTheme.colorScheme.surfaceContainer) {
+                    Surface(shape=RoundedCornerShape(24.dp),color=MaterialTheme.colorScheme.surfaceContainer) {
                         Row(Modifier.fillMaxWidth().padding(10.dp),verticalAlignment=Alignment.CenterVertically) {
-                            AsyncImage(file.media.uri,file.media.name,Modifier.size(72.dp).clickable {onPreview(group,file.media)},contentScale=ContentScale.Crop)
+                            AsyncImage(file.media.uri,file.media.name,Modifier.size(72.dp).clip(RoundedCornerShape(16.dp)).clickable {onPreview(group,file.media)},contentScale=ContentScale.Crop)
                             Column(Modifier.weight(1f).padding(horizontal=10.dp).clickable {onPreview(group,file.media)}) {
                                 Text(file.media.name,style=MaterialTheme.typography.bodyMedium,maxLines=2,overflow=TextOverflow.Ellipsis)
                                 Text(file.media.album,maxLines=1,overflow=TextOverflow.Ellipsis,style=MaterialTheme.typography.bodySmall)
-                                Text(android.text.format.Formatter.formatFileSize(androidx.compose.ui.platform.LocalContext.current,file.bytes),style=MaterialTheme.typography.bodySmall)
+                                Text(android.text.format.Formatter.formatFileSize(context,file.bytes),style=MaterialTheme.typography.bodySmall)
                                 if(!checked && remaining==1) Text(strings.getString(R.string.duplicates_kept),style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.primary)
                             }
                             RoundCheckbox(checked,{onSelection(if(checked) selection-id else selection+id)},enabled=!checking && (checked || remaining>1 && selection.size<MEDIA_ACTION_LIMIT),modifier=Modifier.semantics {contentDescription=strings.getString(R.string.duplicates_mark_file,file.media.name)})

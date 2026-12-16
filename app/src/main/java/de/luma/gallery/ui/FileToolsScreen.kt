@@ -2,17 +2,25 @@ package de.luma.gallery.ui
 
 import android.content.Intent
 import android.net.Uri
+import android.text.format.Formatter
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.InsertDriveFile
+import androidx.compose.material.icons.rounded.Folder
+import androidx.compose.material.icons.rounded.FolderOff
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import de.luma.gallery.R
@@ -25,7 +33,6 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun FileToolsScreen(onBack: () -> Unit, onChanged: () -> Unit,requestedFolder:String?=null,requestedAction:FolderAction?=null) {
     val context = LocalContext.current
@@ -106,11 +113,12 @@ fun FileToolsScreen(onBack: () -> Unit, onChanged: () -> Unit,requestedFolder:St
     androidx.activity.compose.BackHandler {
         when { transfer.running -> onBack(); busy -> Unit; stack.size > 1 -> run { stack = stack.dropLast(1); reload() }; else -> onBack() }
     }
-    Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row {
-            TextButton(onClick = { if (transfer.running) onBack() else if (stack.size > 1) run { stack = stack.dropLast(1); reload() } else onBack() }, enabled = !localBusy) { Text(strings.getString(R.string.back)) }
-            Text(strings.getString(R.string.file_tools), style = MaterialTheme.typography.headlineSmall)
+    Column(Modifier.fillMaxSize()) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = { if (transfer.running) onBack() else if (stack.size > 1) run { stack = stack.dropLast(1); reload() } else onBack() }, enabled = !localBusy) { Icon(LumaIcons.ArrowBack, strings.getString(R.string.back)) }
+            Text(strings.getString(R.string.file_tools), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
         }
+        Column(Modifier.weight(1f).pageWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         requestedFolder?.let {Text(strings.getString(R.string.folder_parent_grant,it),style=MaterialTheme.typography.bodyMedium)}
         Text(strings.getString(R.string.file_tools_hint), style = MaterialTheme.typography.bodySmall)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -142,28 +150,44 @@ fun FileToolsScreen(onBack: () -> Unit, onChanged: () -> Unit,requestedFolder:St
         }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         status?.let { Text(it) }
-        if(parent!=null && parent?.uri==stack.lastOrNull()) folderScrollStates.SaveableStateProvider(stack.last().toString()) {
-        LazyColumn(Modifier.weight(1f)) {
-            items(entries, key = { it.uri.toString() }) { item ->
-                Column(Modifier.fillMaxWidth().clickable(enabled = !busy && item.directory) {
-                    run { stack = stack + item.uri; reload() }
-                }.padding(vertical = 8.dp)) {
-                    Text(item.name, style = MaterialTheme.typography.titleSmall)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        if(item.deletable) TextButton(onClick={deleting=item},enabled=!busy) {Text(strings.getString(R.string.delete))}
-                        if (item.renameable) TextButton(onClick = { renamed = item; name = item.name; naming = true }, enabled = !busy) { Text(strings.getString(R.string.rename)) }
-                        TextButton(onClick = { source = item; moving = false; targetPicker.launch(null) }, enabled = !busy && !transfer.interrupted) { Text(strings.getString(R.string.copy_file)) }
-                        if (item.deletable) TextButton(onClick = { source = item; moving = true; targetPicker.launch(null) }, enabled = !busy && !transfer.interrupted) { Text(strings.getString(R.string.move_file)) }
+        if(parent!=null && parent?.uri==stack.lastOrNull()) {
+            if(entries.isEmpty()) Box(Modifier.weight(1f)) {EmptyState(Icons.Rounded.FolderOff,strings.getString(R.string.file_tools_empty_title),strings.getString(R.string.file_tools_empty_hint))}
+            else folderScrollStates.SaveableStateProvider(stack.last().toString()) {
+            LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(entries, key = { it.uri.toString() }) { item ->
+                    var menu by remember { mutableStateOf(false) }
+                    Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
+                        Row(Modifier.fillMaxWidth().clickable(enabled = !busy && item.directory) { run { stack = stack + item.uri; reload() } }
+                            .padding(start = 12.dp, top = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.secondaryContainer) {
+                                Icon(if (item.directory) Icons.Rounded.Folder else Icons.AutoMirrored.Rounded.InsertDriveFile, null, Modifier.padding(9.dp).size(22.dp), tint = MaterialTheme.colorScheme.primary)
+                            }
+                            Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                                Text(item.name, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                Text(when { item.directory -> strings.getString(R.string.file_tools_folder); item.size >= 0 -> Formatter.formatFileSize(context, item.size); else -> item.mime },
+                                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                            Box {
+                                IconButton(onClick = { menu = true }, enabled = !busy) { Icon(LumaIcons.More, strings.getString(R.string.project_actions, item.name)) }
+                                DropdownMenu(menu, { menu = false }) {
+                                    if (item.renameable) DropdownMenuItem(text = { Text(strings.getString(R.string.rename)) }, onClick = { menu = false; renamed = item; name = item.name; naming = true })
+                                    DropdownMenuItem(text = { Text(strings.getString(R.string.copy_file)) }, onClick = { menu = false; source = item; moving = false; targetPicker.launch(null) }, enabled = !transfer.interrupted)
+                                    if (item.deletable) DropdownMenuItem(text = { Text(strings.getString(R.string.move_file)) }, onClick = { menu = false; source = item; moving = true; targetPicker.launch(null) }, enabled = !transfer.interrupted)
+                                    if (item.deletable) DropdownMenuItem(text = { Text(strings.getString(R.string.delete)) }, onClick = { menu = false; deleting = item },
+                                        colors = MenuDefaults.itemColors(textColor = MaterialTheme.colorScheme.error))
+                                }
+                            }
+                        }
                     }
-                    HorizontalDivider()
                 }
             }
-        }
+            }
         } else Spacer(Modifier.weight(1f))
+        }
     }
     deleting?.let {selected->AlertDialog(onDismissRequest={deleting=null},title={Text(strings.getString(R.string.delete))},
         text={Column {Text(strings.getString(if(selected.directory) R.string.delete_folder_review else R.string.delete_file_review,selected.name));Text(selected.name,maxLines=2,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)}},
-        confirmButton={TextButton(onClick={deleting=null;run {TransferController.startDocumentAction(context,de.luma.gallery.data.DocumentAction.DELETE,requireNotNull(stack.lastOrNull()),selected)}},enabled=!busy) {Text(strings.getString(R.string.delete))}},
+        confirmButton={TextButton(onClick={deleting=null;run {TransferController.startDocumentAction(context,de.luma.gallery.data.DocumentAction.DELETE,requireNotNull(stack.lastOrNull()),selected)}},enabled=!busy,colors=ButtonDefaults.textButtonColors(contentColor=MaterialTheme.colorScheme.error)) {Text(strings.getString(R.string.delete))}},
         dismissButton={TextButton(onClick={deleting=null}) {Text(strings.getString(R.string.cancel))}})}
     if (naming) AlertDialog(onDismissRequest = { naming = false }, title = { Text(strings.getString(if (renamed == null) R.string.create_folder else R.string.rename)) },
         text = { Column {OutlinedTextField(name, { name = it }, singleLine = true, label = { Text(strings.getString(R.string.file_name)) })} },

@@ -80,7 +80,10 @@ class CloudBackupWorker(context:Context,params:WorkerParameters):CoroutineWorker
             if(isStopped && (android.os.Build.VERSION.SDK_INT<31 || stopReason!=WorkInfo.STOP_REASON_CANCELLED_BY_APP)) runCatching {repository.message(strings.getString(R.string.cloud_interrupted))}
             throw e
         }
-        catch(e:Exception) {repository.message(e.userMessage(strings,R.string.cloud_failed));if(runAttemptCount<2) Result.retry() else Result.failure()}
+        catch(e:Exception) {
+            val text=e.userMessage(strings,R.string.cloud_failed);repository.message(text)
+            if(runAttemptCount>=2) {showDoneNotice(applicationContext,"luma-cloud",2117,strings.getString(R.string.cloud_title),text);Result.failure()} else Result.retry()
+        }
     }
 }
 class TrashReminderWorker(context:Context,params:WorkerParameters):CoroutineWorker(context,params) {

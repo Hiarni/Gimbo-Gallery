@@ -94,6 +94,7 @@ class BackupService:Service() {
             } finally {
                 val status=task?.optString("status")
                 BackupController.update(BackupController.state.value.copy(running=false,interrupted=status in listOf("RUNNING","PAUSED","FAILED"),event=BackupController.state.value.event+1,message=message))
+                de.luma.gallery.data.showDoneNotice(this@BackupService,"gimbo-backup",2115,strings.getString(R.string.backup_title),message)
                 stopForeground(STOP_FOREGROUND_REMOVE);job=null;wake.release();stopSelf()
             }
         }

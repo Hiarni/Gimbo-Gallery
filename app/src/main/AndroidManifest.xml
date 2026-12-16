@@ -50,6 +50,12 @@
         <service android:name="androidx.work.impl.foreground.SystemForegroundService" android:foregroundServiceType="dataSync" tools:node="merge" />
         <receiver android:name=".AnalysisActionReceiver" android:exported="false" />
         <receiver android:name=".Updater$UpdateReceiver" android:exported="false" />
+        <receiver android:name=".widget.OnThisDayWidget" android:exported="false" android:label="@string/widget_on_this_day_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_on_this_day_info" />
+        </receiver>
         <service android:name=".VaultService" android:exported="false" android:foregroundServiceType="dataSync" />
         <service android:name=".BackupService" android:exported="false" android:foregroundServiceType="dataSync" />
         <service android:name=".TransferService" android:exported="false" android:foregroundServiceType="dataSync" />
@@ -87,5 +93,16 @@
                 <data android:mimeType="vnd.android.cursor.dir/video" />
             </intent-filter>
         </activity>
+        <!-- Teilen-Ziel "In den Tresor": eigener Eintrag im Teilen-Menü, öffnet die Galerie mit dem Tresor -->
+        <activity-alias android:name=".VaultShare" android:targetActivity=".MainActivity" android:exported="true"
+            android:label="@string/vault_share_label" android:icon="@mipmap/ic_launcher">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="image/*" />
+                <data android:mimeType="video/*" />
+            </intent-filter>
+        </activity-alias>
     </application>
 </manifest>

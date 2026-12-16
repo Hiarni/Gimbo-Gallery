@@ -62,6 +62,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import coil.compose.AsyncImage
@@ -120,6 +121,15 @@ fun GalleryApp(vm: GalleryViewModel) {
     var vaultVerifying by remember {mutableStateOf<Pair<Int,Int>?>(null)}
     var vaultSources by remember {mutableStateOf(vm.vaultSources)}
     SideEffect {vm.vaultSources=vaultSources}
+    // Sammeln statt als Schlüssel: das Leeren der Liste würde sonst die laufende Übernahme abbrechen
+    LaunchedEffect(Unit) {vm.vaultIncoming.collect {uris->
+        if(uris.isEmpty()) return@collect
+        vm.vaultIncoming.value=emptyList()
+        // Freigaben anderer Apps gelten nur kurz: erst in den App-Speicher kopieren, dann verschlüsselt der Tresor in Ruhe
+        val copies=try {kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {de.luma.gallery.data.VaultInbox.receive(context,uris)}}
+            catch(e:Exception) {if(e is kotlinx.coroutines.CancellationException) throw e;snackbar.showSnackbar(strings.getString(R.string.vault_share_failed));return@collect}
+        if(copies.isNotEmpty()) {openedId=null;editing=false;vaultSources=copies;vaultOpen=true}
+    }}
     var vaultLocationPending by remember {mutableStateOf<List<de.luma.gallery.data.VaultItem>?>(null)}
     DisposableEffect(vaultOpen,activity) {
         if(vaultOpen) activity?.window?.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
@@ -165,6 +175,14 @@ fun GalleryApp(vm: GalleryViewModel) {
     var removeAlbumIds by remember { mutableStateOf<Set<String>?>(null) }
     fun startCollage(photos:List<GalleryMedia>,background:Long) {collageIds=photos.map {it.id};collageBackground=background;selection=emptySet()}
     fun openScreenshots() {creativeOpen=false;creativeIds=null;page=0;filter=MediaFilter.SCREENSHOTS;album=null;virtualAlbumId=null;importsOpen=false;archivedOpen=false;selection=emptySet();headerVisible=true}
+    // Archivieren blendet Medien aus, das wirkt sonst wie Löschen: kurz bestätigen und Rückgängig anbieten
+    fun archiveWithUndo(ids:Set<String>,archive:Boolean) {
+        vm.archive(ids,archive)
+        uiScope.launch {
+            val text=strings.getQuantityString(if(archive) R.plurals.archived_items else R.plurals.unarchived_items,ids.size,ids.size)
+            if(snackbar.showSnackbar(text,strings.getString(R.string.undo),duration=SnackbarDuration.Long)==SnackbarResult.ActionPerformed) vm.archive(ids,!archive)
+        }
+    }
     fun openArchive() {creativeIds=null;archivedOpen=true;page=0;filter=MediaFilter.ALL;album=null;virtualAlbumId=null;importsOpen=false;selection=emptySet();headerVisible=true}
     val virtualAlbum = state.albums.find { it.id == virtualAlbumId }
     val locale = strings.appLocale
@@ -417,7 +435,7 @@ fun GalleryApp(vm: GalleryViewModel) {
                 item { ActionButton(LumaIcons.Copy,strings.getString(R.string.copy),{transferSelection(chosen,false)},transferAllowed) }
                 item { ActionButton(LumaIcons.FolderOpen,strings.getString(R.string.album),{albumPickerIds=selection},!state.savingAlbum) }
                 item { ActionButton(LumaIcons.Archive,strings.getString(if(archivedOpen) R.string.unarchive else R.string.library_archive),{
-                    vm.archive(selection,!archivedOpen);selection=emptySet()
+                    archiveWithUndo(selection,!archivedOpen);selection=emptySet()
                 }) }
                 item {ActionButton(LumaIcons.Lock,strings.getString(R.string.vault_secure),{vaultSources=chosen;vaultOpen=true;selection=emptySet()},chosen.size in 1..5000)}
                 item {ActionButton(LumaIcons.Collage,strings.getString(R.string.collage_create),{startCollage(chosen,0xFFF8F7FA)},chosen.size in 2..9 && chosen.all {!it.isVideo} && !state.exporting)}
@@ -519,7 +537,7 @@ fun GalleryApp(vm: GalleryViewModel) {
                                 val current = visibleMedia.indexOfFirst { it.id == opened.id }
                                 if (current >= 0) visibleMedia.getOrNull(current + offset)?.let { openedId = it.id }
                             }, onTrash = { requestMediaAction(PendingMediaAction(if(state.settings.trashDays==0 || Build.VERSION.SDK_INT<30) MediaAction.DELETE else MediaAction.TRASH, listOf(opened))) },
-                            onArchive = { vm.archive(setOf(opened.id), opened.id !in state.archived); openedId=null },
+                            onArchive = { archiveWithUndo(setOf(opened.id), opened.id !in state.archived); openedId=null },
                             onAlbum = { albumPickerIds = setOf(opened.id) },
                             onRemoveImport=if(opened.id in state.importedReferences) ({importsToRemove=setOf(opened.id)}) else null,
                             canPrevious = visibleMedia.indexOfFirst { it.id == opened.id } > 0,
@@ -581,14 +599,16 @@ fun GalleryApp(vm: GalleryViewModel) {
                             if (album != null || virtualAlbumId != null || importsOpen) TextButton(onClick = { album = null; virtualAlbumId = null;importsOpen=false; selection = emptySet() }, modifier = Modifier.padding(start = 16.dp)) {
                                 Icon(LumaIcons.ArrowBack, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(strings.getString(R.string.all_albums))
                             }
-                            if (page == 4) OutlinedTextField(query, { query = it }, singleLine = true,
-                                modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp),
+                            if (page == 4) TextField(query, { query = it }, singleLine = true,
+                                modifier = Modifier.fillMaxWidth().wrapContentWidth().widthIn(max = 720.dp).fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp),
+                                colors = TextFieldDefaults.colors(focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh, unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+                                    focusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent, unfocusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent),
                                 placeholder = { Text(strings.getString(R.string.search_hint)) }, leadingIcon = { Icon(LumaIcons.Search, null) },
                                 trailingIcon = { if (query.isNotBlank()) IconButton(onClick = { query = "" }) { Icon(LumaIcons.Close, strings.getString(R.string.clear_search)) } },
                                 // Verlauf nur beim Absenden, sonst landen halbe Wörter darin
                                 keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
                                 keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { val q = query.trim(); if (q.length >= 2) recentSearches = (listOf(q) + recentSearches.filterNot { it.equals(q, true) }).take(5) }),
-                                shape = RoundedCornerShape(18.dp))
+                                shape = RoundedCornerShape(28.dp))
                             // Vorschläge, solange das Suchfeld leer ist: zuletzt gesucht, letzte Monate, größte Ordner (alles, was die Suche versteht)
                             if (page == 4 && query.isBlank()) {
                                 val suggestions = remember(visibleMedia, locale, recentSearches) {
@@ -597,8 +617,11 @@ fun GalleryApp(vm: GalleryViewModel) {
                                         visibleMedia.groupingBy { it.album }.eachCount().entries.sortedByDescending { it.value }.take(6).map { it.key }).distinct()
                                 }
                                 androidx.compose.foundation.lazy.LazyRow(Modifier.fillMaxWidth().testTag("search_suggestions"), contentPadding = PaddingValues(horizontal = 24.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    items(suggestions.size) { i -> SuggestionChip({ query = suggestions[i] }, label = { Text(suggestions[i]) },
-                                        icon = if (suggestions[i] in recentSearches) ({ Icon(LumaIcons.History, null, Modifier.size(18.dp)) }) else null) }
+                                    items(suggestions.size) { i -> val text = suggestions[i]
+                                        // Eigene Suchen lassen sich mit dem x wieder aus dem Verlauf nehmen
+                                        if (text in recentSearches) InputChip(false, { query = text }, { Text(text) }, leadingIcon = { Icon(LumaIcons.History, null, Modifier.size(18.dp)) },
+                                            trailingIcon = { Icon(LumaIcons.Close, strings.getString(R.string.search_history_remove, text), Modifier.minimumInteractiveComponentSize().size(18.dp).clip(CircleShape).clickable { recentSearches = recentSearches - text }) })
+                                        else SuggestionChip({ query = text }, label = { Text(text) }) }
                                 }
                             }
                             if (virtualAlbum != null && albumLibrary.size < virtualAlbum.mediaIds.size) Text(
@@ -935,7 +958,13 @@ fun durationLabel(ms: Long): String = "%d:%02d".format(Locale.ROOT, ms / 60000, 
 internal fun share(context: android.content.Context, media: List<GalleryMedia>) {
     val strings = de.luma.gallery.localization.localizedResources(context)
     if (media.isEmpty() || media.size > MEDIA_ACTION_LIMIT) return
-    val uris = media.map { it.uri }
+    // Kopien ohne Standort entstehen im Hintergrund; schlägt das fehl, geht lieber nichts hinaus als das Original mit Standort
+    if (de.luma.gallery.data.SharePrivacy.busy) return
+    val scope = (context as? androidx.lifecycle.LifecycleOwner)?.lifecycleScope ?: return
+    de.luma.gallery.data.SharePrivacy.busy = true
+    scope.launch { try {
+    val uris = try { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { de.luma.gallery.data.SharePrivacy.prepare(context, media) } }
+        catch (e: Exception) { android.widget.Toast.makeText(context, strings.getString(R.string.share_failed), android.widget.Toast.LENGTH_LONG).show(); return@launch }
     val mime = when {
         media.none { it.isVideo } -> "image/*"
         media.all { it.isVideo } -> "video/*"
@@ -951,4 +980,5 @@ internal fun share(context: android.content.Context, media: List<GalleryMedia>) 
         }
     }
     runCatching { context.startActivity(Intent.createChooser(intent, strings.getString(R.string.share))) }
+    } finally { de.luma.gallery.data.SharePrivacy.busy = false } }
 }

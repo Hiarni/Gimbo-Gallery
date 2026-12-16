@@ -21,6 +21,10 @@ class MainActivity : AppCompatActivity() {
         enableEdgeToEdge()
         if(savedInstanceState==null) launchRequest(intent)
         kotlin.concurrent.thread {Updater.checkIfDue(applicationContext)}
+        // Widget sofort neu zeichnen, etwa nachdem die Medienfreigabe erteilt wurde (sonst erst beim täglichen Lauf)
+        android.appwidget.AppWidgetManager.getInstance(this).getAppWidgetIds(android.content.ComponentName(this,de.luma.gallery.widget.OnThisDayWidget::class.java))
+            .takeIf {it.isNotEmpty()}?.let {ids->sendBroadcast(Intent(android.appwidget.AppWidgetManager.ACTION_APPWIDGET_UPDATE).setClass(this,de.luma.gallery.widget.OnThisDayWidget::class.java)
+                .putExtra(android.appwidget.AppWidgetManager.EXTRA_APPWIDGET_IDS,ids))}
         de.luma.gallery.data.CloudScheduler.trash(this)
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -39,6 +43,12 @@ class MainActivity : AppCompatActivity() {
     }
     private fun launchRequest(intent: Intent?) {
         intent?.getStringExtra("gimbo.analysis")?.takeIf {it=="DUPLICATES" || it=="MOODS"}?.let {model.launchRequest.value=it}
+        // Teilen-Ziel "In den Tresor": eigener Eintrag (activity-alias), damit Teilen an die Galerie weiter den Editor öffnet
+        if(intent?.component?.className?.endsWith(".VaultShare")==true && intent.action in listOf(Intent.ACTION_SEND,Intent.ACTION_SEND_MULTIPLE)) {
+            val uris=if(intent.action==Intent.ACTION_SEND) listOfNotNull(androidx.core.content.IntentCompat.getParcelableExtra(intent,Intent.EXTRA_STREAM,android.net.Uri::class.java))
+                else androidx.core.content.IntentCompat.getParcelableArrayListExtra(intent,Intent.EXTRA_STREAM,android.net.Uri::class.java).orEmpty()
+            model.vaultIncoming.value=uris.take(500);return
+        }
         when(intent?.action) {
             Intent.ACTION_VIEW, Intent.ACTION_EDIT -> intent.data?.let {model.openExternal(if(intent.action==Intent.ACTION_VIEW) ExternalKind.VIEW else ExternalKind.EDIT,it,intent.type)}
             Intent.ACTION_SEND -> androidx.core.content.IntentCompat.getParcelableExtra(intent,Intent.EXTRA_STREAM,android.net.Uri::class.java)?.let {model.openExternal(ExternalKind.EDIT,it,intent.type)}

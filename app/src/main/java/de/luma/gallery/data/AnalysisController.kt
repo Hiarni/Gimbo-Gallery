@@ -106,15 +106,7 @@ class AnalysisWorker(context:Context,params:WorkerParameters):CoroutineWorker(co
     }
     override suspend fun getForegroundInfo()=notice()
     // Abschluss als eigene Meldung, die Fortschrittsmeldung verschwindet mit dem Dienst
-    private fun finished(text:String) {
-        if(!androidx.core.app.NotificationManagerCompat.from(applicationContext).areNotificationsEnabled()) return
-        val intent=Intent(applicationContext,MainActivity::class.java).putExtra("gimbo.analysis",kind.name)
-        val pending=PendingIntent.getActivity(applicationContext,50+kind.ordinal,intent,PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        val notification=NotificationCompat.Builder(applicationContext,"gimbo-analysis").setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle(strings.getString(if(kind==AnalysisKind.DUPLICATES) R.string.duplicates_title else R.string.moods_title)).setContentText(text)
-            .setContentIntent(pending).setAutoCancel(true).build()
-        try {applicationContext.getSystemService(NotificationManager::class.java).notify(2020+kind.ordinal,notification)} catch(_:SecurityException) {}
-    }
+    private fun finished(text:String)=showDoneNotice(applicationContext,"gimbo-analysis",2020+kind.ordinal,strings.getString(if(kind==AnalysisKind.DUPLICATES) R.string.duplicates_title else R.string.moods_title),text,always=true)
     override suspend fun doWork():Result = withContext(Dispatchers.IO) {
         AnalysisStore(applicationContext).use {store->
             val initial=store.task(kind) ?: return@withContext Result.success()

@@ -104,6 +104,7 @@ class ExportService : Service() {
                 val old = ExportController.state.value
                 ExportController.update(old.copy(running = false, percent = null, interrupted = !success && !canceled,
                     completed = request?.completed ?: old.completed, event = old.event + 1, message = message,fileReplaced=fileReplaced))
+                if(!canceled) de.luma.gallery.data.showDoneNotice(this@ExportService,CHANNEL,NOTICE+100,strings.getString(R.string.export_channel),message)
                 stopForeground(STOP_FOREGROUND_REMOVE); job = null; stopSelf()
             }
         }

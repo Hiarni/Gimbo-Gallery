@@ -1,0 +1,103 @@
+package de.luma.gallery.widget
+
+import android.Manifest
+import android.app.PendingIntent
+import android.appwidget.AppWidgetManager
+import android.appwidget.AppWidgetProvider
+import android.content.ContentUris
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.net.Uri
+import android.os.Build
+import android.provider.MediaStore
+import android.util.Size
+import android.view.View
+import android.widget.RemoteViews
+import de.luma.gallery.MainActivity
+import de.luma.gallery.R
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import java.text.DateFormat
+import java.util.Calendar
+import java.util.Date
+import kotlin.math.abs
+
+// Widget „An diesem Tag“: ein Foto aus früheren Jahren rund um das heutige Datum
+class OnThisDayWidget : AppWidgetProvider() {
+    override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
+        val pending = goAsync()
+        CoroutineScope(Dispatchers.IO).launch {
+            try {
+                val views = render(context.applicationContext)
+                ids.forEach { manager.updateAppWidget(it, views) }
+            } finally { pending.finish() }
+        }
+    }
+
+    private fun render(context: Context): RemoteViews {
+        val views = RemoteViews(context.packageName, R.layout.widget_on_this_day)
+        views.setOnClickPendingIntent(R.id.widget_root, PendingIntent.getActivity(context, 0,
+            Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
+        fun empty(text: Int) = views.apply { setTextViewText(R.id.widget_title, context.getString(text)) }
+        if (!hasAccess(context)) return empty(R.string.widget_on_this_day_permission)
+        val today = Calendar.getInstance()
+        val (uri, timestamp) = runCatching { pickForDay(candidates(context, today), today) }.getOrNull()
+            ?: return empty(R.string.widget_on_this_day_empty)
+        val bitmap = runCatching { thumbnail(context, uri) }.getOrNull() ?: return empty(R.string.widget_on_this_day_empty)
+        val years = today.get(Calendar.YEAR) - Calendar.getInstance().apply { timeInMillis = timestamp }.get(Calendar.YEAR)
+        return views.apply {
+            setImageViewBitmap(R.id.widget_photo, bitmap)
+            setViewVisibility(R.id.widget_photo, View.VISIBLE)
+            setViewVisibility(R.id.widget_icon, View.GONE)
+            setTextViewText(R.id.widget_title, context.resources.getQuantityString(R.plurals.widget_on_this_day_years, years, years))
+            setTextViewText(R.id.widget_subtitle, DateFormat.getDateInstance(DateFormat.LONG, context.resources.configuration.locales[0]).format(Date(timestamp)))
+            setViewVisibility(R.id.widget_subtitle, View.VISIBLE)
+            setOnClickPendingIntent(R.id.widget_root, PendingIntent.getActivity(context, 1,
+                Intent(Intent.ACTION_VIEW, uri).setClass(context, MainActivity::class.java).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
+        }
+    }
+
+    private fun hasAccess(context: Context) =
+        (if (Build.VERSION.SDK_INT >= 33) listOf(Manifest.permission.READ_MEDIA_IMAGES, Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED)
+        else listOf(Manifest.permission.READ_EXTERNAL_STORAGE)).any { context.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }
+
+    // Gleiche Sammlung und Zeitstempel-Regel wie GalleryRepository.loadLibrary, damit die App das Foto per ID wiederfindet
+    private fun candidates(context: Context, today: Calendar): List<Pair<Uri, Long>> {
+        val collection = MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL)
+        val selection = if (Build.VERSION.SDK_INT >= 30) "is_pending = 0 AND is_trashed = 0" else "is_pending = 0"
+        val projection = arrayOf(MediaStore.MediaColumns._ID, MediaStore.Images.Media.DATE_TAKEN, MediaStore.MediaColumns.DATE_ADDED)
+        val items = mutableListOf<Pair<Uri, Long>>()
+        context.contentResolver.query(collection, projection, selection, null, "${MediaStore.MediaColumns._ID} ASC")?.use { cursor ->
+            while (cursor.moveToNext()) {
+                val taken = cursor.getLong(1).takeIf { it > 0 } ?: (cursor.getLong(2) * 1000)
+                if (isOnThisDay(taken, today)) items += ContentUris.withAppendedId(collection, cursor.getLong(0)) to taken
+            }
+        }
+        return items
+    }
+
+    // Software-Bitmap in RGB_565: höchstens 600 × 600 × 2 Byte, bleibt unter der Binder-Grenze von RemoteViews
+    private fun thumbnail(context: Context, uri: Uri): Bitmap {
+        val source = context.contentResolver.loadThumbnail(uri, Size(600, 600), null)
+        val scale = minOf(1f, 600f / maxOf(source.width, source.height))
+        val scaled = if (scale < 1f) Bitmap.createScaledBitmap(source, (source.width * scale).toInt().coerceAtLeast(1), (source.height * scale).toInt().coerceAtLeast(1), true) else source
+        return scaled.copy(Bitmap.Config.RGB_565, false)
+    }
+}
+
+// Gleiche Regel wie sameDay in ui/ReviewHome.kt: ±3 Tage über Monats- und Jahresgrenzen, nur aus früheren Jahren
+internal fun isOnThisDay(timestamp: Long, today: Calendar): Boolean {
+    if (timestamp <= 0) return false
+    val taken = Calendar.getInstance(today.timeZone).apply { timeInMillis = timestamp }
+    val gap = abs(taken.get(Calendar.DAY_OF_YEAR) - today.get(Calendar.DAY_OF_YEAR))
+    // Mindestens 300 Tage zurück: sonst wäre ein Foto vom 30. Dezember am 2. Januar schon "vor 1 Jahr"
+    return taken.get(Calendar.YEAR) < today.get(Calendar.YEAR) && minOf(gap, 365 - gap) <= 3 && today.timeInMillis - timestamp > 300L * 86_400_000
+}
+
+// Feste Auswahl je Kalendertag, damit das Widget über den Tag dasselbe Foto zeigt
+internal fun <T> pickForDay(items: List<T>, today: Calendar): T? =
+    if (items.isEmpty()) null else items[Math.floorMod(today.get(Calendar.YEAR) * 366 + today.get(Calendar.DAY_OF_YEAR), items.size)]

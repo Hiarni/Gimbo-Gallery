@@ -116,6 +116,9 @@ fun SettingsScreen(state: GalleryState, onBack: () -> Unit, onSettings: (AppSett
                 Text(strings.getString(R.string.trash_settings_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             } } }
             item { Box(column) { SettingsCategory(strings.getString(R.string.settings_privacy_title), icon = LumaIcons.PrivacyTip, hue = 0xFF3FA66B, summary = strings.getString(R.string.settings_privacy_summary)) {
+                SettingSwitch(strings.getString(R.string.share_no_location), strings.getString(R.string.share_no_location_hint), state.settings.shareWithoutLocation, state.settingsReady) {
+                    onSettings(state.settings.copy(shareWithoutLocation = it))
+                }
                 Text(strings.getString(R.string.privacy_title), fontWeight = FontWeight.Medium)
                 PrivacyControls()
                 OpenSourceLicenses()

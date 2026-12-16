@@ -233,10 +233,7 @@ fun VideoEditor(item: GalleryMedia, vm: GalleryViewModel, session: EditorSession
                     updateClip(clip.copy(startMs = range.start.toLong(), endMs = range.endInclusive.toLong().coerceAtMost(clip.source.durationMs))) }, onValueChangeFinished = { commit(draft) }, valueRange = 0f..maxOf(clip.source.durationMs.toFloat(), 1f), modifier = Modifier.semantics { contentDescription = strings.getString(R.string.trim_range) })
                 EditorSlider(strings.getString(R.string.video_speed), clip.speed, .25f..4f, { updateClip(clip.copy(speed = it)) }, { commit(draft) })
                 EditorSlider(strings.getString(R.string.audio_volume), clip.volume, 0f..2f, { updateClip(clip.copy(volume = it)) }, { commit(draft) })
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(strings.getString(R.string.mute_audio), Modifier.weight(1f))
-                    Switch(clip.mute, { updateClip(clip.copy(mute = it)); commit(draft) })
-                }
+                SettingSwitch(strings.getString(R.string.mute_audio), null, clip.mute, true) { updateClip(clip.copy(mute = it)); commit(draft) }
                 val index = clips.indexOf(clip)
                 FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                     TextButton(onClick = { val order = clips.map { it.id }.toMutableList(); java.util.Collections.swap(order, index, index - 1); commit(draft.copy(clipOrder = order)) }, enabled = index > 0) { Text(strings.getString(R.string.move_up)) }
@@ -279,11 +276,11 @@ fun VideoEditor(item: GalleryMedia, vm: GalleryViewModel, session: EditorSession
                 EditorSlider(strings.getString(R.string.music_volume), music.volume, 0f..2f, { draft = draft.copy(music = music.copy(volume = it)) }, { commit(draft) })
                 TextButton(onClick = { commit(draft.copy(music = null)) }) { Text(strings.getString(R.string.remove_music)) }
             }
-            }
-            VideoAdvancedControls(item, draft, { draft = it }, { commit(draft) }, ::commit, { error = it }, { previewPositionMs = it; timelinePreview = true; played = play })
             Text(strings.getString(R.string.music_preview_hint), style = MaterialTheme.typography.bodySmall)
             EditorSlider(strings.getString(R.string.audio_fade_in), draft.fadeInMs / 1000f, 0f..10f, { draft = draft.copy(fadeInMs = (it * 1000).toLong()) }, { commit(draft) })
             EditorSlider(strings.getString(R.string.audio_fade_out), draft.fadeOutMs / 1000f, 0f..10f, { draft = draft.copy(fadeOutMs = (it * 1000).toLong()) }, { commit(draft) })
+            }
+            VideoAdvancedControls(item, draft, { draft = it }, { commit(draft) }, ::commit, { error = it }, { previewPositionMs = it; timelinePreview = true; played = play })
             EditorSection(strings.getString(R.string.export),LumaIcons.Share) {
             Text(strings.getString(R.string.video_resolution))
             LazyRow { itemsIndexed(listOf(720, 1080, 1440, 2160)) { _, height -> FilterChip(draft.outputHeight == height, { commit(draft.copy(outputHeight = height)) }, { Text("${height}p") }) } }
@@ -295,14 +292,11 @@ fun VideoEditor(item: GalleryMedia, vm: GalleryViewModel, session: EditorSession
     Column(Modifier.fillMaxSize().safeDrawingPadding()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(LumaIcons.ArrowBack, strings.getString(R.string.back)) }
-            Text(project?.name ?: strings.getString(R.string.edit_video), Modifier.weight(1f), maxLines = 1, fontWeight = FontWeight.Medium)
+            Text(project?.name ?: strings.getString(R.string.edit_video), Modifier.weight(1f), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, fontWeight = FontWeight.Medium)
             IconButton(onClick={accept(history.undo())},enabled=history.past.isNotEmpty()&&!state.exporting) {Icon(LumaIcons.Undo,strings.getString(R.string.undo))}
             IconButton(onClick={accept(history.redo())},enabled=history.future.isNotEmpty()&&!state.exporting) {Icon(LumaIcons.Redo,strings.getString(R.string.redo))}
-        }
-        LazyRow(contentPadding=PaddingValues(horizontal=16.dp)) {
-            item {TextButton(onClick = { projectDialog = true }, enabled = draft.isValid(item.durationMs) && !state.exporting && !state.savingProject) { Text(strings.getString(R.string.save_project)) }}
-            item {OverwriteButton(item,enabled=draft.isValid(item.durationMs)&&!state.exporting&&!importing&&sourceMime=="video/mp4") {vm.overwriteVideo(item,draft)}}
-            item {TextButton(onClick = { confirm = true }, enabled = draft.isValid(item.durationMs) && !state.exporting && !importing) { Text(strings.getString(R.string.export)) }}
+            IconButton(onClick = { projectDialog = true }, enabled = draft.isValid(item.durationMs) && !state.exporting && !state.savingProject) { Icon(LumaIcons.Projects, strings.getString(R.string.save_project)) }
+            FilledTonalButton(onClick = { confirm = true }, enabled = draft.isValid(item.durationMs) && !state.exporting && !importing) { Text(strings.getString(R.string.export)) }
         }
         EditorPanes(Modifier.weight(1f), previewContent, controlsContent)
     }
@@ -322,6 +316,7 @@ fun VideoEditor(item: GalleryMedia, vm: GalleryViewModel, session: EditorSession
     }
     if(confirm) CompactDialog(strings.getString(R.string.save_video_copy),{confirm=false},actions={
         TextButton(onClick={confirm=false}) {Text(strings.getString(R.string.cancel))}
+        OverwriteButton(item,enabled=draft.isValid(item.durationMs)&&!state.exporting&&!importing&&sourceMime=="video/mp4") {confirm=false;vm.overwriteVideo(item,draft)}
         TextButton(onClick={confirm=false;vm.exportVideo(item,draft)}) {Text(strings.getString(R.string.export_action))}
     }) {Text(strings.getString(R.string.export_video_hint))}
     if (projectDialog) SaveProjectDialog(project?.name ?: item.name.substringBeforeLast('.'), session.projectId != null,

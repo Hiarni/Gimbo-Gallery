@@ -3,7 +3,6 @@ package de.luma.gallery.ui
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.Modifier
 import de.luma.gallery.R
 import de.luma.gallery.model.*
 
@@ -15,10 +14,8 @@ fun PhotoLayersControls(recipe: PhotoRecipe, onChange: (PhotoRecipe) -> Unit, on
     keys.forEachIndexed { index, key ->
         val title = if (key.startsWith("text:")) recipe.texts.first { "text:${it.id}" == key }.text
             else strings.getString(recipe.markups.first { "mark:${it.id}" == key }.kind.labelRes)
-        Row {
-            Text(title, Modifier.weight(1f), maxLines = 2)
-            Switch(recipe.layerVisible(key), { onCommit(recipe.withLayer(key, visible = it)) })
-        }
+        // Lange Textebenen kürzen, die Zeile bleibt kompakt
+        SettingSwitch(if (title.length > 60) title.take(59) + "…" else title, null, recipe.layerVisible(key), true) { onCommit(recipe.withLayer(key, visible = it)) }
         EditorSlider(strings.getString(R.string.layer_opacity), recipe.layerOpacity(key), 0f..1f,
             { onChange(recipe.withLayer(key, opacity = it)) }, onFinish)
         Row {

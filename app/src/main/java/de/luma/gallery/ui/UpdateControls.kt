@@ -3,7 +3,6 @@ package de.luma.gallery.ui
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -37,10 +36,7 @@ internal fun UpdateControls() {
         Button(onClick = { thread { if (info != null) Updater.install(context) else Updater.check(context) } }, enabled = !busy) {
             Text(strings.getString(if (info != null) R.string.update_install else R.string.update_check))
         }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(strings.getString(R.string.update_automatic), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-            Switch(automatic, { automatic = it; Updater.automatic(context, it) })
-        }
+        SettingSwitch(strings.getString(R.string.update_automatic), null, automatic, true) { automatic = it; Updater.automatic(context, it) }
         Text(strings.getString(R.string.update_privacy), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

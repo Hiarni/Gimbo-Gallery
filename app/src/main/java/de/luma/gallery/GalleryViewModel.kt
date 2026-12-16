@@ -114,6 +114,8 @@ class GalleryViewModel @JvmOverloads constructor(application: Application,
     var lastMediaActionSucceeded = false
         private set
     val launchRequest = MutableStateFlow<String?>(null)
+    // Aus anderen Apps "In den Tresor" geteilt, wartet auf die Übernahme durch die Oberfläche
+    val vaultIncoming = MutableStateFlow<List<android.net.Uri>>(emptyList())
     val external = MutableStateFlow<ExternalRequest?>(null)
     private val strings get() = de.luma.gallery.localization.localizedResources(getApplication<Application>())
     val repository = GalleryRepository(application, projectRepository.database)
@@ -178,6 +180,7 @@ class GalleryViewModel @JvmOverloads constructor(application: Application,
                     lastEvent = snapshot.event; snapshot.message?.let(mutableMessages::tryEmit); refresh() }
             }
         }
+        viewModelScope.launch {state.collect {de.luma.gallery.data.SharePrivacy.stripLocation=it.settings.shareWithoutLocation}}
         viewModelScope.launch {
             var wasRunning:Boolean?=null
             de.luma.gallery.data.AnalysisController.observe(application,de.luma.gallery.data.AnalysisKind.DUPLICATES).collect {snapshot->

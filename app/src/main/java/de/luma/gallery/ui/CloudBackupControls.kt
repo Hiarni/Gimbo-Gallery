@@ -40,13 +40,13 @@ fun CloudBackupControls() {
         if(state.tree!=null) {
             Text(state.destinationName ?: strings.getString(R.string.cloud_configured),style=MaterialTheme.typography.labelMedium)
             fun update(value:CloudStatus)=repository.save(value)
-            Row {Text(strings.getString(R.string.cloud_automatic),Modifier.weight(1f));Switch(state.automatic,{update(state.copy(automatic=it))})}
-            Row {Text(strings.getString(R.string.cloud_wifi),Modifier.weight(1f));Switch(state.wifi,{update(state.copy(wifi=it))})}
-            Row {Text(strings.getString(R.string.cloud_charging),Modifier.weight(1f));Switch(state.charging,{update(state.copy(charging=it))})}
-            Row {Text(strings.getString(R.string.photos),Modifier.weight(1f));Switch(state.photos,{update(state.copy(photos=it))})}
-            Row {Text(strings.getString(R.string.videos),Modifier.weight(1f));Switch(state.videos,{update(state.copy(videos=it))})}
+            SettingSwitch(strings.getString(R.string.cloud_automatic),null,state.automatic,true) {update(state.copy(automatic=it))}
+            SettingSwitch(strings.getString(R.string.cloud_wifi),null,state.wifi,true) {update(state.copy(wifi=it))}
+            SettingSwitch(strings.getString(R.string.cloud_charging),null,state.charging,true) {update(state.copy(charging=it))}
+            SettingSwitch(strings.getString(R.string.photos),null,state.photos,true) {update(state.copy(photos=it))}
+            SettingSwitch(strings.getString(R.string.videos),null,state.videos,true) {update(state.copy(videos=it))}
             EditorSlider(strings.getString(R.string.cloud_interval),state.hours.toFloat(),1f..24f,{update(state.copy(hours=it.toInt()))},{})
-            Row {Text(strings.getString(R.string.cloud_mirror),Modifier.weight(1f));Switch(state.mirror,{update(state.copy(mirror=it))})}
+            SettingSwitch(strings.getString(R.string.cloud_mirror),null,state.mirror,true) {update(state.copy(mirror=it))}
             Text(strings.getString(R.string.cloud_delete_hint),style=MaterialTheme.typography.bodySmall)
             state.lastSync.takeIf {it>0}?.let {Text(strings.getString(R.string.cloud_last,DateFormat.getDateTimeInstance(DateFormat.SHORT,DateFormat.SHORT,strings.appLocale).format(Date(it)),state.count),style=MaterialTheme.typography.bodySmall)}
             Button(onClick={CloudScheduler.now(context)},enabled=!busy&&running==null&&(state.photos||state.videos),modifier=Modifier.fillMaxWidth()) {Text(strings.getString(R.string.cloud_sync_now))}

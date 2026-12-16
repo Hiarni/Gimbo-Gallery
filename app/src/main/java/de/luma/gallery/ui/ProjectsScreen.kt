@@ -46,6 +46,7 @@ fun ProjectsScreen(projects: List<EditorProject>, loading: Boolean, error: Strin
             IconButton(onClick = onBack) { Icon(LumaIcons.ArrowBack, strings.getString(R.string.back)) }
             Text(strings.getString(R.string.your_projects_title), style = MaterialTheme.typography.titleLarge)
         }
+        Column(Modifier.weight(1f).pageWidth()) {
         Text(strings.getString(R.string.projects_hint), Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         when {
@@ -59,9 +60,9 @@ fun ProjectsScreen(projects: List<EditorProject>, loading: Boolean, error: Strin
             else -> LazyColumn(state = listState, contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 items(projects, key = { it.id }) { project ->
                     var menu by remember { mutableStateOf(false) }
-                    Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
+                    Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
                         Row(Modifier.fillMaxWidth().clickable { onOpen(project.id) }.padding(start = 12.dp, top = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Box(Modifier.size(64.dp).clip(RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
+                            Box(Modifier.size(64.dp).clip(RoundedCornerShape(16.dp)), contentAlignment = Alignment.Center) {
                                 ProjectThumbnail(project, imageLoader, revision)
                             }
                             Column(Modifier.weight(1f).padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -74,7 +75,8 @@ fun ProjectsScreen(projects: List<EditorProject>, loading: Boolean, error: Strin
                                 DropdownMenu(menu, { menu = false }) {
                                     DropdownMenuItem(text = { Text(strings.getString(R.string.replace_source)) }, onClick = { menu = false; onReplace(project) })
                                     DropdownMenuItem(text = { Text(strings.getString(R.string.rename)) }, onClick = { menu = false; renaming = project })
-                                    DropdownMenuItem(text = { Text(strings.getString(R.string.remove_project)) }, onClick = { menu = false; deleting = project })
+                                    DropdownMenuItem(text = { Text(strings.getString(R.string.remove_project)) }, onClick = { menu = false; deleting = project },
+                                        colors = MenuDefaults.itemColors(textColor = MaterialTheme.colorScheme.error))
                                 }
                             }
                         }
@@ -82,10 +84,11 @@ fun ProjectsScreen(projects: List<EditorProject>, loading: Boolean, error: Strin
                 }
             }
         }
+        }
     }
     renaming?.let { project -> RenameProjectDialog(project.name, { renaming = null }, { name -> onRename(project.id, name); renaming = null }) }
     deleting?.let { project -> AlertDialog(onDismissRequest = { deleting = null }, title = { Text(strings.getString(R.string.remove_project_title)) },
         text = { Text(strings.getString(R.string.remove_project_hint, project.name)) },
-        confirmButton = { TextButton(onClick = { onDelete(project.id); deleting = null }) { Text(strings.getString(R.string.remove_project)) } },
+        confirmButton = { TextButton(onClick = { onDelete(project.id); deleting = null }, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) { Text(strings.getString(R.string.remove_project)) } },
         dismissButton = { TextButton(onClick = { deleting = null }) { Text(strings.getString(R.string.cancel)) } }) }
 }

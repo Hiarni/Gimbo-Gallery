@@ -38,7 +38,7 @@ class VideoEditorFlowTest {
     @Test fun completeEditorOpensWithTimelinePreviewAndCanClose() {
         withEditor { vm, _, _ ->
             compose.onNodeWithText("Video bearbeiten").assertExists()
-            compose.onNodeWithText("Projekt speichern").assertExists()
+            compose.onNodeWithContentDescription("Projekt speichern").assertExists()
             compose.onNodeWithText("Clip-Vorschau").performClick()
             compose.onAllNodes(hasText("Zeitleiste abspielen") and hasClickAction()).onFirst().performClick()
             compose.onNodeWithContentDescription("Zurück").performClick()
@@ -49,7 +49,7 @@ class VideoEditorFlowTest {
     @Test fun missingSourceShowsRetryAndKeepsEditorToolsAndDraftAvailable() {
         withEditor(missing = true) { vm, source, file ->
             compose.waitUntil(10_000) { compose.onAllNodesWithText("Vorschau erneut laden").fetchSemanticsNodes().isNotEmpty() }
-            compose.onNodeWithText("Projekt speichern").assertExists()
+            compose.onNodeWithContentDescription("Projekt speichern").assertExists()
             compose.onNodeWithText("Vorschau erneut laden").performClick()
             compose.waitUntil(10_000) { compose.onAllNodesWithText("Vorschau erneut laden").fetchSemanticsNodes().isNotEmpty() }
             Assert.assertEquals(source.durationMs, vm.state.value.editor!!.video!!.endMs)
@@ -64,7 +64,6 @@ class VideoEditorFlowTest {
     @Test fun unknownDurationDoesNotSeekAnUnconfiguredPlayerOrEnableExport() {
         withEditor(duration = 0) { vm, _, _ ->
             compose.onNodeWithText("Video bearbeiten").assertExists()
-            compose.onAllNodes(hasScrollToIndexAction()).onFirst().performScrollToIndex(2)
             compose.onNode(hasText("Export") and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button)).assertIsNotEnabled()
             compose.onNodeWithContentDescription("Zurück").performClick()
             compose.runOnIdle { Assert.assertNull(vm.state.value.editor) }

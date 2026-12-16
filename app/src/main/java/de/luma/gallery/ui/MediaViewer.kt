@@ -63,6 +63,12 @@ internal fun MediaViewer(item: GalleryMedia, state: GalleryState, onBack: () -> 
     androidx.activity.compose.PredictiveBackHandler(!info) {progress->
         try {progress.collect {back=it.progress};leave()} catch(e:kotlinx.coroutines.CancellationException) {back=0f;throw e}
     }
+    // Diashow: alle 4 s weiter, hält am letzten Element an; Zurück und jede Berührung beenden sie
+    var slideshow by remember {mutableStateOf(false)}
+    androidx.activity.compose.BackHandler(slideshow) {slideshow=false}
+    LaunchedEffect(slideshow,item.id) {if(slideshow) {kotlinx.coroutines.delay(if(item.isVideo) 300 else 4000);if(next) move(1) else slideshow=false}}
+    val view=androidx.compose.ui.platform.LocalView.current
+    DisposableEffect(slideshow) {view.keepScreenOn=slideshow;onDispose {view.keepScreenOn=false}}
     // HDR-Fotos (Ultra HDR) in voller Helligkeit, nur solange die Vollansicht offen ist
     val window=androidx.activity.compose.LocalActivity.current?.window
     DisposableEffect(window) {
@@ -89,6 +95,7 @@ internal fun MediaViewer(item: GalleryMedia, state: GalleryState, onBack: () -> 
         }.pointerInput(item.id) {
             awaitEachGesture {
                 awaitFirstDown(requireUnconsumed = false)
+                slideshow = false
                 val nativeControls=item.isVideo && controls
                 var drag = Offset.Zero; var transformed = false; var exiting = false
                 do {
@@ -107,9 +114,9 @@ internal fun MediaViewer(item: GalleryMedia, state: GalleryState, onBack: () -> 
                         event.changes.forEach { if (it.positionChanged()) it.consume() }
                     } else {
                         drag += pan
-                        if (abs(drag.x) > viewConfiguration.touchSlop && abs(drag.x) > abs(drag.y))
-                            { pull = 0f; event.changes.forEach { if (it.positionChanged()) it.consume() } }
-                        else if (drag.y > viewConfiguration.touchSlop && drag.y > abs(drag.x)) {
+                        if (abs(drag.x) > viewConfiguration.touchSlop && abs(drag.x) > abs(drag.y)) {
+                            pull = 0f; event.changes.forEach { if (it.positionChanged()) it.consume() }
+                        } else if (drag.y > viewConfiguration.touchSlop && drag.y > abs(drag.x)) {
                             pull = drag.y; event.changes.forEach { if (it.positionChanged()) it.consume() }
                         }
                     }
@@ -145,6 +152,7 @@ internal fun MediaViewer(item: GalleryMedia, state: GalleryState, onBack: () -> 
                     Text(item.name,color=Color.White,style=MaterialTheme.typography.titleSmall,maxLines=1,overflow=TextOverflow.Ellipsis)
                     Text(item.album,color=Color.White.copy(alpha=.75f),style=MaterialTheme.typography.bodySmall,maxLines=1,overflow=TextOverflow.Ellipsis)
                 }
+                if(canNext) IconButton(onClick={controls=false;slideshow=true}) {Icon(LumaIcons.PlayArrow,strings.getString(R.string.slideshow),tint=Color.White)}
                 IconButton(onClick=onFavorite,modifier=Modifier.semantics {
                     selected=item.id in state.favorites
                     stateDescription=strings.getString(if(item.id in state.favorites) R.string.favorite_is_saved else R.string.favorite_not_saved)
@@ -163,10 +171,12 @@ internal fun MediaViewer(item: GalleryMedia, state: GalleryState, onBack: () -> 
                     androidx.compose.foundation.lazy.LazyRow(Modifier.fillMaxWidth().testTag("viewer_strip"),state=row,horizontalArrangement=Arrangement.spacedBy(4.dp),verticalAlignment=Alignment.CenterVertically) {
                         items(strip.size,key={strip[it].id}) {i->
                             val media=strip[i]
-                            AsyncImage(coil.request.ImageRequest.Builder(context).data(media.uri).size(120).build(),media.name,
-                                Modifier.size(if(i==index) 48.dp else 40.dp).clip(RoundedCornerShape(8.dp))
-                                    .then(if(i==index) Modifier.border(2.dp,Color.White,RoundedCornerShape(8.dp)) else Modifier.graphicsLayer {alpha=.7f})
-                                    .clickable {if(i!=index) onMove(i-index)},contentScale=ContentScale.Crop)
+                            // 48 dp Tippfläche, das Vorschaubild bleibt optisch kleiner
+                            Box(Modifier.size(48.dp).clip(RoundedCornerShape(8.dp)).clickable {if(i!=index) onMove(i-index)},contentAlignment=Alignment.Center) {
+                                AsyncImage(coil.request.ImageRequest.Builder(context).data(media.uri).size(120).build(),media.name,
+                                    Modifier.size(if(i==index) 48.dp else 40.dp).clip(RoundedCornerShape(8.dp))
+                                        .then(if(i==index) Modifier.border(2.dp,Color.White,RoundedCornerShape(8.dp)) else Modifier.graphicsLayer {alpha=.7f}),contentScale=ContentScale.Crop)
+                            }
                         }
                     }
                 }

@@ -8,7 +8,7 @@ import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
@@ -32,6 +32,7 @@ import de.luma.gallery.localization.userMessage
 import de.luma.gallery.model.*
 import kotlinx.coroutines.*
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun VaultScreen(library:List<GalleryMedia>,initialSources:List<GalleryMedia>,onBack:()->Unit,autoPlay:Boolean=true,onRemoveOriginals:(List<VaultItem>)->Unit) {
     val context=LocalContext.current
@@ -150,7 +151,7 @@ fun VaultScreen(library:List<GalleryMedia>,initialSources:List<GalleryMedia>,onB
             if(state.items.isEmpty()) Text(strings.getString(R.string.vault_empty),Modifier.padding(24.dp))
             LazyVerticalGrid(GridCells.Adaptive(108.dp),Modifier.weight(1f),contentPadding=PaddingValues(12.dp),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                 items(state.items,key={it.id}) {item->
-                    Box(Modifier.aspectRatio(1f).clip(RoundedCornerShape(18.dp)).clickable {
+                    Box(Modifier.aspectRatio(1f).clip(RoundedCornerShape(18.dp)).combinedClickable(onLongClick={if(!state.running) selected=selected+item.id}) {
                         if(selected.isEmpty()) viewedId=item.id else selected=if(item.id in selected) selected-item.id else selected+item.id
                     }) {
                         VaultThumbnail(item,Modifier.fillMaxSize())
@@ -159,15 +160,16 @@ fun VaultScreen(library:List<GalleryMedia>,initialSources:List<GalleryMedia>,onB
                     }
                 }
             }
-            if(chosen.isNotEmpty()) Column(Modifier.fillMaxWidth().padding(12.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
+            // Umbrechende Leiste statt seitlich scrollender: auf Deutsch rutschte „Löschen“ sonst aus dem Bild
+            if(chosen.isNotEmpty()) Surface(Modifier.fillMaxWidth().padding(12.dp),shape=RoundedCornerShape(24.dp),color=MaterialTheme.colorScheme.surfaceContainer) {Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
                 Text(strings.getQuantityString(R.plurals.media_count,chosen.size,chosen.size))
                 if(chosen.count {canManageMedia(it.media)}>MEDIA_ACTION_LIMIT) Text(strings.getString(R.string.media_action_limit,MEDIA_ACTION_LIMIT),style=MaterialTheme.typography.bodySmall)
-                androidx.compose.foundation.lazy.LazyRow(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                    item {OutlinedButton(onClick={operation {VaultController.export(context,chosen);selected=emptySet()}},enabled=!state.running && !state.pending) {Text(strings.getString(R.string.vault_restore_gallery))}}
-                    item {TextButton(onClick={onRemoveOriginals(chosen.filter {canManageMedia(it.media)}.take(MEDIA_ACTION_LIMIT))},enabled=!state.running && chosen.count {canManageMedia(it.media)} in 1..MEDIA_ACTION_LIMIT) {Text(strings.getString(R.string.vault_remove_originals))}}
-                    item {TextButton(onClick={removing=true},enabled=!state.running && !state.pending) {Text(strings.getString(R.string.delete))}}
+                FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
+                    OutlinedButton(onClick={operation {VaultController.export(context,chosen);selected=emptySet()}},enabled=!state.running && !state.pending) {Icon(LumaIcons.PhotoLibrary,null,Modifier.size(18.dp));Spacer(Modifier.width(8.dp));Text(strings.getString(R.string.vault_restore_gallery))}
+                    TextButton(onClick={onRemoveOriginals(chosen.filter {canManageMedia(it.media)}.take(MEDIA_ACTION_LIMIT))},enabled=!state.running && chosen.count {canManageMedia(it.media)} in 1..MEDIA_ACTION_LIMIT) {Icon(LumaIcons.Close,null,Modifier.size(18.dp));Spacer(Modifier.width(8.dp));Text(strings.getString(R.string.vault_remove_originals))}
+                    TextButton(onClick={removing=true},enabled=!state.running && !state.pending,colors=ButtonDefaults.textButtonColors(contentColor=MaterialTheme.colorScheme.error)) {Icon(LumaIcons.DeleteOutline,null,Modifier.size(18.dp));Spacer(Modifier.width(8.dp));Text(strings.getString(R.string.delete))}
                 }
-            }
+            }}
             Text(strings.getString(R.string.vault_originals_hint),Modifier.padding(horizontal=16.dp,vertical=8.dp),style=MaterialTheme.typography.bodySmall)
         }
     }

@@ -41,6 +41,22 @@ class GalleryInteractionTest {
         compose.onNodeWithContentDescription("Photo-2.png").performTouchInput {swipeLeft()}
         compose.runOnIdle {assertEquals(2,index)}
     }
+    @Test fun slideshowAdvancesHidesChromeAndStopsOnTouch() {
+        var index by mutableIntStateOf(1)
+        compose.setContent {MaterialTheme {MediaViewer(media(index),GalleryState(),{}, {}, {}, {index+=it}, {}, {},true,true)}}
+        compose.onNodeWithContentDescription("Photo-1.png").performClick()
+        compose.mainClock.advanceTimeBy(400)
+        compose.onNodeWithContentDescription("Diashow").performClick()
+        compose.onNodeWithContentDescription("Diashow").assertDoesNotExist()
+        compose.mainClock.autoAdvance=false
+        compose.mainClock.advanceTimeBy(4100)
+        compose.runOnIdle {assertEquals(2,index)}
+        compose.mainClock.advanceTimeBy(4100)
+        compose.runOnIdle {assertEquals(3,index)}
+        compose.onNodeWithContentDescription("Photo-3.png").performTouchInput {click()}
+        compose.mainClock.advanceTimeBy(9000)
+        compose.runOnIdle {assertEquals(3,index)}
+    }
     @Test fun pinchingGridChangesColumnCountAndLongPressStartsSelection() {
         var columns by mutableIntStateOf(3);var selection by mutableStateOf(emptySet<String>())
         val media=(1..9).map(::media)

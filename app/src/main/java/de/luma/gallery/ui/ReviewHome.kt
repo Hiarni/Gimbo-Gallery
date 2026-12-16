@@ -25,6 +25,7 @@ import coil.compose.AsyncImage
 import de.luma.gallery.R
 import de.luma.gallery.model.*
 import java.util.Calendar
+import kotlinx.coroutines.launch
 
 private class ReviewSource(val title:Int,val icon:ImageVector,val items:List<GalleryMedia>)
 
@@ -38,11 +39,13 @@ fun ReviewHome(media:List<GalleryMedia>,settings:AppSettings,resume:ReviewSessio
         // ±3 Tage über Monats- und Jahresgrenzen hinweg, nur aus früheren Jahren
         fun sameDay(item:GalleryMedia)=Calendar.getInstance().apply {timeInMillis=item.timestamp}.let {
             val gap=abs(it.get(Calendar.DAY_OF_YEAR)-today.get(Calendar.DAY_OF_YEAR))
-            item.timestamp>0 && it.get(Calendar.YEAR)<today.get(Calendar.YEAR) && minOf(gap,365-gap)<=3}
+            item.timestamp>0 && it.get(Calendar.YEAR)<today.get(Calendar.YEAR) && minOf(gap,365-gap)<=3 && today.timeInMillis-item.timestamp>300L*86_400_000}
         listOf(
             ReviewSource(R.string.review_source_newest,LumaIcons.PhotoLibrary,pool),
             ReviewSource(R.string.review_source_screenshots,LumaIcons.Screenshot,pool.filter {it.isScreenshot}),
-            ReviewSource(R.string.review_source_videos,LumaIcons.PlayArrow,pool.filter {it.isVideo}),
+            // Screenshots älter als 30 Tage sind meist erledigt
+            ReviewSource(R.string.review_source_old_screenshots,LumaIcons.Screenshot,pool.filter {it.isScreenshot && it.timestamp>0 && it.timestamp<System.currentTimeMillis()-30L*86_400_000}.sortedByDescending {it.size}),
+            ReviewSource(R.string.review_source_videos,LumaIcons.PlayArrow,pool.filter {it.isVideo}.sortedByDescending {it.size}),
             ReviewSource(R.string.review_source_large,LumaIcons.Storage,pool.sortedByDescending {it.size}),
             ReviewSource(R.string.review_source_on_this_day,LumaIcons.History,pool.filter(::sameDay)),
             ReviewSource(R.string.review_source_oldest,LumaIcons.Schedule,pool.reversed()),
@@ -50,6 +53,18 @@ fun ReviewHome(media:List<GalleryMedia>,settings:AppSettings,resume:ReviewSessio
         ).filter {it.items.isNotEmpty()}
     }
     val albums=remember(pool) {pool.groupBy {it.folder}.values.sortedByDescending {it.size}.take(12)}
+    val context=androidx.compose.ui.platform.LocalContext.current
+    val scope=rememberCoroutineScope()
+    // shortcut: Schärfe wird nur für die neuesten 500 Fotos und nur solange diese Seite offen ist gemessen; bei Bedarf als Hintergrundaufgabe wie die Duplikatsuche
+    var blurProgress by remember {mutableStateOf<Pair<Int,Int>?>(null)}
+    var blurNone by remember {mutableStateOf(false)}
+    fun findBlurry() {blurProgress=0 to 0;scope.launch {
+        val photos=pool.filter {!it.isVideo && !it.isScreenshot}.take(500);blurNone=false
+        val blurry=photos.mapIndexedNotNull {index,item->blurProgress=index to photos.size
+            de.luma.gallery.data.Sharpness.score(context,item)?.takeIf {it<de.luma.gallery.data.Sharpness.BLURRY}?.let {item to it}}
+        blurProgress=null
+        if(blurry.isEmpty()) blurNone=true else onStart(blurry.sortedBy {it.second}.map {it.first})
+    }}
     LazyVerticalGrid(GridCells.Adaptive(160.dp),Modifier.fillMaxSize().testTag("review_home"),contentPadding=PaddingValues(16.dp),
         horizontalArrangement=Arrangement.spacedBy(12.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
         item(span={GridItemSpan(maxLineSpan)}) {ReviewHero(settings,resume,pool.firstOrNull(),onResume) {onStart(pool)}}
@@ -57,6 +72,23 @@ fun ReviewHome(media:List<GalleryMedia>,settings:AppSettings,resume:ReviewSessio
             Column(Modifier.padding(top=8.dp,start=4.dp)) {
                 Text(strings.getString(R.string.review_home_sources),style=MaterialTheme.typography.titleMedium)
                 Text(strings.getString(R.string.review_home_batch,de.luma.gallery.model.MEDIA_ACTION_LIMIT),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        item(key="blurry") {
+            Surface(onClick={if(blurProgress==null) findBlurry()},shape=RoundedCornerShape(24.dp),color=MaterialTheme.colorScheme.surfaceContainer,modifier=Modifier.testTag("review_source_blurry")) {
+                Row(Modifier.padding(14.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+                    Surface(shape=CircleShape,color=MaterialTheme.colorScheme.secondaryContainer) {
+                        Box(contentAlignment=Alignment.Center) {
+                            blurProgress?.let {(done,total)->CircularProgressIndicator(progress={if(total==0) 0f else done.toFloat()/total},modifier=Modifier.size(42.dp),strokeWidth=3.dp)}
+                            Icon(LumaIcons.BlurOn,null,Modifier.padding(10.dp).size(22.dp),tint=MaterialTheme.colorScheme.onSecondaryContainer)
+                        }
+                    }
+                    Column(Modifier.weight(1f)) {
+                        Text(strings.getString(R.string.review_source_blurry),style=MaterialTheme.typography.titleSmall,maxLines=2,overflow=TextOverflow.Ellipsis)
+                        Text(blurProgress?.let {(done,total)->strings.getString(R.string.review_progress,done,total)} ?: strings.getString(if(blurNone) R.string.review_blurry_none else R.string.review_blurry_hint),
+                            style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
             }
         }
         items(sources,key={it.title}) {source->
@@ -67,7 +99,10 @@ fun ReviewHome(media:List<GalleryMedia>,settings:AppSettings,resume:ReviewSessio
                     }
                     Column(Modifier.weight(1f)) {
                         Text(strings.getString(source.title),style=MaterialTheme.typography.titleSmall,maxLines=2,overflow=TextOverflow.Ellipsis)
-                        Text(strings.getQuantityString(R.plurals.media_count,source.items.size,source.items.size),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                        // Anzahl und Speicherbedarf: zeigt, wo sich Aufräumen lohnt
+                        val bytes=remember(source.items) {source.items.sumOf {it.size.coerceAtLeast(0)}}
+                        Text(strings.getQuantityString(R.plurals.media_count,source.items.size,source.items.size)+(if(bytes>0) " · "+android.text.format.Formatter.formatShortFileSize(context,bytes) else ""),
+                            style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }

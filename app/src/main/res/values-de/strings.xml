@@ -1010,7 +1010,7 @@
     <string name="review_home_start">Mit den neuesten loslegen</string>
     <string name="review_source_newest">Neueste</string>
     <string name="review_source_screenshots">Screenshots</string>
-    <string name="review_source_videos">Videos</string>
+    <string name="review_source_videos">Videos, größte zuerst</string>
     <string name="review_source_large">Größte Dateien</string>
     <string name="review_source_on_this_day">An diesem Tag</string>
     <string name="review_source_oldest">Älteste</string>
@@ -1040,4 +1040,40 @@
     <string name="duplicates_finished">Fertig: %1$s gefunden</string>
     <string name="moods_finished">Fertig: Farbstimmungen sind bereit</string>
     <string name="duplicates_discard">Ergebnis verwerfen</string>
+    <string name="vault_finished">Tresor-Aufgabe abgeschlossen</string>
+    <plurals name="archived_items">
+        <item quantity="one">%1$d Element archiviert</item>
+        <item quantity="other">%1$d Elemente archiviert</item>
+    </plurals>
+    <plurals name="unarchived_items">
+        <item quantity="one">%1$d Element aus dem Archiv geholt</item>
+        <item quantity="other">%1$d Elemente aus dem Archiv geholt</item>
+    </plurals>
+    <string name="background_paused_short">pausiert</string>
+    <string name="search_history_remove">%1$s aus dem Verlauf entfernen</string>
+    <string name="share_failed">Fotos konnten nicht zum Teilen vorbereitet werden</string>
+    <string name="share_no_location">Fotos ohne Standort teilen</string>
+    <string name="share_no_location_hint">Geteilte Fotos gehen als Kopie ohne GPS-Angaben hinaus. Das Original bleibt unverändert. Videos werden unverändert geteilt.</string>
+    <string name="review_source_old_screenshots">Screenshots älter als 30 Tage</string>
+    <string name="review_source_blurry">Unscharfe Fotos</string>
+    <string name="review_blurry_hint">Prüft die neuesten 500 Fotos auf Schärfe</string>
+    <string name="review_blurry_none">Keine unscharfen Fotos gefunden</string>
+    <string name="vault_share_label">In den Tresor</string>
+    <string name="vault_share_failed">Die geteilten Dateien konnten nicht übernommen werden</string>
+
+    <string name="file_tools_folder">Ordner</string>
+    <string name="file_tools_empty_title">Dieser Ordner ist leer</string>
+    <string name="file_tools_empty_hint">Lege hier einen Ordner an oder wähle einen anderen.</string>
+    <string name="duplicates_keep_sharpest">Bestes Foto behalten</string>
+
+    <string name="slideshow">Diashow</string>
+
+    <string name="widget_on_this_day_label">An diesem Tag</string>
+    <string name="widget_on_this_day_description">Ein Foto von diesem Tag aus einem früheren Jahr</string>
+    <string name="widget_on_this_day_empty">Noch keine Fotos von diesem Tag. Vielleicht nächstes Jahr!</string>
+    <string name="widget_on_this_day_permission">Galerie öffnen, um Zugriff zu erlauben</string>
+    <plurals name="widget_on_this_day_years">
+        <item quantity="one">Vor %1$d Jahr</item>
+        <item quantity="other">Vor %1$d Jahren</item>
+    </plurals>
 </resources>

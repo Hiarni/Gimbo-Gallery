@@ -71,6 +71,7 @@ class TransferService : Service() {
         if(success) TaskRecovery.automatic(this,"transfer",false)
         val old = TransferController.state.value
         TransferController.update(old.copy(running = false, interrupted = !success, message = message, event = old.event + 1))
+        de.luma.gallery.data.showDoneNotice(this, CHANNEL, NOTICE + 100, strings.getString(R.string.transfer_channel), message)
     }
     override fun onTimeout(startId: Int, fgsType: Int) { job?.cancel(); stopSelf() }
     override fun onDestroy() { scope.cancel(); wake.release(); super.onDestroy() }

@@ -49,6 +49,7 @@ fun TrashScreen(media: List<TrashMedia>, loading: Boolean, error: String?, acces
             Text(strings.getString(R.string.trash), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge,maxLines=1,overflow=TextOverflow.Ellipsis)
             LabeledIconButton(LumaIcons.Refresh,strings.getString(R.string.refresh),onRefresh,enabled=supported && !loading && !busy)
         }
+        Column(Modifier.weight(1f).pageWidth()) {
         when {
             !supported -> EmptyState(LumaIcons.DeleteOutline, strings.getString(R.string.trash_min_android),
                 strings.getString(R.string.trash_android_10_hint))
@@ -80,7 +81,7 @@ fun TrashScreen(media: List<TrashMedia>, loading: Boolean, error: String?, acces
                             items(media, key = { it.media.id }) { item ->
                                 val checked = item.media.id in selected
                                 val enabled = !busy && (checked || chosen.size < MEDIA_ACTION_LIMIT)
-                                Surface(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceContainerLow,border=if(checked) BorderStroke(1.dp,MaterialTheme.colorScheme.primary.copy(alpha=.45f)) else null) {
+                                Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainer,border=if(checked) BorderStroke(1.dp,MaterialTheme.colorScheme.primary.copy(alpha=.45f)) else null) {
                                     Row(Modifier.fillMaxWidth().toggleable(checked, enabled = enabled, role = Role.Checkbox,
                                         onValueChange = { selected = if (checked) selected - item.media.id else selected + item.media.id }).padding(12.dp),
                                         verticalAlignment = Alignment.CenterVertically) {
@@ -113,6 +114,7 @@ fun TrashScreen(media: List<TrashMedia>, loading: Boolean, error: String?, acces
                 if (busy) Text(strings.getString(R.string.system_confirmation_busy), Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
                     style = MaterialTheme.typography.bodySmall)
             }
+        }
         }
     }
 }

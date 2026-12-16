@@ -48,7 +48,7 @@ fun CreativeScreen(media:List<GalleryMedia>,onBack:()->Unit,onCollage:(List<Gall
             IconButton(onClick=onBack) {Icon(LumaIcons.ArrowBack,strings.getString(R.string.back))}
             Text(strings.getString(R.string.creative_title),style=MaterialTheme.typography.titleLarge)
         }
-        LazyColumn(Modifier.weight(1f),contentPadding=PaddingValues(16.dp),verticalArrangement=Arrangement.spacedBy(16.dp)) {
+        LazyColumn(Modifier.weight(1f).pageWidth(),contentPadding=PaddingValues(16.dp),verticalArrangement=Arrangement.spacedBy(16.dp)) {
             item {Button(onClick={pick=true},enabled=media.count {!it.isVideo}>=2,modifier=Modifier.fillMaxWidth()) {Icon(LumaIcons.Collage,null);Spacer(Modifier.width(8.dp));Text(strings.getString(R.string.collage_create))}}
             item {Text(strings.getString(R.string.memories_title),style=MaterialTheme.typography.titleLarge);Text(strings.getString(R.string.memories_hint),style=MaterialTheme.typography.bodySmall)}
             if(memories.isEmpty()) item {Text(strings.getString(R.string.memories_empty),style=MaterialTheme.typography.bodyMedium)}

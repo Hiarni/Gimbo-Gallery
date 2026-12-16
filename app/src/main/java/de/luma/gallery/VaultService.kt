@@ -52,7 +52,7 @@ class VaultService:Service() {
                         try {
                             if(deleting) repository.removeId(source.getString("id"))
                             else if(exporting) repository.restore(master,requireNotNull(vaultItems[source.getString("id")]))
-                            else repository.import(master,source.getString("id"),RecipeJson.readMedia(source.getJSONObject("source")))
+                            else RecipeJson.readMedia(source.getJSONObject("source")).let {media->repository.import(master,source.getString("id"),media);de.luma.gallery.data.VaultInbox.discard(this@VaultService,media.uri)}
                         } catch(e:Exception) {if(e is CancellationException) throw e;failed++} catch(_:OutOfMemoryError) {failed++}
                         request.put("done",index+1).put("failed",failed);repository.seal(master,"pending",request)
                         VaultController.update {it.copy(done=index+1,total=media.length(),running=true)}
@@ -66,7 +66,11 @@ class VaultService:Service() {
                 throw e
             } catch(e:Exception) {TaskRecovery.automatic(this@VaultService,"vault",false);VaultController.update {it.copy(error=e.userMessage(strings,R.string.vault_failed))}}
             catch(e:OutOfMemoryError) {TaskRecovery.automatic(this@VaultService,"vault",false);VaultController.update {it.copy(error=strings.getString(R.string.image_memory_limit))}}
-            finally {master.fill(0);wake.release();stopForeground(STOP_FOREGROUND_REMOVE);job=null;VaultController.update {it.copy(running=false)};stopSelf(lastStart)}
+            finally {
+                master.fill(0);wake.release()
+                if(task==null || !paused) de.luma.gallery.data.showDoneNotice(this@VaultService,"gimbo-vault",2116,strings.getString(R.string.vault_title),VaultController.state.value.error ?: strings.getString(R.string.vault_finished))
+                stopForeground(STOP_FOREGROUND_REMOVE);job=null;VaultController.update {it.copy(running=false)};stopSelf(lastStart)
+            }
         }
         return START_NOT_STICKY
     }

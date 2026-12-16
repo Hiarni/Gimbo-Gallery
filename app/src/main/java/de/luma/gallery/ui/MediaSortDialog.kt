@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.unit.dp
 import de.luma.gallery.R
 import de.luma.gallery.model.*
@@ -20,14 +19,8 @@ fun MediaSortDialog(settings:AppSettings,onDismiss:()->Unit,onChange:(AppSetting
                     Text(strings.getString(sort.labelRes),Modifier.weight(1f).padding(start=8.dp))
                 }
             }
-            Row(verticalAlignment=Alignment.CenterVertically) {
-                Text(strings.getString(R.string.sort_descending),Modifier.weight(1f))
-                Switch(settings.newestFirst,{onChange(settings.copy(newestFirst=it))})
-            }
-            Row(verticalAlignment=Alignment.CenterVertically) {
-                Text(strings.getString(R.string.group_by_day),Modifier.weight(1f))
-                Switch(settings.groupByDay,{onChange(settings.copy(groupByDay=it))},enabled=settings.sort==MediaSort.DATE)
-            }
+            SettingSwitch(strings.getString(R.string.sort_descending),null,settings.newestFirst,true) {onChange(settings.copy(newestFirst=it))}
+            SettingSwitch(strings.getString(R.string.group_by_day),null,settings.groupByDay,settings.sort==MediaSort.DATE) {onChange(settings.copy(groupByDay=it))}
         }
     },confirmButton={TextButton(onClick=onDismiss){Text(strings.getString(R.string.close))}})
 }
