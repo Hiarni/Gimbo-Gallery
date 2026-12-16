@@ -175,8 +175,8 @@ class GalleryRepository(private val context: Context, private val projectDatabas
         check(prefs.edit().putStringSet("imports",persistent).commit())
     }}
 
-    internal fun describe(uri: Uri, cached: GalleryMedia? = null): GalleryMedia {
-        val mime = resolver.getType(uri).orEmpty()
+    internal fun describe(uri: Uri, cached: GalleryMedia? = null, fallbackMime: String? = null): GalleryMedia {
+        val mime = (resolver.getType(uri) ?: fallbackMime).orEmpty()
         requireMessage(mime.startsWith("image/") || mime.startsWith("video/"), R.string.not_media_file)
         var name = strings.getString(R.string.import_label)
         var size = 0L

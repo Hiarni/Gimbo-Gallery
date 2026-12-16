@@ -7,9 +7,9 @@ import shutil
 
 root = Path(__file__).resolve().parents[1]
 version = re.search(r'versionName = "([^"]+)"', (root / "app/build.gradle.kts").read_text()).group(1)
-apk = root / "app/build/outputs/apk/debug/app-debug.apk"
+apk = root / "app/build/outputs/apk/release/app-release.apk"
 if not apk.is_file():
-    raise SystemExit("Zuerst ./gradlew assembleDebug ausführen.")
+    raise SystemExit("Zuerst ./gradlew assembleRelease ausführen (signiert mit dem Gimbo-Schlüssel).")
 release = root / "release"
 release.mkdir(exist_ok=True)
 output = release / f"Gimbo-Gallery-{version.replace(' ', '-')}.apk"

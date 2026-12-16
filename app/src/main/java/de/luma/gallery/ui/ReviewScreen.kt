@@ -171,7 +171,7 @@ fun ReviewScreen(ids:List<String>,media:List<GalleryMedia>,settings:AppSettings,
                     Row(Modifier.padding(start=16.dp,end=16.dp,top=12.dp,bottom=20.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {Icon(LumaIcons.Undo,null,Modifier.size(20.dp));Text(strings.getString(R.string.review_undo_feedback),style=MaterialTheme.typography.labelLarge,maxLines=2)}
                 }
             }
-            if(!session.finished) ReviewDirectionHints(if(item==null) ReviewAction.SKIP else settings.reviewLeft,if(item==null) ReviewAction.SKIP else settings.reviewRight,settings.reviewGestures)
+            if(!session.finished) ReviewDirectionHints(if(item==null) ReviewAction.SKIP else settings.reviewLeft,if(item==null) ReviewAction.SKIP else settings.reviewRight,settings.reviewGestures,!busy && !finish && !leaving,::choose)
         }
     }
 }
@@ -263,17 +263,18 @@ private fun ReviewPhotoDeck(item:GalleryMedia?,next:GalleryMedia?,settings:AppSe
 }
 
 @Composable
-private fun ReviewDirectionHints(left:ReviewAction,right:ReviewAction,gestures:Boolean) {
+private fun ReviewDirectionHints(left:ReviewAction,right:ReviewAction,gestures:Boolean,enabled:Boolean=true,onChoose:(ReviewAction)->Unit={}) {
     val strings=appStrings()
-    if(gestures) CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {Row(Modifier.fillMaxWidth().padding(horizontal=24.dp,vertical=12.dp).testTag("review_directions").clearAndSetSemantics {},horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically) {
-        Row(Modifier.weight(1f).testTag("review_direction_left"),horizontalArrangement=Arrangement.spacedBy(6.dp),verticalAlignment=Alignment.CenterVertically) {
-            Icon(LumaIcons.ArrowBack,null,Modifier.size(18.dp),tint=reviewInk(left))
-            Text(strings.getString(left.labelRes),style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.onSurfaceVariant,maxLines=2,overflow=TextOverflow.Ellipsis)
-        }
-        Spacer(Modifier.width(12.dp))
-        Row(Modifier.weight(1f).testTag("review_direction_right"),horizontalArrangement=Arrangement.End,verticalAlignment=Alignment.CenterVertically) {
-            Text(strings.getString(right.labelRes),Modifier.weight(1f),textAlign=TextAlign.End,style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.onSurfaceVariant,maxLines=2,overflow=TextOverflow.Ellipsis)
-            Spacer(Modifier.width(6.dp));Icon(LumaIcons.ArrowForward,null,Modifier.size(18.dp),tint=reviewInk(right))
+    // Große runde Knöpfe unten, gleiche Aktion wie Wischen nach links oder rechts
+    if(gestures) CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {Row(Modifier.fillMaxWidth().padding(horizontal=24.dp,vertical=12.dp).testTag("review_directions"),horizontalArrangement=Arrangement.SpaceEvenly,verticalAlignment=Alignment.CenterVertically) {
+        listOf(left to "review_direction_left",right to "review_direction_right").forEach {(action,tag)->
+            Column(Modifier.testTag(tag),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(6.dp)) {
+                Surface(onClick={onChoose(action)},enabled=enabled,shape=CircleShape,color=reviewBackground(action),contentColor=reviewInk(action),
+                    border=BorderStroke(2.dp,reviewTint(action).copy(alpha=.55f)),shadowElevation=4.dp,modifier=Modifier.size(68.dp).semantics {contentDescription=strings.getString(action.labelRes)}) {
+                    Box(contentAlignment=Alignment.Center) {Icon(action.icon,null,Modifier.size(30.dp))}
+                }
+                Text(strings.getString(action.labelRes),style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.onSurfaceVariant,maxLines=1,overflow=TextOverflow.Ellipsis,modifier=Modifier.clearAndSetSemantics {})
+            }
         }
     } } else Text(strings.getString(R.string.review_menu_hint),Modifier.fillMaxWidth().padding(horizontal=24.dp,vertical=12.dp),textAlign=TextAlign.Center,style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
 }

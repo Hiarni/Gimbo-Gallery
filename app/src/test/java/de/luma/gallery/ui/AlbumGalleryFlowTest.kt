@@ -122,21 +122,18 @@ class AlbumGalleryFlowTest {
         try {
             compose.setContent {GalleryApp(vm)}
             compose.waitUntil(10_000) {shadowOf(android.os.Looper.getMainLooper()).idle();!vm.state.value.loading&&vm.state.value.media.size==36}
-            compose.onNodeWithContentDescription("Papierkorb").performClick()
-            compose.onNodeWithText("Ab Android 11 verfügbar").assertExists()
-            compose.onNodeWithContentDescription("Zurück").performClick()
-            compose.onNodeWithText("Alben").performClick()
+            compose.onNodeWithContentDescription("Alben").performClick()
             compose.onNodeWithText("Schnellzugriff").assertExists()
             capture("gallery-albums")
             compose.onNodeWithText("Papierkorb").performClick()
             compose.onNodeWithText("Ab Android 11 verfügbar").assertExists()
             compose.onNodeWithContentDescription("Zurück").performClick()
             compose.onNodeWithText("Archiv").performClick()
-            compose.onNodeWithText("Fotos").performClick()
+            compose.onNodeWithContentDescription("Fotos").performClick()
             val first=selectMedia(vm.state.value.media,MediaFilter.PHOTOS,emptySet()).first().name
             compose.onNodeWithContentDescription("Medienraster").performScrollToIndex(25)
             compose.onNodeWithText("Videos").performClick()
-            compose.onNodeWithText("Fotos").performClick()
+            compose.onNodeWithContentDescription("Fotos").performClick()
             compose.onNodeWithContentDescription(first).assertIsDisplayed()
             val range=compose.onNodeWithContentDescription("Medienraster").fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.VerticalScrollAxisRange]
             assertEquals(0f,range.value(),0f)
@@ -164,19 +161,18 @@ class AlbumGalleryFlowTest {
             draft.save(ReviewSession(media.take(2).map {it.id},listOf(ReviewAction.KEEP)))
             compose.runOnIdle {vm.favorite(media.last().id)}
             compose.setContent {GalleryApp(vm)}
-            compose.onNodeWithContentDescription("Favoriten").performClick()
+            // Favoriten und Aussortieren liegen jetzt im Schnellzugriff der Alben
+            compose.onNodeWithContentDescription("Alben").performClick()
+            compose.onNodeWithText("Favoriten").performClick()
             compose.onNodeWithContentDescription(media.last().name).assertIsDisplayed()
             compose.onNodeWithContentDescription(media.first().name).assertDoesNotExist()
             compose.onNodeWithContentDescription("Fotos").assertIsNotSelected()
-            val heart=compose.onNodeWithContentDescription("Favoriten").fetchSemanticsNode().boundsInRoot
-            val trash=compose.onNodeWithContentDescription("Papierkorb").fetchSemanticsNode().boundsInRoot
-            assertEquals(heart.center.y,trash.center.y,1f)
-            compose.onNodeWithContentDescription("Aussortieren fortsetzen").performClick()
+            compose.onNodeWithContentDescription("Alben").performClick()
+            compose.onNodeWithText("Aussortieren fortsetzen").performClick()
             compose.onNodeWithText("1 von 2").assertExists()
             compose.onNodeWithContentDescription("Zurück").performClick()
             compose.onNodeWithText("Entscheidungen verwerfen").performClick()
-            compose.onNodeWithContentDescription(media.last().name).assertIsDisplayed()
-            compose.onNodeWithContentDescription(media.first().name).assertDoesNotExist()
+            compose.onNodeWithText("Schnellzugriff").assertExists()
             assertNull(draft.read())
             compose.onNodeWithContentDescription("Fotos").performClick().assertIsSelected()
             media.forEach {compose.onNodeWithContentDescription(it.name).assertIsDisplayed()}

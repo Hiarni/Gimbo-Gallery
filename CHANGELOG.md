@@ -12,6 +12,15 @@
 
 </div>
 
+## 1.0.0
+- Wichtig: Neuer Signierschlüssel und neue App-ID. 0.97 einmal deinstallieren (Tresor und Projekte vorher sichern), dann 1.0 installieren. Ab jetzt kommen Updates direkt in der App
+- Updates in der App: sucht auf Wunsch selbst nach neuen Versionen und installiert sie, abschaltbar unter Einstellungen → Updates
+- Als Standard-Galerie nutzbar: „Öffnen mit“, „Teilen an“, Fotoauswahl für andere Apps und „Verwenden als“ für Hintergrund und Kontaktbild
+- Neue untere Leiste mit Fotos, Alben und Suche, Videos als Filter oben, Favoriten und Aussortieren im Schnellzugriff der Alben
+- Pink als Standardfarbe passend zum Icon, ab Android 12 auch Systemfarben
+- Editor-Regler füllen sich vom Nullpunkt aus, Aussortieren mit großen Knöpfen unten
+- Scrollleiste mit Monat und Jahr, sanftere Übergänge beim Öffnen und Umsortieren
+
 ## 0.97 Beta
 - Neues App-Icon: eigene Farbe und großes Motiv, auf dem Startbildschirm und in Benachrichtigungen klar zu unterscheiden
 

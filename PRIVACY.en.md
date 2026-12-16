@@ -10,7 +10,8 @@ Gimbo Galerie processes all photos, videos and settings exclusively on your devi
 
 ## Summary
 
-- No internet permission, no ads, no analytics or tracking services
+- No ads, no analytics or tracking services
+- Internet only for the update check: the app asks GitHub for the latest version (can be turned off under Settings → Updates); photos and personal data never leave the device
 - No account, no sign-up, nothing is sent to the developer
 - Edits, albums, favorites and projects are stored in private app storage
 - App data is excluded from Android device backups

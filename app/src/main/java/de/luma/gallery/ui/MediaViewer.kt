@@ -49,7 +49,10 @@ internal fun MediaViewer(item: GalleryMedia, state: GalleryState, onBack: () -> 
     val move by rememberUpdatedState(onMove)
     val previous by rememberUpdatedState(canPrevious)
     val next by rememberUpdatedState(canNext)
-    Box(Modifier.fillMaxSize().background(Color.Black)) {
+    // Sanftes Aufgehen beim Öffnen statt hartem Schnitt
+    val appear=remember {androidx.compose.animation.core.Animatable(if(state.settings.thumbnailAnimations) 0f else 1f)}
+    LaunchedEffect(Unit) {appear.animateTo(1f,androidx.compose.animation.core.tween(220))}
+    Box(Modifier.fillMaxSize().graphicsLayer {alpha=appear.value;scaleX=.94f+.06f*appear.value;scaleY=.94f+.06f*appear.value}.background(Color.Black)) {
         Box(Modifier.fillMaxSize().semantics {
             onClick(label=strings.getString(R.string.viewer_toggle_controls)) {controls=!controls;true}
             customActions=listOf(
@@ -136,6 +139,11 @@ internal fun MediaViewer(item: GalleryMedia, state: GalleryState, onBack: () -> 
                                     enabled=!state.savingAlbum,onClick={more=false;onAlbum()})
                                 DropdownMenuItem(text={Text(strings.getString(if(item.id in state.archived) R.string.unarchive else R.string.library_archive))},
                                     leadingIcon={Icon(LumaIcons.Archive,null)},onClick={more=false;onArchive()})
+                                if(!item.isVideo) DropdownMenuItem(text={Text(strings.getString(R.string.use_as))},leadingIcon={Icon(LumaIcons.PhotoLibrary,null)},onClick={
+                                    more=false
+                                    val intent=android.content.Intent(android.content.Intent.ACTION_ATTACH_DATA).setDataAndType(item.uri,"image/*").putExtra("mimeType","image/*").addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                    runCatching {context.startActivity(android.content.Intent.createChooser(intent,strings.getString(R.string.use_as)))}
+                                })
                                 HorizontalDivider(Modifier.padding(horizontal=12.dp,vertical=4.dp))
                                 if(onRemoveImport!=null && !referenceOnly) DropdownMenuItem(text={Text(strings.getString(R.string.remove_import_references))},
                                     leadingIcon={Icon(LumaIcons.Close,null)},onClick={more=false;onRemoveImport()})

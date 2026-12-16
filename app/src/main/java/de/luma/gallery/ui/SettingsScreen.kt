@@ -59,7 +59,7 @@ fun SettingsScreen(state: GalleryState, onBack: () -> Unit, onSettings: (AppSett
                 Spacer(Modifier.height(16.dp))
                 Text(strings.getString(R.string.accent_color), style = MaterialTheme.typography.titleSmall)
                 Spacer(Modifier.height(12.dp))
-                AccentPicker(state.settings, state.settingsReady, onSettings)
+                AccentPicker(state.settings, state.settingsReady, systemOption = true, onChange = onSettings)
             }
             item {
                 SettingsCategory(strings.getString(R.string.category_editor)) {AppearanceControls(state.settings,state.settingsReady,onSettings)}
@@ -129,6 +129,7 @@ fun SettingsScreen(state: GalleryState, onBack: () -> Unit, onSettings: (AppSett
                     color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                 OutlinedButton(onClick = onImport, modifier = Modifier.padding(top = 12.dp)) { Text(strings.getString(R.string.open_storage)) }
             }
+            item { SettingsCategory(strings.getString(R.string.update_title), initiallyOpen = de.luma.gallery.Updater.infoOf(de.luma.gallery.Updater.state) != null) { UpdateControls() } }
             item { Text("${strings.getString(R.string.app_name)} · ${BuildConfig.VERSION_NAME}", style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant) }
 
         }

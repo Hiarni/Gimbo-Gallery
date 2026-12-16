@@ -2,6 +2,7 @@ package de.luma.gallery.ui
 
 import de.luma.gallery.R
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.border
@@ -32,7 +33,8 @@ fun AlbumsScreen(albums: List<VirtualAlbum>, library: List<GalleryMedia>, loadin
     onRename: (String, String) -> Unit, onDelete: (String) -> Unit,
     order:List<String> = emptyList(),onOrder:(List<String>)->Unit={},onDeleteAlbums:(Set<String>)->Unit={ids->ids.forEach(onDelete)},
     onManageFolder:(String)->Unit={},columns:Int=2,onColumns:(Int)->Unit={},
-    onFolderAction:(String,FolderAction)->Unit={name,_->onManageFolder(name)},onAtTop:(Boolean)->Unit={},importedReferences:Set<String> = emptySet(),onOpenImports:()->Unit={},onRemoveImports:(Set<String>)->Unit={},onScreenshots:(()->Unit)?=null,onCreative:(()->Unit)?=null,onDuplicates:(()->Unit)?=null,onTrash:(()->Unit)?=null,onArchive:(()->Unit)?=null,onVault:(()->Unit)?=null,onSecureMedia:((List<GalleryMedia>)->Unit)?=null) {
+    onFolderAction:(String,FolderAction)->Unit={name,_->onManageFolder(name)},onAtTop:(Boolean)->Unit={},importedReferences:Set<String> = emptySet(),onOpenImports:()->Unit={},onRemoveImports:(Set<String>)->Unit={},onScreenshots:(()->Unit)?=null,onCreative:(()->Unit)?=null,onDuplicates:(()->Unit)?=null,onTrash:(()->Unit)?=null,onArchive:(()->Unit)?=null,onVault:(()->Unit)?=null,onSecureMedia:((List<GalleryMedia>)->Unit)?=null,
+    onFavorites:(()->Unit)?=null,favoriteCount:Int=0,onReview:(()->Unit)?=null,reviewResume:Boolean=false) {
     val strings = appStrings()
     var creating by remember { mutableStateOf(false) }
     var renaming by remember { mutableStateOf<VirtualAlbum?>(null) }
@@ -67,16 +69,21 @@ fun AlbumsScreen(albums: List<VirtualAlbum>, library: List<GalleryMedia>, loadin
         contentPadding = PaddingValues(12.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if(onScreenshots!=null || onCreative!=null || onDuplicates!=null || onTrash!=null || onArchive!=null || onVault!=null) item(key="smart",span={GridItemSpan(maxLineSpan)}) {
-            Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement=Arrangement.spacedBy(10.dp)) {
                 Text(strings.getString(R.string.library_shortcuts),style=MaterialTheme.typography.titleSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
-                FlowRow(maxItemsInEachRow=2,horizontalArrangement=Arrangement.spacedBy(8.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
-                    listOf(Triple(R.string.vault_title,LumaIcons.Lock,onVault),Triple(R.string.trash,LumaIcons.DeleteOutline,onTrash),Triple(R.string.library_archive,LumaIcons.Archive,onArchive),
+                Row(Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+                    listOf(Triple(R.string.favorites,LumaIcons.Favorite,onFavorites),Triple(if(reviewResume) R.string.review_resume else R.string.review_title,LumaIcons.Review,onReview),
+                        Triple(R.string.vault_title,LumaIcons.Lock,onVault),Triple(R.string.trash,LumaIcons.DeleteOutline,onTrash),Triple(R.string.library_archive,LumaIcons.Archive,onArchive),
                         Triple(R.string.screenshots,LumaIcons.Screenshot,onScreenshots),Triple(R.string.creative_short,LumaIcons.Collage,onCreative),
                         Triple(R.string.duplicates_short,LumaIcons.Duplicates,onDuplicates)).forEach {(label,icon,open)->
-                        if(open!=null) FilledTonalButton(onClick=open,enabled=selection.isEmpty(),modifier=Modifier.weight(1f).heightIn(min=56.dp),contentPadding=PaddingValues(horizontal=12.dp,vertical=10.dp),
-                            colors=ButtonDefaults.filledTonalButtonColors(containerColor=MaterialTheme.colorScheme.surfaceContainerLow,contentColor=MaterialTheme.colorScheme.onSurface)) {
-                            Icon(icon,null,Modifier.size(20.dp));Spacer(Modifier.width(8.dp))
-                            Text(strings.getString(label)+(if(label==R.string.screenshots) " · "+library.count {it.isScreenshot} else ""),style=MaterialTheme.typography.labelMedium,maxLines=2,overflow=TextOverflow.Ellipsis)
+                        val count=when(label) {R.string.screenshots->library.count {it.isScreenshot};R.string.favorites->favoriteCount;else->null}
+                        if(open!=null) Column(Modifier.width(80.dp).clip(RoundedCornerShape(18.dp)).clickable(enabled=selection.isEmpty(),role=androidx.compose.ui.semantics.Role.Button,onClick=open).padding(vertical=6.dp),
+                            horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(6.dp)) {
+                            Surface(shape=RoundedCornerShape(18.dp),color=if(label==R.string.review_resume) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh) {
+                                Box(Modifier.size(56.dp),contentAlignment=Alignment.Center) {Icon(icon,null,Modifier.size(24.dp),tint=if(label==R.string.review_resume) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.primary)}
+                            }
+                            Text(strings.getString(label),style=MaterialTheme.typography.labelMedium,maxLines=2,overflow=TextOverflow.Ellipsis,textAlign=androidx.compose.ui.text.style.TextAlign.Center)
+                            if(count!=null) Text(count.toString(),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }

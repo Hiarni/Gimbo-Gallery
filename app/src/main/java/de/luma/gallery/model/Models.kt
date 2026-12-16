@@ -34,7 +34,7 @@ val DEFAULT_PHOTO_TOOLS = listOf("LIGHT", "COLOR", "CURVES", "HSL", "MASKS", "DE
 
 data class AppSettings(
     val theme: ThemeMode = ThemeMode.DARK,
-    val accent: Long = 0xFFB9A7FF,
+    val accent: Long = 0xFFFF7AB6,
     val columns: Int = 3,
     val newestFirst: Boolean = true,
     val thumbnailAnimations: Boolean = true,
@@ -50,6 +50,7 @@ data class AppSettings(
     val reviewLeft:ReviewAction = ReviewAction.REMOVE,
     val reviewRight:ReviewAction = ReviewAction.KEEP,
     val reviewPlayful:Boolean = true,
+    val systemColors:Boolean = false,
 )
 
 

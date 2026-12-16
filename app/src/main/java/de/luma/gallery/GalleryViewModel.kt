@@ -114,6 +114,7 @@ class GalleryViewModel @JvmOverloads constructor(application: Application,
     var lastMediaActionSucceeded = false
         private set
     val launchRequest = MutableStateFlow<String?>(null)
+    val external = MutableStateFlow<ExternalRequest?>(null)
     private val strings get() = de.luma.gallery.localization.localizedResources(getApplication<Application>())
     val repository = GalleryRepository(application, projectRepository.database)
     val trashRepository = TrashRepository(application)
@@ -554,6 +555,17 @@ class GalleryViewModel @JvmOverloads constructor(application: Application,
         }
     }
 
+    fun openExternal(kind: ExternalKind, uri: Uri, type: String?) = viewModelScope.launch {
+        try {
+            val item = state.value.media.find { it.id == uri.toString() }
+                ?: kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { repository.describe(uri, fallbackMime = type) }
+            external.value = ExternalRequest(kind, item)
+        } catch (error: Exception) {
+            if (error is CancellationException) throw error
+            mutableMessages.emit(error.userMessage(strings, R.string.image_open_failed))
+        }
+    }
+
     fun import(uris: List<Uri>) = viewModelScope.launch {
         try {
             val failures = repository.import(uris)
@@ -623,3 +635,6 @@ class GalleryViewModel @JvmOverloads constructor(application: Application,
 
     fun cancelExport() { de.luma.gallery.data.ExportController.cancel(getApplication()) }
 }
+
+enum class ExternalKind { VIEW, EDIT, PICK }
+data class ExternalRequest(val kind: ExternalKind, val item: GalleryMedia? = null, val mime: String = "*/*", val multiple: Boolean = false)

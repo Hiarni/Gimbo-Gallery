@@ -973,4 +973,28 @@
         <item quantity="one">%1$d Projekt, das sie verwendet, wurde ausgelassen.</item>
         <item quantity="other">%1$d Projekte, die sie verwenden, wurden ausgelassen.</item>
     </plurals>
+    <string name="pick_title">Medien auswählen</string>
+    <string name="pick_hint">Tippe auf ein Foto oder Video, um es zu wählen</string>
+    <string name="pick_hint_multiple">Antippen zum Wählen, dann bestätigen</string>
+    <string name="pick_done">Auswählen (%1$d)</string>
+    <string name="use_as">Verwenden als</string>
+    <string name="update_title">Updates</string>
+    <string name="update_idle">Noch nicht gesucht</string>
+    <string name="update_checking">Suche nach Updates …</string>
+    <string name="update_current">Gimbo Galerie ist aktuell</string>
+    <string name="update_available">Version %1$s ist verfügbar</string>
+    <string name="update_downloading">Wird geladen … %1$d %%</string>
+    <string name="update_installing">Wird installiert …</string>
+    <string name="update_install">Update installieren</string>
+    <string name="update_check">Nach Updates suchen</string>
+    <string name="update_automatic">Automatisch suchen</string>
+    <string name="update_privacy">Fragt nur GitHub nach der neuesten Version. Keine Fotos, keine persönlichen Daten und keine Nutzungsstatistik verlassen dein Gerät.</string>
+    <string name="update_badge">Update</string>
+    <string name="update_offline">Keine Verbindung zu GitHub</string>
+    <string name="update_download_failed">Der Download ist fehlgeschlagen</string>
+    <string name="update_invalid">Die geladene Datei ist kein gültiges Update</string>
+    <string name="update_install_failed">Das Update ließ sich nicht installieren</string>
+    <string name="update_cancelled">Die Installation wurde abgebrochen</string>
+    <string name="system_colors">Systemfarben</string>
+    <string name="date_scrubber">Zu Datum springen</string>
 </resources>

@@ -27,15 +27,15 @@ class GalleryNavigationUiTest {
     @Test fun narrowNavigationShowsCompleteNamesAndPreservesMinimumTouchTargets() {
         var page by mutableIntStateOf(0)
         compose.setContent {LumaTheme(AppSettings()) {Surface(Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.background) {GalleryNavigation(page) {page=it}}}}
-        listOf("Fotos","Videos","Aussortieren","Alben","Suche").forEach {label->
+        listOf("Fotos","Alben","Suche").forEach {label->
             val bounds=compose.onNodeWithContentDescription(label).fetchSemanticsNode().boundsInRoot
             assertTrue(bounds.width>=48f && bounds.height>=48f)
             val layouts=mutableListOf<TextLayoutResult>()
             compose.onNodeWithText(label,useUnmergedTree=true).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult) {it(layouts)}
             assertEquals(1,layouts.single().lineCount);assertFalse("layout: "+layouts.single().layoutInput.text+" size="+layouts.single().size+" overflowWidth="+layouts.single().didOverflowWidth+" overflowHeight="+layouts.single().didOverflowHeight,layouts.single().hasVisualOverflow)
         }
-        compose.onNodeWithContentDescription("Aussortieren").performClick()
-        compose.runOnIdle {assertEquals(2,page)}
+        compose.onNodeWithContentDescription("Suche").performClick()
+        compose.runOnIdle {assertEquals(4,page)}
         compose.onNodeWithContentDescription("Alben").performClick().assertIsSelected()
         compose.runOnIdle {assertEquals(3,page)}
     }
@@ -45,12 +45,12 @@ class GalleryNavigationUiTest {
         val layouts=mutableListOf<TextLayoutResult>()
         compose.onNodeWithText("Fotos",useUnmergedTree=true).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult) {it(layouts)}
         assertFalse("layout: "+layouts.single().layoutInput.text+" size="+layouts.single().size+" overflowWidth="+layouts.single().didOverflowWidth+" overflowHeight="+layouts.single().didOverflowHeight,layouts.single().hasVisualOverflow)
-        listOf("Fotos","Videos","Aussortieren","Alben","Suche").forEach {label->
+        listOf("Fotos","Alben","Suche").forEach {label->
             val bounds=compose.onNodeWithContentDescription(label).fetchSemanticsNode().boundsInRoot
             assertTrue(bounds.width>=48f && bounds.height>=48f)
         }
-        compose.onNodeWithContentDescription("Videos").performClick().assertIsSelected()
-        compose.onNodeWithText("Videos").assertIsDisplayed()
-        compose.runOnIdle {assertEquals(1,page)}
+        compose.onNodeWithContentDescription("Alben").performClick().assertIsSelected()
+        compose.onNodeWithText("Alben").assertIsDisplayed()
+        compose.runOnIdle {assertEquals(3,page)}
     }
 }

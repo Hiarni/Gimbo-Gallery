@@ -22,6 +22,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
 import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.selected
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.rememberTransformableState
 import androidx.compose.foundation.gestures.transformable
@@ -273,7 +275,24 @@ fun GalleryApp(vm: GalleryViewModel) {
     }
     LaunchedEffect(Unit) { vm.messages.collect { snackbar.showSnackbar(it) } }
     LaunchedEffect(transfer.event) { if (transfer.event > vm.handledTransferEvent) { vm.handledTransferEvent=transfer.event; vm.refresh(); transfer.message?.let { snackbar.showSnackbar(it) } } }
-    val opened = state.editor?.source?.takeIf { it.id == openedId } ?: state.media.find { it.id == openedId }
+    val external by vm.external.collectAsStateWithLifecycle()
+    val picking = external?.takeIf { it.kind == de.luma.gallery.ExternalKind.PICK }
+    LaunchedEffect(external) {
+        val request = external ?: return@LaunchedEffect
+        val item = request.item
+        if (item != null) { openedId = item.id; if (request.kind == de.luma.gallery.ExternalKind.EDIT) { vm.beginEditor(item); editing = true } }
+        else { page = 0; album = null; virtualAlbumId = null; selection = emptySet(); filter = when { request.mime.contains("video") -> MediaFilter.VIDEOS; request.mime.contains("image") -> MediaFilter.PHOTOS; else -> MediaFilter.ALL } }
+    }
+    // Von außen geöffnet: Zurück aus Ansicht oder Editor führt in die aufrufende App
+    LaunchedEffect(openedId) { if (openedId == null && external?.item != null) { vm.external.value = null; activity?.finish() } }
+    fun deliver(items: List<GalleryMedia>) {
+        val target = activity ?: return
+        if (items.isEmpty()) return
+        val result = Intent().setData(items.first().uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        result.clipData = android.content.ClipData.newUri(context.contentResolver, items.first().name, items.first().uri).apply { items.drop(1).forEach { addItem(android.content.ClipData.Item(it.uri)) } }
+        target.setResult(Activity.RESULT_OK, result); target.finish()
+    }
+    val opened = state.editor?.source?.takeIf { it.id == openedId } ?: state.media.find { it.id == openedId } ?: external?.item?.takeIf { it.id == openedId }
     ImmersiveMedia(opened != null || collageIds!=null || reviewIds!=null)
     LaunchedEffect(opened == null, state.loading) { if (openedId != null && opened == null && !state.loading) { openedId = null; editing = false } }
     val launchRequest by vm.launchRequest.collectAsStateWithLifecycle()
@@ -340,6 +359,16 @@ fun GalleryApp(vm: GalleryViewModel) {
         else {reviewDraft.save(ReviewSession(ids));savedReview=reviewDraft.read();reviewIds=ids;selection=emptySet()}
     }
     fun resumeReview() {reviewDraft.read()?.let {draft->savedReview=draft;reviewIds=draft.ids;selection=emptySet()}}
+    fun openReview() {if(reviewDraft.read()!=null) resumeReview() else startReview(extrasLibrary)}
+    fun navigate(index:Int) {
+        if(index!=page || album!=null || virtualAlbumId!=null || importsOpen || archivedOpen || creativeIds!=null || filter==MediaFilter.FAVORITES || filter==MediaFilter.SCREENSHOTS) {
+            val targetFilter=when(index) {0->MediaFilter.PHOTOS;1->MediaFilter.VIDEOS;else->MediaFilter.ALL}
+            mediaScrollStates.removeState(collectionKey(index,targetFilter,null,null,false,false,null))
+            if(index==3) scrollStates.removeState("albums")
+        }
+        page=index;creativeIds=null;archivedOpen=false;importsOpen=false;headerVisible=true;album=null;virtualAlbumId=null;selection=emptySet()
+        filter=when(index) {0->MediaFilter.PHOTOS;1->MediaFilter.VIDEOS;else->MediaFilter.ALL}
+    }
     val selectionSummary: @Composable () -> Unit = {
         SelectionSummary(selection.size, {selection=emptySet()}, {
             selection=if(visibleMedia.isNotEmpty() && visibleMedia.all {it.id in selection}) emptySet() else selection+visibleMedia.map {it.id}
@@ -417,24 +446,17 @@ fun GalleryApp(vm: GalleryViewModel) {
                     if(!filesOpen && !vaultOpen && !duplicatesOpen && !creativeOpen && opened==null && reviewIds==null && collageIds==null) GalleryTasks(state,transfer,vm,
                         onFiles={filesOpen=true},onDuplicates={duplicatesOpen=true},onMoods={creativeOpen=true},onVault={vaultSources=emptyList();vaultOpen=true},onCloud={settingsOpen=true})
                     if (!vaultOpen && !duplicatesOpen && !creativeOpen && collageIds==null && reviewIds==null && !settingsOpen && !projectsOpen && !trashOpen && !filesOpen && opened == null) Column {
+                        if(picking!=null) Surface(Modifier.fillMaxWidth().padding(horizontal=12.dp),shape=RoundedCornerShape(24.dp),color=MaterialTheme.colorScheme.primaryContainer) {
+                            Row(Modifier.padding(start=20.dp,end=8.dp,top=6.dp,bottom=6.dp),verticalAlignment=Alignment.CenterVertically) {
+                                Text(strings.getString(if(picking.multiple) R.string.pick_hint_multiple else R.string.pick_hint),Modifier.weight(1f),style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onPrimaryContainer)
+                                TextButton(onClick={activity?.setResult(Activity.RESULT_CANCELED);activity?.finish()}) {Text(strings.getString(R.string.cancel))}
+                                if(picking.multiple) Button(onClick={deliver(chosenMedia.filterNot {it.isDemo})},enabled=chosenMedia.any {!it.isDemo}) {Text(strings.getString(R.string.pick_done,chosenMedia.size))}
+                            }
+                        } else {
                         if(selection.isNotEmpty()) selectionSummary()
                         selectionActions()
-                        GalleryNavigation(if(filter==MediaFilter.FAVORITES) -1 else page,
-                            reviewEnabled=savedReview!=null || (if(selection.isEmpty()) visibleMedia else chosenMedia).any(::canManageMedia),
-                            reviewResume=savedReview!=null) {index->
-                            if(index==2) {
-                                if(reviewDraft.read()!=null && selection.isEmpty()) resumeReview()
-                                else startReview(if(selection.isEmpty()) visibleMedia else chosenMedia)
-                            } else {
-                                if(index!=page || album!=null || virtualAlbumId!=null || importsOpen || archivedOpen || creativeIds!=null || filter==MediaFilter.FAVORITES || filter==MediaFilter.SCREENSHOTS) {
-                                    val targetFilter=when(index) {0->MediaFilter.PHOTOS;1->MediaFilter.VIDEOS;else->MediaFilter.ALL}
-                                    mediaScrollStates.removeState(collectionKey(index,targetFilter,null,null,false,false,null))
-                                    if(index==3) scrollStates.removeState("albums")
-                                }
-                                page=index;creativeIds=null;archivedOpen=false;importsOpen=false;headerVisible=true;album=null;virtualAlbumId=null;selection=emptySet()
-                                filter=when(index) {0->MediaFilter.PHOTOS;1->MediaFilter.VIDEOS;else->MediaFilter.ALL}
-                            }
                         }
+                        GalleryNavigation(if(filter==MediaFilter.FAVORITES) -1 else page,::navigate)
                     }
                     }
                 },
@@ -513,11 +535,16 @@ fun GalleryApp(vm: GalleryViewModel) {
                                 replaceProjectId = project.id; replacementLauncher.launch(arrayOf(if (project.source.isVideo) "video/*" else "image/*")) })
                         else -> Column {
                             if (headerVisible) {
-                                AppHeader(if(creativeIds!=null) creativeTitle else if(archivedOpen) strings.getString(R.string.library_archive) else if(filter==MediaFilter.FAVORITES) strings.getString(R.string.favorites) else if(filter==MediaFilter.SCREENSHOTS) strings.getString(R.string.screenshots) else if(importsOpen) strings.getString(R.string.imported_media_collection) else if (page == 3 && album == null && virtualAlbumId == null) strings.getString(R.string.your_albums_title) else if (page == 4) strings.getString(R.string.search_title) else virtualAlbum?.name ?: album ?: strings.getString(R.string.your_moments_title),
-                                    onFavorites={page=2;filter=MediaFilter.FAVORITES;creativeIds=null;archivedOpen=false;importsOpen=false;headerVisible=true;album=null;virtualAlbumId=null;selection=emptySet()},
-                                    favoritesActive=filter==MediaFilter.FAVORITES,onTrash = { trashOpen = true }, onSettings = { settingsOpen = true }, onImport = { importLauncher.launch(arrayOf("image/*", "video/*")) },
+                                AppHeader(if(picking!=null) strings.getString(R.string.pick_title) else if(creativeIds!=null) creativeTitle else if(archivedOpen) strings.getString(R.string.library_archive) else if(filter==MediaFilter.FAVORITES) strings.getString(R.string.favorites) else if(filter==MediaFilter.SCREENSHOTS) strings.getString(R.string.screenshots) else if(importsOpen) strings.getString(R.string.imported_media_collection) else if (page == 3 && album == null && virtualAlbumId == null) strings.getString(R.string.your_albums_title) else if (page == 4) strings.getString(R.string.search_title) else virtualAlbum?.name ?: album ?: strings.getString(R.string.your_moments_title),
+                                    onTrash = { trashOpen = true }, onSettings = { settingsOpen = true }, onImport = { importLauncher.launch(arrayOf("image/*", "video/*")) },
                                     onVault={vaultSources=emptyList();vaultOpen=true},onDuplicates={duplicatesOpen=true},onCreative={creativeOpen=true},onScreenshots=::openScreenshots,
                                     onSort = { sorting = true }, onProjects = { projectsOpen = true }, onArchive = ::openArchive)
+                            }
+                            if(page<=1 && album==null && virtualAlbumId==null && !importsOpen && !archivedOpen && creativeIds==null && (filter==MediaFilter.PHOTOS || filter==MediaFilter.VIDEOS)) Row(Modifier.padding(horizontal=16.dp,vertical=4.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                                listOf(0 to R.string.photos,1 to R.string.videos).forEach {(index,label)->
+                                    FilterChip(page==index,{if(page!=index) navigate(index)},label={Text(strings.getString(label))},shape=RoundedCornerShape(50),
+                                        leadingIcon=if(page==index) ({Icon(LumaIcons.Check,null,Modifier.size(18.dp))}) else null)
+                                }
                             }
                             if(creativeIds!=null) TextButton(onClick={creativeIds=null;creativeOpen=true;selection=emptySet()},modifier=Modifier.padding(start=16.dp)) {Icon(LumaIcons.ArrowBack,null);Text(strings.getString(R.string.creative_title))}
                             if(filter==MediaFilter.SCREENSHOTS) Text(strings.getString(R.string.screenshots_hint),Modifier.padding(horizontal=24.dp,vertical=8.dp),style=MaterialTheme.typography.bodySmall)
@@ -546,6 +573,8 @@ fun GalleryApp(vm: GalleryViewModel) {
                                     onFolderAction={name,action->managedFolder=name;managedFolderAction=action;filesOpen=true},onAtTop={headerVisible=it},importedReferences=state.importedReferences,
                                     onVault={vaultSources=emptyList();vaultOpen=true},onSecureMedia={items->vaultSources=items;vaultOpen=true},onScreenshots=::openScreenshots,onCreative={creativeOpen=true},onDuplicates={duplicatesOpen=true},
                                     onTrash={trashOpen=true},onArchive=::openArchive,
+                                    onFavorites={page=2;filter=MediaFilter.FAVORITES;creativeIds=null;archivedOpen=false;importsOpen=false;headerVisible=true;album=null;virtualAlbumId=null;selection=emptySet()},
+                                    favoriteCount=state.favorites.size,onReview=::openReview,reviewResume=savedReview!=null,
                                     onOpenImports={importsOpen=true;album=null;virtualAlbumId=null;filter=MediaFilter.ALL;selection=emptySet()},onRemoveImports={importsToRemove=it})
                                 virtualAlbumId != null && state.albumsLoading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
                                 virtualAlbumId != null && state.albumsError != null -> EmptyState(LumaIcons.Info, strings.getString(R.string.albums_unavailable), state.albumsError!!)
@@ -564,7 +593,11 @@ fun GalleryApp(vm: GalleryViewModel) {
                                         MediaGrid(visible, sessionColumns, state.favorites, selection,
                                         onAtTop = { if(selection.isEmpty()) headerVisible = it }, onColumns = { sessionColumns = it; vm.galleryColumns = it; if (state.settings.rememberGrid) vm.settings(state.settings.copy(columns = it)) },
                                         onSelection = { selection = it }, animate = state.settings.thumbnailAnimations, revision = state.thumbnailRevision, gridState=galleryGrid, groupByDay = state.settings.groupByDay && state.settings.sort == MediaSort.DATE,
-                                        onOpen = { item -> if (selection.isEmpty()) openedId = item.id else selection = selection.toggle(item.id) },
+                                        onOpen = { item -> when {
+                                            picking != null && !picking.multiple -> if (!item.isDemo) deliver(listOf(item))
+                                            picking != null || selection.isNotEmpty() -> selection = selection.toggle(item.id)
+                                            else -> openedId = item.id
+                                        } },
                                         onSelect = { selection = selection.toggle(it.id) }) }
                                 }
                             }
@@ -658,17 +691,18 @@ internal fun dayHeadingPattern(locale:Locale):String = android.icu.text.DateTime
 internal enum class ActionOrigin { PLAIN, MOVE, VAULT, DUPLICATES, REVIEW }
 
 @Composable
-private fun AppHeader(title: String, onFavorites:()->Unit,favoritesActive:Boolean,onTrash:()->Unit, onSettings: () -> Unit, onImport: () -> Unit, onProjects: () -> Unit, onArchive: () -> Unit, onSort: () -> Unit,onCreative:()->Unit,onScreenshots:()->Unit,onDuplicates:()->Unit,onVault:()->Unit) {
+private fun AppHeader(title: String, onTrash:()->Unit, onSettings: () -> Unit, onImport: () -> Unit, onProjects: () -> Unit, onArchive: () -> Unit, onSort: () -> Unit,onCreative:()->Unit,onScreenshots:()->Unit,onDuplicates:()->Unit,onVault:()->Unit) {
     val strings = appStrings()
     var more by remember {mutableStateOf(false)}
     BoxWithConstraints(Modifier.fillMaxWidth()) {
     val compact=maxWidth<400.dp || androidx.compose.ui.platform.LocalDensity.current.fontScale>1.35f
     Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(title.takeUnless { it == strings.getString(R.string.your_moments_title) || it == strings.getString(R.string.your_albums_title) } ?: strings.getString(R.string.app_name),
-            Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Modifier.weight(1f).padding(start=4.dp), style = MaterialTheme.typography.headlineSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        if(de.luma.gallery.Updater.infoOf(de.luma.gallery.Updater.state)!=null) Surface(onClick=onSettings,shape=RoundedCornerShape(50),color=MaterialTheme.colorScheme.primary,modifier=Modifier.padding(end=4.dp)) {
+            Text(strings.getString(R.string.update_badge),Modifier.padding(horizontal=12.dp,vertical=6.dp),style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.onPrimary)
+        }
         if(!compact) LabeledIconButton(LumaIcons.Sort,strings.getString(R.string.sort_media),onSort)
-        LabeledIconButton(if(favoritesActive) LumaIcons.Favorite else LumaIcons.FavoriteBorder,strings.getString(R.string.favorites),onFavorites,active=favoritesActive)
-        LabeledIconButton(LumaIcons.DeleteOutline,strings.getString(R.string.trash),onTrash)
         Box {
             LabeledIconButton(LumaIcons.More,strings.getString(R.string.more_actions),{more=true})
             DropdownMenu(more,{more=false}) {
@@ -679,7 +713,7 @@ private fun AppHeader(title: String, onFavorites:()->Unit,favoritesActive:Boolea
                 listOf(
                     listOf(Triple(R.string.duplicates_title,LumaIcons.Duplicates,onDuplicates)),
                     listOf(Triple(R.string.vault_title,LumaIcons.Lock,onVault),Triple(R.string.creative_title,LumaIcons.Collage,onCreative),Triple(R.string.projects,LumaIcons.Projects,onProjects)),
-                    listOf(Triple(R.string.library_archive,LumaIcons.Archive,onArchive),Triple(R.string.screenshots,LumaIcons.Screenshot,onScreenshots),Triple(R.string.add_media,LumaIcons.Add,onImport))
+                    listOf(Triple(R.string.library_archive,LumaIcons.Archive,onArchive),Triple(R.string.trash,LumaIcons.DeleteOutline,onTrash),Triple(R.string.screenshots,LumaIcons.Screenshot,onScreenshots),Triple(R.string.add_media,LumaIcons.Add,onImport))
                 ).forEachIndexed {index,group->
                     if(index>0) HorizontalDivider(Modifier.padding(vertical=4.dp))
                     group.forEach {(label,icon,action)->DropdownMenuItem(text={Text(strings.getString(label))},leadingIcon={Icon(icon,null)},onClick={more=false;action()})}
@@ -709,6 +743,9 @@ internal fun MediaGrid(media: List<GalleryMedia>, columns: Int, favorites: Set<S
     LaunchedEffect(atTop, selection.isEmpty()) { onAtTop(atTop) }
     val scope = rememberCoroutineScope()
     val gestures = galleryGridGestures(grid, media, columns, selection, onColumns, onSelection, scope).semantics {contentDescription=strings.getString(R.string.media_grid)}
+    // Zeitstempel je Listeneintrag (Überschriften und Kacheln) für die Scrollleiste mit Datum
+    val stamps = remember(groups) { groups.values.flatMap { group -> (if(groupByDay) listOf(group.first().timestamp) else emptyList()) + group.map { it.timestamp } } }
+    Box {
     LazyVerticalGrid(GridCells.Fixed(columns), state = grid, modifier = gestures, contentPadding = PaddingValues(4.dp, 0.dp, 4.dp, 12.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         groups.forEach { (key, group) ->
@@ -719,7 +756,7 @@ internal fun MediaGrid(media: List<GalleryMedia>, columns: Int, favorites: Set<S
             }
             items(group, key = { it.id }) { item ->
                 var thumbnailFailed by remember(item.uri, revision, item.dateModified) { mutableStateOf(false) }
-                Box(Modifier.aspectRatio(1f).clip(RoundedCornerShape(12.dp))
+                Box(Modifier.then(if(animate) Modifier.animateItem() else Modifier).aspectRatio(1f).clip(RoundedCornerShape(12.dp))
                     .background(MaterialTheme.colorScheme.surfaceVariant)
                     .clickable(onClick = { onOpen(item) })
                     .semantics { selected = item.id in selection; onLongClick {onSelect(item);true} }) {
@@ -737,6 +774,45 @@ internal fun MediaGrid(media: List<GalleryMedia>, columns: Int, favorites: Set<S
                 }
             }
         }
+    }
+    if(stamps.size>columns*12) DateScrubber(grid,stamps,Modifier.align(Alignment.TopEnd))
+    }
+}
+
+// Ziehgriff am rechten Rand: springt durch die Bibliothek und zeigt dabei Monat und Jahr
+@Composable
+private fun DateScrubber(grid:androidx.compose.foundation.lazy.grid.LazyGridState,stamps:List<Long>,modifier:Modifier) {
+    val strings=appStrings()
+    val scope=rememberCoroutineScope()
+    val month=remember(strings.appLocale) {SimpleDateFormat("LLLL yyyy",strings.appLocale)}
+    var dragging by remember {mutableStateOf(false)}
+    var fraction by remember {mutableFloatStateOf(0f)}
+    val scrolling=grid.isScrollInProgress
+    val shown=dragging || scrolling
+    val alpha by androidx.compose.animation.core.animateFloatAsState(if(shown) 1f else 0f,androidx.compose.animation.core.tween(if(shown) 120 else 900),label="scrubber")
+    BoxWithConstraints(modifier.fillMaxHeight().width(if(dragging) 220.dp else 32.dp)) {
+        val track=constraints.maxHeight.toFloat().coerceAtLeast(1f)
+        val thumb=with(LocalDensity.current) {44.dp.toPx()}
+        val position=if(dragging) fraction else (grid.firstVisibleItemIndex.toFloat()/(stamps.size-1).coerceAtLeast(1)).coerceIn(0f,1f)
+        val index=(position*(stamps.size-1)).toInt().coerceIn(0,stamps.lastIndex)
+        Box(Modifier.align(Alignment.TopEnd).offset {androidx.compose.ui.unit.IntOffset(0,(position*(track-thumb)).toInt())}.graphicsLayer {this.alpha=alpha}
+            .pointerInput(stamps) {
+                detectVerticalDragGestures(onDragStart={dragging=true},onDragEnd={dragging=false},onDragCancel={dragging=false}) {change,amount->
+                    change.consume()
+                    fraction=(fraction+amount/(track-thumb)).coerceIn(0f,1f)
+                    scope.launch {grid.scrollToItem((fraction*(stamps.size-1)).toInt())}
+                }
+            }.semantics {contentDescription=strings.getString(R.string.date_scrubber)},contentAlignment=Alignment.CenterEnd) {
+            Row(verticalAlignment=Alignment.CenterVertically) {
+                if(dragging && stamps[index]>0L) Surface(shape=RoundedCornerShape(50),color=MaterialTheme.colorScheme.primaryContainer,shadowElevation=4.dp,modifier=Modifier.padding(end=8.dp)) {
+                    Text(month.format(Date(stamps[index])),Modifier.padding(horizontal=14.dp,vertical=8.dp),style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.onPrimaryContainer)
+                }
+                Surface(shape=RoundedCornerShape(topStart=22.dp,bottomStart=22.dp),color=MaterialTheme.colorScheme.primary,modifier=Modifier.size(width=24.dp,height=44.dp)) {
+                    Box(contentAlignment=Alignment.Center) {Icon(LumaIcons.ChevronDown,null,Modifier.size(16.dp).graphicsLayer {rotationZ=90f},tint=MaterialTheme.colorScheme.onPrimary)}
+                }
+            }
+        }
+        LaunchedEffect(dragging) {if(dragging) fraction=(grid.firstVisibleItemIndex.toFloat()/(stamps.size-1).coerceAtLeast(1)).coerceIn(0f,1f)}
     }
 }
 

@@ -49,6 +49,7 @@ fun PhotoAdjustmentControls(page: PhotoToolPage, recipe: PhotoRecipe, onChange: 
 }
 
 @Composable
+@OptIn(ExperimentalMaterial3Api::class)
 internal fun EditorSlider(label: String, value: Float, range: ClosedFloatingPointRange<Float>, onChange: (Float) -> Unit, onFinish: () -> Unit) {
     val strings = appStrings()
     var editing by remember { mutableStateOf(false) }
@@ -63,8 +64,24 @@ internal fun EditorSlider(label: String, value: Float, range: ClosedFloatingPoin
                     Box(Modifier.padding(horizontal=12.dp,vertical=8.dp),contentAlignment=androidx.compose.ui.Alignment.Center) {Text("%.2f".format(strings.appLocale,value),style=MaterialTheme.typography.labelLarge)}
                 }
             }
-            Slider(value,onChange,valueRange=range,onValueChangeFinished=onFinish,
-                modifier=Modifier.heightIn(min=48.dp).semantics {contentDescription=label})
+            val neutral=sliderNeutral(range)
+            val active=MaterialTheme.colorScheme.primary
+            val inactive=MaterialTheme.colorScheme.surfaceContainerHighest
+            val mark=MaterialTheme.colorScheme.onSurfaceVariant
+            val finish by rememberUpdatedState(onFinish);val change by rememberUpdatedState(onChange)
+            Slider(value,{change(it)},valueRange=range,onValueChangeFinished={finish()},
+                modifier=Modifier.heightIn(min=48.dp).semantics {contentDescription=label},
+                track={
+                    // Füllung vom Nullpunkt aus, damit „0“ nicht wie „halb voll“ aussieht
+                    val span=range.endInclusive-range.start
+                    val from=((neutral-range.start)/span).coerceIn(0f,1f);val to=((value-range.start)/span).coerceIn(0f,1f)
+                    androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(6.dp)) {
+                        val corner=androidx.compose.ui.geometry.CornerRadius(size.height/2)
+                        drawRoundRect(inactive,cornerRadius=corner)
+                        drawRoundRect(active,topLeft=androidx.compose.ui.geometry.Offset(minOf(from,to)*size.width,0f),size=androidx.compose.ui.geometry.Size(kotlin.math.abs(to-from)*size.width,size.height),cornerRadius=corner)
+                        if(from>0f) drawCircle(mark,radius=size.height*.45f,center=androidx.compose.ui.geometry.Offset(from*size.width,size.height/2))
+                    }
+                })
         }
     }
     if(editing) CompactDialog(label,{editing=false},actions={
@@ -76,4 +93,11 @@ internal fun EditorSlider(label: String, value: Float, range: ClosedFloatingPoin
             supportingText={Text("${range.start} … ${range.endInclusive}")},
             trailingIcon={if(range.start<0) TextButton(onClick={number=if(number.startsWith("-")) number.drop(1) else "-$number"}) {Text("±")}})
     }
+}
+
+// Neutraler Wert eines Reglers: 0 bei Bereichen um null, 1 bei Faktoren wie Kontrast oder Sättigung, sonst der Anfang
+internal fun sliderNeutral(range: ClosedFloatingPointRange<Float>): Float = when {
+    range.start < 0f && range.endInclusive > 0f -> 0f
+    range.start >= 0f && range.start < 1f && range.endInclusive > 1f && range.endInclusive <= 2f -> 1f
+    else -> range.start
 }

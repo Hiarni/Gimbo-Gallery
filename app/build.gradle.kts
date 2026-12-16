@@ -1,5 +1,3 @@
-import java.util.Properties
-
 // Plugins
 plugins {
     id("com.android.application")
@@ -25,19 +23,6 @@ val copyLicenseAssets by tasks.registering(Copy::class) {
 }
 tasks.named("preBuild") { dependsOn(copyLicenseAssets) }
 
-// Upload-Signierung (signing.properties)
-val uploadSigning = Properties().apply {
-    val config = rootProject.file("signing.properties")
-    if (config.isFile) config.reader(Charsets.UTF_8).use { load(it) }
-}
-val hasUploadSigning = uploadSigning.isNotEmpty()
-if (hasUploadSigning) {
-    require(listOf("store.file", "store.password", "key.alias", "key.password").all { !uploadSigning.getProperty(it).isNullOrBlank() }) {
-        "Incomplete signing.properties configuration"
-    }
-    require(rootProject.file(uploadSigning.getProperty("store.file")).isFile) { "Upload keystore file is missing" }
-}
-
 // Android
 android {
     namespace = "de.luma.gallery"
@@ -45,11 +30,11 @@ android {
 
     // Standardkonfiguration
     defaultConfig {
-        applicationId = "de.luma.gallery"
+        applicationId = "dev.hiarni.gimbo.gallery"
         minSdk = 29
         targetSdk = 36
-        versionCode = 97
-        versionName = "0.97 Beta"
+        versionCode = 100
+        versionName = "1.0.0"
         resourceConfigurations += listOf("en", "de", "es", "fr", "it", "pt", "nl", "pl", "cs", "sk", "hu", "ro", "el", "tr", "ru", "uk", "sv", "da", "nb", "fi", "ar", "he", "fa", "hi", "bn", "id", "ms", "vi", "th", "ja", "ko", "b+zh+Hans", "b+zh+Hant")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -72,19 +57,22 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = "17" }
-    // Signierung
-    if (hasUploadSigning) signingConfigs.create("upload") {
-        storeFile = rootProject.file(uploadSigning.getProperty("store.file"))
-        storePassword = uploadSigning.getProperty("store.password")
-        keyAlias = uploadSigning.getProperty("key.alias")
-        keyPassword = uploadSigning.getProperty("key.password")
+    // Signierung: gemeinsamer Gimbo-Schlüssel aus gradle.properties, sonst Debug-Schlüssel
+    val gimboKey = providers.gradleProperty("gimboStoreFile").orNull
+    if (gimboKey != null) signingConfigs.create("gimbo") {
+        storeFile = file(gimboKey)
+        storePassword = providers.gradleProperty("gimboStorePassword").get()
+        keyAlias = "gimbo"
+        keyPassword = storePassword
     }
+    val signing = signingConfigs.findByName("gimbo") ?: signingConfigs.getByName("debug")
     // Build-Typen
     buildTypes {
+        debug { signingConfig = signing }
         release {
             isMinifyEnabled = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            if (hasUploadSigning) signingConfig = signingConfigs.getByName("upload")
+            signingConfig = signing
         }
     }
 }

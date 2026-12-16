@@ -1,0 +1,79 @@
+name: Gimbo Galerie checks
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-java@v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+      - name: Install Android 36 SDK
+        run: |
+          sdk_managers=("$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager)
+          sdk_manager="${sdk_managers[0]}"
+          test -x "$sdk_manager"
+          "$sdk_manager" 'platform-tools' 'platforms;android-36' 'build-tools;36.0.0'
+      - name: Verify translations
+        run: python3 scripts/check_translations.py
+      - name: Build debug APK
+        id: build
+        run: ./gradlew assembleDebug --console=plain
+      - name: Run unit and UI tests
+        run: ./gradlew testDebugUnitTest --console=plain
+      - name: Run Android lint
+        if: always() && steps.build.outcome == 'success'
+        run: ./gradlew lintDebug --console=plain
+      - name: Save check reports
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          retention-days: 7
+          name: Gimbo-Gallery-check-reports
+          if-no-files-found: ignore
+          path: |
+            app/build/reports/tests/
+            app/build/test-results/
+            app/build/reports/lint-results-debug.*
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-java@v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+      - name: Install Android 36 SDK
+        run: |
+          sdk_managers=("$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager)
+          sdk_manager="${sdk_managers[0]}"
+          test -x "$sdk_manager"
+          "$sdk_manager" 'platform-tools' 'platforms;android-36' 'build-tools;36.0.0'
+      # Signiert mit dem Gimbo-Schlüssel, wenn die Secrets gesetzt sind, sonst mit dem Debug-Schlüssel des Läufers
+      - name: Build release APK
+        env:
+          GIMBO_KEYSTORE: ${{ secrets.GIMBO_KEYSTORE }}
+          GIMBO_KEYSTORE_PASSWORD: ${{ secrets.GIMBO_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -n "$GIMBO_KEYSTORE" ]; then
+            echo "$GIMBO_KEYSTORE" | base64 -d > "$RUNNER_TEMP/gimbo.jks"
+            export ORG_GRADLE_PROJECT_gimboStoreFile="$RUNNER_TEMP/gimbo.jks"
+            export ORG_GRADLE_PROJECT_gimboStorePassword="$GIMBO_KEYSTORE_PASSWORD"
+          fi
+          ./gradlew assembleRelease --console=plain
+      - name: Save release APK
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          retention-days: 7
+          name: Gimbo-Gallery-ci-release
+          path: app/build/outputs/apk/release/app-release.apk

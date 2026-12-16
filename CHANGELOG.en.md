@@ -12,6 +12,15 @@
 
 </div>
 
+## 1.0.0
+- Important: new signing key and new app ID. Uninstall 0.97 once (back up the vault and projects first), then install 1.0. From now on updates arrive right in the app
+- In-app updates: optionally checks for new versions and installs them, can be turned off under Settings → Updates
+- Works as the default gallery: "Open with", "Share to", photo picker for other apps and "Use as" for wallpaper and contact photo
+- New bottom bar with Photos, Albums and Search, videos as a filter at the top, favourites and sorting in the albums quick access
+- Pink as the default colour to match the icon, system colours from Android 12
+- Editor sliders fill from their zero point, sorting with large buttons at the bottom
+- Scroll bar with month and year, smoother transitions when opening and rearranging
+
 ## 0.97 Beta
 - New app icon: its own colour and a large motif, easy to tell apart on the home screen and in notifications
 

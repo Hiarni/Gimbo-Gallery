@@ -19,15 +19,16 @@ import de.luma.gallery.model.AppSettings
 import java.util.Locale
 
 @Composable
-fun AccentPicker(settings: AppSettings, enabled: Boolean, onChange: (AppSettings) -> Unit) {
+fun AccentPicker(settings: AppSettings, enabled: Boolean, systemOption: Boolean = false, onChange: (AppSettings) -> Unit) {
     val strings=appStrings()
     var custom by remember { mutableStateOf(false) }
     val colors=listOf(0xFFB9A7FFL,0xFF8D78F0L,0xFFFF7AB6L,0xFFFF7070L,0xFFF0BD91L,0xFFFFA447L,
         0xFFFFD66AL,0xFFC8DF70L,0xFFA5D6BEL,0xFF51CAA4L,0xFF54D2D5L,0xFF9DCBEAL,0xFF69A1FFL,0xFFAEABFEL,0xFFD5C6B8L,0xFFBAC1CAL)
     Column(verticalArrangement=Arrangement.spacedBy(12.dp)) {
+        if(systemOption && android.os.Build.VERSION.SDK_INT>=31) FilterChip(settings.systemColors,{onChange(settings.copy(systemColors=!settings.systemColors))},label={Text(strings.getString(R.string.system_colors))},enabled=enabled,leadingIcon={if(settings.systemColors) Icon(LumaIcons.Check,null,Modifier.size(18.dp))})
         colors.chunked(4).forEach { row -> Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
-            row.forEach { color -> Surface(Modifier.size(48.dp).semantics {contentDescription = strings.getString(R.string.accent_color) + " #" + "%06X".format(Locale.ROOT,color and 0xFFFFFF)}.clickable(enabled=enabled) {onChange(settings.copy(accent=color))},color=Color(color),shape=CircleShape) {
-                if(color==settings.accent) Box(contentAlignment=Alignment.Center) { Icon(LumaIcons.Check,strings.getString(R.string.accent_color),tint=Color(textOnAccent(color.toInt())),modifier=Modifier.size(20.dp)) }
+            row.forEach { color -> Surface(Modifier.size(48.dp).semantics {contentDescription = strings.getString(R.string.accent_color) + " #" + "%06X".format(Locale.ROOT,color and 0xFFFFFF)}.clickable(enabled=enabled) {onChange(settings.copy(accent=color,systemColors=false))},color=Color(color),shape=CircleShape) {
+                if(color==settings.accent && !(systemOption && settings.systemColors)) Box(contentAlignment=Alignment.Center) { Icon(LumaIcons.Check,strings.getString(R.string.accent_color),tint=Color(textOnAccent(color.toInt())),modifier=Modifier.size(20.dp)) }
             } }
         } }
         OutlinedButton(onClick={custom=true},enabled=enabled,modifier=Modifier.fillMaxWidth()) { Text(strings.getString(R.string.create_color)) }
@@ -49,6 +50,6 @@ fun AccentPicker(settings: AppSettings, enabled: Boolean, onChange: (AppSettings
             if(advanced) OutlinedTextField(hex,{input -> hex=input.filter { it in "0123456789abcdefABCDEF" }.take(6)
                 hex.takeIf { it.length==6 }?.toLongOrNull(16)?.let { n -> val h=FloatArray(3);android.graphics.Color.colorToHSV((0xFF000000L or n).toInt(),h);hue=h[0];saturation=h[1];value=h[2] }
             },prefix={Text("#")},singleLine=true,isError=hex.length!=6,label={Text(strings.getString(R.string.custom_accent))})
-        } },confirmButton={TextButton(onClick={onChange(settings.copy(accent=color));custom=false},enabled=!advanced||hex.length==6) {Text(strings.getString(R.string.apply))}},dismissButton={TextButton(onClick={custom=false}) {Text(strings.getString(R.string.cancel))}})
+        } },confirmButton={TextButton(onClick={onChange(settings.copy(accent=color,systemColors=false));custom=false},enabled=!advanced||hex.length==6) {Text(strings.getString(R.string.apply))}},dismissButton={TextButton(onClick={custom=false}) {Text(strings.getString(R.string.cancel))}})
     }
 }

@@ -982,4 +982,28 @@
         <item quantity="one">%1$d project that uses them was left out.</item>
         <item quantity="other">%1$d projects that use them were left out.</item>
     </plurals>
+    <string name="pick_title">Choose media</string>
+    <string name="pick_hint">Tap a photo or video to choose it</string>
+    <string name="pick_hint_multiple">Tap to choose, then confirm</string>
+    <string name="pick_done">Choose (%1$d)</string>
+    <string name="use_as">Use as</string>
+    <string name="update_title">Updates</string>
+    <string name="update_idle">Not checked yet</string>
+    <string name="update_checking">Checking for updates…</string>
+    <string name="update_current">Gimbo Gallery is up to date</string>
+    <string name="update_available">Version %1$s is available</string>
+    <string name="update_downloading">Downloading… %1$d %%</string>
+    <string name="update_installing">Installing…</string>
+    <string name="update_install">Install update</string>
+    <string name="update_check">Check for updates</string>
+    <string name="update_automatic">Check automatically</string>
+    <string name="update_privacy">Only asks GitHub for the latest version. No photos, no personal data and no usage statistics leave your device.</string>
+    <string name="update_badge">Update</string>
+    <string name="update_offline">No connection to GitHub</string>
+    <string name="update_download_failed">The download failed</string>
+    <string name="update_invalid">The downloaded file is not a valid update</string>
+    <string name="update_install_failed">The update could not be installed</string>
+    <string name="update_cancelled">The installation was cancelled</string>
+    <string name="system_colors">System colors</string>
+    <string name="date_scrubber">Jump to date</string>
 </resources>

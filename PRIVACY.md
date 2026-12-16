@@ -10,7 +10,8 @@ Gimbo Galerie verarbeitet alle Fotos, Videos und Einstellungen ausschließlich a
 
 ## Kurzfassung
 
-- Keine Internet-Berechtigung, keine Werbung, keine Analyse- oder Trackingdienste
+- Keine Werbung, keine Analyse- oder Trackingdienste
+- Internet nur für die Update-Suche: die App fragt GitHub nach der neuesten Version (abschaltbar unter Einstellungen → Updates), Fotos und persönliche Daten verlassen das Gerät dabei nie
 - Kein Konto, keine Registrierung, keine Übermittlung an den Entwickler
 - Bearbeitungen, Alben, Favoriten und Projekte liegen im privaten App-Speicher
 - App-Daten sind von der Android-Gerätesicherung ausgeschlossen
