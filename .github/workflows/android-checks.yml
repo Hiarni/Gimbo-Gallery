@@ -26,7 +26,7 @@ jobs:
         run: python3 scripts/check_translations.py
       - name: Build debug APK
         id: build
-        run: ./gradlew assembleDebug --console=plain
+        run: ./gradlew assembleDebug --console=plain --info
       - name: Run unit and UI tests
         run: ./gradlew testDebugUnitTest --console=plain
       - name: Run Android lint
