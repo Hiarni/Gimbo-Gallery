@@ -35,7 +35,7 @@ android {
         targetSdk = 36
         versionCode = 100
         versionName = "1.0.0"
-        resourceConfigurations += listOf("en", "de", "es", "fr", "it", "pt", "nl", "pl", "cs", "sk", "hu", "ro", "el", "tr", "ru", "uk", "sv", "da", "nb", "fi", "ar", "he", "fa", "hi", "bn", "id", "ms", "vi", "th", "ja", "ko", "b+zh+Hans", "b+zh+Hant")
+        resourceConfigurations += listOf("en", "de")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     buildFeatures { compose = true; buildConfig = true }

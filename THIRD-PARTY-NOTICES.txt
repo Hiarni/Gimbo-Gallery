@@ -59,6 +59,11 @@ MIT License (LICENSES/MIT.txt)
   Checker Framework qualifiers
     Copyright 2004-present by the Checker Framework developers
 
+SIL Open Font License 1.1 (LICENSES/OFL-1.1.txt)
+
+  Inter typeface
+    Copyright 2016 The Inter Project Authors (https://github.com/rsms/inter)
+
 
 Source repository only (not included in the app)
 ------------------------------------------------

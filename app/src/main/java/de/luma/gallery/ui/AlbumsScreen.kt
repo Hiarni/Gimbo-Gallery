@@ -108,7 +108,7 @@ fun AlbumsScreen(albums: List<VirtualAlbum>, library: List<GalleryMedia>, loadin
             val key="virtual:${album.id}"
             Column {
                 Box(Modifier.border(if(key in selection) 2.dp else 0.dp,MaterialTheme.colorScheme.primary,RoundedCornerShape(16.dp)).semantics {selected=key in selection}) {
-                    AlbumThumbnail(available.firstOrNull(), album.name,onSelect={toggle(key)}) {
+                    AlbumThumbnail(available, album.name,onSelect={toggle(key)}) {
                         if(selection.isEmpty()) onOpen(album.id) else toggle(key)
                     }
                     if(selection.isNotEmpty()) SelectionIndicator(if(key in selection) androidx.compose.ui.state.ToggleableState.On else androidx.compose.ui.state.ToggleableState.Off,Modifier.align(Alignment.TopStart).padding(8.dp),overMedia=true)
@@ -136,7 +136,7 @@ fun AlbumsScreen(albums: List<VirtualAlbum>, library: List<GalleryMedia>, loadin
         if(importedReferences.isNotEmpty()) item(key="imports") {
             Column {
                 Box(Modifier.border(if("imports" in selection) 2.dp else 0.dp,MaterialTheme.colorScheme.primary,RoundedCornerShape(16.dp)).semantics {selected="imports" in selection}) {
-                    AlbumThumbnail(importedFiles.firstOrNull(),strings.getString(R.string.imported_media_collection),onSelect={toggle("imports")}) {
+                    AlbumThumbnail(importedFiles,strings.getString(R.string.imported_media_collection),onSelect={toggle("imports")}) {
                         if(selection.isEmpty()) onOpenImports() else toggle("imports")
                     }
                     if(selection.isNotEmpty()) SelectionIndicator(if("imports" in selection) androidx.compose.ui.state.ToggleableState.On else androidx.compose.ui.state.ToggleableState.Off,Modifier.align(Alignment.TopStart).padding(8.dp),overMedia=true)
@@ -170,7 +170,7 @@ fun AlbumsScreen(albums: List<VirtualAlbum>, library: List<GalleryMedia>, loadin
             val key="folder:$name"
             Column {
                 Box(Modifier.border(if(key in selection) 2.dp else 0.dp,MaterialTheme.colorScheme.primary,RoundedCornerShape(16.dp)).semantics {selected=key in selection}) {
-                    AlbumThumbnail(files.firstOrNull(),name,onSelect={toggle(key)}) {
+                    AlbumThumbnail(files,name,onSelect={toggle(key)}) {
                         if(selection.isEmpty()) onFolder(name) else toggle(key)
                     }
                     if(selection.isNotEmpty()) SelectionIndicator(if(key in selection) androidx.compose.ui.state.ToggleableState.On else androidx.compose.ui.state.ToggleableState.Off,Modifier.align(Alignment.TopStart).padding(8.dp),overMedia=true)
@@ -227,13 +227,19 @@ fun AlbumsScreen(albums: List<VirtualAlbum>, library: List<GalleryMedia>, loadin
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun AlbumThumbnail(media: GalleryMedia?, name: String, onSelect:()->Unit={}, onOpen: () -> Unit) {
+private fun AlbumThumbnail(items: List<GalleryMedia>, name: String, onSelect:()->Unit={}, onOpen: () -> Unit) {
     val strings = appStrings()
+    val media = items.firstOrNull()
     Surface(Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(16.dp)).clickable(onClick = onOpen).semantics {onLongClick {onSelect();true}},
         color = MaterialTheme.colorScheme.surfaceVariant) {
         Box(contentAlignment = Alignment.Center) {
-            Icon(if (media?.isVideo == true) LumaIcons.PlayArrow else LumaIcons.FolderOpen, null, Modifier.size(36.dp))
-            if (media != null) AsyncImage(media.uri, strings.getString(R.string.album_preview, name), Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            if (items.size < 4) Icon(if (media?.isVideo == true) LumaIcons.PlayArrow else LumaIcons.FolderOpen, null, Modifier.size(36.dp))
+            // Ab vier Medien ein Mosaik aus den vier neuesten, sonst ein großes Cover
+            if (items.size >= 4) Column(Modifier.fillMaxSize().semantics { contentDescription = strings.getString(R.string.album_preview, name) }, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                items.take(4).chunked(2).forEach { row -> Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                    row.forEach { AsyncImage(it.uri, null, Modifier.weight(1f).fillMaxHeight(), contentScale = ContentScale.Crop) }
+                } }
+            } else if (media != null) AsyncImage(media.uri, strings.getString(R.string.album_preview, name), Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         }
     }
 }

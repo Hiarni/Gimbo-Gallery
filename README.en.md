@@ -35,14 +35,14 @@ Local photo and video gallery with a built-in editor. All media stays on your de
 
 | Area | Content |
 | :--- | :--- |
-| **Gallery** | Zoomable grid, search, favorites, archive, trash, custom albums, device folders |
+| **Gallery** | Zoomable grid, search, favorites, archive, trash, custom albums, device folders; works as the default gallery for "Open with" and "Share to"; tablet layout |
 | **Photo editor** | Crop, filters, tone curves, text, drawing, batch editing |
 | **Video editor** | Trimming, multiple clips, music, overlays, export |
 | **Extras** | Collages, memories, color moods, duplicates, swipe to sort |
 | **Security** | Encrypted vault with device lock, local project backups, optional cloud backup |
-| **Languages** | 33 languages, selectable in the app under Settings → Language; German and English complete |
+| **Languages** | German and English, selectable in the app under Settings → Language; other system languages show English |
 
-Completely free: no ads, no purchases, no accounts, no telemetry.
+Completely free: no ads, no purchases, no accounts, no telemetry. The app only asks GitHub for updates, which can be turned off under Settings → Updates.
 
 ## Build
 

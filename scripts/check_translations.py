@@ -38,7 +38,7 @@ for key in english:
 locales = ET.parse(res / 'xml/locales_config.xml').getroot()
 android_name = '{http://schemas.android.com/apk/res/android}name'
 supported={entry.get(android_name) for entry in locales}
-assert {'de','en'} <= supported and len(supported)==33, 'Unexpected supported languages'
+assert supported == {'de','en'}, 'Only German and English are shipped'
 for tag in supported-{'de','en'}:
     folder='values-'+('b+'+tag.replace('-','+') if '-' in tag else tag)
     translated=read(folder)
@@ -47,7 +47,7 @@ for tag in supported-{'de','en'}:
         for form,text in forms.items():
             assert arguments(text)==arguments(english[key][form]), f'Mismatched format arguments: {tag}/{key}'
     assert {'photos','videos','albums','delete','cancel','sort_media'} <= translated.keys(), f'Incomplete core navigation: {tag}'
-print('OK: 33 packaged locales; additional languages provide core navigation with explicit English fallback.')
+print('OK: German and English packaged; other system languages fall back to English.')
 assert english['photos']['string'] == 'Photos' and german['photos']['string'] == 'Fotos'
 assert 'enableSplit = false' in (root / 'app/build.gradle.kts').read_text(), 'Language bundles must be included offline'
 print(f'OK: {len(english)} fully translated German/English resources; format arguments, plurals and offline packaging match.')

@@ -10,7 +10,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import de.luma.gallery.R
 
-private val licenseFiles = listOf("LICENSE", "THIRD-PARTY-NOTICES.txt", "LICENSES/Apache-2.0.txt", "LICENSES/MIT.txt")
+private val licenseFiles = listOf("LICENSE", "THIRD-PARTY-NOTICES.txt", "LICENSES/Apache-2.0.txt", "LICENSES/MIT.txt", "LICENSES/OFL-1.1.txt")
 
 @Composable
 fun OpenSourceLicenses() {

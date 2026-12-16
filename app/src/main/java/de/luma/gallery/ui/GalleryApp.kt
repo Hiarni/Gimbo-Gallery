@@ -49,6 +49,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.*
@@ -438,6 +440,9 @@ fun GalleryApp(vm: GalleryViewModel) {
 
         state.sourceReplacement?.let { SourceReplacementDialog(it, state.replacingSource, vm::cancelSourceReplacement, vm::confirmSourceReplacement) }
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+            // Ab 600 dp (Tablet, aufgeklapptes Falt-Handy) Seitenleiste statt unterer Leiste
+            val wide=androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp>=600
+            val navShown=!vaultOpen && !duplicatesOpen && !creativeOpen && collageIds==null && reviewIds==null && !settingsOpen && !projectsOpen && !trashOpen && !filesOpen && opened == null
             Scaffold(
                 contentWindowInsets = WindowInsets(0, 0, 0, 0),
                 snackbarHost = { SnackbarHost(snackbar) },
@@ -456,7 +461,7 @@ fun GalleryApp(vm: GalleryViewModel) {
                         if(selection.isNotEmpty()) selectionSummary()
                         selectionActions()
                         }
-                        GalleryNavigation(if(filter==MediaFilter.FAVORITES) -1 else page,::navigate)
+                        if(!wide) GalleryNavigation(if(filter==MediaFilter.FAVORITES) -1 else page,::navigate)
                     }
                     }
                 },
@@ -471,7 +476,9 @@ fun GalleryApp(vm: GalleryViewModel) {
                     page==3 && album==null && virtualAlbumId==null && !importsOpen->"albums"
                     else->collectionKey()
                 }
-                Box(Modifier.padding(padding).then(if (opened == null) Modifier.statusBarsPadding().then(if(settingsOpen || projectsOpen || filesOpen || trashOpen) Modifier.navigationBarsPadding() else Modifier) else Modifier).fillMaxSize()) {
+                Row(Modifier.padding(padding).fillMaxSize()) {
+                if(wide && navShown) GalleryRail(if(filter==MediaFilter.FAVORITES) -1 else page,::navigate)
+                Box(Modifier.weight(1f).then(if (opened == null) Modifier.statusBarsPadding().then(if(settingsOpen || projectsOpen || filesOpen || trashOpen) Modifier.navigationBarsPadding() else Modifier) else Modifier).fillMaxSize()) {
                     val screenContent: @Composable () -> Unit = {
                     when {
                         vaultOpen -> VaultScreen(state.media.filter {!it.isDemo},vaultSources,{vaultOpen=false;vaultSources=emptyList()},autoPlay=state.settings.autoPlayVideos) {originals->
@@ -612,6 +619,7 @@ fun GalleryApp(vm: GalleryViewModel) {
                     }
                 }}
                 }
+                }
             }
             albumPickerIds?.let { ids -> AlbumPickerDialog(state.albums, ids.size, state.albumsLoading, state.albumsError, state.savingAlbum,
                 onDismiss = { albumPickerIds = null }, onAdd = { id -> vm.addToAlbum(id, ids); albumPickerIds = null; selection = emptySet() },
@@ -730,6 +738,10 @@ private fun AppHeader(title: String, onTrash:()->Unit, onSettings: () -> Unit, o
 internal fun MediaGrid(media: List<GalleryMedia>, columns: Int, favorites: Set<String>, selection: Set<String>,
     onOpen: (GalleryMedia) -> Unit, onSelect: (GalleryMedia) -> Unit, onAtTop: (Boolean) -> Unit, onColumns: (Int) -> Unit, onSelection: (Set<String>) -> Unit, animate: Boolean = true, revision: Long = 0, groupByDay: Boolean = true, gridState:androidx.compose.foundation.lazy.grid.LazyGridState?=null) {
     val strings = appStrings()
+    // Breite Bildschirme (Tablet, quer) bekommen zusätzliche Spalten; gespeichert bleibt die Handy-Zahl
+    val extra = (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp - 360).coerceAtLeast(0) / 240
+    val shown = columns + extra
+    val resize: (Int) -> Unit = { onColumns((it - extra).coerceAtLeast(1)) }
     val locale = strings.appLocale
     val timeZone=java.util.TimeZone.getDefault()
     val date = remember(locale,timeZone.id) { SimpleDateFormat(dayHeadingPattern(locale), locale).apply {this.timeZone=timeZone} }
@@ -742,11 +754,11 @@ internal fun MediaGrid(media: List<GalleryMedia>, columns: Int, favorites: Set<S
     val atTop by remember { derivedStateOf { grid.firstVisibleItemIndex == 0 } }
     LaunchedEffect(atTop, selection.isEmpty()) { onAtTop(atTop) }
     val scope = rememberCoroutineScope()
-    val gestures = galleryGridGestures(grid, media, columns, selection, onColumns, onSelection, scope).semantics {contentDescription=strings.getString(R.string.media_grid)}
+    val gestures = galleryGridGestures(grid, media, shown, selection, resize, onSelection, scope).semantics {contentDescription=strings.getString(R.string.media_grid)}
     // Zeitstempel je Listeneintrag (Überschriften und Kacheln) für die Scrollleiste mit Datum
     val stamps = remember(groups) { groups.values.flatMap { group -> (if(groupByDay) listOf(group.first().timestamp) else emptyList()) + group.map { it.timestamp } } }
     Box {
-    LazyVerticalGrid(GridCells.Fixed(columns), state = grid, modifier = gestures, contentPadding = PaddingValues(4.dp, 0.dp, 4.dp, 12.dp),
+    LazyVerticalGrid(GridCells.Fixed(shown), state = grid, modifier = gestures, contentPadding = PaddingValues(4.dp, 0.dp, 4.dp, 12.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         groups.forEach { (key, group) ->
             if(groupByDay) item(key = "date:$key", span = { GridItemSpan(maxLineSpan) }) {
@@ -756,9 +768,11 @@ internal fun MediaGrid(media: List<GalleryMedia>, columns: Int, favorites: Set<S
             }
             items(group, key = { it.id }) { item ->
                 var thumbnailFailed by remember(item.uri, revision, item.dateModified) { mutableStateOf(false) }
+                val tile = remember { arrayOfNulls<androidx.compose.ui.geometry.Rect>(1) }
                 Box(Modifier.then(if(animate) Modifier.animateItem() else Modifier).aspectRatio(1f).clip(RoundedCornerShape(12.dp))
                     .background(MaterialTheme.colorScheme.surfaceVariant)
-                    .clickable(onClick = { onOpen(item) })
+                    .onGloballyPositioned { tile[0] = it.boundsInRoot() }
+                    .clickable(onClick = { ViewerLaunch.bounds = tile[0]; onOpen(item) })
                     .semantics { selected = item.id in selection; onLongClick {onSelect(item);true} }) {
                     AsyncImage(ImageRequest.Builder(LocalContext.current).data(item.uri).memoryCacheKey("${item.uri}:$revision:${item.dateModified}:${item.size}").crossfade(animate).build(),
                         item.name, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, onError = { thumbnailFailed=true }, onSuccess={thumbnailFailed=false})
@@ -775,7 +789,7 @@ internal fun MediaGrid(media: List<GalleryMedia>, columns: Int, favorites: Set<S
             }
         }
     }
-    if(stamps.size>columns*12) DateScrubber(grid,stamps,Modifier.align(Alignment.TopEnd))
+    if(stamps.size>shown*12) DateScrubber(grid,stamps,Modifier.align(Alignment.TopEnd))
     }
 }
 

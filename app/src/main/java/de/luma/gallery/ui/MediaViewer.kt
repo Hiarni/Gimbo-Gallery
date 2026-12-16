@@ -51,8 +51,23 @@ internal fun MediaViewer(item: GalleryMedia, state: GalleryState, onBack: () -> 
     val next by rememberUpdatedState(canNext)
     // Sanftes Aufgehen beim Öffnen statt hartem Schnitt
     val appear=remember {androidx.compose.animation.core.Animatable(if(state.settings.thumbnailAnimations) 0f else 1f)}
-    LaunchedEffect(Unit) {appear.animateTo(1f,androidx.compose.animation.core.tween(220))}
-    Box(Modifier.fillMaxSize().graphicsLayer {alpha=appear.value;scaleX=.94f+.06f*appear.value;scaleY=.94f+.06f*appear.value}.background(Color.Black)) {
+    LaunchedEffect(Unit) {appear.animateTo(1f,androidx.compose.animation.core.tween(260,easing=androidx.compose.animation.core.FastOutSlowInEasing))}
+    val from=remember {ViewerLaunch.bounds.also {ViewerLaunch.bounds=null}}
+    // HDR-Fotos (Ultra HDR) in voller Helligkeit, nur solange die Vollansicht offen ist
+    val window=androidx.activity.compose.LocalActivity.current?.window
+    DisposableEffect(window) {
+        if(android.os.Build.VERSION.SDK_INT>=34) window?.colorMode=android.content.pm.ActivityInfo.COLOR_MODE_HDR
+        onDispose {if(android.os.Build.VERSION.SDK_INT>=34) window?.colorMode=android.content.pm.ActivityInfo.COLOR_MODE_DEFAULT}
+    }
+    Box(Modifier.fillMaxSize().graphicsLayer {
+        val p=appear.value;alpha=p
+        if(from!=null && size.width>0f) {
+            // Wächst aus der angetippten Kachel: gleichmäßig skaliert, um die Kachelmitte
+            val s=from.width/size.width+(1f-from.width/size.width)*p
+            transformOrigin=androidx.compose.ui.graphics.TransformOrigin(0f,0f);scaleX=s;scaleY=s
+            translationX=(from.center.x-size.width*s/2)*(1f-p);translationY=(from.center.y-size.height*s/2)*(1f-p)
+        } else {scaleX=.94f+.06f*p;scaleY=.94f+.06f*p}
+    }.background(Color.Black)) {
         Box(Modifier.fillMaxSize().semantics {
             onClick(label=strings.getString(R.string.viewer_toggle_controls)) {controls=!controls;true}
             customActions=listOf(
@@ -144,7 +159,7 @@ internal fun MediaViewer(item: GalleryMedia, state: GalleryState, onBack: () -> 
                                     val intent=android.content.Intent(android.content.Intent.ACTION_ATTACH_DATA).setDataAndType(item.uri,"image/*").putExtra("mimeType","image/*").addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
                                     runCatching {context.startActivity(android.content.Intent.createChooser(intent,strings.getString(R.string.use_as)))}
                                 })
-                                HorizontalDivider(Modifier.padding(horizontal=12.dp,vertical=4.dp))
+                                if(onRemoveImport!=null && !referenceOnly) HorizontalDivider(Modifier.padding(horizontal=12.dp,vertical=4.dp))
                                 if(onRemoveImport!=null && !referenceOnly) DropdownMenuItem(text={Text(strings.getString(R.string.remove_import_references))},
                                     leadingIcon={Icon(LumaIcons.Close,null)},onClick={more=false;onRemoveImport()})
 
@@ -174,4 +189,13 @@ private fun ViewerAction(icon:androidx.compose.ui.graphics.vector.ImageVector,la
             Text(label,style=MaterialTheme.typography.labelMedium,maxLines=2,overflow=TextOverflow.Ellipsis,textAlign=TextAlign.Center)
         }
     }
+}
+
+// shortcut: Kachelposition als einfacher Merker statt Shared-Element-Übergang, reicht für das Öffnen aus dem Raster
+internal object ViewerLaunch {
+    private var at = 0L
+    // Nur ein frischer Tipp zählt, sonst öffnete z. B. die Suche später von einer alten Kachel aus
+    var bounds: androidx.compose.ui.geometry.Rect? = null
+        get() = field?.takeIf { android.os.SystemClock.uptimeMillis() - at < 1000 }
+        set(value) { field = value; at = android.os.SystemClock.uptimeMillis() }
 }

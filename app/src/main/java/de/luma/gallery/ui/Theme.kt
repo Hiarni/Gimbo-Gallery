@@ -19,6 +19,14 @@ import androidx.core.view.WindowCompat
 import de.luma.gallery.model.AppSettings
 import de.luma.gallery.model.ThemeMode
 
+// Inter für Überschriften, wie in den anderen Gimbo-Apps
+val Inter = androidx.compose.ui.text.font.FontFamily(
+    androidx.compose.ui.text.font.Font(de.luma.gallery.R.font.inter_regular, FontWeight.Normal),
+    androidx.compose.ui.text.font.Font(de.luma.gallery.R.font.inter_medium, FontWeight.Medium),
+    androidx.compose.ui.text.font.Font(de.luma.gallery.R.font.inter_semibold, FontWeight.SemiBold),
+    androidx.compose.ui.text.font.Font(de.luma.gallery.R.font.inter_semibold, FontWeight.Bold),
+)
+
 @Composable
 fun LumaTheme(settings: AppSettings, content: @Composable () -> Unit) {
     val dark = when (settings.theme) {
@@ -41,7 +49,9 @@ fun LumaTheme(settings: AppSettings, content: @Composable () -> Unit) {
     }
     val type=Typography()
     MaterialTheme(colorScheme=scheme,shapes=Shapes(extraSmall=RoundedCornerShape(8.dp),small=RoundedCornerShape(14.dp),medium=RoundedCornerShape(22.dp),large=RoundedCornerShape(28.dp),extraLarge=RoundedCornerShape(32.dp)),
-        typography=type.copy(titleLarge=type.titleLarge.copy(fontWeight=FontWeight.SemiBold,letterSpacing=(-.3).sp),titleMedium=type.titleMedium.copy(letterSpacing=(-.2).sp),headlineSmall=type.headlineSmall.copy(fontWeight=FontWeight.SemiBold,letterSpacing=(-.4).sp),labelLarge=type.labelLarge.copy(letterSpacing=.1.sp)),content=content)
+        typography=type.copy(headlineLarge=type.headlineLarge.copy(fontFamily=Inter),headlineMedium=type.headlineMedium.copy(fontFamily=Inter),
+            headlineSmall=type.headlineSmall.copy(fontFamily=Inter,fontWeight=FontWeight.SemiBold,letterSpacing=(-.4).sp),titleLarge=type.titleLarge.copy(fontFamily=Inter,fontWeight=FontWeight.SemiBold,letterSpacing=(-.3).sp),
+            titleMedium=type.titleMedium.copy(fontFamily=Inter,letterSpacing=(-.2).sp),titleSmall=type.titleSmall.copy(fontFamily=Inter),labelLarge=type.labelLarge.copy(letterSpacing=.1.sp)),content=content)
 }
 
 fun lumaColorScheme(settings: AppSettings, dark: Boolean): androidx.compose.material3.ColorScheme {

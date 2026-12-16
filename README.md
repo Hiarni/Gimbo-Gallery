@@ -35,14 +35,14 @@ Lokale Foto- und Videogalerie mit integriertem Editor. Alle Medien bleiben auf d
 
 | Bereich | Inhalt |
 | :--- | :--- |
-| **Galerie** | Zoombares Raster, Suche, Favoriten, Archiv, Papierkorb, eigene Alben, Geräteordner |
+| **Galerie** | Zoombares Raster, Suche, Favoriten, Archiv, Papierkorb, eigene Alben, Geräteordner; als Standard-Galerie für „Öffnen mit“ und „Teilen an“; Tablet-Ansicht |
 | **Fotoeditor** | Zuschnitt, Filter, Tonwertkurven, Text, Zeichnen, Stapelbearbeitung |
 | **Videoeditor** | Schnitt, mehrere Clips, Musik, Overlays, Export |
 | **Extras** | Collagen, Erinnerungen, Farbstimmungen, Duplikate, Aussortieren per Wischgeste |
 | **Sicherheit** | Verschlüsselter Tresor mit Gerätesperre, lokale Projektsicherungen, optionale Cloudsicherung |
-| **Sprachen** | 33 Sprachen, in der App unter Einstellungen → Sprache wählbar; Deutsch und Englisch vollständig |
+| **Sprachen** | Deutsch und Englisch, in der App unter Einstellungen → Sprache wählbar; andere Systemsprachen zeigen Englisch |
 
-Komplett kostenlos: keine Werbung, keine Käufe, keine Konten, keine Telemetrie.
+Komplett kostenlos: keine Werbung, keine Käufe, keine Konten, keine Telemetrie. Nach Updates fragt die App nur GitHub, abschaltbar unter Einstellungen → Updates.
 
 ## Bauen
 

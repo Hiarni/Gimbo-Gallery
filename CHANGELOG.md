@@ -19,7 +19,11 @@
 - Neue untere Leiste mit Fotos, Alben und Suche, Videos als Filter oben, Favoriten und Aussortieren im Schnellzugriff der Alben
 - Pink als Standardfarbe passend zum Icon, ab Android 12 auch Systemfarben
 - Editor-Regler füllen sich vom Nullpunkt aus, Aussortieren mit großen Knöpfen unten
-- Scrollleiste mit Monat und Jahr, sanftere Übergänge beim Öffnen und Umsortieren
+- Fotos öffnen sich aus ihrer Kachel heraus, Scrollleiste mit Monat und Jahr, sanftere Übergänge beim Umsortieren
+- Alben zeigen ein Mosaik aus vier Fotos, Überschriften in der Schrift Inter, HDR-Fotos in voller Helligkeit
+- Tablets und Querformat: Seitenleiste statt unterer Leiste und mehr Spalten
+- Nur noch Deutsch und Englisch, dafür vollständig. Andere Systemsprachen zeigen Englisch
+- Kleinere APK (7 MB statt 46 MB)
 
 ## 0.97 Beta
 - Neues App-Icon: eigene Farbe und großes Motiv, auf dem Startbildschirm und in Benachrichtigungen klar zu unterscheiden

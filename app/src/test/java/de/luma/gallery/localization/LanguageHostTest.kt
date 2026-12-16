@@ -44,7 +44,7 @@ class LanguageHostTest {
         assertEquals("Fotowerkzeuge", de.getString(R.string.photo_tools))
         assertEquals("Photo tools", en.getString(R.string.photo_tools))
         assertEquals("Photo tools", fr.getString(R.string.photo_tools))
-        assertEquals(Locale.FRENCH, fr.appLocale)
+        assertEquals(Locale.ENGLISH, fr.appLocale)
         assertEquals("Größe: 1,50 MB", de.getString(R.string.file_size, 1.5))
         assertEquals("Size: 1.50 MB", en.getString(R.string.file_size, 1.5))
         assertEquals("1 Medium", de.getQuantityString(R.plurals.media_count, 1, 1))
@@ -53,8 +53,8 @@ class LanguageHostTest {
         val mixed = RuntimeEnvironment.getApplication().createConfigurationContext(Configuration().apply {
             setLocales(LocaleList.forLanguageTags("fr,de,en"))
         })
-        assertEquals("Photos", localizedResources(mixed).getString(R.string.photos))
-        assertEquals("fr", resources("fr,de,en").appLocale.language)
+        assertEquals("Fotos", localizedResources(mixed).getString(R.string.photos))
+        assertEquals("de", resources("fr,de,en").appLocale.language)
     }
 
     @Test fun validationMessagesAreResolvedInTheCurrentLanguageAndUnknownErrorsGetFriendlyFallback() {

@@ -40,3 +40,17 @@ internal fun GalleryNavigation(page:Int,onNavigate:(Int)->Unit) {
         }
     }
 }
+
+// Seitenleiste für breite Bildschirme, gleiche Ziele wie die untere Leiste
+@Composable
+internal fun GalleryRail(page:Int,onNavigate:(Int)->Unit) {
+    val strings=appStrings()
+    NavigationRail(Modifier.fillMaxHeight().statusBarsPadding(),containerColor=MaterialTheme.colorScheme.surfaceContainer) {
+        Spacer(Modifier.weight(1f))
+        listOf(Triple(0,R.string.photos,LumaIcons.PhotoLibrary),Triple(3,R.string.albums,LumaIcons.FolderOpen),Triple(4,R.string.search,LumaIcons.Search)).forEach {(index,resource,icon)->
+            NavigationRailItem(selected=page==index || index==0 && page==1,onClick={onNavigate(index)},icon={Icon(icon,null)},label={Text(strings.getString(resource))},
+                modifier=Modifier.padding(vertical=6.dp))
+        }
+        Spacer(Modifier.weight(1f))
+    }
+}

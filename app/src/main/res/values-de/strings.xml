@@ -174,7 +174,7 @@
     <string name="language_english">English</string>
     <string name="language_german">Deutsch</string>
     <string name="language_heading">SPRACHE</string>
-    <string name="language_hint">33 Sprachen für die Hauptbedienung. Deutsch und Englisch sind vollständig; zusätzliche Sprachen verwenden bei erweiterten Werkzeugen und Hilfetexten Englisch.</string>
+    <string name="language_hint">Die App gibt es auf Deutsch und Englisch. Mit „Systemsprache“ folgt sie dem Gerät und nutzt bei allen anderen Sprachen Englisch.</string>
     <string name="language_system">Systemsprache</string>
     <string name="lavender">Lavendel</string>
     <string name="light">Licht</string>
@@ -745,7 +745,6 @@
     <string name="category_storage">Speicher, Ordner &amp; Sicherungen</string>
     <string name="saved_files">%1$d Dateien gespeichert</string>
     <string name="choose_language">Sprache auswählen</string>
-    <string name="search_language">Sprache suchen</string>
     <string name="filter_previews">Filtervorschauen</string>
     <string name="filter_preview">Filtervorschau: %1$s</string>
     <string name="folder_parent_grant">Gib den übergeordneten Ordner von „%1$s“ frei und nutze anschließend Umbenennen, Verschieben oder Löschen. Android und der Anbieter bestimmen die verfügbaren Aktionen.</string>

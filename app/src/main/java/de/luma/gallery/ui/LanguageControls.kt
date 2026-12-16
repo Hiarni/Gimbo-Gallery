@@ -26,20 +26,15 @@ internal fun appStrings(): Resources {
 
 @Composable
 fun LanguageControls(language: AppLanguage, onLanguage: (AppLanguage) -> Unit) {
-    val strings=appStrings();var open by remember {mutableStateOf(false)};var query by remember {mutableStateOf("")}
+    val strings=appStrings();var open by remember {mutableStateOf(false)}
     fun label(option:AppLanguage)=option.nativeLabel ?: strings.getString(option.labelRes)
-    OutlinedButton(onClick={query="";open=true},modifier=Modifier.fillMaxWidth().semantics {selected=true;contentDescription=strings.getString(R.string.choose_language)}) {
+    OutlinedButton(onClick={open=true},modifier=Modifier.fillMaxWidth().semantics {selected=true;contentDescription=strings.getString(R.string.choose_language)}) {
         Text(label(language),Modifier.weight(1f));Text("▾")
     }
     Text(strings.getString(R.string.language_hint),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
     if(open) AlertDialog(onDismissRequest={open=false},title={Text(strings.getString(R.string.choose_language))},text={
         Column {
-            OutlinedTextField(query,{query=it},singleLine=true,label={Text(strings.getString(R.string.search_language))},modifier=Modifier.fillMaxWidth())
-            val choices=AppLanguage.entries.filter {
-                query.isBlank() || label(it).contains(query,true) || it.tag.contains(query,true) ||
-                    Locale.forLanguageTag(it.tag).getDisplayLanguage(strings.appLocale).contains(query,true) ||
-                    Locale.forLanguageTag(it.tag).getDisplayLanguage(Locale.ENGLISH).contains(query,true)
-            }
+            val choices=AppLanguage.entries
             LazyColumn(Modifier.heightIn(max=320.dp)) {
                 items(choices,key={it.name}) {option->
                     ListItem(headlineContent={Text(label(option))},supportingContent={

@@ -178,7 +178,7 @@
     <string name="language_english">English</string>
     <string name="language_german">Deutsch</string>
     <string name="language_heading">LANGUAGE</string>
-    <string name="language_hint">33 languages for core navigation. German and English are complete; additional languages use English for advanced tools and help.</string>
+    <string name="language_hint">The app is available in German and English. With “System language” it follows the device and uses English for all other languages.</string>
     <string name="language_system">System language</string>
     <string name="lavender">Lavender</string>
     <string name="light">Light</string>
@@ -754,7 +754,6 @@
     <string name="category_storage">Storage, folders &amp; backups</string>
     <string name="saved_files">%1$d files saved</string>
     <string name="choose_language">Choose language</string>
-    <string name="search_language">Search language</string>
     <string name="filter_previews">Filter previews</string>
     <string name="filter_preview">Filter preview: %1$s</string>
     <string name="folder_parent_grant">Grant access to the parent folder of “%1$s”, then use its Rename, Move or Delete action. Android and the provider determine which operations are available.</string>

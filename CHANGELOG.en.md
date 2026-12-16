@@ -19,7 +19,11 @@
 - New bottom bar with Photos, Albums and Search, videos as a filter at the top, favourites and sorting in the albums quick access
 - Pink as the default colour to match the icon, system colours from Android 12
 - Editor sliders fill from their zero point, sorting with large buttons at the bottom
-- Scroll bar with month and year, smoother transitions when opening and rearranging
+- Photos open out of their tile, scroll bar with month and year, smoother transitions when rearranging
+- Albums show a mosaic of four photos, headings in the Inter typeface, HDR photos at full brightness
+- Tablets and landscape: side rail instead of the bottom bar and more columns
+- German and English only, both complete. Other system languages show English
+- Smaller APK (7 MB instead of 46 MB)
 
 ## 0.97 Beta
 - New app icon: its own colour and a large motif, easy to tell apart on the home screen and in notifications
