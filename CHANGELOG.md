@@ -12,6 +12,31 @@
 
 </div>
 
+## 2.0.0
+- Aussortieren als Hauptfunktion: eigener Reiter mit Startseite, Stapel nach Neueste, Screenshots, Videos, größten Dateien, „An diesem Tag“, Älteste, Zufall oder Album
+- Neuer Kartenstapel: großes Foto mit Datum und Größe, nach oben wischen für Favorit, Stempel und kurzes Vibrieren, große Knöpfe, Zähler für frei werdenden Speicher
+- Duplikate genauer: ähnliche Fotos werden mit einem neuen Bildvergleich erkannt, verschiedene Screenshots und Fotos gleicher Farben gelten nicht mehr als doppelt
+- Schnellzugriff in den Alben anpassbar: Kacheln ein- und ausblenden, sortieren, eigene Alben anheften (Alben → Anpassen oder Einstellungen)
+- Einstellungen neu geordnet: aufklappbare Gruppen mit Symbol und Kurzbeschreibung, Sprache bei der Darstellung
+- Neues Aussehen: Symbole im runden Material-Stil, farbige Kacheln, Farben aus der Akzentfarbe abgeleitet, App-Icon randlos wie bei Gimbo Air
+- Querformat und Tablet: beim Aussortieren Knöpfe neben dem Foto, Schnellzugriff in einer Reihe, Einstellungen mittig
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Gallery@main/docs/badges/fix-de-6.svg" alt="6 Fehlerbehebungen – Liste anzeigen"></picture></summary>
+
+<br>
+
+| Bereich | Was jetzt besser ist |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Duplikate-F59E0B?style=flat-square" alt="Duplikate"></picture> | „Ähnliche Fotos“ fasste verschiedene Screenshots und Fotos mit ähnlichen Farben zusammen; bereits geprüfte Fotos werden einmal neu verglichen |
+| <picture><img src="https://img.shields.io/badge/Alben-8B5CF6?style=flat-square" alt="Alben"></picture> | Alben und Ordner hatten alle einen Rahmen in der Akzentfarbe, jetzt nur noch die ausgewählten |
+| <picture><img src="https://img.shields.io/badge/Aussortieren-EC4899?style=flat-square" alt="Aussortieren"></picture> | Dreht man das Gerät mitten im Wischen, geht die Entscheidung nicht mehr verloren |
+| <picture><img src="https://img.shields.io/badge/Aussortieren-EC4899?style=flat-square" alt="Aussortieren"></picture> | „An diesem Tag“ findet auch Fotos über einen Monatswechsel hinweg |
+| <picture><img src="https://img.shields.io/badge/Aussortieren-EC4899?style=flat-square" alt="Aussortieren"></picture> | Ein neuer Durchgang nach Größe, Alter oder Zufall behält seine Reihenfolge, auch wenn ein alter Entwurf ersetzt wird |
+| <picture><img src="https://img.shields.io/badge/Aussortieren-EC4899?style=flat-square" alt="Aussortieren"></picture> | Flüssigeres Aussortieren in großen Mediatheken, der Zähler für frei werdenden Speicher bremst nicht mehr |
+
+</details>
+
 ## 1.1.0
 - Mehr Platz: Kopfzeile ohne App-Namen, Fotos und Videos sitzen bei den Knöpfen, die Leiste verschwindet beim Scrollen und kommt beim Zurückscrollen wieder
 - Tagesüberschriften als „Heute“, „Gestern“ und Wochentag, beim Scrollen läuft das Datum mit, feineres Raster

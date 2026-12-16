@@ -53,7 +53,11 @@ data class AppSettings(
     val reviewRight:ReviewAction = ReviewAction.KEEP,
     val reviewPlayful:Boolean = true,
     val systemColors:Boolean = false,
+    // Sichtbare Kacheln im Schnellzugriff der Alben, in dieser Reihenfolge; eigene Alben als "album:<id>", leer = ausgeblendet
+    val shortcuts:List<String> = DEFAULT_SHORTCUTS,
 )
+
+val DEFAULT_SHORTCUTS = listOf("favorites","review","vault","trash","archive","screenshots","creative","duplicates")
 
 
 data class PhotoRecipe(

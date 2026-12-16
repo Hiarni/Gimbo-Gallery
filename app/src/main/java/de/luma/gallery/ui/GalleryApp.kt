@@ -439,7 +439,7 @@ fun GalleryApp(vm: GalleryViewModel) {
         }) {Text(strings.getString(R.string.backup_replaces_existing))}}
         reviewReplaceIds?.let {ids->CompactDialog(strings.getString(R.string.review_replace_title),{reviewReplaceIds=null},actions={
             TextButton(onClick={reviewReplaceIds=null;resumeReview()}) {Text(strings.getString(R.string.review_resume))}
-            Button(onClick={reviewReplaceIds=null;startReview(state.media.filter {it.id in ids},replace=true)}) {Text(strings.getString(R.string.review_replace))}
+            Button(onClick={reviewReplaceIds=null;state.media.associateBy {it.id}.let {byId->startReview(ids.mapNotNull {byId[it]},replace=true)}}) {Text(strings.getString(R.string.review_replace))}
         }) {Text(strings.getString(R.string.review_replace_hint))}}
         batchItems?.let { items -> BatchPhotoDialog(items, state.projects, state.exportOptions, { batchItems = null },
             { recipe, options -> vm.exportPhotos(items, recipe, options); batchItems = null; selection = emptySet() }) }
@@ -619,6 +619,7 @@ fun GalleryApp(vm: GalleryViewModel) {
                                     onTrash={trashOpen=true},onArchive=::openArchive,
                                     onFavorites={page=2;filter=MediaFilter.FAVORITES;creativeIds=null;archivedOpen=false;importsOpen=false;headerVisible=true;album=null;virtualAlbumId=null;selection=emptySet()},
                                     favoriteCount=state.favorites.size,onReview=::openReview,reviewResume=savedReview!=null,
+                                    shortcutKeys=state.settings.shortcuts,onShortcuts={vm.settings(state.settings.copy(shortcuts=it))},
                                     onOpenImports={importsOpen=true;album=null;virtualAlbumId=null;filter=MediaFilter.ALL;selection=emptySet()},onRemoveImports={importsToRemove=it})
                                 // Erst nach den Einstellungen zeigen: Sortierung und Spalten bestimmen, welche Scrollposition wiederhergestellt wird
                                 state.settingsLoading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
@@ -628,6 +629,7 @@ fun GalleryApp(vm: GalleryViewModel) {
                                 state.error != null -> EmptyState(LumaIcons.Info, strings.getString(R.string.check_access), state.error!!, strings.getString(R.string.reload), vm::refresh)
                                 state.media.isEmpty() && virtualAlbumId == null -> Welcome(onAccess = requestAccess,
                                     onImport = { importLauncher.launch(arrayOf("image/*", "video/*")) })
+                                page == 5 -> ReviewHome(extrasLibrary, state.settings, savedReview ?: reviewDraft.read(), ::resumeReview, { startReview(it) }, { settingsOpen = true })
                                 else -> {
                                     val visible = visibleMedia
                                     if (visible.isEmpty()) EmptyState(LumaIcons.Search, strings.getString(R.string.empty_gallery_title),

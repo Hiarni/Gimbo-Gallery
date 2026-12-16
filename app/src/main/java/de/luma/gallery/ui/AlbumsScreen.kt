@@ -16,6 +16,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
@@ -34,7 +35,9 @@ fun AlbumsScreen(albums: List<VirtualAlbum>, library: List<GalleryMedia>, loadin
     order:List<String> = emptyList(),onOrder:(List<String>)->Unit={},onDeleteAlbums:(Set<String>)->Unit={ids->ids.forEach(onDelete)},
     onManageFolder:(String)->Unit={},columns:Int=2,onColumns:(Int)->Unit={},
     onFolderAction:(String,FolderAction)->Unit={name,_->onManageFolder(name)},onAtTop:(Boolean)->Unit={},importedReferences:Set<String> = emptySet(),onOpenImports:()->Unit={},onRemoveImports:(Set<String>)->Unit={},onScreenshots:(()->Unit)?=null,onCreative:(()->Unit)?=null,onDuplicates:(()->Unit)?=null,onTrash:(()->Unit)?=null,onArchive:(()->Unit)?=null,onVault:(()->Unit)?=null,onSecureMedia:((List<GalleryMedia>)->Unit)?=null,
-    onFavorites:(()->Unit)?=null,favoriteCount:Int=0,onReview:(()->Unit)?=null,reviewResume:Boolean=false) {
+    onFavorites:(()->Unit)?=null,favoriteCount:Int=0,onReview:(()->Unit)?=null,reviewResume:Boolean=false,
+    shortcutKeys:List<String> = DEFAULT_SHORTCUTS,onShortcuts:(List<String>)->Unit={}) {
+    var editingShortcuts by remember {mutableStateOf(false)}
     val strings = appStrings()
     var creating by remember { mutableStateOf(false) }
     var renaming by remember { mutableStateOf<VirtualAlbum?>(null) }
@@ -68,34 +71,40 @@ fun AlbumsScreen(albums: List<VirtualAlbum>, library: List<GalleryMedia>, loadin
     val virtualSelection=selection.filter {it.startsWith("virtual:")}.map {it.removePrefix("virtual:")}.toSet()
     val folderSelection=selection.filter {it.startsWith("folder:")}.map {folderName(it.removePrefix("folder:"))}
     fun toggle(key:String) {selection=if(key in selection) selection-key else selection+key}
+    if(editingShortcuts) CompactDialog(strings.getString(R.string.library_shortcuts),{editingShortcuts=false},actions={TextButton(onClick={editingShortcuts=false}) {Text(strings.getString(R.string.done))}}) {
+        ShortcutEditor(shortcutKeys,albums,onShortcuts)
+    }
     Column(Modifier.fillMaxSize()) {
     LazyVerticalGrid(GridCells.Fixed(columns.coerceIn(2,6)), state=grid,
         modifier=Modifier.weight(1f).semantics {contentDescription=strings.getString(R.string.album_grid)}
             .then(selectableGridGestures(grid,keys,columns,selection,onColumns,{selection=it},scope,6)),
         contentPadding = PaddingValues(12.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        if(onScreenshots!=null || onCreative!=null || onDuplicates!=null || onTrash!=null || onArchive!=null || onVault!=null) item(key="smart",span={GridItemSpan(maxLineSpan)}) {
-            Column(verticalArrangement=Arrangement.spacedBy(10.dp)) {
-                Text(strings.getString(R.string.library_shortcuts),style=MaterialTheme.typography.titleSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
-                // Festes Raster mit vier Spalten statt einer abgeschnittenen Reihe; Zahlen nur bei Sammlungen, die zählen
-                val shortcuts=listOf(Triple(R.string.favorites,LumaIcons.Favorite,onFavorites),Triple(if(reviewResume) R.string.review_resume else R.string.review_title,LumaIcons.Review,onReview),
-                    Triple(R.string.vault_title,LumaIcons.Lock,onVault),Triple(R.string.trash,LumaIcons.DeleteOutline,onTrash),Triple(R.string.library_archive,LumaIcons.Archive,onArchive),
-                    Triple(R.string.screenshots,LumaIcons.Screenshot,onScreenshots),Triple(R.string.creative_short,LumaIcons.Collage,onCreative),
-                    Triple(R.string.duplicates_short,LumaIcons.Duplicates,onDuplicates)).filter {it.third!=null}
-                shortcuts.chunked(4).forEach {row-> Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-                    row.forEach {(label,icon,open)->
-                        val count=when(label) {R.string.screenshots->library.count {it.isScreenshot};R.string.favorites->favoriteCount;else->null}
-                        Column(Modifier.weight(1f).clip(RoundedCornerShape(18.dp)).clickable(enabled=selection.isEmpty(),role=androidx.compose.ui.semantics.Role.Button,onClick=open!!).padding(vertical=6.dp),
-                            horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(6.dp)) {
-                            BadgedBox(badge={if(count!=null && count>0) Badge {Text(if(count>999) "999+" else count.toString())}}) {
-                                Surface(shape=RoundedCornerShape(18.dp),color=if(label==R.string.review_resume) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh) {
-                                    Box(Modifier.size(56.dp),contentAlignment=Alignment.Center) {Icon(icon,null,Modifier.size(24.dp),tint=if(label==R.string.review_resume) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.primary)}
-                                }
-                            }
-                            Text(strings.getString(label),style=MaterialTheme.typography.labelMedium,maxLines=2,overflow=TextOverflow.Ellipsis,textAlign=androidx.compose.ui.text.style.TextAlign.Center)
-                        }
+        // Schnellzugriff aus den Einstellungen: Reihenfolge, ausgeblendete Kacheln und angeheftete eigene Alben
+        val actions=mapOf("favorites" to onFavorites,"review" to onReview,"vault" to onVault,"trash" to onTrash,"archive" to onArchive,"screenshots" to onScreenshots,"creative" to onCreative,"duplicates" to onDuplicates)
+        val tiles=shortcutKeys.mapNotNull {key->
+            if(key.startsWith("album:")) albums.find {it.id==key.removePrefix("album:")}?.let {album->
+                val items=album.mediaIds.mapNotNull {byId[it]}
+                Triple(key,{if(selection.isEmpty()) onOpen(album.id)},@Composable {ShortcutTile(album.name,null,null,items.maxByOrNull {it.timestamp},items.size,Modifier.fillMaxWidth())})
+            } else shortcutInfo[key]?.let {(label,icon,hue)->actions[key]?.let {open->
+                val count=when(key) {"screenshots"->library.count {it.isScreenshot};"favorites"->favoriteCount;else->null}
+                val text=strings.getString(if(key=="review" && reviewResume) R.string.review_resume else label)
+                Triple(key,{if(selection.isEmpty()) open()},@Composable {ShortcutTile(text,icon,hue,null,count,Modifier.fillMaxWidth())})
+            }}
+        }
+        item(key="smart",span={GridItemSpan(maxLineSpan)}) {
+            Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                Row(verticalAlignment=Alignment.CenterVertically) {
+                    Text(strings.getString(R.string.library_shortcuts),Modifier.weight(1f),style=MaterialTheme.typography.titleSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                    TextButton(onClick={editingShortcuts=true}) {Icon(LumaIcons.Tune,null,Modifier.size(18.dp));Spacer(Modifier.width(6.dp));Text(strings.getString(R.string.shortcuts_edit))}
+                }
+                // Quer und auf Tablets mehr Kacheln je Reihe statt vier gedehnte
+                val perRow=(androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp/100).coerceIn(4,8)
+                tiles.chunked(perRow).forEach {row-> Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+                    row.forEach {(key,open,tile)->
+                        Box(Modifier.weight(1f).clip(RoundedCornerShape(18.dp)).clickable(enabled=selection.isEmpty(),role=androidx.compose.ui.semantics.Role.Button,onClick=open).padding(vertical=6.dp).testTag("shortcut:$key")) {tile()}
                     }
-                    repeat(4-row.size) {Spacer(Modifier.weight(1f))}
+                    repeat(perRow-row.size) {Spacer(Modifier.weight(1f))}
                 } }
             }
         }
@@ -122,7 +131,7 @@ fun AlbumsScreen(albums: List<VirtualAlbum>, library: List<GalleryMedia>, loadin
             val available = remember(album.mediaIds,byId) {album.mediaIds.mapNotNull {byId[it]}.sortedByDescending {it.timestamp}}
             val key="virtual:${album.id}"
             Column {
-                Box(Modifier.border(if(key in selection) 2.dp else 0.dp,MaterialTheme.colorScheme.primary,RoundedCornerShape(16.dp)).semantics {selected=key in selection}) {
+                Box(Modifier.then(if(key in selection) Modifier.border(2.dp,MaterialTheme.colorScheme.primary,RoundedCornerShape(16.dp)) else Modifier).semantics {selected=key in selection}) {
                     AlbumThumbnail(available, album.name,onSelect={toggle(key)}) {
                         if(selection.isEmpty()) onOpen(album.id) else toggle(key)
                     }
@@ -150,7 +159,7 @@ fun AlbumsScreen(albums: List<VirtualAlbum>, library: List<GalleryMedia>, loadin
         }
         if(importedReferences.isNotEmpty()) item(key="imports") {
             Column {
-                Box(Modifier.border(if("imports" in selection) 2.dp else 0.dp,MaterialTheme.colorScheme.primary,RoundedCornerShape(16.dp)).semantics {selected="imports" in selection}) {
+                Box(Modifier.then(if("imports" in selection) Modifier.border(2.dp,MaterialTheme.colorScheme.primary,RoundedCornerShape(16.dp)) else Modifier).semantics {selected="imports" in selection}) {
                     AlbumThumbnail(importedFiles,strings.getString(R.string.imported_media_collection),onSelect={toggle("imports")}) {
                         if(selection.isEmpty()) onOpenImports() else toggle("imports")
                     }
@@ -184,7 +193,7 @@ fun AlbumsScreen(albums: List<VirtualAlbum>, library: List<GalleryMedia>, loadin
         items(folders, key = { "folder:${it.first}" }) { (folderKey, files) ->
             val key="folder:$folderKey";val name=folderLabel(folderKey)
             Column {
-                Box(Modifier.border(if(key in selection) 2.dp else 0.dp,MaterialTheme.colorScheme.primary,RoundedCornerShape(16.dp)).semantics {selected=key in selection}) {
+                Box(Modifier.then(if(key in selection) Modifier.border(2.dp,MaterialTheme.colorScheme.primary,RoundedCornerShape(16.dp)) else Modifier).semantics {selected=key in selection}) {
                     AlbumThumbnail(files,name,onSelect={toggle(key)}) {
                         if(selection.isEmpty()) onFolder(folderKey) else toggle(key)
                     }

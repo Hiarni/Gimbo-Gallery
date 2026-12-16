@@ -1,0 +1,125 @@
+package de.luma.gallery.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import coil.compose.AsyncImage
+import de.luma.gallery.R
+import de.luma.gallery.model.*
+import java.util.Calendar
+
+private class ReviewSource(val title:Int,val icon:ImageVector,val items:List<GalleryMedia>)
+
+// Startseite fürs Aussortieren: Fortsetzen, Quellen mit Anzahl, Alben
+@Composable
+fun ReviewHome(media:List<GalleryMedia>,settings:AppSettings,resume:ReviewSession?,onResume:()->Unit,onStart:(List<GalleryMedia>)->Unit,onSettings:()->Unit) {
+    val strings=appStrings()
+    val pool=remember(media) {media.filter(::canManageMedia).sortedByDescending {it.timestamp}}
+    val sources=remember(pool) {
+        val today=Calendar.getInstance()
+        // ±3 Tage über Monats- und Jahresgrenzen hinweg, nur aus früheren Jahren
+        fun sameDay(item:GalleryMedia)=Calendar.getInstance().apply {timeInMillis=item.timestamp}.let {
+            val gap=abs(it.get(Calendar.DAY_OF_YEAR)-today.get(Calendar.DAY_OF_YEAR))
+            item.timestamp>0 && it.get(Calendar.YEAR)<today.get(Calendar.YEAR) && minOf(gap,365-gap)<=3}
+        listOf(
+            ReviewSource(R.string.review_source_newest,LumaIcons.PhotoLibrary,pool),
+            ReviewSource(R.string.review_source_screenshots,LumaIcons.Screenshot,pool.filter {it.isScreenshot}),
+            ReviewSource(R.string.review_source_videos,LumaIcons.PlayArrow,pool.filter {it.isVideo}),
+            ReviewSource(R.string.review_source_large,LumaIcons.Storage,pool.sortedByDescending {it.size}),
+            ReviewSource(R.string.review_source_on_this_day,LumaIcons.History,pool.filter(::sameDay)),
+            ReviewSource(R.string.review_source_oldest,LumaIcons.Schedule,pool.reversed()),
+            ReviewSource(R.string.review_source_random,LumaIcons.Shuffle,pool.shuffled()),
+        ).filter {it.items.isNotEmpty()}
+    }
+    val albums=remember(pool) {pool.groupBy {it.folder}.values.sortedByDescending {it.size}.take(12)}
+    LazyVerticalGrid(GridCells.Adaptive(160.dp),Modifier.fillMaxSize().testTag("review_home"),contentPadding=PaddingValues(16.dp),
+        horizontalArrangement=Arrangement.spacedBy(12.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+        item(span={GridItemSpan(maxLineSpan)}) {ReviewHero(settings,resume,pool.firstOrNull(),onResume) {onStart(pool)}}
+        item(span={GridItemSpan(maxLineSpan)}) {
+            Column(Modifier.padding(top=8.dp,start=4.dp)) {
+                Text(strings.getString(R.string.review_home_sources),style=MaterialTheme.typography.titleMedium)
+                Text(strings.getString(R.string.review_home_batch,de.luma.gallery.model.MEDIA_ACTION_LIMIT),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        items(sources,key={it.title}) {source->
+            Surface(onClick={onStart(source.items)},shape=RoundedCornerShape(24.dp),color=MaterialTheme.colorScheme.surfaceContainer,modifier=Modifier.testTag("review_source")) {
+                Row(Modifier.padding(14.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+                    Surface(shape=CircleShape,color=MaterialTheme.colorScheme.secondaryContainer) {
+                        Icon(source.icon,null,Modifier.padding(10.dp).size(22.dp),tint=MaterialTheme.colorScheme.onSecondaryContainer)
+                    }
+                    Column(Modifier.weight(1f)) {
+                        Text(strings.getString(source.title),style=MaterialTheme.typography.titleSmall,maxLines=2,overflow=TextOverflow.Ellipsis)
+                        Text(strings.getQuantityString(R.plurals.media_count,source.items.size,source.items.size),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+        }
+        if(albums.size>1) {
+            item(span={GridItemSpan(maxLineSpan)}) {
+                Text(strings.getString(R.string.review_home_albums),Modifier.padding(top=8.dp,start=4.dp),style=MaterialTheme.typography.titleMedium)
+            }
+            items(albums,key={"album:"+it.first().folder}) {items->
+                Surface(onClick={onStart(items)},shape=RoundedCornerShape(24.dp),color=MaterialTheme.colorScheme.surfaceContainer) {
+                    Row(Modifier.padding(8.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+                        AsyncImage(items.first().uri,null,Modifier.size(52.dp).clip(RoundedCornerShape(16.dp)),contentScale=ContentScale.Crop)
+                        Column(Modifier.weight(1f)) {
+                            Text(items.first().album,style=MaterialTheme.typography.titleSmall,maxLines=1,overflow=TextOverflow.Ellipsis)
+                            Text(strings.getQuantityString(R.plurals.media_count,items.size,items.size),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
+            }
+        }
+        item(span={GridItemSpan(maxLineSpan)}) {
+            TextButton(onClick=onSettings,Modifier.fillMaxWidth()) {Icon(LumaIcons.Tune,null,Modifier.size(18.dp));Spacer(Modifier.width(8.dp));Text(strings.getString(R.string.review_home_directions))}
+        }
+    }
+}
+
+@Composable
+private fun ReviewHero(settings:AppSettings,resume:ReviewSession?,cover:GalleryMedia?,onResume:()->Unit,onStart:()->Unit) {
+    val strings=appStrings()
+    val scheme=MaterialTheme.colorScheme
+    Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(32.dp)).background(Brush.linearGradient(listOf(scheme.primaryContainer,scheme.tertiaryContainer)))) {
+        if(cover!=null) AsyncImage(cover.uri,null,Modifier.matchParentSize().clearAndSetSemantics {},contentScale=ContentScale.Crop,alpha=.18f)
+        Column(Modifier.padding(24.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+            Text(strings.getString(R.string.review_home_title),style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.SemiBold,color=scheme.onPrimaryContainer)
+            Text(strings.getString(R.string.review_home_hint),style=MaterialTheme.typography.bodyMedium,color=scheme.onSurface.copy(alpha=.86f))
+            // Die drei Gesten auf einen Blick
+            @OptIn(ExperimentalLayoutApi::class)
+            FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp),verticalArrangement=Arrangement.spacedBy(6.dp),modifier=Modifier.padding(vertical=4.dp)) {
+                listOf(LumaIcons.ArrowBack to settings.reviewLeft,LumaIcons.ArrowUpward to ReviewAction.FAVORITE,LumaIcons.ArrowForward to settings.reviewRight).forEach {(arrow,action)->
+                    Surface(shape=RoundedCornerShape(50),color=scheme.surface.copy(alpha=.7f)) {
+                        Row(Modifier.padding(horizontal=10.dp,vertical=6.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)) {
+                            Icon(arrow,null,Modifier.size(16.dp));Text(strings.getString(action.labelRes),style=MaterialTheme.typography.labelMedium,maxLines=1)
+                        }
+                    }
+                }
+            }
+            if(resume!=null && !resume.finished) {
+                Button(onClick=onResume,modifier=Modifier.fillMaxWidth().testTag("review_resume")) {Text(strings.getString(R.string.review_home_resume,resume.decisions.size,resume.ids.size))}
+                OutlinedButton(onClick=onStart,modifier=Modifier.fillMaxWidth()) {Text(strings.getString(R.string.review_home_restart))}
+            } else Button(onClick=onStart,modifier=Modifier.fillMaxWidth().testTag("review_start")) {Text(strings.getString(R.string.review_home_start))}
+        }
+    }
+}
+
+private fun abs(value:Int)=kotlin.math.abs(value)

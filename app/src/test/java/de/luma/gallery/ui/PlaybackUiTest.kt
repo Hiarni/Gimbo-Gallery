@@ -29,8 +29,8 @@ class PlaybackUiTest {
         compose.setContent {LumaTheme(settings) {SettingsScreen(GalleryState(settings=settings),{}, {settings=it},{},{})}}
         compose.onNodeWithContentDescription("Einstellungen").performScrollToNode(hasText("Galerie & Sortierung"))
         compose.onNodeWithText("Galerie & Sortierung").performClick()
-        compose.onNodeWithContentDescription("Videos automatisch abspielen").performScrollTo().assertIsOn().performClick()
-        compose.onNodeWithContentDescription("Videos automatisch abspielen").assertIsOff()
+        compose.onNodeWithText("Videos automatisch abspielen").performScrollTo().assertIsOn().performClick()
+        compose.onNodeWithText("Videos automatisch abspielen").assertIsOff()
         compose.runOnIdle {assertFalse(settings.autoPlayVideos)}
     }
 

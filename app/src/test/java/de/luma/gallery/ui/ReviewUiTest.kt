@@ -39,10 +39,23 @@ class ReviewUiTest {
         compose.onNodeWithText("0 von 2").assertExists()
         compose.onNodeWithTag("review_card").performTouchInput {swipeRight()}
         compose.onNodeWithTag("review_card").performTouchInput {swipeLeft()}
+        
         compose.onNodeWithText("Alles durchgesehen").assertExists();assertNull(applied)
         compose.onNodeWithText("Entscheidungen prüfen").performClick()
         compose.onNodeWithText("Entscheidungen übernehmen").performClick()
         assertEquals(setOf("1"),applied!!.selected(ReviewAction.KEEP));assertEquals(setOf("2"),applied!!.selected(ReviewAction.REMOVE))
+    }
+    @Test fun swipingUpMarksAFavoriteAndTheStarButtonDoesToo() {
+        var applied:ReviewSession?=null
+        compose.setContent {LumaTheme(AppSettings()) {ReviewScreen(photos.map {it.id},photos,AppSettings(),{}, {applied=it})}}
+        compose.onNodeWithTag("review_card").performTouchInput {swipeUp()}
+        compose.onNodeWithText("1 von 2").assertExists()
+        compose.onNodeWithContentDescription("Favorit").performClick()
+        
+        compose.onNodeWithText("Alles durchgesehen").assertExists()
+        compose.onNodeWithText("Entscheidungen prüfen").performClick()
+        compose.onNodeWithText("Entscheidungen übernehmen").performClick()
+        assertEquals(setOf("1","2"),applied!!.selected(ReviewAction.FAVORITE))
     }
     @Test fun disablingGesturesKeepsTheMenuAvailableWithoutFooterButtons() {
         val settings=AppSettings(reviewGestures=false,reviewLeft=ReviewAction.ARCHIVE,reviewRight=ReviewAction.FAVORITE)
@@ -139,13 +152,13 @@ class ReviewUiTest {
         compose.onNodeWithText("Alles durchgesehen").assertExists()
     }
     @Test @Config(qualifiers="de-w640dp-h360dp")
-    fun landscapeKeepsThePhotoLargeAndDirectionsBelowIt() {
+    fun landscapeKeepsThePhotoLargeAndDirectionsBesideIt() {
         compose.setContent {LumaTheme(AppSettings()) {androidx.compose.material3.Surface(color=androidx.compose.material3.MaterialTheme.colorScheme.background) {ReviewScreen(photos.map {it.id},photos,AppSettings(),{}, {})}}}
         val photo=compose.onNodeWithTag("review_card").fetchSemanticsNode().boundsInRoot
         val hints=compose.onNodeWithTag("review_directions").fetchSemanticsNode().boundsInRoot
         val root=compose.onRoot().fetchSemanticsNode().boundsInRoot
-        assertTrue(photo.width>=root.width*.75f && photo.left>=root.left && photo.right<=root.right)
-        assertTrue(hints.top>=photo.bottom && hints.bottom<=root.bottom)
+        assertTrue(photo.height>=root.height*.6f && photo.left>=root.left && photo.right<=root.right)
+        assertTrue(hints.left>=photo.right && hints.right<=root.right)
         capture("review-landscape")
         compose.onNodeWithTag("review_card").performTouchInput {swipeRight()}
         compose.onNodeWithContentDescription("Rückgängig").performClick()

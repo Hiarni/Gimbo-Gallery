@@ -54,32 +54,45 @@ fun LumaTheme(settings: AppSettings, content: @Composable () -> Unit) {
             titleMedium=type.titleMedium.copy(fontFamily=Inter,letterSpacing=(-.2).sp),titleSmall=type.titleSmall.copy(fontFamily=Inter),labelLarge=type.labelLarge.copy(letterSpacing=.1.sp)),content=content)
 }
 
+// Farbton drehen und Sättigung anpassen (HSL), für die Nachbartöne der Akzentfarbe
+private fun shifted(color: Int, degrees: Float, saturation: Float): Int {
+    val hsl = FloatArray(3); androidx.core.graphics.ColorUtils.colorToHSL(color, hsl)
+    hsl[0] = (hsl[0] + degrees + 360f) % 360f; hsl[1] = (hsl[1] * saturation).coerceIn(0f, 1f)
+    return androidx.core.graphics.ColorUtils.HSLToColor(hsl)
+}
+
 fun lumaColorScheme(settings: AppSettings, dark: Boolean): androidx.compose.material3.ColorScheme {
     val background = if (dark) 0xFF121216.toInt() else 0xFFF8F7FA.toInt()
     val accentInt = readableAccent(settings.accent.toInt(), background)
-    val container = androidx.core.graphics.ColorUtils.blendARGB(background, accentInt, .15f) or 0xFF000000.toInt()
-    val accent = Color(accentInt)
-    val onAccent = Color(textOnAccent(accentInt))
-    val onContainer = Color(readableAccent(accentInt, container))
+    // Flächen ganz leicht in Richtung Akzent getönt, damit die App aus einem Guss wirkt
+    fun tone(base: Long, amount: Float = if (dark) .035f else .03f) = Color(androidx.core.graphics.ColorUtils.blendARGB(base.toInt(), accentInt, amount) or 0xFF000000.toInt())
+    fun role(color: Int): Triple<Color, Color, Pair<Color, Color>> {
+        val readable = readableAccent(color, background)
+        val container = androidx.core.graphics.ColorUtils.blendARGB(background, readable, if (dark) .2f else .16f) or 0xFF000000.toInt()
+        return Triple(Color(readable), Color(textOnAccent(readable)), Color(container) to Color(readableAccent(readable, container)))
+    }
+    val (primary, onPrimary, primaryBox) = role(accentInt)
+    val (secondary, onSecondary, secondaryBox) = role(shifted(accentInt, -28f, .65f))
+    val (tertiary, onTertiary, tertiaryBox) = role(shifted(accentInt, 42f, .9f))
     val base = if (dark) darkColorScheme() else lightColorScheme()
     return base.copy(
-        primary = accent, onPrimary = onAccent, primaryContainer = Color(container), onPrimaryContainer = onContainer,
-        secondary = accent, onSecondary = onAccent, secondaryContainer = Color(container), onSecondaryContainer = onContainer,
-        tertiary = accent, onTertiary = onAccent, tertiaryContainer = Color(container), onTertiaryContainer = onContainer,
+        primary = primary, onPrimary = onPrimary, primaryContainer = primaryBox.first, onPrimaryContainer = primaryBox.second,
+        secondary = secondary, onSecondary = onSecondary, secondaryContainer = secondaryBox.first, onSecondaryContainer = secondaryBox.second,
+        tertiary = tertiary, onTertiary = onTertiary, tertiaryContainer = tertiaryBox.first, onTertiaryContainer = tertiaryBox.second,
         background = Color(background), onBackground = if (dark) Color(0xFFF4F4FA) else Color(0xFF20202A),
         surface = Color(background), onSurface = if (dark) Color(0xFFF4F4FA) else Color(0xFF20202A),
-        surfaceVariant = if (dark) Color(0xFF30303A) else Color(0xFFE2E1EB),
-        onSurfaceVariant = if (dark) Color(0xFFBBBAC7) else Color(0xFF616171),
-        surfaceDim = if (dark) Color(0xFF0D0D11) else Color(0xFFE0DFE8),
-        surfaceBright = if (dark) Color(0xFF36363E) else Color(0xFFFCFCFF),
+        surfaceVariant = tone(if (dark) 0xFF30303A else 0xFFE2E1EB),
+        onSurfaceVariant = if (dark) Color(0xFFBBBAC7) else Color(0xFF5C5C6C),
+        surfaceDim = tone(if (dark) 0xFF0D0D11 else 0xFFE0DFE8),
+        surfaceBright = tone(if (dark) 0xFF36363E else 0xFFFCFCFF),
         surfaceContainerLowest = if (dark) Color(0xFF0D0D11) else Color.White,
-        surfaceContainerLow = if (dark) Color(0xFF17171D) else Color(0xFFF3F2F8),
-        surfaceContainer = if (dark) Color(0xFF1D1D24) else Color(0xFFEEEEF5),
-        surfaceContainerHigh = if (dark) Color(0xFF25252D) else Color(0xFFE8E7EF),
-        surfaceContainerHighest = if (dark) Color(0xFF30303A) else Color(0xFFE2E1EB),
-        surfaceTint = accent,
+        surfaceContainerLow = tone(if (dark) 0xFF18181E else 0xFFF3F2F8),
+        surfaceContainer = tone(if (dark) 0xFF1E1E25 else 0xFFEEEDF4),
+        surfaceContainerHigh = tone(if (dark) 0xFF26262E else 0xFFE8E7EF),
+        surfaceContainerHighest = tone(if (dark) 0xFF31313B else 0xFFE2E1EB),
+        surfaceTint = primary,
         outline = if (dark) Color(0xFF8D8C9B) else Color(0xFF787887),
-        outlineVariant = if (dark) Color(0xFF3B3B46) else Color(0xFFD3D2DE),
+        outlineVariant = tone(if (dark) 0xFF3B3B46 else 0xFFD3D2DE),
         inverseSurface = if (dark) Color(0xFFE8E7EF) else Color(0xFF25252D),
         inverseOnSurface = if (dark) Color(0xFF20202A) else Color(0xFFF4F4FA),
         inversePrimary = Color(readableAccent(accentInt, if (dark) 0xFFE8E7EF.toInt() else 0xFF25252D.toInt())),

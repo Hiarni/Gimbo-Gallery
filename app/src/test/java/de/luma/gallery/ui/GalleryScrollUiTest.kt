@@ -93,6 +93,8 @@ class GalleryScrollUiTest {
         val settings=compose.onNode(hasContentDescription("Einstellungen") and hasScrollToIndexAction())
         settings.performScrollToNode(hasText("Speicher, Ordner & Sicherungen"))
         compose.onNodeWithText("Speicher, Ordner & Sicherungen").performClick()
+        settings.performScrollToNode(hasText("Papierkorb-Aufbewahrung"))
+        compose.onNodeWithText("Papierkorb-Aufbewahrung").performClick()
         settings.performScrollToNode(hasText("Papierkorb öffnen"))
         val before=settings.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value()
         assertTrue(before>0f)

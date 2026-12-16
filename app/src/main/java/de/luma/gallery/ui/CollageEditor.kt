@@ -98,7 +98,7 @@ fun CollageEditor(initial:List<GalleryMedia>,library:List<GalleryMedia>,backgrou
                             tile(current.copy(zoom=(current.zoom*zoom).coerceIn(1f,4f),panX=(current.panX-pan.x/tileWidth*2).coerceIn(-1f,1f),panY=(current.panY-pan.y/tileHeight*2).coerceIn(-1f,1f)))
                         }
                         Box(Modifier.offset(width*cell.left,height*cell.top).width(width*(cell.right-cell.left)).height(height*(cell.bottom-cell.top))
-                            .border(if(active==index) 2.dp else 0.dp,MaterialTheme.colorScheme.primary,RoundedCornerShape(8.dp))
+                            .then(if(active==index) Modifier.border(2.dp,MaterialTheme.colorScheme.primary,RoundedCornerShape(8.dp)) else Modifier)
                             .semantics {contentDescription=strings.getString(R.string.collage_photo,index+1);selected=active==index}
                             .clickable {active=index}.transformable(transform))
                     }

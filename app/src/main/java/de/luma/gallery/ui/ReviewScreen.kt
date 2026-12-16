@@ -10,7 +10,8 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.ui.draw.blur
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -129,9 +130,18 @@ fun ReviewScreen(ids:List<String>,media:List<GalleryMedia>,settings:AppSettings,
                     if(!compact) Text(strings.getString(R.string.review_title),color=MaterialTheme.colorScheme.onSurface,style=MaterialTheme.typography.titleMedium,maxLines=1,overflow=TextOverflow.Ellipsis)
                     Text(strings.getString(R.string.review_progress,decisions.size,ids.size),style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.onSurfaceVariant,maxLines=1,overflow=TextOverflow.Ellipsis)
                     Spacer(Modifier.height(5.dp))
-                    LinearProgressIndicator(progress={if(ids.isEmpty()) 1f else decisions.size.toFloat()/ids.size},modifier=Modifier.fillMaxWidth().height(2.dp),trackColor=MaterialTheme.colorScheme.surfaceContainerHighest)
+                    LinearProgressIndicator(progress={if(ids.isEmpty()) 1f else decisions.size.toFloat()/ids.size},modifier=Modifier.fillMaxWidth().height(4.dp),trackColor=MaterialTheme.colorScheme.surfaceContainerHighest)
+                    // Laufende Bilanz: wie viele je Aktion und wie viel Platz frei wird
+                    val tally=ReviewAction.entries.filter {it!=ReviewAction.SKIP}.map {it to session.selected(it)}.filter {it.second.isNotEmpty()}
+                    if(tally.isNotEmpty() && !compact) Row(Modifier.padding(top=6.dp),horizontalArrangement=Arrangement.spacedBy(10.dp),verticalAlignment=Alignment.CenterVertically) {
+                        tally.forEach {(action,ids)->Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(3.dp)) {
+                            Icon(action.icon,null,Modifier.size(14.dp),tint=reviewTint(action));Text(ids.size.toString(),style=MaterialTheme.typography.labelMedium)}}
+                        val removed=tally.firstOrNull {it.first==ReviewAction.REMOVE}?.second.orEmpty()
+                        val freed=if(removed.isEmpty()) 0L else media.sumOf {if(it.id in removed) it.size else 0L}
+                        if(freed>0) Text(strings.getString(R.string.review_freed,android.text.format.Formatter.formatShortFileSize(androidx.compose.ui.platform.LocalContext.current,freed)),
+                            style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.onSurfaceVariant,maxLines=1,overflow=TextOverflow.Ellipsis)
+                    }
                 }
-                LabeledIconButton(LumaIcons.Undo,strings.getString(R.string.undo),::undo,enabled=decisions.isNotEmpty() && !busy)
                 Box {
                     LabeledIconButton(LumaIcons.More,strings.getString(R.string.more_actions),{actionsOpen=true},enabled=!session.finished && !busy)
                     DropdownMenu(actionsOpen,{actionsOpen=false}) {
@@ -142,36 +152,43 @@ fun ReviewScreen(ids:List<String>,media:List<GalleryMedia>,settings:AppSettings,
                 }
                 LabeledIconButton(LumaIcons.Check,strings.getString(R.string.review_finish),{finish=true},enabled=decisions.isNotEmpty() && !busy)
             }
-            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(horizontal=12.dp,vertical=8.dp).clipToBounds(),contentAlignment=Alignment.Center) {
-                val tight=maxHeight<170.dp
-                if(session.finished) Column(Modifier.verticalScroll(rememberScrollState()).padding(20.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(14.dp)) {
-                    Surface(shape=CircleShape,color=MaterialTheme.colorScheme.primaryContainer) {Icon(LumaIcons.Check,null,Modifier.padding(22.dp).size(34.dp),tint=MaterialTheme.colorScheme.primary)}
-                    Text(strings.getString(R.string.review_done),style=MaterialTheme.typography.headlineSmall,textAlign=TextAlign.Center)
-                    Text(strings.getString(R.string.review_complete_hint),textAlign=TextAlign.Center,color=MaterialTheme.colorScheme.onSurfaceVariant)
-                    Button(onClick={finish=true},enabled=decisions.isNotEmpty()) {Text(strings.getString(R.string.review_summary))}
-                } else key(session.currentId) {
-                    Box(Modifier.widthIn(max=600.dp).fillMaxSize(),contentAlignment=Alignment.Center) {
-                        ReviewPhotoDeck(item,next,settings,finish || leaving,busy,{busy=it},{action->busy=false;choose(action)},
-                            {feedbackVisible=false;undoFeedback=false},tight,videoMuted,{videoMuted=it})
+            // Quer: Knöpfe rechts neben der Karte, damit die Karte die volle Höhe bekommt
+            val side=this@BoxWithConstraints.maxWidth>this@BoxWithConstraints.maxHeight && this@BoxWithConstraints.maxWidth>=600.dp
+            @Composable fun Deck(modifier:Modifier) {
+                BoxWithConstraints(modifier.padding(horizontal=12.dp,vertical=8.dp).clipToBounds(),contentAlignment=Alignment.Center) {
+                    val tight=maxHeight<170.dp
+                    if(session.finished) Column(Modifier.verticalScroll(rememberScrollState()).padding(20.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(14.dp)) {
+                        Surface(shape=CircleShape,color=MaterialTheme.colorScheme.primaryContainer) {Icon(LumaIcons.Check,null,Modifier.padding(22.dp).size(34.dp),tint=MaterialTheme.colorScheme.primary)}
+                        Text(strings.getString(R.string.review_done),style=MaterialTheme.typography.headlineSmall,textAlign=TextAlign.Center)
+                        Text(strings.getString(R.string.review_complete_hint),textAlign=TextAlign.Center,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                        Button(onClick={finish=true},enabled=decisions.isNotEmpty()) {Text(strings.getString(R.string.review_summary))}
+                    } else key(session.currentId) {
+                        Box(Modifier.widthIn(max=600.dp).fillMaxSize(),contentAlignment=Alignment.Center) {
+                            ReviewPhotoDeck(item,next,settings,finish || leaving,busy,{busy=it},{action->busy=false;choose(action)},
+                                {feedbackVisible=false;undoFeedback=false},tight,videoMuted,{videoMuted=it})
+                        }
                     }
-                }
-                val visible=feedbackVisible && settings.reviewPlayful
-                val transition=remember(feedbackKey) {MutableTransitionState(false)}
-                transition.targetState=visible
-                androidx.compose.animation.AnimatedVisibility(visibleState=transition,modifier=Modifier.align(if(feedbackKey%2==0) AbsoluteAlignment.TopRight else AbsoluteAlignment.TopLeft).padding(12.dp),
-                    enter=if(animate) fadeIn(tween(110))+scaleIn(spring(dampingRatio=.65f,stiffness=Spring.StiffnessMedium),initialScale=.78f)+slideInVertically {it/4} else fadeIn(snap()),
-                    exit=if(animate) fadeOut(tween(180))+scaleOut(tween(180),targetScale=.94f)+slideOutVertically {-it/5} else fadeOut(snap())) {
-                    feedback?.let {action->
-                        ReviewPopup(action,strings.getString(action.feedbackRes(feedbackKey)),Modifier.testTag("review_feedback").semantics {liveRegion=LiveRegionMode.Polite},
-                            hint=if(action in listOf(ReviewAction.REMOVE,ReviewAction.ARCHIVE,ReviewAction.FAVORITE)) strings.getString(R.string.review_marked) else strings.getString(action.labelRes),
-                            compact=tight,left=feedbackKey%2!=0)
+                    val visible=feedbackVisible && settings.reviewPlayful
+                    val transition=remember(feedbackKey) {MutableTransitionState(false)}
+                    transition.targetState=visible
+                    androidx.compose.animation.AnimatedVisibility(visibleState=transition,modifier=Modifier.align(if(feedbackKey%2==0) AbsoluteAlignment.TopRight else AbsoluteAlignment.TopLeft).padding(12.dp),
+                        enter=if(animate) fadeIn(tween(110))+scaleIn(spring(dampingRatio=.65f,stiffness=Spring.StiffnessMedium),initialScale=.78f)+slideInVertically {it/4} else fadeIn(snap()),
+                        exit=if(animate) fadeOut(tween(180))+scaleOut(tween(180),targetScale=.94f)+slideOutVertically {-it/5} else fadeOut(snap())) {
+                        feedback?.let {action->
+                            ReviewPopup(action,strings.getString(action.feedbackRes(feedbackKey)),Modifier.testTag("review_feedback").semantics {liveRegion=LiveRegionMode.Polite},
+                                hint=if(action in listOf(ReviewAction.REMOVE,ReviewAction.ARCHIVE,ReviewAction.FAVORITE)) strings.getString(R.string.review_marked) else strings.getString(action.labelRes),
+                                compact=tight,left=feedbackKey%2!=0)
+                        }
                     }
-                }
-                if(undoFeedback && settings.reviewPlayful) Surface(Modifier.align(Alignment.TopCenter).padding(12.dp).semantics {liveRegion=LiveRegionMode.Polite},shape=ReviewBubbleShape(true),color=MaterialTheme.colorScheme.surfaceContainerHigh,shadowElevation=6.dp) {
-                    Row(Modifier.padding(start=16.dp,end=16.dp,top=12.dp,bottom=20.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {Icon(LumaIcons.Undo,null,Modifier.size(20.dp));Text(strings.getString(R.string.review_undo_feedback),style=MaterialTheme.typography.labelLarge,maxLines=2)}
+                    if(undoFeedback && settings.reviewPlayful) Surface(Modifier.align(Alignment.TopCenter).padding(12.dp).semantics {liveRegion=LiveRegionMode.Polite},shape=ReviewBubbleShape(true),color=MaterialTheme.colorScheme.surfaceContainerHigh,shadowElevation=6.dp) {
+                        Row(Modifier.padding(start=16.dp,end=16.dp,top=12.dp,bottom=20.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {Icon(LumaIcons.Undo,null,Modifier.size(20.dp));Text(strings.getString(R.string.review_undo_feedback),style=MaterialTheme.typography.labelLarge,maxLines=2)}
+                    }
                 }
             }
-            if(!session.finished) ReviewDirectionHints(if(item==null) ReviewAction.SKIP else settings.reviewLeft,if(item==null) ReviewAction.SKIP else settings.reviewRight,settings.reviewGestures,!busy && !finish && !leaving,::choose)
+            @Composable fun Bar(vertical:Boolean) {key(session.currentId) {ReviewActionBar(settings.reviewLeft,settings.reviewRight,!busy && !finish && !leaving && !session.finished,decisions.isNotEmpty() && !busy,item!=null,::undo,::choose,vertical)}}
+            // Karte bleibt an derselben Stelle im Baum, sonst ginge ein Wischen beim Drehen verloren
+            Row(Modifier.weight(1f).fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {Deck(Modifier.weight(1f).fillMaxHeight());if(side) Bar(true)}
+            if(!side) Bar(false)
         }
     }
 }
@@ -181,102 +198,151 @@ private fun ReviewPhotoDeck(item:GalleryMedia?,next:GalleryMedia?,settings:AppSe
     val strings=appStrings()
     val haptic=LocalHapticFeedback.current
     val scope=rememberCoroutineScope()
-    var drag by remember {mutableFloatStateOf(0f)}
+    var drag by remember {mutableStateOf(Offset.Zero)}
     var dragging by remember {mutableStateOf(false)}
     var exiting by remember {mutableStateOf(false)}
-    var flightStarted by remember {mutableStateOf(false)}
+    var flying by remember {mutableStateOf(false)}
     var crossed by remember {mutableStateOf(false)}
-    val flyOut=remember {Animatable(0f)}
+    val flight=remember {Animatable(Offset.Zero,Offset.VectorConverter)}
     val animate=settings.reviewPlayful && settings.thumbnailAnimations
-    val resting by animateFloatAsState(drag,if(dragging || !animate) snap() else spring(dampingRatio=.85f,stiffness=Spring.StiffnessMedium),label="reviewReturn")
-    val entry=remember {Animatable(if(animate) .04f else 0f)}
-    LaunchedEffect(animate) {if(animate) entry.animateTo(0f,tween(180)) else entry.snapTo(0f)}
+    val resting by animateOffsetAsState(drag,if(dragging || !animate) snap() else spring(dampingRatio=.7f,stiffness=Spring.StiffnessMediumLow),label="reviewReturn")
+    val entry=remember {Animatable(if(animate) .06f else 0f)}
+    LaunchedEffect(animate) {if(animate) entry.animateTo(0f,spring(dampingRatio=.75f,stiffness=Spring.StiffnessMedium)) else entry.snapTo(0f)}
     val updatedChoose by rememberUpdatedState(onChoose)
     val updatedBusy by rememberUpdatedState(busy || blocked)
+    val context=androidx.compose.ui.platform.LocalContext.current
+    val dateFormat=remember {java.text.DateFormat.getDateInstance(java.text.DateFormat.LONG)}
     DisposableEffect(Unit) {onDispose {onBusy(false)}}
     LaunchedEffect(blocked) {
-        if(blocked && exiting) {flyOut.stop();drag=0f;dragging=false;exiting=false;flightStarted=false;onBusy(false)}
+        if(blocked && exiting) {flight.stop();drag=Offset.Zero;dragging=false;exiting=false;flying=false;onBusy(false)}
     }
     BoxWithConstraints(Modifier.fillMaxSize(),contentAlignment=Alignment.Center) {
-        val width=with(LocalDensity.current) {maxWidth.toPx().coerceAtLeast(1f)}
-        val popupDistance=with(LocalDensity.current) {18.dp.toPx()}
+        val density=LocalDensity.current
+        val width=with(density) {maxWidth.toPx().coerceAtLeast(1f)}
+        val height=with(density) {maxHeight.toPx().coerceAtLeast(1f)}
         val threshold=width*.24f
-        val position=if(exiting && flightStarted) flyOut.value else if(exiting || dragging) drag else resting
-        val progress=(abs(position)/threshold).coerceIn(0f,1f)
-        val action=if(item==null) ReviewAction.SKIP else if(position<0) settings.reviewLeft else settings.reviewRight
-        val ready=abs(drag)>=threshold
-        if(next!=null) Surface(Modifier.fillMaxSize().padding(top=12.dp).graphicsLayer {scaleX=.95f+.03f*progress;scaleY=.95f+.03f*progress}.clearAndSetSemantics {},shape=RoundedCornerShape(32.dp),color=MaterialTheme.colorScheme.surfaceContainerLow) {
-            AsyncImage(next.uri,null,Modifier.fillMaxSize(),contentScale=ContentScale.Fit)
+        val upThreshold=height*.16f
+        val slop=with(density) {18.dp.toPx()}
+        val position=if(flying) flight.value else if(exiting || dragging) drag else resting
+        // Nach oben (deutlich mehr hoch als seitlich) = Favorit, sonst die eingestellte Seite
+        fun actionFor(p:Offset)=when {item==null->ReviewAction.SKIP;-p.y>abs(p.x) && -p.y>slop->ReviewAction.FAVORITE;p.x<0->settings.reviewLeft;else->settings.reviewRight}
+        fun ready(p:Offset)=if(actionFor(p)==ReviewAction.FAVORITE) -p.y>=upThreshold else abs(p.x)>=threshold
+        val action=actionFor(position)
+        val progress=(if(action==ReviewAction.FAVORITE) -position.y/upThreshold else abs(position.x)/threshold).coerceIn(0f,1f)
+        val shape=RoundedCornerShape(32.dp)
+        // Stapel: angedeutete dritte Karte und die nächste Karte, die beim Wischen nach vorn rückt
+        Surface(Modifier.fillMaxSize().padding(horizontal=30.dp).padding(top=26.dp).clearAndSetSemantics {},shape=shape,color=MaterialTheme.colorScheme.surfaceContainerHigh) {}
+        if(next!=null) Surface(Modifier.fillMaxSize().padding(horizontal=14.dp).padding(top=13.dp).graphicsLayer {val scale=.97f+.03f*progress;scaleX=scale;scaleY=scale}.clearAndSetSemantics {},shape=shape,color=MaterialTheme.colorScheme.surfaceContainerLow) {
+            AsyncImage(next.uri,null,Modifier.fillMaxSize(),contentScale=ContentScale.Crop,alpha=.5f+.5f*progress)
         }
         Surface(Modifier.fillMaxSize().testTag("review_card").graphicsLayer {
-            translationX=position
+            translationX=position.x;translationY=position.y
             scaleX=1f-entry.value;scaleY=1f-entry.value
-            rotationZ=if(animate) (position/width*7f).coerceIn(-9f,9f) else 0f
+            rotationZ=if(animate) (position.x/width*10f).coerceIn(-12f,12f) else 0f
         }.semantics(mergeDescendants=true) {
             stateDescription=strings.getString(if(settings.reviewGestures) R.string.review_swipe_instruction else R.string.review_menu_hint,
                 strings.getString(if(item==null) ReviewAction.SKIP.labelRes else settings.reviewLeft.labelRes),strings.getString(if(item==null) ReviewAction.SKIP.labelRes else settings.reviewRight.labelRes))
             customActions=(if(item==null) listOf(ReviewAction.SKIP) else ReviewAction.entries).map {choice->
                 CustomAccessibilityAction(strings.getString(choice.labelRes)) {if(updatedBusy || exiting) false else {exiting=true;updatedChoose(choice);true}}
             }
-        }.pointerInput(settings.reviewGestures,settings.reviewLeft,settings.reviewRight,width,item?.id) {
-            if(settings.reviewGestures) detectHorizontalDragGestures(onDragStart={
+        }.pointerInput(settings.reviewGestures,settings.reviewLeft,settings.reviewRight,width,height,item?.id) {
+            if(settings.reviewGestures) detectDragGestures(onDragStart={
                 if(!updatedBusy && !exiting) {dragging=true;crossed=false;onDragStart()}
             },onDragEnd={
-                if(!updatedBusy && !exiting && abs(drag)>=threshold) {
-                    val choice=if(item==null) ReviewAction.SKIP else if(drag<0) settings.reviewLeft else settings.reviewRight
-                    val start=drag;val direction=if(start<0) -1 else 1
+                if(!updatedBusy && !exiting && ready(drag)) {
+                    val choice=actionFor(drag);val start=drag
+                    val target=if(choice==ReviewAction.FAVORITE) Offset(start.x,-height*1.4f) else Offset(if(start.x<0) -width*1.4f else width*1.4f,start.y*1.5f)
                     exiting=true;dragging=false
                     if(animate) {
                         onBusy(true)
-                        scope.launch {
-                            flyOut.snapTo(start);flightStarted=true
-                            flyOut.animateTo(direction*width*1.35f,tween(170,easing=FastOutLinearInEasing))
-                            updatedChoose(choice)
-                        }
+                        scope.launch {flight.snapTo(start);flying=true;flight.animateTo(target,tween(200,easing=FastOutLinearInEasing));updatedChoose(choice)}
                     } else updatedChoose(choice)
-                } else {dragging=false;drag=0f;crossed=false}
-            },onDragCancel={if(!exiting) {dragging=false;drag=0f;crossed=false}}) {change,amount->
+                } else {dragging=false;drag=Offset.Zero;crossed=false}
+            },onDragCancel={if(!exiting) {dragging=false;drag=Offset.Zero;crossed=false}}) {change,amount->
                 change.consume()
                 if(!updatedBusy && !exiting) {
-                    drag=(drag+amount).coerceIn(-width*1.2f,width*1.2f)
-                    val nowReady=abs(drag)>=threshold
-                    if(nowReady && !crossed) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    drag=Offset((drag.x+amount.x).coerceIn(-width*1.2f,width*1.2f),(drag.y+amount.y).coerceIn(-height,height*.25f))
+                    val nowReady=ready(drag)
+                    if(nowReady && !crossed) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                     crossed=nowReady
                 }
             }
-        },shape=RoundedCornerShape(32.dp),color=MaterialTheme.colorScheme.surfaceContainerLow,
-            border=BorderStroke(1.dp,if(abs(position)>popupDistance) reviewTint(action).copy(alpha=.2f+.5f*progress) else MaterialTheme.colorScheme.outlineVariant.copy(alpha=.25f))) {
+        },shape=shape,color=if(android.os.Build.VERSION.SDK_INT>=31) Color.Black else MaterialTheme.colorScheme.surfaceContainerLow,shadowElevation=if(dragging) 14.dp else 6.dp) {
             Box(contentAlignment=Alignment.Center) {
                 var previewFailed by remember(item?.uri) {mutableStateOf(false)}
+                // Unscharfer Hintergrund aus dem Foto füllt die Ränder, das Foto selbst bleibt ganz sichtbar
+                if(item!=null && !item.isVideo && android.os.Build.VERSION.SDK_INT>=31) AsyncImage(item.uri,null,Modifier.fillMaxSize().blur(48.dp),contentScale=ContentScale.Crop,alpha=.55f)
                 if(item?.isVideo==true) ReviewVideoPreview(item,settings.autoPlayVideos,!blocked && !busy && !dragging && !exiting,videoMuted,onVideoMuted)
                 else if(item!=null) AsyncImage(item.uri,item.name,Modifier.fillMaxSize(),contentScale=ContentScale.Fit,onError={previewFailed=true},onSuccess={previewFailed=false})
                 if(item==null || previewFailed && item.isVideo.not()) Column(Modifier.padding(24.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(8.dp)) {
-                    Icon(if(item?.isVideo==true) LumaIcons.PlayArrow else LumaIcons.PhotoLibrary,null,Modifier.size(40.dp))
-                    Text(strings.getString(if(item==null) R.string.review_source_missing else R.string.preview_unavailable),textAlign=TextAlign.Center)
+                    Icon(if(item?.isVideo==true) LumaIcons.PlayArrow else LumaIcons.PhotoLibrary,null,Modifier.size(40.dp),tint=MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(strings.getString(if(item==null) R.string.review_source_missing else R.string.preview_unavailable),textAlign=TextAlign.Center,color=MaterialTheme.colorScheme.onSurfaceVariant)
                 }
+                if(item!=null && !item.isVideo) Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().background(Brush.verticalGradient(listOf(Color.Transparent,Color.Black.copy(alpha=.6f))))
+                    .padding(start=20.dp,end=20.dp,top=36.dp,bottom=18.dp).clearAndSetSemantics {}) {
+                    Text(dateFormat.format(java.util.Date(item.timestamp)),color=Color.White,style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.SemiBold,maxLines=1,overflow=TextOverflow.Ellipsis)
+                    Text(listOfNotNull(item.album.takeIf {it.isNotBlank()},item.size.takeIf {it>0}?.let {android.text.format.Formatter.formatShortFileSize(context,it)}).joinToString(" · "),
+                        color=Color.White.copy(alpha=.8f),style=MaterialTheme.typography.bodySmall,maxLines=1,overflow=TextOverflow.Ellipsis)
+                }
+                if(progress>0f) Box(Modifier.matchParentSize().background(reviewTint(action).copy(alpha=.28f*progress)))
             }
         }
-        if(abs(position)>popupDistance) ReviewPopup(action,strings.getString(if(settings.reviewPlayful) action.stampRes else action.labelRes),
-            Modifier.align(if(position<0) AbsoluteAlignment.TopLeft else AbsoluteAlignment.TopRight).padding(12.dp).testTag("review_drag_stamp"),
-            hint=if(ready) strings.getString(R.string.review_release_short) else null,progress=progress,compact=compact,playful=settings.reviewPlayful,left=position<0)
+        // Eigene Ebene über der Karte, wandert mit ihr; so bleibt der Stempel für Bedienhilfen eigenständig
+        if(abs(position.x)>slop || -position.y>slop) Box(Modifier.fillMaxSize().graphicsLayer {
+            translationX=position.x;translationY=position.y;rotationZ=if(animate) (position.x/width*10f).coerceIn(-12f,12f) else 0f
+        }) {
+            ReviewStamp(action,strings.getString(if(settings.reviewPlayful) action.stampRes else action.labelRes),
+                    if(ready(position)) strings.getString(R.string.review_release_short) else null,progress,
+                    Modifier.align(when {action==ReviewAction.FAVORITE->Alignment.Center;position.x<0->AbsoluteAlignment.TopRight;else->AbsoluteAlignment.TopLeft}).padding(24.dp).testTag("review_drag_stamp"),
+                    if(action==ReviewAction.FAVORITE) 0f else if(position.x<0) 14f else -14f)
+        }
     }
 }
 
+// Stempel auf der Karte, leicht gekippt wie ein Aufdruck
 @Composable
-private fun ReviewDirectionHints(left:ReviewAction,right:ReviewAction,gestures:Boolean,enabled:Boolean=true,onChoose:(ReviewAction)->Unit={}) {
-    val strings=appStrings()
-    // Große runde Knöpfe unten, gleiche Aktion wie Wischen nach links oder rechts
-    if(gestures) CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {Row(Modifier.fillMaxWidth().padding(horizontal=24.dp,vertical=12.dp).testTag("review_directions"),horizontalArrangement=Arrangement.SpaceEvenly,verticalAlignment=Alignment.CenterVertically) {
-        listOf(left to "review_direction_left",right to "review_direction_right").forEach {(action,tag)->
-            Column(Modifier.testTag(tag),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(6.dp)) {
-                Surface(onClick={onChoose(action)},enabled=enabled,shape=CircleShape,color=reviewBackground(action),contentColor=reviewInk(action),
-                    border=BorderStroke(2.dp,reviewTint(action).copy(alpha=.55f)),shadowElevation=4.dp,modifier=Modifier.size(68.dp).semantics {contentDescription=strings.getString(action.labelRes)}) {
-                    Box(contentAlignment=Alignment.Center) {Icon(action.icon,null,Modifier.size(30.dp))}
-                }
-                Text(strings.getString(action.labelRes),style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.onSurfaceVariant,maxLines=1,overflow=TextOverflow.Ellipsis,modifier=Modifier.clearAndSetSemantics {})
+private fun ReviewStamp(action:ReviewAction,title:String,hint:String?,progress:Float,modifier:Modifier,tilt:Float) {
+    val tint=reviewTint(action)
+    Surface(modifier.graphicsLayer {rotationZ=tilt;alpha=.35f+.65f*progress;val scale=.9f+.1f*progress;scaleX=scale;scaleY=scale},shape=RoundedCornerShape(16.dp),
+        color=MaterialTheme.colorScheme.surface.copy(alpha=.9f),border=BorderStroke(3.dp,tint)) {
+        Row(Modifier.padding(horizontal=14.dp,vertical=10.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+            Icon(action.icon,null,Modifier.size(26.dp),tint=tint)
+            Column {
+                Text(title,color=reviewInk(action),style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold,maxLines=1)
+                if(hint!=null) Text(hint,style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant,maxLines=1)
             }
         }
-    } } else Text(strings.getString(R.string.review_menu_hint),Modifier.fillMaxWidth().padding(horizontal=24.dp,vertical=12.dp),textAlign=TextAlign.Center,style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+// Knopfleiste wie bei Dating-Apps: Rückgängig, linke Seite, Favorit, rechte Seite, Überspringen
+@Composable
+private fun ReviewActionBar(left:ReviewAction,right:ReviewAction,enabled:Boolean,canUndo:Boolean,hasItem:Boolean,onUndo:()->Unit,onChoose:(ReviewAction)->Unit,vertical:Boolean=false) {
+    val strings=appStrings()
+    @Composable fun Round(icon:ImageVector,label:String,size:androidx.compose.ui.unit.Dp,action:ReviewAction?,active:Boolean,tag:String,showLabel:Boolean,modifier:Modifier,onClick:()->Unit) {
+        Column(modifier.testTag(tag),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(6.dp)) {
+            Surface(onClick=onClick,enabled=active,shape=CircleShape,color=if(action==null) MaterialTheme.colorScheme.surfaceContainerHigh else reviewBackground(action),
+                contentColor=if(action==null) MaterialTheme.colorScheme.onSurfaceVariant else reviewInk(action),
+                border=action?.let {BorderStroke(2.dp,reviewTint(it).copy(alpha=.5f))},shadowElevation=if(size>56.dp) 6.dp else 2.dp,
+                modifier=Modifier.size(size).graphicsLayer {alpha=if(active) 1f else .4f}.semantics {contentDescription=label}) {
+                Box(contentAlignment=Alignment.Center) {Icon(icon,null,Modifier.size(size*.44f))}
+            }
+            if(showLabel) Text(label,style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.onSurfaceVariant,maxLines=2,overflow=TextOverflow.Ellipsis,textAlign=TextAlign.Center,modifier=Modifier.clearAndSetSemantics {})
+        }
+    }
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+        @Composable fun Buttons(cell:Modifier) {
+            Round(LumaIcons.Undo,strings.getString(R.string.undo),46.dp,null,canUndo,"review_undo",false,cell,onUndo)
+            val first=if(hasItem) left else ReviewAction.SKIP;val second=if(hasItem) right else ReviewAction.SKIP
+            Round(first.icon,strings.getString(first.labelRes),66.dp,first,enabled,"review_direction_left",true,cell) {onChoose(first)}
+            Round(LumaIcons.Star,strings.getString(R.string.favorite),52.dp,ReviewAction.FAVORITE,enabled && hasItem,"review_favorite",true,cell) {onChoose(ReviewAction.FAVORITE)}
+            Round(second.icon,strings.getString(second.labelRes),66.dp,second,enabled,"review_direction_right",true,cell) {onChoose(second)}
+            Round(LumaIcons.ArrowForward,strings.getString(R.string.review_skip),46.dp,null,enabled,"review_skip",false,cell) {onChoose(ReviewAction.SKIP)}
+        }
+        if(vertical) Column(Modifier.fillMaxHeight().width(124.dp).verticalScroll(rememberScrollState()).padding(vertical=8.dp).testTag("review_directions"),
+            horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(0.dp,Alignment.CenterVertically)) {Buttons(Modifier)}
+        else Row(Modifier.fillMaxWidth().wrapContentWidth().widthIn(max=520.dp).padding(horizontal=8.dp,vertical=10.dp).testTag("review_directions"),verticalAlignment=Alignment.Bottom) {Buttons(Modifier.weight(1f))}
+    }
 }
 
 private val ReviewAction.icon:ImageVector get()=when(this) {

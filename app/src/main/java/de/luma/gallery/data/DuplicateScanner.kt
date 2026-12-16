@@ -11,7 +11,9 @@ import androidx.core.content.ContextCompat
 import de.luma.gallery.model.*
 import kotlinx.coroutines.*
 import java.security.MessageDigest
+import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.cos
 import kotlin.math.sqrt
 
 object DuplicateScanner {
@@ -65,7 +67,7 @@ object DuplicateScanner {
                     checked
                 }
                 if(visual==null) unavailable+=family.size
-                val match=visual?.let {tree.matches(it.hash,4).firstOrNull {candidate->looksSimilar(it,candidate.visual)}}
+                val match=visual?.let {tree.matches(it.hash,RADIUS).firstOrNull {candidate->looksSimilar(it,candidate.visual)}}
                 if(match!=null) groups[match.group].addAll(family)
                 else {val group=groups.size;groups+=family.toMutableList();if(visual!=null) tree.add(visual,group)}
                 progress(true,index+1,families.size)
@@ -83,22 +85,32 @@ object DuplicateScanner {
         for(file in selected+keepers) require(hash(context,file.media,report.original).first==file.sha256)
         return selected.map {it.media}
     }
+    // Perceptual hash (DCT of a 32×32 grey image) plus a 9×8 colour thumbnail; both are box-averaged so small previews do not alias.
+    private val cosines=Array(8) {k->DoubleArray(32) {n->cos((2*n+1)*k*PI/64)}}
+    private fun light(color:Int)=((color ushr 16 and 255)*299+(color ushr 8 and 255)*587+(color and 255)*114)/1000
     internal fun fingerprint(image:Bitmap):Visual {
-        val small=Bitmap.createBitmap(9,8,Bitmap.Config.ARGB_8888)
-        Canvas(small).drawBitmap(image,null,Rect(0,0,9,8),Paint(Paint.FILTER_BITMAP_FLAG))
-        val pixels=IntArray(72);small.getPixels(pixels,0,9,0,0,9,8);small.recycle()
-        fun light(color:Int)=((color ushr 16 and 255)*299+(color ushr 8 and 255)*587+(color and 255)*114)/1000
+        val w=image.width;val h=image.height;val source=IntArray(w*h);image.getPixels(source,0,w,0,0,w,h)
+        fun box(tw:Int,th:Int)=IntArray(tw*th) {i->
+            val x0=i%tw*w/tw;val x1=maxOf(x0+1,(i%tw+1)*w/tw);val y0=i/tw*h/th;val y1=maxOf(y0+1,(i/tw+1)*h/th)
+            var r=0L;var g=0L;var b=0L
+            for(y in y0 until y1) for(x in x0 until x1) {val c=source[y*w+x];r+=c ushr 16 and 255;g+=c ushr 8 and 255;b+=c and 255}
+            val n=(x1-x0)*(y1-y0);(0xFF shl 24) or ((r/n).toInt() shl 16) or ((g/n).toInt() shl 8) or (b/n).toInt()
+        }
+        val grey=box(32,32).map {light(it).toDouble()}
+        val dct=DoubleArray(64) {i->val u=i%8;val v=i/8;var sum=0.0;for(y in 0..31) for(x in 0..31) sum+=grey[y*32+x]*cosines[u][x]*cosines[v][y];sum}
+        val median=dct.drop(1).sorted().let {(it[31]+it[32])/2}
         var hash=0L
-        for(y in 0..7) for(x in 0..7) if(light(pixels[y*9+x])-light(pixels[y*9+x+1])>3) hash=hash or (1L shl (y*8+x))
-        return Visual(hash,image.width.toFloat()/image.height,pixels)
+        for(i in 1 until 64) if(dct[i]>median+1.0) hash=hash or (1L shl i)
+        return Visual(hash,w.toFloat()/h,box(9,8))
     }
+    internal const val RADIUS=8
     internal fun looksSimilar(a:Visual,b:Visual):Boolean {
-        if(abs(a.ratio/b.ratio-1)>.03f || java.lang.Long.bitCount(a.hash xor b.hash)>4) return false
+        if(abs(a.ratio/b.ratio-1)>.03f || java.lang.Long.bitCount(a.hash xor b.hash)>RADIUS) return false
         var error=0.0
         a.pixels.indices.forEach {i->
-            for(shift in listOf(0,8,16,24)) {val delta=(a.pixels[i] ushr shift and 255)-(b.pixels[i] ushr shift and 255);error+=delta*delta}
+            for(shift in listOf(0,8,16)) {val delta=(a.pixels[i] ushr shift and 255)-(b.pixels[i] ushr shift and 255);error+=delta*delta}
         }
-        return sqrt(error/(a.pixels.size*4))<=24
+        return sqrt(error/(a.pixels.size*3))<=20
     }
     private class VisualTree {
         data class Entry(val visual:Visual,val group:Int)

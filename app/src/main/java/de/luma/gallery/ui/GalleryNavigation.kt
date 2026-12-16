@@ -20,13 +20,16 @@ import androidx.compose.ui.unit.dp
 import de.luma.gallery.R
 
 // Drei Reiter: Fotos (Seite 0, Videos als Filter auf Seite 1), Alben (3), Suche (4)
+// Aussortieren ist eine Hauptfunktion und hat einen eigenen Reiter
+private val navDestinations get()=listOf(Triple(0,R.string.photos,LumaIcons.PhotoLibrary),Triple(3,R.string.albums,LumaIcons.FolderOpen),Triple(5,R.string.review_tab,LumaIcons.Review),Triple(4,R.string.search,LumaIcons.Search))
+
 @Composable
 internal fun GalleryNavigation(page:Int,onNavigate:(Int)->Unit) {
     val strings=appStrings()
     val enlarged=LocalDensity.current.fontScale>1.35f
     Surface(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal=12.dp,vertical=8.dp),shape=RoundedCornerShape(28.dp),color=MaterialTheme.colorScheme.surfaceContainer) {
         Row(Modifier.fillMaxWidth().selectableGroup(),verticalAlignment=Alignment.CenterVertically) {
-            listOf(Triple(0,R.string.photos,LumaIcons.PhotoLibrary),Triple(3,R.string.albums,LumaIcons.FolderOpen),Triple(4,R.string.search,LumaIcons.Search)).forEach {(index,resource,icon)->
+            navDestinations.forEach {(index,resource,icon)->
                 val label=strings.getString(resource)
                 val selected=page==index || index==0 && page==1
                 Column(Modifier.weight(1f).heightIn(min=68.dp).clip(RoundedCornerShape(24.dp)).selectable(selected=selected,role=Role.Tab,onClick={onNavigate(index)}).semantics {contentDescription=label}.padding(horizontal=2.dp,vertical=10.dp),
@@ -47,7 +50,7 @@ internal fun GalleryRail(page:Int,onNavigate:(Int)->Unit) {
     val strings=appStrings()
     NavigationRail(Modifier.fillMaxHeight().statusBarsPadding(),containerColor=MaterialTheme.colorScheme.surfaceContainer) {
         Spacer(Modifier.weight(1f))
-        listOf(Triple(0,R.string.photos,LumaIcons.PhotoLibrary),Triple(3,R.string.albums,LumaIcons.FolderOpen),Triple(4,R.string.search,LumaIcons.Search)).forEach {(index,resource,icon)->
+        navDestinations.forEach {(index,resource,icon)->
             NavigationRailItem(selected=page==index || index==0 && page==1,onClick={onNavigate(index)},icon={Icon(icon,null)},label={Text(strings.getString(resource))},
                 modifier=Modifier.padding(vertical=6.dp))
         }

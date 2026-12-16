@@ -77,6 +77,41 @@ class DuplicateScannerTest {
         val a=DuplicateScanner.fingerprint(red);val b=DuplicateScanner.fingerprint(blue)
         assertEquals(a.hash,b.hash);assertFalse(DuplicateScanner.looksSimilar(a,b));red.recycle();blue.recycle()
     }
+    private fun scene(sun:Float,hill:Float,tree:Float?):Bitmap=Bitmap.createBitmap(96,72,Bitmap.Config.ARGB_8888).apply {
+        val canvas=Canvas(this)
+        canvas.drawPaint(Paint().apply {shader=LinearGradient(0f,0f,0f,72f,Color.rgb(90,150,230),Color.rgb(200,225,250),Shader.TileMode.CLAMP)})
+        canvas.drawCircle(sun,18f,8f,Paint(Paint.ANTI_ALIAS_FLAG).apply {color=Color.rgb(255,220,90)})
+        canvas.drawPath(Path().apply {moveTo(0f,72f);lineTo(0f,hill);quadTo(48f,hill-20f,96f,hill+6f);lineTo(96f,72f);close()},Paint(Paint.ANTI_ALIAS_FLAG).apply {color=Color.rgb(70,140,70)})
+        tree?.let {canvas.drawRect(it,30f,it+6f,60f,Paint().apply {color=Color.rgb(40,90,40)})}
+    }
+    @Test fun differentPhotosWithTheSamePaletteAreNotSimilarButRecompressedCopiesAre() {
+        val scenes=listOf(scene(20f,50f,null),scene(76f,50f,null),scene(48f,40f,null),scene(20f,56f,70f),scene(76f,44f,20f))
+        val prints=scenes.map {DuplicateScanner.fingerprint(it)}
+        for(i in prints.indices) for(j in i+1 until prints.size)
+            assertFalse("Scenes $i and $j must not look similar (distance ${java.lang.Long.bitCount(prints[i].hash xor prints[j].hash)})",DuplicateScanner.looksSimilar(prints[i],prints[j]))
+        val bytes=java.io.ByteArrayOutputStream().also {Bitmap.createScaledBitmap(scenes[0],64,48,true).compress(Bitmap.CompressFormat.JPEG,70,it)}.toByteArray()
+        val copy=Bitmap.createScaledBitmap(BitmapFactory.decodeByteArray(bytes,0,bytes.size),96,72,true)
+        assertTrue(DuplicateScanner.looksSimilar(prints[0],DuplicateScanner.fingerprint(copy)))
+        scenes.forEach {it.recycle()};copy.recycle()
+    }
+    private fun screenshot(lines:List<Pair<Float,Float>>,dark:Boolean=false):Bitmap=Bitmap.createBitmap(45,96,Bitmap.Config.ARGB_8888).apply {
+        val canvas=Canvas(this);canvas.drawColor(if(dark) Color.rgb(12,12,16) else Color.WHITE)
+        canvas.drawRect(0f,0f,45f,8f,Paint().apply {color=Color.rgb(0,120,100)})
+        lines.forEach {(y,width)->canvas.drawRect(4f,y,4f+width,y+2f,Paint().apply {color=if(dark) Color.rgb(200,200,200) else Color.DKGRAY})}
+    }
+    @Test fun differentScreenshotsAndNightPhotosAreNotSimilar() {
+        val shots=listOf(
+            screenshot(listOf(14f to 30f,22f to 20f,40f to 34f,60f to 12f)),
+            screenshot(listOf(16f to 18f,30f to 36f,48f to 25f,70f to 30f,80f to 10f)),
+            screenshot(listOf(20f to 36f,26f to 36f,32f to 36f,38f to 20f)),
+            screenshot(listOf(50f to 30f,56f to 20f,62f to 34f,84f to 28f)),
+            screenshot(listOf(14f to 30f,60f to 12f),dark=true),
+            screenshot(listOf(40f to 30f,70f to 20f),dark=true))
+        val prints=shots.map {DuplicateScanner.fingerprint(it)}
+        for(i in prints.indices) for(j in i+1 until prints.size)
+            assertFalse("Screenshots $i and $j must not look similar",DuplicateScanner.looksSimilar(prints[i],prints[j]))
+        shots.forEach {it.recycle()}
+    }
     @Test fun cancellationStopsReadingFurtherFilesWithoutChangingSources():Unit=runBlocking {
         var checked=0;var result:DuplicateReport?=null
         lateinit var job:Job

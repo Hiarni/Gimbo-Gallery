@@ -80,11 +80,13 @@ internal class AnalysisStore(context:Context):SQLiteOpenHelper(context.applicati
         })
         override fun visual(digest:String):Pair<Boolean,DuplicateScanner.Visual?> {
             val cached=checkpoint(task,"visual",digest)
+            // Fingerprints from before version 2 used a coarser hash and must be computed again
+            if(cached.first && cached.second?.optInt("v")!=2 && cached.second!=null) return false to null
             return cached.first to cached.second?.let {v->val pixels=v.getJSONArray("pixels");require(pixels.length()==72)
                 DuplicateScanner.Visual(v.getLong("hash"),v.getDouble("ratio").toFloat(),IntArray(72) {pixels.getInt(it)})}
         }
         override fun saveVisual(digest:String,visual:DuplicateScanner.Visual?)=saveCheckpoint(task,"visual",digest,visual?.let {
-            JSONObject().put("hash",it.hash).put("ratio",it.ratio).put("pixels",JSONArray(it.pixels.toList()))
+            JSONObject().put("v",2).put("hash",it.hash).put("ratio",it.ratio).put("pixels",JSONArray(it.pixels.toList()))
         })
     }
     private fun writeGroups(task:AnalysisTask,report:DuplicateReport) {

@@ -12,6 +12,31 @@
 
 </div>
 
+## 2.0.0
+- Sorting out is now a main feature: its own tab with a start page and stacks for newest, screenshots, videos, largest files, "On this day", oldest, random or an album
+- New card deck: big photo with date and size, swipe up for favorite, stamps and a short vibration, large buttons, a counter for the space you free up
+- More accurate duplicates: similar photos are found with a new image comparison, different screenshots and photos with the same colors no longer count as duplicates
+- Customizable quick access in Albums: show, hide and reorder tiles, pin your own albums (Albums → Edit or Settings)
+- Settings reorganized: expandable groups with an icon and a short description, language under Appearance
+- New look: rounded Material icons, colored tiles, colors derived from the accent color, edge-to-edge app icon like Gimbo Air
+- Landscape and tablets: buttons beside the photo when sorting out, quick access in one row, settings centered
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Gallery@main/docs/badges/fix-en-6.svg" alt="6 bug fixes – Show list"></picture></summary>
+
+<br>
+
+| Area | What is better now |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Duplicates-F59E0B?style=flat-square" alt="Duplicates"></picture> | "Similar photos" grouped different screenshots and photos with similar colors; photos already checked are compared once again |
+| <picture><img src="https://img.shields.io/badge/Albums-8B5CF6?style=flat-square" alt="Albums"></picture> | All albums and folders had an accent-colored outline, now only selected ones do |
+| <picture><img src="https://img.shields.io/badge/Sort_out-EC4899?style=flat-square" alt="Sort out"></picture> | Rotating the device in the middle of a swipe no longer loses the decision |
+| <picture><img src="https://img.shields.io/badge/Sort_out-EC4899?style=flat-square" alt="Sort out"></picture> | "On this day" also finds photos across the turn of a month |
+| <picture><img src="https://img.shields.io/badge/Sort_out-EC4899?style=flat-square" alt="Sort out"></picture> | A new round by size, age or random keeps its order, even when it replaces an old draft |
+| <picture><img src="https://img.shields.io/badge/Sort_out-EC4899?style=flat-square" alt="Sort out"></picture> | Smoother sorting in large libraries, the counter for freed space no longer slows it down |
+
+</details>
+
 ## 1.1.0
 - More room: header without the app name, Photos and Videos sit next to the buttons, the bar hides while scrolling and comes back when scrolling up
 - Day headings as "Today", "Yesterday" and weekday, the date follows while scrolling, finer grid
