@@ -22,6 +22,9 @@ jobs:
           sdk_manager="${sdk_managers[0]}"
           test -x "$sdk_manager"
           "$sdk_manager" 'platform-tools' 'platforms;android-36' 'build-tools;36.0.0'
+      # Plugins und Abhängigkeiten vorab laden; Maven Central antwortet dem Läufer gelegentlich nicht, darum bis zu drei Versuche
+      - name: Resolve Gradle plugins
+        run: for i in 1 2 3; do ./gradlew help --console=plain && exit 0; sleep 30; done; exit 1
       - name: Verify translations
         run: python3 scripts/check_translations.py
       - name: Build debug APK
@@ -59,6 +62,9 @@ jobs:
           sdk_manager="${sdk_managers[0]}"
           test -x "$sdk_manager"
           "$sdk_manager" 'platform-tools' 'platforms;android-36' 'build-tools;36.0.0'
+      # Plugins und Abhängigkeiten vorab laden; Maven Central antwortet dem Läufer gelegentlich nicht, darum bis zu drei Versuche
+      - name: Resolve Gradle plugins
+        run: for i in 1 2 3; do ./gradlew help --console=plain && exit 0; sleep 30; done; exit 1
       # Signiert mit dem Gimbo-Schlüssel, wenn die Secrets gesetzt sind, sonst mit dem Debug-Schlüssel des Läufers
       - name: Build release APK
         env:
