@@ -42,6 +42,7 @@ object LumaIcons {
     val Info by lazy { icon("Info", "M22,12A10,10 0,1 1,2,12A10,10 0,1 1,22,12M12,11V17M12,7V7.2") }
     val Tune by lazy { icon("Anpassen", "M3,6H7M11,6H21M3,12H15M19,12H21M3,18H5M9,18H21M7,3V9H11V3ZM15,9V15H19V9ZM5,15V21H9V15Z") }
     val Add by lazy { icon("Hinzufügen", "M12,5V19M5,12H19") }
+    val History by lazy { icon("Verlauf", "M4,12A8,8 0 1,0 6.3,6.3M3,4V9H8M12,8V12L15,14") }
     val FilterHdr by lazy { icon("HDR", "M2,19L10,5L18,19ZM14,13L18,7L23,19H18M7,10L10,12L13,10") }
     val CheckCircle by lazy { icon("Ausgewählt", "M22,12A10,10 0,1 1,2,12A10,10 0,1 1,22,12M7,12L10,15L17,8") }
     val Check by lazy { icon("Bestätigen", "M4,12L9,17L20,6") }

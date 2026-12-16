@@ -132,6 +132,8 @@ class AlbumGalleryFlowTest {
             compose.onNodeWithContentDescription("Fotos").performClick()
             val first=selectMedia(vm.state.value.media,MediaFilter.PHOTOS,emptySet()).first().name
             compose.onNodeWithContentDescription("Medienraster").performScrollToIndex(25)
+            // Ein Stück zurückscrollen holt die Kopfzeile mit Fotos/Videos wieder
+            compose.onNodeWithContentDescription("Medienraster").performTouchInput {swipeDown(startY=centerY,endY=centerY+150f)}
             compose.onNodeWithText("Videos").performClick()
             compose.onNodeWithContentDescription("Fotos").performClick()
             compose.onNodeWithContentDescription(first).assertIsDisplayed()

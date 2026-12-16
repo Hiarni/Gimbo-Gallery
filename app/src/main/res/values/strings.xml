@@ -297,7 +297,6 @@
     <string name="search">Search</string>
     <string name="search_empty_hint">Try another filter or search term.</string>
     <string name="search_hint">Name, album or month</string>
-    <string name="search_title">Find it quickly.</string>
     <string name="select_all">Select all</string>
     <string name="select_media_first">Select media first.</string>
     <string name="media_selected">Selected</string>
@@ -367,10 +366,9 @@
     <string name="white">White</string>
     <string name="width">Width</string>
     <string name="yellow">Yellow</string>
-    <string name="your_albums_title">Your albums.</string>
-    <string name="your_moments_title">Your moments.</string>
     <string name="your_projects_title">Your projects.</string>
     <string name="undo">Undo</string>
+    <string name="moved_to_trash">Moved to trash</string>
     <string name="redo">Redo</string>
     <string name="markup">Draw</string>
     <string name="markup_brush">Brush</string>

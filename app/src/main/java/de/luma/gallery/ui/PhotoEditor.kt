@@ -159,7 +159,8 @@ fun PhotoEditor(item: GalleryMedia, vm: GalleryViewModel, session: EditorSession
         }
         if (appState.exporting) ExportStatus(onCancel = vm::cancelExport, snapshot = appState.exportSnapshot)
         else {
-            LazyRow(Modifier.semantics { contentDescription = strings.getString(R.string.photo_tools) }, contentPadding = PaddingValues(horizontal = 24.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            val toolRow = androidx.compose.foundation.lazy.rememberLazyListState()
+            LazyRow(Modifier.fadingEdges(toolRow.canScrollBackward, toolRow.canScrollForward).semantics { contentDescription = strings.getString(R.string.photo_tools) }, state = toolRow, contentPadding = PaddingValues(horizontal = 24.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(appState.settings.toolOrder.mapNotNull { name -> PhotoToolPage.entries.find { it.name == name } }) { option ->
                     EditorToolChip(option, tab == option) { tab = option }
                 }

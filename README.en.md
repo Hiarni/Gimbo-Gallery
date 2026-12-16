@@ -35,7 +35,7 @@ Local photo and video gallery with a built-in editor. All media stays on your de
 
 | Area | Content |
 | :--- | :--- |
-| **Gallery** | Zoomable grid, search, favorites, archive, trash, custom albums, device folders; works as the default gallery for "Open with" and "Share to"; tablet layout |
+| **Gallery** | Zoomable grid with "Today", "Yesterday" and a date that follows the scroll, search with suggestions, favorites, archive, trash with undo, custom albums, device folders; full-screen view with a photo strip, swipe down to close; works as the default gallery for "Open with" and "Share to"; tablet layout |
 | **Photo editor** | Crop, filters, tone curves, text, drawing, batch editing |
 | **Video editor** | Trimming, multiple clips, music, overlays, export |
 | **Extras** | Collages, memories, color moods, duplicates, swipe to sort |
@@ -62,7 +62,7 @@ python3 scripts/package_release.py
 
 ## Project
 
-- App ID: `de.luma.gallery`
+- App ID: `dev.hiarni.gimbo.gallery`
 - Kotlin, Jetpack Compose, Material 3, Room, WorkManager, Media3
 
 <p align="center"><img src="docs/banner.png" width="760" alt="Gimbo Galerie"></p>

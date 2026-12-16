@@ -291,7 +291,6 @@
     <string name="search">Suche</string>
     <string name="search_empty_hint">Versuche einen anderen Filter oder Suchbegriff.</string>
     <string name="search_hint">Name, Album oder Monat</string>
-    <string name="search_title">Schnell gefunden.</string>
     <string name="select_all">Alle auswählen</string>
     <string name="select_media_first">Bitte zuerst Medien auswählen.</string>
     <string name="media_selected">Ausgewählt</string>
@@ -358,10 +357,9 @@
     <string name="white">Weiß</string>
     <string name="width">Breite</string>
     <string name="yellow">Gelb</string>
-    <string name="your_albums_title">Deine Alben.</string>
-    <string name="your_moments_title">Deine Momente.</string>
     <string name="your_projects_title">Deine Projekte.</string>
     <string name="undo">Rückgängig</string>
+    <string name="moved_to_trash">In den Papierkorb verschoben</string>
     <string name="redo">Wiederholen</string>
     <string name="markup">Zeichnen</string>
     <string name="markup_brush">Freihand</string>

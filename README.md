@@ -35,7 +35,7 @@ Lokale Foto- und Videogalerie mit integriertem Editor. Alle Medien bleiben auf d
 
 | Bereich | Inhalt |
 | :--- | :--- |
-| **Galerie** | Zoombares Raster, Suche, Favoriten, Archiv, Papierkorb, eigene Alben, Geräteordner; als Standard-Galerie für „Öffnen mit“ und „Teilen an“; Tablet-Ansicht |
+| **Galerie** | Zoombares Raster mit „Heute“, „Gestern“ und mitlaufendem Datum, Suche mit Vorschlägen, Favoriten, Archiv, Papierkorb mit Rückgängig, eigene Alben, Geräteordner; Vollansicht mit Fotoleiste, Schließen per Wischen nach unten; als Standard-Galerie für „Öffnen mit“ und „Teilen an“; Tablet-Ansicht |
 | **Fotoeditor** | Zuschnitt, Filter, Tonwertkurven, Text, Zeichnen, Stapelbearbeitung |
 | **Videoeditor** | Schnitt, mehrere Clips, Musik, Overlays, Export |
 | **Extras** | Collagen, Erinnerungen, Farbstimmungen, Duplikate, Aussortieren per Wischgeste |
@@ -62,7 +62,7 @@ python3 scripts/package_release.py
 
 ## Projekt
 
-- App-ID: `de.luma.gallery`
+- App-ID: `dev.hiarni.gimbo.gallery`
 - Kotlin, Jetpack Compose, Material 3, Room, WorkManager, Media3
 
 <p align="center"><img src="docs/banner.png" width="760" alt="Gimbo Galerie"></p>

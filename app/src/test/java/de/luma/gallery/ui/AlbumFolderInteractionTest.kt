@@ -30,6 +30,7 @@ class AlbumFolderInteractionTest {
         compose.onNodeWithText("1 ausgewählt").assertExists()
         compose.onNodeWithText("Umbenennen").performClick()
         compose.runOnIdle {assertNull(opened);assertEquals("Kamera" to FolderAction.RENAME,action)}
+        compose.onNodeWithContentDescription("Albumraster").performScrollToNode(hasText("Screenshots"))
         compose.onNodeWithText("Screenshots").performClick()
         compose.onNodeWithText("2 ausgewählt").assertExists()
         compose.onNodeWithText("Eigene Alben").assertExists()
@@ -75,6 +76,7 @@ class AlbumFolderInteractionTest {
             importedReferences=setOf("reference"),onRemoveImports={removed=it})}}
         compose.onNodeWithText("Sammlung von Dateiverweisen").assertExists()
         compose.onNodeWithText("Importiert").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Albumraster").performScrollToNode(hasText("Kamera"))
         compose.onNodeWithText("Kamera").assertExists()
         compose.onNodeWithContentDescription("Albumaktionen für Importierte Dateien").performClick()
         compose.onNodeWithText("Aus Galerie entfernen").performClick()

@@ -10,6 +10,10 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.gestures.*
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.clip
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -33,7 +37,7 @@ import kotlin.math.abs
 @Composable
 internal fun MediaViewer(item: GalleryMedia, state: GalleryState, onBack: () -> Unit, onEdit: () -> Unit,
     onFavorite: () -> Unit, onMove: (Int) -> Unit, onTrash: () -> Unit, onAlbum: () -> Unit, canPrevious: Boolean, canNext: Boolean,
-    onArchive: () -> Unit = {}, onRemoveImport:(()->Unit)?=null) {
+    onArchive: () -> Unit = {}, onRemoveImport:(()->Unit)?=null, strip: List<GalleryMedia> = emptyList()) {
     val strings = appStrings()
     val context = LocalContext.current
     var info by remember { mutableStateOf(false) }
@@ -53,6 +57,12 @@ internal fun MediaViewer(item: GalleryMedia, state: GalleryState, onBack: () -> 
     val appear=remember {androidx.compose.animation.core.Animatable(if(state.settings.thumbnailAnimations) 0f else 1f)}
     LaunchedEffect(Unit) {appear.animateTo(1f,androidx.compose.animation.core.tween(260,easing=androidx.compose.animation.core.FastOutSlowInEasing))}
     val from=remember {ViewerLaunch.bounds.also {ViewerLaunch.bounds=null}}
+    // Nach unten ziehen schließt, die Zurück-Geste lässt die Ansicht schon beim Wischen schrumpfen
+    var pull by remember(item.id) {mutableFloatStateOf(0f)}
+    var back by remember {mutableFloatStateOf(0f)}
+    androidx.activity.compose.PredictiveBackHandler(!info) {progress->
+        try {progress.collect {back=it.progress};leave()} catch(e:kotlinx.coroutines.CancellationException) {back=0f;throw e}
+    }
     // HDR-Fotos (Ultra HDR) in voller Helligkeit, nur solange die Vollansicht offen ist
     val window=androidx.activity.compose.LocalActivity.current?.window
     DisposableEffect(window) {
@@ -67,7 +77,9 @@ internal fun MediaViewer(item: GalleryMedia, state: GalleryState, onBack: () -> 
             transformOrigin=androidx.compose.ui.graphics.TransformOrigin(0f,0f);scaleX=s;scaleY=s
             translationX=(from.center.x-size.width*s/2)*(1f-p);translationY=(from.center.y-size.height*s/2)*(1f-p)
         } else {scaleX=.94f+.06f*p;scaleY=.94f+.06f*p}
-    }.background(Color.Black)) {
+        val b=1f-.12f*back;scaleX*=b;scaleY*=b
+        if(back>0f) {shape=RoundedCornerShape(28.dp);clip=true}
+    }.background(Color.Black.copy(alpha=1f-(pull/1200f).coerceIn(0f,.7f)))) {
         Box(Modifier.fillMaxSize().semantics {
             onClick(label=strings.getString(R.string.viewer_toggle_controls)) {controls=!controls;true}
             customActions=listOf(
@@ -85,7 +97,7 @@ internal fun MediaViewer(item: GalleryMedia, state: GalleryState, onBack: () -> 
                     val factor = event.calculateZoom()
                     if(nativeControls) continue
                     if (!item.isVideo && (event.changes.count { it.pressed } > 1 || zoom > 1.01f)) {
-                        transformed = true
+                        transformed = true; pull = 0f
                         val scaled = zoom * factor
                         exiting = scaled < .72f
                         zoom = scaled.coerceIn(.65f,6f)
@@ -96,9 +108,14 @@ internal fun MediaViewer(item: GalleryMedia, state: GalleryState, onBack: () -> 
                     } else {
                         drag += pan
                         if (abs(drag.x) > viewConfiguration.touchSlop && abs(drag.x) > abs(drag.y))
-                            event.changes.forEach { if (it.positionChanged()) it.consume() }
+                            { pull = 0f; event.changes.forEach { if (it.positionChanged()) it.consume() } }
+                        else if (drag.y > viewConfiguration.touchSlop && drag.y > abs(drag.x)) {
+                            pull = drag.y; event.changes.forEach { if (it.positionChanged()) it.consume() }
+                        }
                     }
                 } while (event.changes.any { it.pressed })
+                if (pull > size.height * .18f) {leave();return@awaitEachGesture}
+                pull = 0f
                 if(exiting) leave() else zoom=zoom.coerceAtLeast(1f)
                 if (!exiting && !transformed && abs(drag.x) > size.width * .15f && abs(drag.x) > abs(drag.y)) {
                     if (drag.x < 0 && next) move(1) else if (drag.x > 0 && previous) move(-1)
@@ -106,7 +123,10 @@ internal fun MediaViewer(item: GalleryMedia, state: GalleryState, onBack: () -> 
             }
         }.pointerInput(item.id) { detectTapGestures(onTap = { controls = !controls }, onDoubleTap = {
             if(!item.isVideo) {zoom = if (zoom > 1.01f) 1f else 2.5f; offset = Offset.Zero}
-        }) }, contentAlignment = Alignment.Center) {
+        }) }.graphicsLayer {val f=(pull/size.height).coerceIn(0f,1f);translationY=pull;scaleX=1f-.25f*f;scaleY=1f-.25f*f}, contentAlignment = Alignment.Center) {
+            // Weicher, abgedunkelter Hintergrund aus dem Foto selbst statt reinem Schwarz (Unschärfe erst ab Android 12)
+            if (!item.isVideo && android.os.Build.VERSION.SDK_INT >= 31) AsyncImage(coil.request.ImageRequest.Builder(context).data(item.uri).size(160).build(), null,
+                Modifier.fillMaxSize().blur(60.dp).graphicsLayer {alpha=.4f}, contentScale = ContentScale.Crop)
             if (item.isVideo) {
                 if (videoError == null) key(item.id) { VideoPlayer(item,onError={videoError=it},autoPlay=state.settingsReady && state.settings.autoPlayVideos,showControls=controls,onSurfaceTap={controls=!controls},controlInsetPx=if(controls) playerInset else 0) }
                 else Text(videoError!!, Modifier.padding(24.dp), color = Color.White)
@@ -135,7 +155,22 @@ internal fun MediaViewer(item: GalleryMedia, state: GalleryState, onBack: () -> 
                 .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom+WindowInsetsSides.Horizontal))
                 .padding(horizontal=12.dp,vertical=12.dp),contentAlignment=Alignment.Center) {
                 val dockColor=Color(0xFF202027)
-                Surface(Modifier.widthIn(max=600.dp).fillMaxWidth().testTag("viewer_actions").onSizeChanged {dockHeight=it.height},shape=RoundedCornerShape(32.dp),
+                Column(Modifier.widthIn(max=600.dp).fillMaxWidth().onSizeChanged {dockHeight=it.height},verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                val index=strip.indexOfFirst {it.id==item.id}
+                if(strip.size>1 && index>=0) {
+                    val row=androidx.compose.foundation.lazy.rememberLazyListState((index-3).coerceAtLeast(0))
+                    LaunchedEffect(index) {row.animateScrollToItem((index-3).coerceAtLeast(0))}
+                    androidx.compose.foundation.lazy.LazyRow(Modifier.fillMaxWidth().testTag("viewer_strip"),state=row,horizontalArrangement=Arrangement.spacedBy(4.dp),verticalAlignment=Alignment.CenterVertically) {
+                        items(strip.size,key={strip[it].id}) {i->
+                            val media=strip[i]
+                            AsyncImage(coil.request.ImageRequest.Builder(context).data(media.uri).size(120).build(),media.name,
+                                Modifier.size(if(i==index) 48.dp else 40.dp).clip(RoundedCornerShape(8.dp))
+                                    .then(if(i==index) Modifier.border(2.dp,Color.White,RoundedCornerShape(8.dp)) else Modifier.graphicsLayer {alpha=.7f})
+                                    .clickable {if(i!=index) onMove(i-index)},contentScale=ContentScale.Crop)
+                        }
+                    }
+                }
+                Surface(Modifier.fillMaxWidth().testTag("viewer_actions"),shape=RoundedCornerShape(32.dp),
                     color=dockColor,contentColor=Color.White) {
                     BoxWithConstraints {
                     val horizontal=LocalDensity.current.fontScale>1.35f && maxWidth<400.dp
@@ -167,6 +202,7 @@ internal fun MediaViewer(item: GalleryMedia, state: GalleryState, onBack: () -> 
                         }
                     }
                     }
+                }
                 }
             }
         }

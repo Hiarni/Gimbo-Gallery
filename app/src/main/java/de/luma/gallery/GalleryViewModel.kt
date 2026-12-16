@@ -481,7 +481,8 @@ class GalleryViewModel @JvmOverloads constructor(application: Application,
         } else if(pending?.action==MediaAction.TRASH) trashRetention.forget(pending.items)
         refresh()
         if (launchFailed) mutableMessages.tryEmit(strings.getString(R.string.android_confirmation_failed))
-        else if (pending != null) mutableMessages.tryEmit(if (success) strings.getString(R.string.system_action_completed) else strings.getString(R.string.action_canceled))
+        // Erfolgreiches Verschieben in den Papierkorb meldet die Oberfläche selbst, mit „Rückgängig“
+        else if (pending != null && !(success && pending.action==MediaAction.TRASH)) mutableMessages.tryEmit(if (success) strings.getString(R.string.system_action_completed) else strings.getString(R.string.action_canceled))
     }
 
     fun dueTrash(): List<GalleryMedia> = trashRetention.due(state.value.trash)

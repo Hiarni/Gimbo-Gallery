@@ -118,7 +118,9 @@ fun TrashScreen(media: List<TrashMedia>, loading: Boolean, error: String?, acces
 }
 
 @Composable
-fun MediaActionDialog(pending: PendingMediaAction, onDismiss: () -> Unit, onConfirm: (List<de.luma.gallery.model.GalleryMedia>) -> Unit, moving: Boolean = false) {
+fun MediaActionDialog(pending: PendingMediaAction, onDismiss: () -> Unit, onConfirm: (List<de.luma.gallery.model.GalleryMedia>) -> Unit, moving: Boolean = false, auto: Boolean = false) {
+    // Papierkorb und Wiederherstellen fragt Android ohnehin selbst; ein zweiter Dialog davor wäre doppelt
+    if (auto) { LaunchedEffect(pending) { onConfirm(pending.items) }; return }
     val strings = appStrings()
     var selected by rememberSaveable(pending.items.map {it.id},pending.action) {mutableStateOf(pending.items.map {it.id})}
     val chosen=pending.items.filter {it.id in selected}

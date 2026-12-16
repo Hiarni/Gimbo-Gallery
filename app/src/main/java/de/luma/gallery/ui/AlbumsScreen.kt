@@ -77,22 +77,26 @@ fun AlbumsScreen(albums: List<VirtualAlbum>, library: List<GalleryMedia>, loadin
         if(onScreenshots!=null || onCreative!=null || onDuplicates!=null || onTrash!=null || onArchive!=null || onVault!=null) item(key="smart",span={GridItemSpan(maxLineSpan)}) {
             Column(verticalArrangement=Arrangement.spacedBy(10.dp)) {
                 Text(strings.getString(R.string.library_shortcuts),style=MaterialTheme.typography.titleSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
-                Row(Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-                    listOf(Triple(R.string.favorites,LumaIcons.Favorite,onFavorites),Triple(if(reviewResume) R.string.review_resume else R.string.review_title,LumaIcons.Review,onReview),
-                        Triple(R.string.vault_title,LumaIcons.Lock,onVault),Triple(R.string.trash,LumaIcons.DeleteOutline,onTrash),Triple(R.string.library_archive,LumaIcons.Archive,onArchive),
-                        Triple(R.string.screenshots,LumaIcons.Screenshot,onScreenshots),Triple(R.string.creative_short,LumaIcons.Collage,onCreative),
-                        Triple(R.string.duplicates_short,LumaIcons.Duplicates,onDuplicates)).forEach {(label,icon,open)->
+                // Festes Raster mit vier Spalten statt einer abgeschnittenen Reihe; Zahlen nur bei Sammlungen, die zählen
+                val shortcuts=listOf(Triple(R.string.favorites,LumaIcons.Favorite,onFavorites),Triple(if(reviewResume) R.string.review_resume else R.string.review_title,LumaIcons.Review,onReview),
+                    Triple(R.string.vault_title,LumaIcons.Lock,onVault),Triple(R.string.trash,LumaIcons.DeleteOutline,onTrash),Triple(R.string.library_archive,LumaIcons.Archive,onArchive),
+                    Triple(R.string.screenshots,LumaIcons.Screenshot,onScreenshots),Triple(R.string.creative_short,LumaIcons.Collage,onCreative),
+                    Triple(R.string.duplicates_short,LumaIcons.Duplicates,onDuplicates)).filter {it.third!=null}
+                shortcuts.chunked(4).forEach {row-> Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+                    row.forEach {(label,icon,open)->
                         val count=when(label) {R.string.screenshots->library.count {it.isScreenshot};R.string.favorites->favoriteCount;else->null}
-                        if(open!=null) Column(Modifier.width(80.dp).clip(RoundedCornerShape(18.dp)).clickable(enabled=selection.isEmpty(),role=androidx.compose.ui.semantics.Role.Button,onClick=open).padding(vertical=6.dp),
+                        Column(Modifier.weight(1f).clip(RoundedCornerShape(18.dp)).clickable(enabled=selection.isEmpty(),role=androidx.compose.ui.semantics.Role.Button,onClick=open!!).padding(vertical=6.dp),
                             horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(6.dp)) {
-                            Surface(shape=RoundedCornerShape(18.dp),color=if(label==R.string.review_resume) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh) {
-                                Box(Modifier.size(56.dp),contentAlignment=Alignment.Center) {Icon(icon,null,Modifier.size(24.dp),tint=if(label==R.string.review_resume) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.primary)}
+                            BadgedBox(badge={if(count!=null && count>0) Badge {Text(if(count>999) "999+" else count.toString())}}) {
+                                Surface(shape=RoundedCornerShape(18.dp),color=if(label==R.string.review_resume) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh) {
+                                    Box(Modifier.size(56.dp),contentAlignment=Alignment.Center) {Icon(icon,null,Modifier.size(24.dp),tint=if(label==R.string.review_resume) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.primary)}
+                                }
                             }
                             Text(strings.getString(label),style=MaterialTheme.typography.labelMedium,maxLines=2,overflow=TextOverflow.Ellipsis,textAlign=androidx.compose.ui.text.style.TextAlign.Center)
-                            if(count!=null) Text(count.toString(),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
-                }
+                    repeat(4-row.size) {Spacer(Modifier.weight(1f))}
+                } }
             }
         }
         item(span = { GridItemSpan(maxLineSpan) }) {
@@ -105,8 +109,13 @@ fun AlbumsScreen(albums: List<VirtualAlbum>, library: List<GalleryMedia>, loadin
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (loading) LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 12.dp))
                 error?.let { Text(it, Modifier.padding(top = 12.dp), color = MaterialTheme.colorScheme.error) }
-                if (!loading && error == null && albums.isEmpty()) Text(strings.getString(R.string.no_custom_albums),
-                    Modifier.padding(top = 12.dp), style = MaterialTheme.typography.bodySmall)
+                if (!loading && error == null && albums.isEmpty()) Surface(Modifier.fillMaxWidth().padding(top=12.dp),shape=RoundedCornerShape(20.dp),color=MaterialTheme.colorScheme.surfaceContainer) {
+                    Row(Modifier.padding(14.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+                        Icon(LumaIcons.PhotoLibrary,null,Modifier.size(28.dp),tint=MaterialTheme.colorScheme.primary)
+                        Text(strings.getString(R.string.no_custom_albums),Modifier.weight(1f),style=MaterialTheme.typography.bodySmall)
+                        FilledTonalIconButton(onClick={creating=true},enabled=!busy) {Icon(LumaIcons.Add,strings.getString(R.string.new_album))}
+                    }
+                }
             }
         }
         items(orderedAlbums, key = { "virtual:${it.id}" }) { album ->

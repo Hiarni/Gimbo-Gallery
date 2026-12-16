@@ -51,6 +51,7 @@ fun selectableGridGestures(grid: LazyGridState, ids: List<String>, columns: Int,
     val selected by rememberUpdatedState(selection)
     val resize by rememberUpdatedState(onColumns)
     val setSelection by rememberUpdatedState(onSelection)
+    val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
     val idSet = remember(ids) {ids.toSet()}
     fun at(point: Offset): String? = grid.layoutInfo.visibleItemsInfo.firstOrNull {
         it.key is String && it.key in idSet && point.x >= it.offset.x && point.x < it.offset.x + it.size.width &&
@@ -78,7 +79,7 @@ fun selectableGridGestures(grid: LazyGridState, ids: List<String>, columns: Int,
                 true
             }
             if (early == null && anchor != null) {
-                selecting = true
+                selecting = true; haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
                 setSelection(rangeSelection(base, ids, anchor, anchor, anchor !in base))
             }
             try {
