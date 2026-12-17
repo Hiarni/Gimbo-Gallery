@@ -8,7 +8,7 @@
 
 **Gallery. Editor. Your ideas.**
 
-![Version](https://img.shields.io/badge/Version-2.25.0-5b6cff)
+![Version](https://img.shields.io/badge/Version-2.26.0-5b6cff)
 ![Android](https://img.shields.io/badge/Android-10%2B-3ddc84?logo=android&logoColor=white)
 ![Kotlin](https://img.shields.io/badge/Kotlin-Jetpack_Compose-7f52ff?logo=kotlin&logoColor=white)
 ![License](https://img.shields.io/badge/License-MIT-f5a623)
@@ -52,8 +52,8 @@ The fastest way to tidy up your gallery: swipe photo by photo, like a deck of ca
 | **Tidy up and storage** | Duplicates (identical files and similar photos, optionally keeping the sharpest), storage overview with used space, file tools to copy, move and rename folders; collages, memories, color moods |
 | **Security** | Encrypted vault with device lock, also straight from other apps via "Share"; share photos without location; safe overwrite that declines lossy cases (HDR, motion photos, wide gamut); project backups, ZIP archive with locations, optional cloud or folder backup |
 | **Appearance** | Light, dark or pure black for OLED, accent or system colors, compact, standard or airy thumbnails, video length and date headers on or off; tablet and landscape with a side rail |
-| **Android** | Works as the default gallery for "Open with", "Share to", photo picking and "Use as" (wallpaper, contact photo); background tasks with progress and notifications |
-| **Updates** | Checks for new versions on request and installs them; "What's new" with every change in the settings |
+| **Android** | Works as the default gallery for "Open with", "Share to", photo picking and "Use as" (wallpaper, contact photo); background tasks with progress and notifications; all permissions asked once on first start, delete and overwrite without asking from Android 12 |
+| **Updates** | Checks for new versions on request and installs them without asking from Android 12; "What's new" with every change in the settings |
 | **Languages** | German and English, selectable in the app under Settings → Language; other system languages show English |
 
 Completely free: no ads, no purchases, no accounts, no telemetry. The app only asks GitHub for updates, which can be turned off under Settings → Updates; "What's new" lives there too.

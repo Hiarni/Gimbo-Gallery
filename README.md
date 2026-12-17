@@ -8,7 +8,7 @@
 
 **Galerie. Editor. Deine Ideen.**
 
-![Version](https://img.shields.io/badge/Version-2.25.0-5b6cff)
+![Version](https://img.shields.io/badge/Version-2.26.0-5b6cff)
 ![Android](https://img.shields.io/badge/Android-10%2B-3ddc84?logo=android&logoColor=white)
 ![Kotlin](https://img.shields.io/badge/Kotlin-Jetpack_Compose-7f52ff?logo=kotlin&logoColor=white)
 ![Lizenz](https://img.shields.io/badge/Lizenz-MIT-f5a623)
@@ -52,8 +52,8 @@ Die schnellste Art, Ordnung in die Galerie zu bringen: Foto für Foto wischen, w
 | **Ordnung und Speicher** | Duplikate (gleiche Dateien und ähnliche Fotos, auf Wunsch bleibt das schärfste), Speicherübersicht mit belegtem Platz, Dateiwerkzeuge zum Kopieren, Verschieben und Umbenennen von Ordnern; Collagen, Erinnerungen, Farbstimmungen |
 | **Sicherheit** | Verschlüsselter Tresor mit Gerätesperre, auch direkt über „Teilen“ aus anderen Apps; Fotos ohne Standort teilen; sicheres Überschreiben, das verlustbehaftete Fälle (HDR, Motion Photos, Breitfarbraum) ablehnt; Projekt-Sicherungen, ZIP-Archiv mit Standorten, optionale Cloud- oder Ordnersicherung |
 | **Darstellung** | Hell, dunkel oder Tiefschwarz für OLED, Akzentfarbe oder Systemfarben, Vorschaubilder kompakt, standard oder luftig, Videolänge und Datumsüberschriften ein- und ausblendbar; Tablet und Querformat mit Seitenleiste |
-| **Android** | Als Standard-Galerie für „Öffnen mit“, „Teilen an“, Fotoauswahl und „Verwenden als“ (Hintergrund, Kontaktbild); Hintergrundaufgaben mit Fortschritt und Benachrichtigung |
-| **Updates** | Sucht auf Wunsch selbst nach neuen Versionen und installiert sie; „Was ist neu“ mit allen Änderungen in den Einstellungen |
+| **Android** | Als Standard-Galerie für „Öffnen mit“, „Teilen an“, Fotoauswahl und „Verwenden als“ (Hintergrund, Kontaktbild); Hintergrundaufgaben mit Fortschritt und Benachrichtigung; alle Berechtigungen einmal beim ersten Start, Löschen und Überschreiben ab Android 12 ohne Rückfrage |
+| **Updates** | Sucht auf Wunsch selbst nach neuen Versionen und installiert sie ab Android 12 ohne Rückfrage; „Was ist neu“ mit allen Änderungen in den Einstellungen |
 | **Sprachen** | Deutsch und Englisch, in der App unter Einstellungen → Sprache wählbar; andere Systemsprachen zeigen Englisch |
 
 Komplett kostenlos: keine Werbung, keine Käufe, keine Konten, keine Telemetrie. Nach Updates fragt die App nur GitHub, abschaltbar unter Einstellungen → Updates; dort steht auch „Was ist neu“.

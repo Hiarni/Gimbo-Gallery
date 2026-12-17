@@ -12,6 +12,12 @@
 
 </div>
 
+## 2.26.0
+- Berechtigungen auf einen Blick: beim ersten Start fragt die App einmal alles ab, was sie braucht (Fotos und Videos, Aufnahmeorte, Benachrichtigungen, Medien verwalten, Updates), mit „Alle erlauben“; danach nicht mehr. Wieder aufrufbar unter Einstellungen → Datenschutz
+- Medien ohne Rückfrage verwalten: ab Android 12 gehen Löschen, Papierkorb und Überschreiben ohne die Android-Bestätigung bei jedem Mal, wenn du es erlaubst
+- Updates ohne Rückfrage: ab Android 12 installiert die App neue Versionen still im Hintergrund
+- Widget „An diesem Tag“ wechselt kurz nach Mitternacht zum neuen Tag, auch im Tiefschlaf, statt erst 24 Stunden nach dem Platzieren
+
 ## 2.25.0
 - Ruhigere Alben: jedes Album und jeder Ordner zeigt ein großes Titelbild (das neueste Foto) statt vier kleiner, Name und Anzahl stehen kompakt darunter
 - Neuer Update-Bereich wie im Gimbo Kalender: Versionskarte mit Status und letzter Prüfung, „Was ist neu“ direkt aus dem Changelog, alle Fehlerbehebungen aufklappbar

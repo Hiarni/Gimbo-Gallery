@@ -1,6 +1,7 @@
 package de.luma.gallery.widget
 
 import android.Manifest
+import android.app.AlarmManager
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
@@ -35,7 +36,20 @@ class OnThisDayWidget : AppWidgetProvider() {
                 ids.forEach { manager.updateAppWidget(it, views) }
             } finally { pending.finish() }
         }
+        nextMidnight(context, ids)
     }
+
+    override fun onDisabled(context: Context) = context.getSystemService(AlarmManager::class.java).cancel(refresh(context, intArrayOf()))
+
+    // Neuer Tag, neues Foto: ungenauer Alarm ohne Weckrecht, Android liefert ihn auch im Tiefschlaf beim nächsten Wachwerden
+    private fun nextMidnight(context: Context, ids: IntArray) {
+        val at = Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR, 1); set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 5) }
+        context.getSystemService(AlarmManager::class.java).set(AlarmManager.RTC, at.timeInMillis, refresh(context, ids))
+    }
+
+    private fun refresh(context: Context, ids: IntArray) = PendingIntent.getBroadcast(context, 0,
+        Intent(context, OnThisDayWidget::class.java).setAction(AppWidgetManager.ACTION_APPWIDGET_UPDATE).putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, ids),
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
 
     private fun render(context: Context): RemoteViews {
         val views = RemoteViews(context.packageName, R.layout.widget_on_this_day)

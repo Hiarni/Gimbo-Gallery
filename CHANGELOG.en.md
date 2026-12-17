@@ -12,6 +12,12 @@
 
 </div>
 
+## 2.26.0
+- Permissions at a glance: on first start the app asks once for everything it needs (photos and videos, photo locations, notifications, media management, updates), with "Allow all"; never again after that. Reopen it under Settings → Privacy
+- Manage media without asking: from Android 12, delete, trash and overwrite work without an Android confirmation every time, if you allow it
+- Updates without asking: from Android 12 the app installs new versions quietly in the background
+- The "On this day" widget switches to the new day shortly after midnight, even in deep sleep, instead of 24 hours after it was placed
+
 ## 2.25.0
 - Calmer albums: every album and folder shows one large cover (the newest photo) instead of four small ones, with name and count close together below
 - New update section like in Gimbo Calendar: version card with status and last check, "What's new" straight from the changelog, all fixes expandable
