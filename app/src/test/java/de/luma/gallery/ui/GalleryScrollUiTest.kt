@@ -168,7 +168,8 @@ class GalleryScrollUiTest {
             compose.waitUntil(10_000) {shadowOf(android.os.Looper.getMainLooper()).idle();compose.onAllNodesWithText("Datei 20.jpg").fetchSemanticsNodes().isNotEmpty()}
             assertEquals(childBefore,list.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value(),.000001f)
             back()
-            compose.waitUntil(10_000) {shadowOf(android.os.Looper.getMainLooper()).idle();compose.onAllNodesWithText("Ordner 16").fetchSemanticsNodes().isNotEmpty()}
+            // Die Kopfzeile zeigt den Ordnernamen schon vor der Liste, darum auf die Liste selbst warten
+            compose.waitUntil(10_000) {shadowOf(android.os.Looper.getMainLooper()).idle();compose.onAllNodesWithText("Datei 20.jpg").fetchSemanticsNodes().isEmpty()&&compose.onAllNodes(hasScrollToIndexAction()).fetchSemanticsNodes().isNotEmpty()}
             assertEquals(parentBefore,list.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value(),.000001f)
             compose.onNodeWithText("Ordner 16",useUnmergedTree=true).performClick()
             compose.waitUntil(10_000) {shadowOf(android.os.Looper.getMainLooper()).idle();compose.onAllNodesWithText("Datei 20.jpg").fetchSemanticsNodes().isNotEmpty()}
