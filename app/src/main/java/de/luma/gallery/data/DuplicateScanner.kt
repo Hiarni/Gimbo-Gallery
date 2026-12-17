@@ -37,9 +37,12 @@ object DuplicateScanner {
     internal suspend fun scan(context:Context,media:List<GalleryMedia>,similar:Boolean,checkpoints:Checkpoints?,progress:(Boolean,Int,Int)->Unit):DuplicateReport=withContext(Dispatchers.IO) {
         val original=originals(context)
         val sources=media.filter {!it.isVideo}.distinctBy {it.uri}
-        val files=mutableListOf<DuplicateFile>();var unavailable=0
+        val files=mutableListOf<DuplicateFile>();var unavailable=0;var unique=0
+        // Exakte Duplikate haben dieselbe Größe: Fotos mit einmaliger bekannter Größe muss man nicht lesen
+        val sizes=sources.groupingBy {it.size}.eachCount()
         sources.forEachIndexed {index,item->
             ensureActive()
+            if(!similar && item.size>0 && sizes[item.size]==1) {unique++;progress(false,index+1,sources.size);return@forEachIndexed}
             val cached=checkpoints?.file(item,original)
             val file=if(cached?.first==true) cached.second else {
                 val checked=try {val (digest,size)=hash(context,item,original);DuplicateFile(item,digest,size)}
@@ -77,7 +80,7 @@ object DuplicateScanner {
             val sorted=group.sortedWith(compareByDescending<DuplicateFile> {it.bytes}.thenBy {it.media.timestamp}.thenBy {it.media.id})
             DuplicateGroup(sorted.first().media.id,if(group.map {it.sha256}.distinct().size==1) DuplicateKind.EXACT else DuplicateKind.SIMILAR,sorted)
         }.sortedWith(compareBy<DuplicateGroup> {it.kind}.thenByDescending {it.files.size})
-        DuplicateReport(result,files.size,unavailable,original)
+        DuplicateReport(result,files.size+unique,unavailable,original)
     }
     suspend fun verify(context:Context,report:DuplicateReport,ids:Set<String>):List<GalleryMedia> {
         val selected=report.safeSelection(ids)

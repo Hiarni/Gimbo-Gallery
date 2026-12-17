@@ -11,7 +11,6 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.json.JSONArray
 import org.json.JSONObject
-import java.io.File
 import java.util.UUID
 
 data class VaultSnapshot(val unlocked:Boolean=false,val items:List<VaultItem> = emptyList(),val running:Boolean=false,
@@ -155,17 +154,6 @@ object VaultController {
         update {VaultSnapshot()}
     }}
     fun pause(context:Context) {TaskRecovery.automatic(context,"vault",false);if(state.value.running) context.startService(Intent(context,VaultService::class.java).setAction(VaultService.PAUSE))}
-    suspend fun preview(context:Context,item:VaultItem):File=withContext(Dispatchers.IO) {
-        val master=keyCopy();val version=synchronized(monitor) {generation}
-        val folder=File(context.cacheDir,"gimbo-vault-preview").apply {mkdirs()}
-        val extension=if(item.media.isVideo) "mp4" else "image"
-        val target=File(folder,"${item.id}.$extension")
-        fun checkSession() {synchronized(monitor) {check(key!=null && generation==version)}}
-        try {
-            if(!target.isFile) VaultRepository(context).decrypt(master,item,target,::checkSession)
-            checkSession();target
-        } catch(e:Throwable) {target.delete();throw e} finally {master.fill(0)}
-    }
     suspend fun verifyOriginals(context:Context,items:List<VaultItem>,onProgress:(done:Int,total:Int)->Unit={_,_->}):VaultVerification = withContext(Dispatchers.IO) {
         val (check,master)=try {sessionCheck() to keyCopy()} catch(_:IllegalArgumentException) {de.luma.gallery.localization.messageError(de.luma.gallery.R.string.vault_verify_locked)}
         try {

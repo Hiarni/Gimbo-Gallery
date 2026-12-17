@@ -1,13 +1,8 @@
 package de.luma.gallery.model
 
-import java.text.Normalizer
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-
-private fun String.searchKey() = Normalizer.normalize(lowercase(Locale.ROOT), Normalizer.Form.NFD)
-    .replace(Regex("\\p{M}+"), "")
-    .replace("ß", "ss")
 
 fun selectMedia(
     media: List<GalleryMedia>,
@@ -29,9 +24,7 @@ fun selectMedia(
                 MediaFilter.VIDEOS -> item.isVideo
                 MediaFilter.FAVORITES -> item.id in favorites
                 MediaFilter.SCREENSHOTS -> item.isScreenshot
-            } && words.all { word ->
-                "${item.name} ${item.album} ${date.format(Date(item.timestamp))}".searchKey().contains(word)
-            }
+            } && (words.isEmpty() || "${item.name} ${item.album} ${date.format(Date(item.timestamp))}".searchKey().let { key -> words.all { it in key } })
     }
     val collator=java.text.Collator.getInstance(locale).apply {strength=java.text.Collator.PRIMARY}
     val alphabet=Comparator<String> {a,b->collator.compare(a,b)}

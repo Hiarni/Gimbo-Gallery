@@ -222,16 +222,13 @@ internal fun MediaViewer(item: GalleryMedia, state: GalleryState, onBack: () -> 
 
 @Composable
 private fun ViewerAction(icon:androidx.compose.ui.graphics.vector.ImageVector,label:String,modifier:Modifier,onClick:()->Unit,
-    selected:Boolean?=null,selectedColor:Color=Color.White,horizontal:Boolean=false,enabled:Boolean=true,contentColor:Color=Color.White) {
-    val strings=appStrings()
-    TextButton(onClick=onClick,enabled=enabled,modifier=modifier.heightIn(min=if(horizontal) 52.dp else 64.dp).semantics {
-        selected?.let {this.selected=it;stateDescription=strings.getString(if(it) R.string.favorite_is_saved else R.string.favorite_not_saved)}
-    },colors=ButtonDefaults.textButtonColors(contentColor=if(selected==true) selectedColor else contentColor),contentPadding=PaddingValues(horizontal=2.dp,vertical=6.dp)) {
+    horizontal:Boolean=false,enabled:Boolean=true,contentColor:Color=Color.White) {
+    TextButton(onClick=onClick,enabled=enabled,modifier=modifier.heightIn(min=if(horizontal) 52.dp else 64.dp),colors=ButtonDefaults.textButtonColors(contentColor=contentColor),contentPadding=PaddingValues(horizontal=2.dp,vertical=6.dp)) {
         if(horizontal) Row(Modifier.fillMaxWidth().padding(horizontal=8.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
             Surface(shape=RoundedCornerShape(50),color=Color.White.copy(alpha=.07f)) {Box(Modifier.size(36.dp),contentAlignment=Alignment.Center) {Icon(icon,null,Modifier.size(22.dp))}}
             Text(label,Modifier.weight(1f),style=MaterialTheme.typography.labelMedium,maxLines=2,overflow=TextOverflow.Ellipsis)
         } else Column(horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(4.dp)) {
-            Surface(shape=RoundedCornerShape(50),color=if(selected==true) selectedColor.copy(alpha=.16f) else Color.White.copy(alpha=.07f)) {Box(Modifier.size(38.dp),contentAlignment=Alignment.Center) {Icon(icon,null,Modifier.size(23.dp))}}
+            Surface(shape=RoundedCornerShape(50),color=Color.White.copy(alpha=.07f)) {Box(Modifier.size(38.dp),contentAlignment=Alignment.Center) {Icon(icon,null,Modifier.size(23.dp))}}
             Text(label,style=MaterialTheme.typography.labelMedium,maxLines=2,overflow=TextOverflow.Ellipsis,textAlign=TextAlign.Center)
         }
     }

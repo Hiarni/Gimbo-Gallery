@@ -52,7 +52,6 @@ object LumaIcons {
     val Settings get() = Icons.Rounded.Settings
     val Sort get() = Icons.AutoMirrored.Rounded.Sort
     val ChevronDown get() = Icons.Rounded.ExpandMore
-    val ChevronRight get() = Icons.AutoMirrored.Rounded.KeyboardArrowRight
     val Audio get() = Icons.Rounded.MusicNote
     val VolumeOff get() = Icons.AutoMirrored.Rounded.VolumeOff
     val Timeline get() = Icons.Rounded.LinearScale

@@ -497,8 +497,6 @@
     <string name="export_completed">%1$d copies saved</string>
     <string name="export_canceled">Export canceled. Previously completed copies are kept.</string>
     <string name="export_interrupted">An export was interrupted. Resume the remaining files or discard the task. Completed copies are kept.</string>
-    <string name="resume_export">Resume export</string>
-    <string name="discard_export">Discard task</string>
     <string name="batch_photos">Batch edit</string>
     <string name="batch_no_edits">Copy without edits</string>
     <string name="batch_hint">Apply a preset or saved photo project to %1$d selected images. Geometry, text, masks and markup apply in the same relative position on each image. Originals stay untouched. Up to 100 images are processed one after another.</string>
@@ -742,12 +740,12 @@
     <string name="overwrite_original">Overwrite original</string>
     <string name="overwrite_review">Replace “%1$s” with the edited version? A local recovery copy protects interrupted writes. Once replacing begins it cannot be cancelled.</string>
     <string name="overwrite_format_hint">Overwriting requires the original file format: JPEG, PNG or MP4. Use a copy for other formats.</string>
+    <string name="overwrite_full_quality_hint">This original cannot be overwritten without loss (very high resolution, HDR, motion photo or wide color gamut). Please save a copy instead.</string>
     <string name="overwrite_keeps_original">Overwriting keeps the full resolution and the photo data (date, location, camera). Size and metadata choices only apply to copies.</string>
     <string name="overwrite_permission_hint">Write or metadata access was not granted. Your original is unchanged; grant access or save a copy.</string>
     <string name="copy_verify_failed">File verification failed. Recovery data has been retained.</string>
     <string name="delete_folder_review">Permanently delete folder “%1$s” and ALL its contents? This folder operation bypasses the gallery trash.</string>
     <string name="delete_file_review">Permanently delete “%1$s”? This file operation bypasses the gallery trash.</string>
-    <string name="export_recovery_access">Grant write access to recover the interrupted operation. Recovery data will be kept until it completes.</string>
     <string name="category_gallery">Gallery &amp; sorting</string>
     <string name="category_editor">Editor &amp; tool order</string>
     <string name="category_export">Saving &amp; notifications</string>
@@ -932,7 +930,7 @@
     <string name="vault_importing">Securing media</string>
     <string name="vault_failed">The vault could not complete this action. Your originals have been kept.</string>
     <string name="vault_originals_hint">Encrypted copies stay in the vault. Originals remain visible in other apps until you remove them.</string>
-    <string name="vault_local_hint">Encrypted on this device. The vault locks when you leave Gimbo Galerie. Uninstalling removes vault contents; restore them to the gallery first. Gallery backups exclude the vault.</string>
+    <string name="vault_local_hint">Encrypted on this device. The vault locks when you leave Gimbo Galerie. Uninstalling removes vault contents; restore them to the gallery first. Gallery backups exclude the vault. If you remove the screen lock, the vault can no longer be opened. Restore its contents first.</string>
     <string name="vault_empty">Add photos, videos or an album to your vault.</string>
     <string name="vault_restore_gallery">Restore to gallery</string>
     <string name="vault_remove_originals">Remove originals</string>

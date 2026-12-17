@@ -83,6 +83,45 @@ class PhotoAdvancedHostTest {
             val actual=BitmapFactory.decodeByteArray(output.toByteArray(),0,output.size());try{assertEquals(Color.GREEN,actual.getPixel(128,100));assertEquals(Color.GREEN,actual.getPixel(127,100));assertEquals(Color.GREEN,actual.getPixel(129,100))}finally{actual.recycle()}
         }finally{file.delete();bitmap.recycle()}
     }
+    @Test fun tiledPixelationTextAndMarkupOnlyChangeTheirRegionAndMatchPreview()=runBlocking{
+        val context=RuntimeEnvironment.getApplication();val file=File.createTempFile("tile-source",".png",context.cacheDir)
+        val bitmap=Bitmap.createBitmap(300,200,Bitmap.Config.ARGB_8888)
+        for(y in 0 until bitmap.height)for(x in 0 until bitmap.width)bitmap.setPixel(x,y,Color.rgb((x*7+y*3)%256,(x*2+y*5)%256,if(x<150)40 else 220))
+        file.outputStream().use{bitmap.compress(Bitmap.CompressFormat.PNG,100,it)}
+        val recipe=PhotoRecipe(texts=listOf(PhotoText("corner","Hi",x=.1f,y=.1f,size=.05f)),
+            markups=listOf(PhotoMarkup("pixel",MarkupKind.PIXELATE,listOf(MarkupPoint(.35f,.3f),MarkupPoint(.55f,.7f)),blockSize=.05f),
+                PhotoMarkup("box",MarkupKind.RECTANGLE,listOf(MarkupPoint(.854f,.85f),MarkupPoint(.97f,1f)),width=.02f)))
+        val expected=PhotoEngine.render(bitmap,recipe);val output=ByteArrayOutputStream()
+        try{TiledPhotoExporter(context, ::nativeRegions).render(GalleryMedia("source",Uri.fromFile(file),"Test.png","",0),recipe,PhotoExportOptions(PhotoFormat.PNG,8192),output)
+            val actual=BitmapFactory.decodeByteArray(output.toByteArray(),0,output.size())
+            try{var changed=0
+                for(y in 0 until 200)for(x in 0 until 300){val a=actual.getPixel(x,y);val e=expected.getPixel(x,y);if(e!=bitmap.getPixel(x,y))changed++
+                    assertTrue("$x,$y: ${Integer.toHexString(a)} / ${Integer.toHexString(e)}",abs(Color.red(a)-Color.red(e))<=3 && abs(Color.green(a)-Color.green(e))<=3 && abs(Color.blue(a)-Color.blue(e))<=3)}
+                assertTrue(changed>3000);assertEquals(bitmap.getPixel(10,190),actual.getPixel(10,190));assertEquals(bitmap.getPixel(250,20),actual.getPixel(250,20))
+            }finally{actual.recycle()}
+        }finally{file.delete();expected.recycle();bitmap.recycle()}
+    }
+    @Test fun tiledExportHonorsExifOrientationAndDownsamplesLargeSources()=runBlocking{
+        val context=RuntimeEnvironment.getApplication();val recipe=PhotoRecipe(exposure=.2f)
+        val bitmap=Bitmap.createBitmap(300,200,Bitmap.Config.ARGB_8888)
+        for(y in 0 until bitmap.height)for(x in 0 until bitmap.width)bitmap.setPixel(x,y,Color.rgb(x*255/299,y*255/199,70))
+        val jpeg=File.createTempFile("tile-exif",".jpg",context.cacheDir);jpeg.outputStream().use{bitmap.compress(Bitmap.CompressFormat.JPEG,100,it)}
+        androidx.exifinterface.media.ExifInterface(jpeg).apply{setAttribute(androidx.exifinterface.media.ExifInterface.TAG_ORIENTATION,androidx.exifinterface.media.ExifInterface.ORIENTATION_TRANSPOSE.toString());saveAttributes()}
+        val raw=BitmapFactory.decodeFile(jpeg.path)
+        val transposed=Bitmap.createBitmap(raw.height,raw.width,Bitmap.Config.ARGB_8888)
+        for(y in 0 until raw.height)for(x in 0 until raw.width)transposed.setPixel(y,x,raw.getPixel(x,y))
+        val large=Bitmap.createBitmap(2700,1800,Bitmap.Config.ARGB_8888);Canvas(large).drawBitmap(bitmap,null,Rect(0,0,2700,1800),Paint(Paint.FILTER_BITMAP_FLAG))
+        val png=File.createTempFile("tile-large",".png",context.cacheDir);png.outputStream().use{large.compress(Bitmap.CompressFormat.PNG,100,it)}
+        val cases=listOf(Triple(jpeg,8192,PhotoEngine.render(transposed,recipe)),Triple(png,1280,PhotoEngine.render(Bitmap.createScaledBitmap(large,1280,853,true),recipe)))
+        try{for((file,maxEdge,expected) in cases){val output=ByteArrayOutputStream()
+            TiledPhotoExporter(context, ::nativeRegions).render(GalleryMedia("source",Uri.fromFile(file),file.name,"",0),recipe,PhotoExportOptions(PhotoFormat.PNG,maxEdge),output)
+            val actual=BitmapFactory.decodeByteArray(output.toByteArray(),0,output.size())
+            try{assertEquals(expected.width,actual.width);assertEquals(expected.height,actual.height)
+                for(y in 2 until actual.height-2 step 7)for(x in 2 until actual.width-2 step 7){val a=actual.getPixel(x,y);val e=expected.getPixel(x,y)
+                    assertTrue("${file.name} $x,$y: ${Integer.toHexString(a)} / ${Integer.toHexString(e)}",abs(Color.red(a)-Color.red(e))<=4 && abs(Color.green(a)-Color.green(e))<=4 && abs(Color.blue(a)-Color.blue(e))<=4)}
+            }finally{actual.recycle()}
+        }}finally{jpeg.delete();png.delete();cases.forEach{it.third.recycle()};listOf(bitmap,raw,transposed,large).forEach{it.recycle()}}
+    }
     @Test fun cancellationLeavesNoTemporaryImages()=runBlocking{
         val context=RuntimeEnvironment.getApplication();val file=File.createTempFile("tile-source",".png",context.cacheDir)
         val bitmap=Bitmap.createBitmap(300,300,Bitmap.Config.ARGB_8888);file.outputStream().use{bitmap.compress(Bitmap.CompressFormat.PNG,100,it)};bitmap.recycle()

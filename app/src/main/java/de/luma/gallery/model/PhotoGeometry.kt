@@ -62,7 +62,6 @@ data class CropBounds(val left: Float = 0f, val top: Float = 0f, val right: Floa
 
     fun mirror() = CropBounds(1 - right, top, 1 - left, bottom)
     fun rotateClockwise() = CropBounds(1 - bottom, left, 1 - top, right)
-    fun rotateCounterclockwise() = CropBounds(top, 1 - right, bottom, 1 - left)
 
     companion object {
         fun centered(imageAspect: Float, ratio: Float?): CropBounds {

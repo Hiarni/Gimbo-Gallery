@@ -9,9 +9,12 @@ import de.luma.gallery.model.*
 import kotlin.math.*
 
 internal object DiskPhotoLayers {
+    fun touches(width: Int,height: Int,mark: PhotoMarkup,left: Int,top: Int,w: Int,h: Int): Boolean {
+        val padding = minOf(width, height) * maxOf(mark.width * 4, .08f)
+        return !(left + w < mark.left * width - padding || left > mark.right * width + padding || top + h < mark.top * height - padding || top > mark.bottom * height + padding)
+    }
     fun draw(source: DiskRaster,tile: Bitmap,mark: PhotoMarkup,left: Int,top: Int,check: ()->Unit, averages: MutableMap<Long, Int> = mutableMapOf()) {
-        val padding = minOf(source.width, source.height) * maxOf(mark.width * 4, .08f)
-        if (left + tile.width < mark.left * source.width - padding || left > mark.right * source.width + padding || top + tile.height < mark.top * source.height - padding || top > mark.bottom * source.height + padding) return
+        if (!touches(source.width,source.height,mark,left,top,tile.width,tile.height)) return
         if(mark.kind !in listOf(MarkupKind.PIXELATE,MarkupKind.CLONE,MarkupKind.HEAL)) {
             PhotoMarkupRenderer.draw(tile,listOf(mark),check,source.width,source.height,left,top);return
         }

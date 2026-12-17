@@ -15,11 +15,17 @@ import de.luma.gallery.ui.GalleryApp
 
 class MainActivity : AppCompatActivity() {
     private val model: GalleryViewModel by viewModels()
+    override fun onResume() {super.onResume();Updater.resumeConfirm(this)}
+    // Lief die Bestätigung im Vordergrund an, pausiert sie diese Activity: dann nicht beim Zurückkehren erneut zeigen
+    override fun onPause() {Updater.pendingConfirm=null;super.onPause()}
     override fun onStop() {if(!isChangingConfigurations) de.luma.gallery.data.VaultController.lock(this);super.onStop()}
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        if(savedInstanceState==null) launchRequest(intent)
+        // Nach Prozessende ist das ViewModel neu und die Anfrage verloren; der Tresor-Eingang nie doppelt (würde zweimal importieren)
+        val lost=!model.requestHandled && intent?.component?.className?.endsWith(".VaultShare")!=true &&
+            intent?.action in listOf(Intent.ACTION_VIEW,Intent.ACTION_EDIT,Intent.ACTION_SEND,Intent.ACTION_GET_CONTENT,Intent.ACTION_PICK)
+        if(savedInstanceState==null || lost) launchRequest(intent)
         kotlin.concurrent.thread {Updater.checkIfDue(applicationContext)}
         // Widget sofort neu zeichnen, etwa nachdem die Medienfreigabe erteilt wurde (sonst erst beim täglichen Lauf)
         android.appwidget.AppWidgetManager.getInstance(this).getAppWidgetIds(android.content.ComponentName(this,de.luma.gallery.widget.OnThisDayWidget::class.java))
@@ -42,6 +48,7 @@ class MainActivity : AppCompatActivity() {
         launchRequest(intent)
     }
     private fun launchRequest(intent: Intent?) {
+        model.requestHandled=true
         intent?.getStringExtra("gimbo.analysis")?.takeIf {it=="DUPLICATES" || it=="MOODS"}?.let {model.launchRequest.value=it}
         // Teilen-Ziel "In den Tresor": eigener Eintrag (activity-alias), damit Teilen an die Galerie weiter den Editor öffnet
         if(intent?.component?.className?.endsWith(".VaultShare")==true && intent.action in listOf(Intent.ACTION_SEND,Intent.ACTION_SEND_MULTIPLE)) {

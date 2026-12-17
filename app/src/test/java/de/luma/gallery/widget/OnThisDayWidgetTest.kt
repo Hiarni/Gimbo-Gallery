@@ -24,6 +24,8 @@ class OnThisDayWidgetTest {
         val today = day(2026, Calendar.JANUARY, 1)
         assertTrue(isOnThisDay(day(2024, Calendar.DECEMBER, 30).timeInMillis, today))
         assertFalse(isOnThisDay(day(2024, Calendar.DECEMBER, 20).timeInMillis, today))
+        assertEquals(1, yearsAgo(day(2024, Calendar.DECEMBER, 30).timeInMillis, today))
+        assertEquals(6, yearsAgo(day(2020, Calendar.JANUARY, 1).timeInMillis, today))
     }
 
     @Test fun pickIsStableWithinADayAndChangesNextDay() {

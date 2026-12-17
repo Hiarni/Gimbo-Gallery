@@ -33,6 +33,10 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+private val documentEntrySaver = androidx.compose.runtime.saveable.listSaver<DocumentEntry?, Any>(
+    save = { entry -> entry?.let { listOf(it.uri, it.name, it.mime, it.flags, it.size) }.orEmpty() },
+    restore = { DocumentEntry(it[0] as Uri, it[1] as String, it[2] as String, it[3] as Int, it[4] as Long) })
+
 @Composable
 fun FileToolsScreen(onBack: () -> Unit, onChanged: () -> Unit,requestedFolder:String?=null,requestedAction:FolderAction?=null) {
     val context = LocalContext.current
@@ -55,9 +59,10 @@ fun FileToolsScreen(onBack: () -> Unit, onChanged: () -> Unit,requestedFolder:St
     var naming by remember { mutableStateOf(false) }
     var renamed by remember { mutableStateOf<DocumentEntry?>(null) }
     var name by remember { mutableStateOf("") }
-    var source by remember { mutableStateOf<DocumentEntry?>(null) }
-    var moving by remember { mutableStateOf(false) }
-    var destination by remember { mutableStateOf<DocumentEntry?>(null) }
+    // Überlebt Drehen in der Ordnerauswahl, sonst kommt das Ziel ohne Quelle zurück und nichts passiert
+    var source by rememberSaveable(stateSaver = documentEntrySaver) { mutableStateOf<DocumentEntry?>(null) }
+    var moving by rememberSaveable { mutableStateOf(false) }
+    var destination by rememberSaveable(stateSaver = documentEntrySaver) { mutableStateOf<DocumentEntry?>(null) }
     var progress by remember { mutableStateOf<DocumentTransferProgress?>(null) }
     fun run(folderTransfer: Boolean = false, operation: suspend () -> Unit) {
         if (busy) return

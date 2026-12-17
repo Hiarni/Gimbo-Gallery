@@ -72,14 +72,18 @@ internal class TiledPhotoExporter(private val context: Context, private val regi
                 val next=DiskRaster(file,current.width,current.height)
                 try {
                     val blockAverages = mutableMapOf<Long, Int>()
-                    if(mark?.kind==MarkupKind.INPAINT) {
-                        current.file.inputStream().use{input->file.outputStream().use{out->val buffer=ByteArray(65536);while(true){check();val n=input.read(buffer);if(n<0)break;out.write(buffer,0,n)}}}
-                        DiskPhotoLayers.inpaint(current,next,mark,check)
-                    } else for(y in 0 until current.height step DiskRaster.TILE)for(x in 0 until current.width step DiskRaster.TILE) {
-                        check();val tile=current.read(x,y,minOf(DiskRaster.TILE,current.width-x),minOf(DiskRaster.TILE,current.height-y))
+                    // Ebene trifft meist nur wenige Kacheln: alles kopieren und nur die betroffenen neu schreiben
+                    current.file.inputStream().use{input->file.outputStream().use{out->val buffer=ByteArray(65536);while(true){check();val n=input.read(buffer);if(n<0)break;out.write(buffer,0,n)}}}
+                    val frame=text?.let{PhotoTextRenderer.bounds(current.width,current.height,it)}
+                    if(mark?.kind==MarkupKind.INPAINT) DiskPhotoLayers.inpaint(current,next,mark,check)
+                    else for(y in 0 until current.height step DiskRaster.TILE)for(x in 0 until current.width step DiskRaster.TILE) {
+                        check();val w=minOf(DiskRaster.TILE,current.width-x);val h=minOf(DiskRaster.TILE,current.height-y)
+                        val hit=if(text!=null) requireNotNull(frame).intersects(x.toFloat(),y.toFloat(),(x+w).toFloat(),(y+h).toFloat()) else mark!=null && DiskPhotoLayers.touches(current.width,current.height,mark,x,y,w,h)
+                        if(!hit)continue
+                        val tile=current.read(x,y,w,h)
                         try {
-                            if(text!=null && PhotoTextRenderer.bounds(current.width,current.height,text).intersects(x.toFloat(),y.toFloat(),(x+tile.width).toFloat(),(y+tile.height).toFloat()))PhotoTextRenderer.draw(tile,listOf(text),check,current.width,current.height,x,y)
-                            else if(mark!=null)DiskPhotoLayers.draw(current,tile,mark,x,y,check,blockAverages)
+                            if(text!=null)PhotoTextRenderer.draw(tile,listOf(text),check,current.width,current.height,x,y)
+                            else DiskPhotoLayers.draw(current,tile,requireNotNull(mark),x,y,check,blockAverages)
                             next.write(tile,x,y)
                         } finally {tile.recycle()}
                     }

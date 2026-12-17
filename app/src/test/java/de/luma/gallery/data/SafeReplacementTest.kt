@@ -88,7 +88,16 @@ class SafeReplacementTest {
         val chosen=PhotoExportOptions(maxEdge=1280,quality=80,metadata=MetadataMode.NONE)
         assertEquals(PhotoExportOptions(maxEdge=4096,quality=80,metadata=MetadataMode.CAMERA_AND_LOCATION),SafeReplacement.overwriteOptions(chosen,4032,3024))
         assertEquals(8192,SafeReplacement.overwriteOptions(chosen,8000,6000).maxEdge);assertEquals(1280,SafeReplacement.overwriteOptions(chosen,640,480).maxEdge)
-        assertEquals(16384,SafeReplacement.overwriteOptions(chosen,20000,100).maxEdge)
+        assertEquals(16384,SafeReplacement.overwriteOptions(chosen,16384,100).maxEdge)
+        // Größer als der Editor rendern kann: ablehnen statt das Original zu verkleinern
+        assertTrue(runCatching {SafeReplacement.overwriteOptions(chosen,20000,100)}.isFailure)
+        val video=VideoRecipe(0,10_000)
+        assertEquals(2160,SafeReplacement.overwriteVideo(video,2160,40_000_000).outputHeight)
+        assertEquals(24_000_000,SafeReplacement.overwriteVideo(video,2160,40_000_000).bitrate)
+        assertEquals(1080,SafeReplacement.overwriteVideo(video,720,2_000_000).outputHeight)
+        assertTrue(runCatching {SafeReplacement.overwriteVideo(video,4320,0)}.isFailure)
+        assertTrue(SafeReplacement.lossyXmp("<x GCamera:MotionPhoto=\"1\"/>"));assertTrue(SafeReplacement.lossyXmp("hdrgm:Version=\"1.0\""))
+        assertFalse(SafeReplacement.lossyXmp("<x GCamera:MotionPhoto=\"0\"/>"));assertFalse(SafeReplacement.lossyXmp(""))
         assertEquals(MetadataMode.NONE,SafeReplacement.overwriteOptions(chosen.copy(format=PhotoFormat.PNG),100,100).metadata)
     }
     @Test fun interruptedCommitAfterTheDraftWasClearedBringsTheDraftBackWithTheOriginal()=runBlocking {

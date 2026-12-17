@@ -117,6 +117,8 @@ class GalleryViewModel @JvmOverloads constructor(application: Application,
     // Aus anderen Apps "In den Tresor" geteilt, wartet auf die Übernahme durch die Oberfläche
     val vaultIncoming = MutableStateFlow<List<android.net.Uri>>(emptyList())
     val external = MutableStateFlow<ExternalRequest?>(null)
+    // Pro ViewModel nur einmal: nach Prozessende neu, beim Drehen nicht noch einmal
+    var requestHandled = false
     private val strings get() = de.luma.gallery.localization.localizedResources(getApplication<Application>())
     val repository = GalleryRepository(application, projectRepository.database)
     val trashRepository = TrashRepository(application)
@@ -408,7 +410,8 @@ class GalleryViewModel @JvmOverloads constructor(application: Application,
                 mutableState.update { it.copy(loading = true, error = null) }
                 try {
                     val library = repository.loadLibrary()
-                    mutableState.update { it.copy(media = library, importedReferences=repository.importedReferences(),loading = false, libraryRevision = it.libraryRevision + if(library != it.media) 1 else 0) }
+                    // Gleiche Liste behalten: sonst rechnen alle remember(state.media) bei jedem Neuladen neu
+                    mutableState.update { val same = library == it.media; it.copy(media = if(same) it.media else library, importedReferences=repository.importedReferences(),loading = false, libraryRevision = it.libraryRevision + if(same) 0 else 1) }
                 } catch (error: Exception) {
                     if (error is CancellationException) throw error
                     mutableState.update { it.copy(loading = false, error = strings.getString(R.string.media_load_failed)) }

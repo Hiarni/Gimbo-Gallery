@@ -25,11 +25,6 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
 @Composable
-fun CreativeScreen(media:List<GalleryMedia>,onBack:()->Unit,onCollage:(List<GalleryMedia>,Long)->Unit,onCollection:(List<GalleryMedia>,String)->Unit) {
-    CreativeScreen(media,onBack,onCollage,de.luma.gallery.data.AnalysisSnapshot(),{},{},{},onCollection)
-}
-
-@Composable
 fun CreativeScreen(media:List<GalleryMedia>,onBack:()->Unit,onCollage:(List<GalleryMedia>,Long)->Unit,analysis:de.luma.gallery.data.AnalysisSnapshot=de.luma.gallery.data.AnalysisSnapshot(),
     onAnalyze:()->Unit={},onPause:()->Unit={},onResume:()->Unit={},onCollection:(List<GalleryMedia>,String)->Unit) {
     val strings=appStrings()

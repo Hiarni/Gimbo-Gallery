@@ -26,6 +26,7 @@ import de.luma.gallery.R
 import de.luma.gallery.model.*
 import java.util.Calendar
 import kotlinx.coroutines.launch
+import kotlin.math.abs
 
 private class ReviewSource(val title:Int,val icon:ImageVector,val items:List<GalleryMedia>,val storage:Boolean=false)
 
@@ -157,4 +158,3 @@ private fun ReviewHero(settings:AppSettings,resume:ReviewSession?,cover:GalleryM
     }
 }
 
-private fun abs(value:Int)=kotlin.math.abs(value)

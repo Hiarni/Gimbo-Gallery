@@ -41,12 +41,13 @@ class VaultService:Service() {
             var task:org.json.JSONObject?=null
             try {
                 withContext(Dispatchers.IO) {
+                    de.luma.gallery.data.VaultInbox.folder(this@VaultService) // holt Kopien aus 2.1.0 aus dem Cache, bevor der Auftrag sie öffnet
                     val request=requireNotNull(repository.pending(master));task=request
                     val media=request.getJSONArray("media")
                     val exporting=request.optString("operation")=="EXPORT"
                     val deleting=request.optString("operation")=="DELETE"
                     val vaultItems=if(exporting) repository.items(master).associateBy {it.id} else emptyMap()
-                    var failed=request.optInt("failed",0)
+                    var failed=request.optInt("failed",0);var saved=android.os.SystemClock.elapsedRealtime()
                     for(index in request.getInt("done") until media.length()) {
                         ensureActive();val source=media.getJSONObject(index)
                         try {
@@ -54,7 +55,9 @@ class VaultService:Service() {
                             else if(exporting) repository.restore(master,requireNotNull(vaultItems[source.getString("id")]))
                             else RecipeJson.readMedia(source.getJSONObject("source")).let {media->repository.import(master,source.getString("id"),media);de.luma.gallery.data.VaultInbox.discard(this@VaultService,media.uri)}
                         } catch(e:Exception) {if(e is CancellationException) throw e;failed++} catch(_:OutOfMemoryError) {failed++}
-                        request.put("done",index+1).put("failed",failed);repository.seal(master,"pending",request)
+                        request.put("done",index+1).put("failed",failed)
+                        // Höchstens alle 2 s sichern: Pause sichert den Stand ohnehin, nach einem Absturz sind Import, Löschen und Wiederherstellen wiederholbar
+                        if(android.os.SystemClock.elapsedRealtime()-saved>=2000) {repository.seal(master,"pending",request);saved=android.os.SystemClock.elapsedRealtime()}
                         VaultController.update {it.copy(done=index+1,total=media.length(),running=true)}
                         getSystemService(NotificationManager::class.java).notify(2016,notice())
                     }

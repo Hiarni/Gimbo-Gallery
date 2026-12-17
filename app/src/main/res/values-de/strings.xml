@@ -488,8 +488,6 @@
     <string name="export_completed">%1$d Kopien gespeichert</string>
     <string name="export_canceled">Export abgebrochen. Bereits fertiggestellte Kopien bleiben erhalten.</string>
     <string name="export_interrupted">Ein Export wurde unterbrochen. Setze die übrigen Dateien fort oder verwirf den Auftrag. Fertige Kopien bleiben erhalten.</string>
-    <string name="resume_export">Export fortsetzen</string>
-    <string name="discard_export">Auftrag verwerfen</string>
     <string name="batch_photos">Stapelbearbeitung</string>
     <string name="batch_no_edits">Kopie ohne Bearbeitung</string>
     <string name="batch_hint">Wende eine Vorlage oder ein gespeichertes Fotoprojekt auf %1$d ausgewählte Bilder an. Geometrie, Text, Masken und Markierungen werden an derselben relativen Position auf jedes Bild angewendet. Originale bleiben erhalten. Bis zu 100 Bilder werden nacheinander verarbeitet.</string>
@@ -733,12 +731,12 @@
     <string name="overwrite_original">Original überschreiben</string>
     <string name="overwrite_review">„%1$s“ durch die bearbeitete Version ersetzen? Eine lokale Sicherung schützt bei unterbrochenen Schreibvorgängen. Nach Beginn des Ersetzens ist kein Abbruch möglich.</string>
     <string name="overwrite_format_hint">Überschreiben benötigt das Originalformat: JPEG, PNG oder MP4. Andere Formate bitte als Kopie speichern.</string>
+    <string name="overwrite_full_quality_hint">Dieses Original lässt sich nicht verlustfrei überschreiben (sehr große Auflösung, HDR, Motion Photo oder erweiterter Farbraum). Bitte als Kopie speichern.</string>
     <string name="overwrite_keeps_original">Beim Überschreiben bleiben die volle Auflösung und die Fotodaten (Datum, Ort, Kamera) erhalten. Größe und Metadaten gelten nur für Kopien.</string>
     <string name="overwrite_permission_hint">Schreib- oder Metadatenzugriff wurde nicht gewährt. Dein Original ist unverändert; erlaube den Zugriff oder speichere eine Kopie.</string>
     <string name="copy_verify_failed">Dateiprüfung fehlgeschlagen. Die Wiederherstellungsdaten bleiben erhalten.</string>
     <string name="delete_folder_review">Ordner „%1$s“ und seinen GESAMTEN Inhalt endgültig löschen? Dieser Ordnervorgang umgeht den Galerie-Papierkorb.</string>
     <string name="delete_file_review">„%1$s“ endgültig löschen? Dieser Dateivorgang umgeht den Galerie-Papierkorb.</string>
-    <string name="export_recovery_access">Erlaube den Schreibzugriff, um den unterbrochenen Vorgang wiederherzustellen. Die Sicherung bleibt bis zum Abschluss erhalten.</string>
     <string name="category_gallery">Galerie &amp; Sortierung</string>
     <string name="category_editor">Editor &amp; Werkzeugreihenfolge</string>
     <string name="category_export">Speichern &amp; Benachrichtigungen</string>
@@ -923,7 +921,7 @@
     <string name="vault_importing">Medien werden gesichert</string>
     <string name="vault_failed">Der Tresor konnte diese Aktion nicht abschließen. Deine Originale bleiben erhalten.</string>
     <string name="vault_originals_hint">Verschlüsselte Kopien bleiben im Tresor. Originale sind in anderen Apps sichtbar, bis du sie entfernst.</string>
-    <string name="vault_local_hint">Auf diesem Gerät verschlüsselt. Beim Verlassen von Gimbo Galerie gesperrt. Beim Deinstallieren gelöscht – vorher in die Galerie wiederherstellen. Galerie-Sicherungen enthalten den Tresor nicht.</string>
+    <string name="vault_local_hint">Auf diesem Gerät verschlüsselt. Beim Verlassen von Gimbo Galerie gesperrt. Beim Deinstallieren gelöscht – vorher in die Galerie wiederherstellen. Galerie-Sicherungen enthalten den Tresor nicht. Wird die Displaysperre entfernt, lässt sich der Tresor nicht mehr öffnen. Stelle die Inhalte vorher wieder her.</string>
     <string name="vault_empty">Füge Fotos, Videos oder ein Album zum Tresor hinzu.</string>
     <string name="vault_restore_gallery">In Galerie wiederherstellen</string>
     <string name="vault_remove_originals">Originale entfernen</string>

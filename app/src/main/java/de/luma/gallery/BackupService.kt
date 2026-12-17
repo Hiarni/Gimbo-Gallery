@@ -87,7 +87,7 @@ class BackupService:Service() {
                 TaskRecovery.automatic(this@BackupService,"backup",false)
                 withContext(Dispatchers.IO) {task?.let {it.put("status","FAILED");BackupController.write(this@BackupService,it)}}
                 message=e.userMessage(strings,R.string.backup_failed)
-            } catch(e:OutOfMemoryError) {
+            } catch(e:VirtualMachineError) { // auch StackOverflowError aus tief verschachteltem JSON, sonst Absturzschleife über TaskRecovery
                 TaskRecovery.automatic(this@BackupService,"backup",false)
                 withContext(Dispatchers.IO) {task?.let {it.put("status","FAILED");BackupController.write(this@BackupService,it)}}
                 message=strings.getString(R.string.backup_failed)

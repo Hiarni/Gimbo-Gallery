@@ -127,7 +127,7 @@ fun VideoEditor(item: GalleryMedia, vm: GalleryViewModel, session: EditorSession
     val strings = appStrings(); val context = LocalContext.current; val scope = rememberCoroutineScope()
     val state by vm.state.collectAsStateWithLifecycle()
     var history by remember(session.token) { mutableStateOf(VideoEditorHistory.restore(session.token, session.video ?: VideoRecipe(0, item.durationMs))) }
-    LaunchedEffect(history) { VideoEditorHistory.keep(session.token, history) }
+    LaunchedEffect(history) { VideoEditorHistory.save(session.token, history) }
     LaunchedEffect(Unit) { try { VideoGrants.sweep(context) } catch (e: Exception) { if (e is CancellationException) throw e } }
     var draft by remember(history.present) { mutableStateOf(history.present) }
     var selected by rememberSaveable(session.token) { mutableStateOf("primary") }
@@ -326,9 +326,4 @@ fun VideoEditor(item: GalleryMedia, vm: GalleryViewModel, session: EditorSession
     }
 }
 
-internal object VideoEditorHistory {
-    private var token: String? = null
-    private var history: History<VideoRecipe>? = null
-    @Synchronized fun restore(session: String, present: VideoRecipe): History<VideoRecipe> = history?.takeIf { token == session && it.present == present } ?: History(present = present)
-    @Synchronized fun keep(session: String, value: History<VideoRecipe>) { token = session; history = value }
-}
+internal val VideoEditorHistory = HistoryStore<VideoRecipe>()

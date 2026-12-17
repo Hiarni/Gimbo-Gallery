@@ -49,12 +49,14 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 
-internal object PhotoHistoryStore {
+internal class HistoryStore<T> {
     private var token: String? = null
-    private var saved: History<PhotoRecipe>? = null
-    @Synchronized fun restore(token: String, present: PhotoRecipe): History<PhotoRecipe> = saved?.takeIf { this.token == token && it.present == present } ?: History(present = present)
-    @Synchronized fun save(token: String, history: History<PhotoRecipe>) { this.token = token; saved = history }
+    private var saved: History<T>? = null
+    @Synchronized fun restore(token: String, present: T): History<T> = saved?.takeIf { this.token == token && it.present == present } ?: History(present = present)
+    @Synchronized fun save(token: String, history: History<T>) { this.token = token; saved = history }
 }
+
+internal val PhotoHistoryStore = HistoryStore<PhotoRecipe>()
 
 @Composable
 fun PhotoEditor(item: GalleryMedia, vm: GalleryViewModel, session: EditorSession, onBack: () -> Unit) {

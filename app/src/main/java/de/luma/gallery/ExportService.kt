@@ -97,8 +97,12 @@ class ExportService : Service() {
                 }
                 if(!success) throw error
             }
-            catch (error: Exception) { TaskRecovery.automatic(this@ExportService,"export",false); message = error.userMessage(strings, R.string.export_failed) }
-            catch (error: OutOfMemoryError) { TaskRecovery.automatic(this@ExportService,"export",false); message = strings.getString(R.string.image_memory_limit) }
+            catch (error: Exception) {
+                TaskRecovery.automatic(this@ExportService,"export",false); message = error.userMessage(strings, R.string.export_failed)
+                // Verlustfreies Überschreiben unmöglich: endgültig beenden, sonst blockiert der Auftrag das empfohlene „als Kopie speichern“
+                if (request?.overwrite == true && (error as? de.luma.gallery.localization.ResourceFailure)?.messageRes == R.string.overwrite_full_quality_hint) canceled = true
+            }
+            catch (error: VirtualMachineError) { TaskRecovery.automatic(this@ExportService,"export",false); message = strings.getString(R.string.image_memory_limit) }
             finally {
                 if (success || canceled) {TaskRecovery.automatic(this@ExportService,"export",false);ExportController.remove(this@ExportService);request?.takeIf {it.overwrite}?.let {SafeReplacement(this@ExportService).cleanup(it.id)}}
                 val old = ExportController.state.value

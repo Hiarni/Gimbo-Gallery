@@ -7,14 +7,6 @@ import de.luma.gallery.model.*
 import kotlinx.coroutines.*
 
 object MoodAnalysis {
-    suspend fun scan(context:Context,media:List<GalleryMedia>,progress:(Int,Int)->Unit):List<MoodPhoto> = withContext(Dispatchers.IO) {
-        val photos=sources(media)
-        photos.mapIndexedNotNull {index,media->
-            ensureActive()
-            val result=analyze(context,media)
-            progress(index+1,photos.size);result
-        }
-    }
     internal fun sources(media:List<GalleryMedia>)=media.filter {!it.isVideo && !it.isScreenshot}.sortedByDescending {it.timestamp}.take(200)
     internal suspend fun analyze(context:Context,media:GalleryMedia):MoodPhoto? = withContext(Dispatchers.IO) {
         try {

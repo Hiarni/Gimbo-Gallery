@@ -49,6 +49,17 @@ object Updater {
         else -> null
     }
 
+    // Bestätigung des Installers, falls Android den Start aus dem Hintergrund blockiert hat; MainActivity holt sie nach
+    @Volatile internal var pendingConfirm: Intent? = null
+
+    /** Aus onResume: blockierte Bestätigung zeigen und Installieren wieder freigeben, falls sie erneut verschwindet. */
+    fun resumeConfirm(ctx: Context) {
+        val confirm = pendingConfirm ?: return
+        pendingConfirm = null
+        infoOf(state)?.let { state = UpdateState.Available(it) }
+        runCatching { ctx.startActivity(confirm) }
+    }
+
     private val busy get() = state is UpdateState.Checking || state is UpdateState.Downloading || state is UpdateState.Installing
 
     /** Beim Start: nur wenn erlaubt, einmal je App-Start und sonst höchstens alle 3 Stunden (blockiert, im Thread aufrufen). */
@@ -197,10 +208,11 @@ object Updater {
                 PackageInstaller.STATUS_PENDING_USER_ACTION -> {
                     @Suppress("DEPRECATION")
                     val confirm = intent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT) ?: return
-                    runCatching { ctx.startActivity(confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                    pendingConfirm = confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    runCatching { ctx.startActivity(confirm) }.onFailure { infoOf(state)?.let { state = UpdateState.Available(it) } }
                 }
                 PackageInstaller.STATUS_SUCCESS -> Unit
-                else -> state = UpdateState.Failed(R.string.update_cancelled, infoOf(state))
+                else -> { pendingConfirm = null; state = UpdateState.Failed(R.string.update_cancelled, infoOf(state)) }
             }
         }
     }

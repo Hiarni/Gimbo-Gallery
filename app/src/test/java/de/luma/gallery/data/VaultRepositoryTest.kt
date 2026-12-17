@@ -127,6 +127,21 @@ class VaultRepositoryTest {
         assertEquals(setOf("a.meta","pending","pending.bak"),order.take(3).toSet());assertEquals(setOf("key","key.bak"),order.takeLast(2).toSet())
     }
 
+    @Test fun itemsWithoutUsableMimeAreRestoredAsPhotoOrVideo() {
+        assertEquals("image/gif",VaultRepository.sniffImage("GIF89a\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000".toByteArray(Charsets.ISO_8859_1)))
+        assertEquals("image/png",VaultRepository.sniffImage(byteArrayOf(0x89.toByte(),0x50,0x4E,0x47,13,10,26,10,0,0,0,0,0,0,0,0)))
+        assertEquals("image/jpeg",VaultRepository.sniffImage(ByteArray(16)))
+        assertEquals("image/png",VaultRepository.restoreMime("image/png",false))
+        assertEquals("image/jpeg",VaultRepository.restoreMime("application/octet-stream",false))
+        assertEquals("video/mp4",VaultRepository.restoreMime("application/octet-stream",true))
+        org.robolectric.Shadows.shadowOf(android.webkit.MimeTypeMap.getSingleton()).apply {
+            addExtensionMimeTypeMapping("png","image/png");addExtensionMimeTypeMapping("jpg","image/jpeg");addExtensionMimeTypeMapping("mp4","video/mp4")
+        }
+        assertEquals("photo.png",VaultInbox.withExtension("photo.png","image/png"))
+        assertEquals("shared.jpg",VaultInbox.withExtension("shared","image/jpeg"))
+        assertEquals("clip.mp4",VaultInbox.withExtension("clip","video/mp4"))
+    }
+
     @Test fun retriedVaultDeletionIsIdempotentAndKeepsPublicOriginals():Unit=runBlocking {
         val item=secure();repository.removeId(item.id);repository.removeId(item.id)
         assertTrue(repository.items(key).isEmpty());assertTrue(source.isFile)

@@ -39,7 +39,7 @@ class CreativeFlowTest {
     @After fun cleanup() {files.forEach {it.delete()}}
     @Test fun memoriesOpenTheirCollectionAndManualCollageChoicePreservesSelectionOrder() {
         var collection:List<GalleryMedia>?=null;var selected:List<GalleryMedia>?=null
-        compose.setContent {LumaTheme(AppSettings()) {CreativeScreen(photos,{}, {media,_->selected=media},{media,_->collection=media})}}
+        compose.setContent {LumaTheme(AppSettings()) {CreativeScreen(photos,{}, {media,_->selected=media},onCollection={media,_->collection=media})}}
         compose.onNodeWithText("An diesem Tag · ${LocalDate.now().year-1}").performClick()
         assertEquals(photos,collection)
         compose.onAllNodesWithText("Collage erstellen").onFirst().performClick()

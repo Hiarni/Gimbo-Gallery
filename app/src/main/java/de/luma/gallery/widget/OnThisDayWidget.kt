@@ -47,7 +47,7 @@ class OnThisDayWidget : AppWidgetProvider() {
         val (uri, timestamp) = runCatching { pickForDay(candidates(context, today), today) }.getOrNull()
             ?: return empty(R.string.widget_on_this_day_empty)
         val bitmap = runCatching { thumbnail(context, uri) }.getOrNull() ?: return empty(R.string.widget_on_this_day_empty)
-        val years = today.get(Calendar.YEAR) - Calendar.getInstance().apply { timeInMillis = timestamp }.get(Calendar.YEAR)
+        val years = yearsAgo(timestamp, today)
         return views.apply {
             setImageViewBitmap(R.id.widget_photo, bitmap)
             setViewVisibility(R.id.widget_photo, View.VISIBLE)
@@ -90,6 +90,9 @@ class OnThisDayWidget : AppWidgetProvider() {
 }
 
 // Gleiche Regel wie sameDay in ui/ReviewHome.kt: ±3 Tage über Monats- und Jahresgrenzen, nur aus früheren Jahren
+// Echter Abstand statt Jahreszahl-Differenz, sonst zählt 30.12.2024 am 1.1.2026 als zwei Jahre
+internal fun yearsAgo(timestamp: Long, today: Calendar) = Math.round((today.timeInMillis - timestamp) / (365.2425 * 86_400_000)).toInt().coerceAtLeast(1)
+
 internal fun isOnThisDay(timestamp: Long, today: Calendar): Boolean {
     if (timestamp <= 0) return false
     val taken = Calendar.getInstance(today.timeZone).apply { timeInMillis = timestamp }

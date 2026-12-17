@@ -127,14 +127,17 @@ class VaultRepository(context:Context) {
         } catch(e:Throwable) {target.delete();throw e}
     }
     internal suspend fun restore(key:ByteArray,item:VaultItem):Uri=withContext(Dispatchers.IO) {
-        val extension=android.webkit.MimeTypeMap.getSingleton().getExtensionFromMimeType(item.mime) ?: if(item.media.isVideo) "mp4" else "jpg"
+        // Einträge aus 2.1.0 ohne Endung tragen keinen Bildtyp: am Dateianfang erkennen statt pauschal JPEG
+        val mime=if(item.mime.startsWith("image/") || item.media.isVideo) restoreMime(item.mime,item.media.isVideo)
+            else sniffImage(ByteArray(16).also {head->dataSource(key,item).use {it.readAt(0,head,0,head.size)}})
+        val extension=android.webkit.MimeTypeMap.getSingleton().getExtensionFromMimeType(mime) ?: if(item.media.isVideo) "mp4" else "jpg"
         val stem=item.media.name.substringBeforeLast('.').take(120)
         val name="${stem}_Gimbo-Galerie_${item.id}.$extension"
         val gallery=GalleryRepository(context)
         for(candidate in listOf(name,"${stem}_Gimbo_${item.id}.$extension")) gallery.exportExists(item.media.isVideo,candidate)?.let {return@withContext it}
         val collection=if(item.media.isVideo) android.provider.MediaStore.Video.Media.EXTERNAL_CONTENT_URI else android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI
         val target=requireNotNull(context.contentResolver.insert(collection,android.content.ContentValues().apply {
-            put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME,name);put(android.provider.MediaStore.MediaColumns.MIME_TYPE,item.mime)
+            put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME,name);put(android.provider.MediaStore.MediaColumns.MIME_TYPE,mime)
             put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH,if(item.media.isVideo) "Movies/Gimbo Galerie" else "Pictures/Gimbo Galerie")
             put(android.provider.MediaStore.MediaColumns.IS_PENDING,1)
         }))
@@ -193,6 +196,18 @@ class VaultRepository(context:Context) {
         internal const val MAGIC=0x474D4231
         internal fun nonce(prefix:ByteArray,index:Int)=java.nio.ByteBuffer.allocate(12).put(prefix).putInt(index).array()
         internal fun hex(bytes:ByteArray)=bytes.joinToString("") {"%02x".format(it.toInt() and 255)}
+        // Ältere Einträge ohne Dateiendung tragen application/octet-stream, das MediaStore für Bilder/Videos ablehnt
+        internal fun sniffImage(head:ByteArray):String {
+            val text=String(head,Charsets.ISO_8859_1)
+            return when {
+                text.startsWith("GIF8") -> "image/gif"
+                text.startsWith("\u0089PNG") -> "image/png"
+                text.startsWith("RIFF") && text.substring(8,12)=="WEBP" -> "image/webp"
+                text.substring(4,8)=="ftyp" && text.substring(8,12) in listOf("heic","heix","mif1","msf1") -> "image/heic"
+                else -> "image/jpeg"
+            }
+        }
+        internal fun restoreMime(mime:String,video:Boolean)=if(mime.startsWith("image/") || mime.startsWith("video/")) mime else if(video) "video/mp4" else "image/jpeg"
         internal fun keyLost(envelope:Boolean,alias:Boolean,data:Boolean)=(envelope && !alias) || (!envelope && data)
         internal fun resetOrder(name:String)=when {name.endsWith(".meta") || name.endsWith(".meta.bak") || name.startsWith("pending")->0;name=="key" || name=="key.bak"->2;else->1}
         private fun invalidated():Nothing=de.luma.gallery.localization.messageError(de.luma.gallery.R.string.vault_key_invalidated)

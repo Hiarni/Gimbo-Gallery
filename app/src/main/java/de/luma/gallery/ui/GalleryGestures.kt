@@ -10,7 +10,6 @@ import androidx.compose.ui.input.pointer.*
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
-import de.luma.gallery.model.GalleryMedia
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -36,12 +35,6 @@ fun rangeSelection(base: Set<String>, ids: List<String>, anchor: String, end: St
     if (a < 0 || b < 0) return base
     val range = ids.subList(minOf(a,b), maxOf(a,b)+1).toSet()
     return if (select) base + range else base - range
-}
-
-@Composable
-fun galleryGridGestures(grid: LazyGridState, media: List<GalleryMedia>, columns: Int, selection: Set<String>,
-    onColumns: (Int) -> Unit, onSelection: (Set<String>) -> Unit, scope: CoroutineScope): Modifier {
-    return selectableGridGestures(grid, media.map { it.id }, columns, selection, onColumns, onSelection, scope)
 }
 
 @Composable

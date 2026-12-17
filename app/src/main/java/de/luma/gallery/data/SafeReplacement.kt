@@ -23,6 +23,12 @@ internal class SafeReplacement(private val context:Context,private val clearDraf
     private fun overwriteOptions(chosen:PhotoExportOptions,file:File):PhotoExportOptions {
         val bounds=android.graphics.BitmapFactory.Options().apply {inJustDecodeBounds=true};android.graphics.BitmapFactory.decodeFile(file.path,bounds)
         requireMessage(bounds.outWidth>0 && bounds.outHeight>0,R.string.source_invalid)
+        // Der Editor rechnet in sRGB ohne Gainmap: HDR, Breitfarbraum und Motion-Video gingen beim Ersetzen verloren
+        requireMessage(isSrgbGamut(bounds.outColorSpace),R.string.overwrite_full_quality_hint)
+        if(android.os.Build.VERSION.SDK_INT>=34) android.graphics.BitmapFactory.decodeFile(file.path,android.graphics.BitmapFactory.Options().apply {inSampleSize=64})
+            ?.let {val hdr=it.hasGainmap();it.recycle();requireMessage(!hdr,R.string.overwrite_full_quality_hint)}
+        val xmp=runCatching {androidx.exifinterface.media.ExifInterface(file).getAttribute(androidx.exifinterface.media.ExifInterface.TAG_XMP)}.getOrNull().orEmpty()
+        requireMessage(!lossyXmp(xmp),R.string.overwrite_full_quality_hint)
         return overwriteOptions(chosen,bounds.outWidth,bounds.outHeight)
     }
     private fun directory(id:String)=File(context.filesDir,"luma-replacement-$id").also {require(java.util.UUID.fromString(id).toString()==id)}
@@ -56,6 +62,17 @@ internal class SafeReplacement(private val context:Context,private val clearDraf
             recover(task.id)
             requireMessage(hash(item.uri)==saved.getString("originalHash"),R.string.copy_source_changed)
         }
+        // Video vor dem Kopieren prüfen: eine Ablehnung soll nicht erst nach Gigabytes Sicherungskopie kommen
+        val video=if(item.isVideo) {
+            val probe=android.media.MediaMetadataRetriever()
+            try {
+                probe.setDataSource(context,item.uri)
+                val key={k:Int->probe.extractMetadata(k)?.toIntOrNull() ?: 0}
+                // ST2084 (6) und HLG (7) sind HDR; der Export rechnet in SDR
+                requireMessage(android.os.Build.VERSION.SDK_INT<30 || key(android.media.MediaMetadataRetriever.METADATA_KEY_COLOR_TRANSFER) !in listOf(6,7),R.string.overwrite_full_quality_hint)
+                overwriteVideo(requireNotNull(task.video),minOf(key(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH),key(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)),key(android.media.MediaMetadataRetriever.METADATA_KEY_BITRATE))
+            } finally {probe.release()}
+        } else null
         requireMessage(context.filesDir.usableSpace > (item.size.coerceAtLeast(16_000_000)*3),R.string.storage_unavailable)
         resolver.openInputStream(android.provider.MediaStore.setRequireOriginal(item.uri))?.use {input->old.outputStream().use {input.copyTo(it)}} ?: throw java.io.IOException()
         val originalHash=hash(old)
@@ -76,7 +93,7 @@ internal class SafeReplacement(private val context:Context,private val clearDraf
                 } finally {rendered.recycle()}
             }
         } else {
-            val file=VideoExporter(context).export(source,requireNotNull(task.video),progress)
+            val file=VideoExporter(context).export(source,requireNotNull(video),progress)
             try {file.inputStream().use {input->edited.outputStream().use {input.copyTo(it)}}} finally {file.delete()}
         }
         require(edited.length()>0)
@@ -125,8 +142,22 @@ internal class SafeReplacement(private val context:Context,private val clearDraf
     }
     fun cleanup(id:String) {directory(id).deleteRecursively()}
     companion object {
+        // Nur der Farbumfang zählt: PNG mit gAMA meldet einen eigenen Farbraum mit sRGB-Primärfarben
+        internal fun isSrgbGamut(space:android.graphics.ColorSpace?):Boolean {
+            val srgb=(android.graphics.ColorSpace.get(android.graphics.ColorSpace.Named.SRGB) as android.graphics.ColorSpace.Rgb).primaries
+            return space==null || (space as? android.graphics.ColorSpace.Rgb)?.primaries?.let {p->p.indices.all {kotlin.math.abs(p[it]-srgb[it])<1e-3f}}==true
+        }
+        // MotionPhoto="0" heißt laut Spezifikation „kein Bewegtbild“; hdrgm steht nur in Ultra-HDR-Fotos
+        internal fun lossyXmp(xmp:String)="hdrgm:" in xmp || Regex("(MotionPhoto|MicroVideo)\\W{1,3}1").containsMatchIn(xmp)
+        // Überschreiben behält Auflösung und Bitrate des Originals, so wie bei Fotos die volle Auflösung
+        internal fun overwriteVideo(recipe:VideoRecipe,shortSide:Int,sourceBitrate:Int):VideoRecipe {
+            val height=listOf(720,1080,1440,2160).firstOrNull {it>=shortSide} ?: throw de.luma.gallery.localization.MessageArgumentException(R.string.overwrite_full_quality_hint)
+            val bitrate=listOf(3_000_000,6_000_000,12_000_000,24_000_000).firstOrNull {it>=sourceBitrate} ?: 24_000_000
+            return recipe.copy(outputHeight=maxOf(recipe.outputHeight,height),bitrate=maxOf(recipe.bitrate,bitrate))
+        }
         private val edges=listOf(1280,1920,2560,4096,8192,16384)
-        internal fun overwriteOptions(chosen:PhotoExportOptions,width:Int,height:Int)=chosen.copy(maxEdge=edges.firstOrNull {it>=maxOf(width,height)} ?: edges.last(),
+        internal fun overwriteOptions(chosen:PhotoExportOptions,width:Int,height:Int)=chosen.copy(maxEdge=edges.firstOrNull {it>=maxOf(width,height)}
+            ?: throw de.luma.gallery.localization.MessageArgumentException(R.string.overwrite_full_quality_hint),
             metadata=if(chosen.format==PhotoFormat.JPEG) MetadataMode.CAMERA_AND_LOCATION else MetadataMode.NONE)
     }
 }

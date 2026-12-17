@@ -3,6 +3,7 @@ package de.luma.gallery.data
 import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
+import android.webkit.MimeTypeMap
 import androidx.core.content.FileProvider
 import de.luma.gallery.model.GalleryMedia
 import java.io.File
@@ -14,27 +15,42 @@ object VaultInbox {
     /** Unverschlüsselte Kopie entfernen, sobald sie im Tresor liegt. */
     fun discard(context:Context,uri:Uri) {
         if(uri.authority=="${context.packageName}.project-sources" && uri.pathSegments.firstOrNull()=="vault_inbox")
-            uri.lastPathSegment?.let {File(File(context.cacheDir,"vault-inbox"),File(it).name).delete()}
+            uri.lastPathSegment?.let {File(folder(context),File(it).name).delete()}
     }
-    fun receive(context:Context,uris:List<Uri>):List<GalleryMedia> {
-        val folder=File(context.cacheDir,"vault-inbox").apply {mkdirs()}
-        // Reste älter als eine Woche aufräumen, aber nie, solange ein Tresor-Auftrag noch auf sie zeigen kann
-        if(!VaultController.state.value.pending && !VaultController.state.value.running)
+    // filesDir statt cacheDir: das System darf den Cache leeren, während ein pausierter Import die Kopien noch braucht
+    internal fun folder(context:Context)=File(context.filesDir,"vault-inbox").also {dir->
+        // Kopien aus 2.1.0 lagen im Cache; gleicher Pfadname im Provider, darum passen gespeicherte Verweise nach dem Verschieben wieder
+        File(context.cacheDir,"vault-inbox").listFiles()?.forEach {dir.mkdirs();it.renameTo(File(dir,it.name))}
+    }
+    fun receive(context:Context,uris:List<Uri>,check:()->Unit={}):List<GalleryMedia> {
+        val folder=folder(context).apply {mkdirs()}
+        // Reste älter als eine Woche aufräumen, aber nie, solange ein (auch gesperrter) Tresor-Auftrag auf sie zeigen kann
+        val vault=File(context.filesDir,"gimbo-vault")
+        if(!File(vault,"pending").exists() && !File(vault,"pending.bak").exists())
             folder.listFiles()?.filter {System.currentTimeMillis()-it.lastModified()>7*86_400_000L}?.forEach {it.delete()}
-        return uris.mapNotNull {uri->
+        val created=mutableListOf<File>()
+        // Scheitert eine Datei oder bricht der Aufrufer ab, keine unverschlüsselten Reste liegen lassen
+        try {return uris.mapNotNull {uri->
             val mime=context.contentResolver.getType(uri) ?: return@mapNotNull null
             if(!mime.startsWith("image/") && !mime.startsWith("video/")) return@mapNotNull null
-            val name=context.contentResolver.query(uri,arrayOf(OpenableColumns.DISPLAY_NAME),null,null,null)?.use {if(it.moveToFirst()) it.getString(0) else null}
+            val sanitized=context.contentResolver.query(uri,arrayOf(OpenableColumns.DISPLAY_NAME),null,null,null)?.use {if(it.moveToFirst()) it.getString(0) else null}
                 ?.replace(Regex("[^A-Za-z0-9._ -]"),"_")?.takeIf {it.isNotBlank()} ?: "shared"
-            val file=File(folder,"${UUID.randomUUID()}-$name")
+            val name=withExtension(sanitized,mime)
+            val file=File(folder,"${UUID.randomUUID()}-$name").also {created+=it}
             val declared=context.contentResolver.query(uri,arrayOf(OpenableColumns.SIZE),null,null,null)?.use {if(it.moveToFirst() && !it.isNull(0)) it.getLong(0) else null}
             require(declared==null || declared<=LIMIT)
             context.contentResolver.openInputStream(uri)!!.use {input->file.outputStream().use {output->
                 val buffer=ByteArray(65536);var total=0L
-                while(true) {val count=input.read(buffer);if(count<0) break;total+=count;if(total>LIMIT) {file.delete();throw IllegalArgumentException("too large")};output.write(buffer,0,count)}
+                while(true) {check();val count=input.read(buffer);if(count<0) break;total+=count;require(total<=LIMIT) {"too large"};output.write(buffer,0,count)}
             }}
             GalleryMedia("vault-inbox:${file.name}",FileProvider.getUriForFile(context,"${context.packageName}.project-sources",file),name,"",
                 System.currentTimeMillis(),isVideo=mime.startsWith("video/"),size=file.length(),isImported=true)
-        }
+        }} catch(e:Throwable) {created.forEach {it.delete()};throw e}
+    }
+    // Der Tresor liest den Typ später über die Dateiendung (FileProvider); ohne passende Endung wäre er application/octet-stream
+    internal fun withExtension(name:String,mime:String):String {
+        val map=MimeTypeMap.getSingleton()
+        if(map.getMimeTypeFromExtension(name.substringAfterLast('.',"").lowercase())?.substringBefore('/')==mime.substringBefore('/')) return name
+        return "$name.${map.getExtensionFromMimeType(mime) ?: if(mime.startsWith("video/")) "mp4" else "jpg"}"
     }
 }

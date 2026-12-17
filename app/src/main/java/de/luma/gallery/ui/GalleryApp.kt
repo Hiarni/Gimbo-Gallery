@@ -73,6 +73,7 @@ import de.luma.gallery.model.*
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 
 @Composable
@@ -124,12 +125,15 @@ fun GalleryApp(vm: GalleryViewModel) {
     // Sammeln statt als Schlüssel: das Leeren der Liste würde sonst die laufende Übernahme abbrechen
     LaunchedEffect(Unit) {vm.vaultIncoming.collect {uris->
         if(uris.isEmpty()) return@collect
-        vm.vaultIncoming.value=emptyList()
         // Freigaben anderer Apps gelten nur kurz: erst in den App-Speicher kopieren, dann verschlüsselt der Tresor in Ruhe
-        val copies=try {kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {de.luma.gallery.data.VaultInbox.receive(context,uris)}}
-            catch(e:Exception) {if(e is kotlinx.coroutines.CancellationException) throw e;snackbar.showSnackbar(strings.getString(R.string.vault_share_failed));return@collect}
+        val copies=try {kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {val job=coroutineContext[kotlinx.coroutines.Job];de.luma.gallery.data.VaultInbox.receive(context,uris) {job?.ensureActive()}}}
+            catch(e:Exception) {if(e is kotlinx.coroutines.CancellationException) throw e;vm.vaultIncoming.compareAndSet(uris,emptyList());snackbar.showSnackbar(strings.getString(R.string.vault_share_failed));return@collect}
+        // Erst nach dem Kopieren leeren: bricht eine Drehung das Kopieren ab, versucht der neue Effekt es erneut
+        vm.vaultIncoming.compareAndSet(uris,emptyList())
         if(copies.isNotEmpty()) {openedId=null;editing=false;vaultSources=copies;vaultOpen=true}
     }}
+    // Geteilte Klartext-Kopien nicht liegen lassen, wenn der Tresor ohne Import geschlossen wird; ein wartender Auftrag braucht sie noch
+    fun discardInbox() {if(!java.io.File(context.filesDir,"gimbo-vault/pending").exists()) vaultSources.forEach {de.luma.gallery.data.VaultInbox.discard(context,it.uri)}}
     var vaultLocationPending by remember {mutableStateOf<List<de.luma.gallery.data.VaultItem>?>(null)}
     DisposableEffect(vaultOpen,activity) {
         if(vaultOpen) activity?.window?.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
@@ -188,7 +192,7 @@ fun GalleryApp(vm: GalleryViewModel) {
     val locale = strings.appLocale
     val albumLibrary = remember(state.media, state.archived, virtualAlbum, virtualAlbumId, archivedOpen,importsOpen,state.importedReferences,creativeIds,duplicatesOpen,duplicatePreviewIds) {
         val library=state.media.filter { (it.id in state.archived) == archivedOpen }
-        if(duplicatesOpen && duplicatePreviewIds!=null) state.media.filter {it.id in duplicatePreviewIds.orEmpty()} else if(creativeIds!=null) library.filter {it.id in creativeIds.orEmpty()} else if(importsOpen) library.filter {it.id in state.importedReferences} else virtualAlbum?.let {albumMedia(it,library)} ?: if(virtualAlbumId==null) library else emptyList()
+        if(duplicatesOpen && duplicatePreviewIds!=null) duplicatePreviewIds.orEmpty().toHashSet().let {ids->state.media.filter {it.id in ids}} else if(creativeIds!=null) creativeIds.orEmpty().toHashSet().let {ids->library.filter {it.id in ids}} else if(importsOpen) library.filter {it.id in state.importedReferences} else virtualAlbum?.let {albumMedia(it,library)} ?: if(virtualAlbumId==null) library else emptyList()
     }
     val visibleMedia = remember(albumLibrary, filter, archivedOpen, state.favorites, page, query, album, state.settings.newestFirst, state.settings.sort, locale,duplicatesOpen) {
         selectMedia(albumLibrary,if(archivedOpen || duplicatesOpen) MediaFilter.ALL else filter,state.favorites,if(page==4 && !duplicatesOpen) query else "",if(duplicatesOpen) null else album,state.settings.newestFirst,locale,state.settings.sort)
@@ -222,6 +226,10 @@ fun GalleryApp(vm: GalleryViewModel) {
         if (existing > 0) backupReplace = archive to uri else if (archive) vm.saveMediaArchive(uri) else vm.saveBackup(uri)
     }
     val archiveWriter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri -> if (uri != null) saveBackupFile(true, uri) }
+    // Ohne diese Freigabe liefert Android die Fotos ohne Standort, das Archiv wäre still unvollständig
+    val archiveLocation = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { archiveWriter.launch("Gimbo-Galerie.zip") }
+    fun saveArchive() = if (ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_MEDIA_LOCATION) != PackageManager.PERMISSION_GRANTED)
+        archiveLocation.launch(Manifest.permission.ACCESS_MEDIA_LOCATION) else archiveWriter.launch("Gimbo-Galerie.zip")
     val archiveReader = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) vm.readMediaArchive(uri) }
     val archiveTarget = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri -> if (uri != null) vm.restoreMediaArchive(uri) }
     val backupWriter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri -> if (uri != null) saveBackupFile(false, uri) }
@@ -236,10 +244,11 @@ fun GalleryApp(vm: GalleryViewModel) {
         val target = transferTargetUri ?: return@LaunchedEffect
         if (state.loading) return@LaunchedEffect
         transferTargetUri = null
-        val ids = transferIds; transferIds = emptyList()
+        val ids = transferIds.toHashSet(); transferIds = emptyList()
         val items = state.media.filter { it.id in ids }
         if (items.size == ids.size && items.isNotEmpty()) vm.startSelectionTransfer(items, Uri.parse(target), transferMove)
-        else snackbar.showSnackbar(strings.getString(R.string.transfer_sources_missing))
+        // Eigener Scope: das Leeren des Schlüssels startet diesen Effekt neu und würde die Meldung sofort abbrechen
+        else uiScope.launch { snackbar.showSnackbar(strings.getString(R.string.transfer_sources_missing)) }
     }
     val transferLocation = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted || !transferMove) transferTarget.launch(null)
@@ -337,7 +346,7 @@ fun GalleryApp(vm: GalleryViewModel) {
         collageIds = null; reviewIds = null
         if (!editing) openedId = null
         if (request == "MOODS") { duplicatesOpen = false; duplicatePreviewIds = null; creativeOpen = true } else duplicatesOpen = true
-        if (editing || vaultOpen) snackbar.showSnackbar(strings.getString(R.string.analysis_results_waiting))
+        if (editing || vaultOpen) uiScope.launch { snackbar.showSnackbar(strings.getString(R.string.analysis_results_waiting)) }
     }
     LaunchedEffect(state.editor?.token) {
         state.editor?.let { openedId = it.source.id; editing = true; settingsOpen = false }
@@ -354,6 +363,7 @@ fun GalleryApp(vm: GalleryViewModel) {
         else snackbar.showSnackbar(strings.getString(R.string.system_confirmation_busy))
         undoTrash = null } }
     SideEffect {vm.mediaRequest=mediaRequest}
+    fun removalAction()=if(state.settings.trashDays==0 || Build.VERSION.SDK_INT<30) MediaAction.DELETE else MediaAction.TRASH
     fun requestMediaAction(action:PendingMediaAction,origin:ActionOrigin=ActionOrigin.PLAIN,vault:List<de.luma.gallery.data.VaultItem> = emptyList()) {mediaRequest=MediaRequest(action,origin,vault)}
     val vaultLocation = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         val originals = vaultLocationPending; vaultLocationPending = null
@@ -373,7 +383,7 @@ fun GalleryApp(vm: GalleryViewModel) {
     LaunchedEffect(Unit) { vm.refreshTrash() }
     BackHandler(enabled = vaultOpen || duplicatesOpen || creativeOpen || collageIds!=null || reviewIds!=null || creativeIds!=null || (filter==MediaFilter.SCREENSHOTS || filter==MediaFilter.FAVORITES) || importsOpen || archivedOpen || filesOpen || settingsOpen || projectsOpen || trashOpen || opened != null || (album != null || virtualAlbumId != null) || selection.isNotEmpty()) {
         when {
-            vaultOpen->{vaultOpen=false;vaultSources=emptyList();de.luma.gallery.data.VaultController.lock(context)}
+            vaultOpen->{vaultOpen=false;discardInbox();vaultSources=emptyList();de.luma.gallery.data.VaultController.lock(context)}
             editing -> leaveEditor()
             opened != null -> { openedId = null; vm.closeEditor() }
             reviewIds!=null -> reviewIds=null
@@ -422,7 +432,7 @@ fun GalleryApp(vm: GalleryViewModel) {
             if(chosen.size>MEDIA_ACTION_LIMIT) Text(strings.getString(R.string.selection_limits),Modifier.padding(horizontal=16.dp),style=MaterialTheme.typography.bodySmall)
             LazyRow(modifier=Modifier.semantics {contentDescription=strings.getString(R.string.selection_actions)},contentPadding=PaddingValues(horizontal=12.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                 item { ActionButton(LumaIcons.DeleteOutline, strings.getString(R.string.delete), {
-                    requestMediaAction(PendingMediaAction(if(state.settings.trashDays==0 || Build.VERSION.SDK_INT<30) MediaAction.DELETE else MediaAction.TRASH,chosen))
+                    requestMediaAction(PendingMediaAction(removalAction(),chosen))
                 },chosen.size<=MEDIA_ACTION_LIMIT && chosen.all(::canManageMedia) && state.pendingMediaAction==null,destructive=true) }
                 item { ActionButton(LumaIcons.Tune, strings.getString(R.string.edit), {
                     if(chosen.size==1) { vm.beginEditor(chosen.first()); openedId=chosen.first().id; editing=true; selection=emptySet() }
@@ -488,7 +498,7 @@ fun GalleryApp(vm: GalleryViewModel) {
                     Column {
                     if(!filesOpen && !vaultOpen && !duplicatesOpen && !creativeOpen && opened==null && reviewIds==null && collageIds==null) GalleryTasks(state,transfer,vm,
                         onFiles={filesOpen=true},onDuplicates={duplicatesOpen=true},onMoods={creativeOpen=true},onVault={vaultSources=emptyList();vaultOpen=true},onCloud={settingsOpen=true})
-                    if (!vaultOpen && !duplicatesOpen && !creativeOpen && collageIds==null && reviewIds==null && !settingsOpen && !projectsOpen && !trashOpen && !filesOpen && opened == null) Column {
+                    if (navShown) Column {
                         if(picking!=null) Surface(Modifier.fillMaxWidth().padding(horizontal=12.dp),shape=RoundedCornerShape(24.dp),color=MaterialTheme.colorScheme.primaryContainer) {
                             Row(Modifier.padding(start=20.dp,end=8.dp,top=6.dp,bottom=6.dp),verticalAlignment=Alignment.CenterVertically) {
                                 Text(strings.getString(if(picking.multiple) R.string.pick_hint_multiple else R.string.pick_hint),Modifier.weight(1f),style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onPrimaryContainer)
@@ -519,7 +529,7 @@ fun GalleryApp(vm: GalleryViewModel) {
                 Box(Modifier.weight(1f).then(if (opened == null) Modifier.statusBarsPadding().then(if(settingsOpen || projectsOpen || filesOpen || trashOpen) Modifier.navigationBarsPadding() else Modifier) else Modifier).fillMaxSize()) {
                     val screenContent: @Composable () -> Unit = {
                     when {
-                        vaultOpen -> VaultScreen(state.media.filter {!it.isDemo},vaultSources,{vaultOpen=false;vaultSources=emptyList()},autoPlay=state.settings.autoPlayVideos) {originals->
+                        vaultOpen -> VaultScreen(state.media.filter {!it.isDemo},vaultSources,{vaultOpen=false;discardInbox();vaultSources=emptyList()},autoPlay=state.settings.autoPlayVideos) {originals->
                             if(vaultVerifying!=null || vaultLocationPending!=null) Unit else if(mediaRequest!=null || state.pendingMediaAction!=null) uiScope.launch {snackbar.showSnackbar(strings.getString(R.string.system_confirmation_busy))}
                             else if(originals.isNotEmpty()) {
                                 if(originals.any {it.media.uri.authority=="media"} && ContextCompat.checkSelfPermission(context,Manifest.permission.ACCESS_MEDIA_LOCATION)!=PackageManager.PERMISSION_GRANTED) {vaultLocationPending=originals;vaultLocation.launch(Manifest.permission.ACCESS_MEDIA_LOCATION)}
@@ -536,7 +546,7 @@ fun GalleryApp(vm: GalleryViewModel) {
                             onMove = { offset ->
                                 val current = visibleMedia.indexOfFirst { it.id == opened.id }
                                 if (current >= 0) visibleMedia.getOrNull(current + offset)?.let { openedId = it.id }
-                            }, onTrash = { requestMediaAction(PendingMediaAction(if(state.settings.trashDays==0 || Build.VERSION.SDK_INT<30) MediaAction.DELETE else MediaAction.TRASH, listOf(opened))) },
+                            }, onTrash = { requestMediaAction(PendingMediaAction(removalAction(), listOf(opened))) },
                             onArchive = { archiveWithUndo(setOf(opened.id), opened.id !in state.archived); openedId=null },
                             onAlbum = { albumPickerIds = setOf(opened.id) },
                             onRemoveImport=if(opened.id in state.importedReferences) ({importsToRemove=setOf(opened.id)}) else null,
@@ -549,9 +559,10 @@ fun GalleryApp(vm: GalleryViewModel) {
                         }
                         reviewIds!=null -> CompositionLocalProvider(LocalReviewDraft provides reviewDraft) {
                             ReviewScreen(reviewIds.orEmpty(),state.media,state.settings,{reviewIds=null;reviewDraft.clear();savedReview=null}) {session->
-                            val removals=state.media.filter {it.id in session.selected(ReviewAction.REMOVE) && canManageMedia(it)}
+                            val removeIds=session.selected(ReviewAction.REMOVE)
+                            val removals=state.media.filter {it.id in removeIds && canManageMedia(it)}
                             reviewIds=null
-                            if(removals.isNotEmpty()) {reviewDraft.save(session);savedReview=reviewDraft.read();requestMediaAction(PendingMediaAction(if(state.settings.trashDays==0 || Build.VERSION.SDK_INT<30) MediaAction.DELETE else MediaAction.TRASH,removals),ActionOrigin.REVIEW)}
+                            if(removals.isNotEmpty()) {reviewDraft.save(session);savedReview=reviewDraft.read();requestMediaAction(PendingMediaAction(removalAction(),removals),ActionOrigin.REVIEW)}
                             else {applyReviewMarks(vm,session);reviewDraft.clear();savedReview=null}
                         }
                         }
@@ -559,7 +570,7 @@ fun GalleryApp(vm: GalleryViewModel) {
                             onBack={duplicatesOpen=false;duplicatePreviewIds=null},onScan=vm::scanDuplicates,onCancel=vm::cancelDuplicateScan,onReset=vm::resetDuplicateResults,onResume=vm::resumeDuplicateScan,
                             onPreview={group,item->duplicatePreviewIds=group.files.map {it.media.id};openedId=item.id},checking=duplicateChecking,onRemove={ids->
                                 duplicateChecking=true
-                                uiScope.launch {try {vm.verifyDuplicateRemoval(ids)?.let {items->requestMediaAction(PendingMediaAction(if(state.settings.trashDays==0 || Build.VERSION.SDK_INT<30) MediaAction.DELETE else MediaAction.TRASH,items),ActionOrigin.DUPLICATES)}} finally {duplicateChecking=false}}
+                                uiScope.launch {try {vm.verifyDuplicateRemoval(ids)?.let {items->requestMediaAction(PendingMediaAction(removalAction(),items),ActionOrigin.DUPLICATES)}} finally {duplicateChecking=false}}
                             })
                         creativeOpen -> CreativeScreen(extrasLibrary,{creativeOpen=false},::startCollage,state.moodAnalysis,{withNotifications {vm.scanMoods(extrasLibrary)}},vm::pauseMoods,vm::resumeMoods) {media,title->
                             creativeIds=media.map {it.id};creativeTitle=title;creativeOpen=false;page=0;filter=MediaFilter.ALL;album=null;virtualAlbumId=null;importsOpen=false;archivedOpen=false;headerVisible=true
@@ -570,7 +581,7 @@ fun GalleryApp(vm: GalleryViewModel) {
                             onRefresh = vm::refreshTrash, onAccess = requestAccess,
                             onAction = { action, items -> requestMediaAction(PendingMediaAction(action, items)) })
                         filesOpen -> FileToolsScreen(onBack = { filesOpen = false;managedFolder=null;managedFolderAction=null }, onChanged = vm::refresh,requestedFolder=managedFolder,requestedAction=managedFolderAction)
-                        settingsOpen -> SettingsScreen(state, onCancelBackup = vm::cancelBackup, onSaveArchive = { archiveWriter.launch("Gimbo-Galerie.zip") }, onReadArchive = { archiveReader.launch(arrayOf("application/zip", "application/octet-stream")) }, onBack = { settingsOpen = false }, onSettings = vm::settings,
+                        settingsOpen -> SettingsScreen(state, onCancelBackup = vm::cancelBackup, onSaveArchive = { saveArchive() }, onReadArchive = { archiveReader.launch(arrayOf("application/zip", "application/octet-stream")) }, onBack = { settingsOpen = false }, onSettings = vm::settings,
                             onImport = { importLauncher.launch(arrayOf("image/*", "video/*")) },
                             onTrash = { trashOpen = true }, onRetrySettings = vm::reloadSettings, onFiles = { filesOpen = true },
                             onSaveBackup = { backupWriter.launch("Gimbo-Galerie-Projekte.json") }, onReadBackup = { backupReader.launch(arrayOf("application/json", "application/octet-stream")) })
@@ -823,7 +834,7 @@ internal fun MediaGrid(media: List<GalleryMedia>, columns: Int, favorites: Set<S
     val atTop by remember { derivedStateOf { grid.firstVisibleItemIndex == 0 || grid.lastScrolledBackward } }
     LaunchedEffect(atTop, selection.isEmpty()) { onAtTop(atTop) }
     val scope = rememberCoroutineScope()
-    val gestures = galleryGridGestures(grid, media, shown, selection, resize, onSelection, scope).semantics {contentDescription=strings.getString(R.string.media_grid)}
+    val gestures = selectableGridGestures(grid, remember(media) { media.map { it.id } }, shown, selection, resize, onSelection, scope).semantics {contentDescription=strings.getString(R.string.media_grid)}
     // Zeitstempel je Listeneintrag (Überschriften und Kacheln) für die Scrollleiste mit Datum
     val stamps = remember(groups) { groups.values.flatMap { group -> (if(groupByDay) listOf(group.first().timestamp) else emptyList()) + group.map { it.timestamp } } }
     Box {

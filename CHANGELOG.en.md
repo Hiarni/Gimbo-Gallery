@@ -12,6 +12,35 @@
 
 </div>
 
+## 2.1.1
+- Safe overwrite: photos and videos that cannot be replaced without loss (panoramas above 16384 px, Ultra HDR, motion photos, wide color gamut, HDR videos) are declined with a hint to save a copy; videos keep the original's resolution and bitrate
+- Sturdier vault: files added via "Share" without an extension can be restored, the inbox lives safely in app storage, unencrypted temporary copies are cleaned up, a note about the screen lock
+- Faster with large libraries: albums page, search, large collections, copying many files and large exports with many layers
+- ZIP archive keeps the photos' locations and asks once for the permission
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Gallery@main/docs/badges/fix-en-13.svg" alt="13 bug fixes – Show list"></picture></summary>
+
+<br>
+
+| Area | What is better now |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Vault-EF4444?style=flat-square" alt="Vault"></picture> | A paused vault import could lose its files when something was shared again later |
+| <picture><img src="https://img.shields.io/badge/Vault-EF4444?style=flat-square" alt="Vault"></picture> | Shared files without an extension got stuck in the vault and could not be restored |
+| <picture><img src="https://img.shields.io/badge/Vault-EF4444?style=flat-square" alt="Vault"></picture> | If sharing failed or the vault was closed without importing, unencrypted copies were left behind |
+| <picture><img src="https://img.shields.io/badge/Update-3B82F6?style=flat-square" alt="Update"></picture> | The update got stuck at “Installing” if you left the app during the download |
+| <picture><img src="https://img.shields.io/badge/Opening-10B981?style=flat-square" alt="Opening"></picture> | A photo pick for another app was lost after Android restarted the app |
+| <picture><img src="https://img.shields.io/badge/Files-14B8A6?style=flat-square" alt="Files"></picture> | Rotating inside the folder picker made the file tools forget source and target |
+| <picture><img src="https://img.shields.io/badge/Messages-EC4899?style=flat-square" alt="Messages"></picture> | “Source missing” when copying and “Result waiting” disappeared immediately |
+| <picture><img src="https://img.shields.io/badge/Widget-F97316?style=flat-square" alt="Widget"></picture> | The widget showed the wrong number of years around New Year |
+| <picture><img src="https://img.shields.io/badge/Duplicates-F59E0B?style=flat-square" alt="Duplicates"></picture> | “Keep the sharpest” showed no progress and measured identical files several times |
+| <picture><img src="https://img.shields.io/badge/Duplicates-F59E0B?style=flat-square" alt="Duplicates"></picture> | The exact search also read files that can never be duplicates |
+| <picture><img src="https://img.shields.io/badge/Backup-6366F1?style=flat-square" alt="Backup"></picture> | A damaged backup file could crash the app on every start |
+| <picture><img src="https://img.shields.io/badge/Backup-6366F1?style=flat-square" alt="Backup"></picture> | A project backup could be saved but not restored later; this is now caught when saving |
+| <picture><img src="https://img.shields.io/badge/Editor-8B5CF6?style=flat-square" alt="Editor"></picture> | Overwriting shrank very large panoramas and reduced 4K videos to 1080p |
+
+</details>
+
 ## 2.1.0
 - Find blurry photos: a new source for sorting out checks the newest 500 photos for sharpness; for similar duplicates "Keep the sharpest" keeps the best one
 - Storage at a glance: screenshots, old screenshots, videos and largest files show how much space they take

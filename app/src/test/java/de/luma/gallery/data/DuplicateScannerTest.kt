@@ -37,6 +37,9 @@ class DuplicateScannerTest {
         assertEquals(4,report.checked);assertEquals(1,report.groups.size);assertEquals(DuplicateKind.EXACT,report.groups.single().kind)
         assertEquals(setOf("a.png","b.png"),report.groups.single().files.map {it.media.id}.toSet())
         assertEquals(setOf("b.png"),report.exactExtras())
+        val unread=GalleryMedia("gone.png",Uri.fromFile(File(folder,"gone.png")),"gone.png","Camera",0,size=1)
+        val skipped=DuplicateScanner.scan(RuntimeEnvironment.getApplication(),media+unread,false) {_,_,_->}
+        assertEquals(5,skipped.checked);assertEquals(0,skipped.unavailable)
     }
     @Test fun visualScanFindsEncodedVariantsAndKeepsUnrelatedColorsSeparate():Unit=runBlocking {
         val report=DuplicateScanner.scan(RuntimeEnvironment.getApplication(),media,true) {_,_,_->}

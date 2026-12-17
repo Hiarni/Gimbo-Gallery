@@ -21,7 +21,7 @@ data class BackupReview(val projects: List<EditorProject>, val albums: List<Virt
 
 class ProjectBackup(private val database: ProjectDatabase) {
     suspend fun snapshot(): String = database.withTransaction {
-        encode(BackupReview(ProjectRepository(database).projects.first(), AlbumRepository(database).albums.first()))
+        encode(BackupReview(ProjectRepository(database).projects.first(), AlbumRepository(database).albums.first())).also(::decode)
     }
 
     suspend fun restore(review: BackupReview,token:String?=null) = database.withTransaction {

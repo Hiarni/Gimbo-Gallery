@@ -47,7 +47,7 @@ fun DuplicatesScreen(state:GalleryState,selection:Set<String>,onSelection:(Set<S
     val currentReport by rememberUpdatedState(report)
     val context=LocalContext.current
     val scope=rememberCoroutineScope()
-    var sharpening by remember {mutableStateOf(false)}
+    var sharpening by remember {mutableStateOf<Pair<Int,Int>?>(null)}
     LaunchedEffect(report) {onSelection(selection.intersect(report?.groups.orEmpty().flatMap {it.files}.map {it.media.id}.toSet()))}
     if(review && report!=null) CompactDialog(strings.getString(R.string.duplicates_review_title),{review=false},actions={
         TextButton(onClick={review=false}) {Text(strings.getString(R.string.cancel))}
@@ -98,18 +98,23 @@ fun DuplicatesScreen(state:GalleryState,selection:Set<String>,onSelection:(Set<S
                             items(DuplicateKind.entries) {kind->FilterChip(filter==kind,{filter=kind},{Text(strings.getString(kind.labelRes))})}
                         }
                         FlowRow(verticalArrangement=Arrangement.Center) {
-                            if(report.groups.any {it.kind==DuplicateKind.EXACT}) TextButton(onClick={onSelection(report.exactExtras())},enabled=!checking && !sharpening) {Text(strings.getString(R.string.duplicates_select_extras))}
+                            if(report.groups.any {it.kind==DuplicateKind.EXACT}) TextButton(onClick={onSelection(report.exactExtras())},enabled=!checking && sharpening==null) {Text(strings.getString(R.string.duplicates_select_extras))}
                             if(report.groups.any {it.kind==DuplicateKind.SIMILAR}) TextButton(onClick={
-                                sharpening=true
+                                val files=report.groups.filter {it.kind==DuplicateKind.SIMILAR}.flatMap {it.files}
+                                // Gleicher Inhalt hat gleiche Schärfe: jede Datei nur einmal messen
+                                val unique=files.distinctBy {it.sha256}
+                                sharpening=0 to unique.size
                                 scope.launch {
                                     try {
-                                        val scores=report.groups.filter {it.kind==DuplicateKind.SIMILAR}.flatMap {it.files}.associate {it.media.id to Sharpness.score(context,it.media)}
-                                        if(currentReport===report) onSelection(report.sharpestExtras(scores))
-                                    } finally {sharpening=false}
+                                        val byHash=unique.mapIndexed {index,file->(file.sha256 to Sharpness.score(context,file.media)).also {sharpening=index+1 to unique.size}}.toMap()
+                                        if(currentReport===report) onSelection(report.sharpestExtras(files.associate {it.media.id to byHash[it.sha256]}))
+                                    } finally {sharpening=null}
                                 }
-                            },enabled=!checking && !sharpening) {
-                                if(sharpening) {CircularProgressIndicator(Modifier.size(16.dp),strokeWidth=2.dp);Spacer(Modifier.width(8.dp))}
-                                Text(strings.getString(R.string.duplicates_keep_sharpest))
+                            },enabled=!checking && sharpening==null) {
+                                sharpening?.let {(done,total)->
+                                    CircularProgressIndicator(progress={if(total==0) 0f else done.toFloat()/total},modifier=Modifier.size(16.dp),strokeWidth=2.dp);Spacer(Modifier.width(8.dp))
+                                    Text(strings.getString(R.string.review_progress,done,total))
+                                } ?: Text(strings.getString(R.string.duplicates_keep_sharpest))
                             }
                         }
                     }

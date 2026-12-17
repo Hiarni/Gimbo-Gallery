@@ -54,14 +54,16 @@ fun AlbumsScreen(albums: List<VirtualAlbum>, library: List<GalleryMedia>, loadin
     val scope=rememberCoroutineScope()
     val notifyAtTop by rememberUpdatedState(onAtTop)
     LaunchedEffect(grid) {snapshotFlow {Pair(grid.firstVisibleItemIndex==0 && grid.firstVisibleItemScrollOffset==0,selection.isEmpty())}.collect {(atTop,canNotify)->if(canNotify) notifyAtTop(atTop)}}
-    val importedFiles=library.filter {it.id in importedReferences || it.isImported}
-    val deviceLibrary=library.filterNot {it.isImported}
+    // Während eines Scans setzt sich der Bildschirm mehrmals je Sekunde neu zusammen: nur bei neuen Daten neu rechnen
+    val importedFiles=remember(library,importedReferences) {library.filter {it.id in importedReferences || it.isImported}}
+    val deviceLibrary=remember(library) {library.filterNot {it.isImported}}
     val byId=remember(library) {library.associateBy {it.id}}
-    val orderedAlbums=albums.sortedWith(compareBy<VirtualAlbum> {order.indexOf("virtual:${it.id}").let {i->if(i<0) Int.MAX_VALUE else i}}.thenBy {it.name.lowercase()})
+    val screenshotCount=remember(library) {library.count {it.isScreenshot}}
+    val orderedAlbums=remember(albums,order) {albums.sortedWith(compareBy<VirtualAlbum> {order.indexOf("virtual:${it.id}").let {i->if(i<0) Int.MAX_VALUE else i}}.thenBy {it.name.lowercase()})}
     // Ordner nach Speicherort und Pfad getrennt; alte Reihenfolgen nach Namen gelten weiter
-    val folders = deviceLibrary.groupBy { it.folder }.toList().sortedWith(compareBy<Pair<String,List<GalleryMedia>>> {(key,files)->
-        (order.indexOf("folder:$key").takeIf {it>=0} ?: order.indexOf("folder:${files.first().album}")).let {i->if(i<0) Int.MAX_VALUE else i}}.thenBy {it.second.first().album.lowercase()})
-    val sameNames = folders.groupingBy { it.second.first().album }.eachCount().filterValues { it > 1 }.keys
+    val folders = remember(deviceLibrary,order) {deviceLibrary.groupBy { it.folder }.toList().sortedWith(compareBy<Pair<String,List<GalleryMedia>>> {(key,files)->
+        (order.indexOf("folder:$key").takeIf {it>=0} ?: order.indexOf("folder:${files.first().album}")).let {i->if(i<0) Int.MAX_VALUE else i}}.thenBy {it.second.first().album.lowercase()})}
+    val sameNames = remember(folders) {folders.groupingBy { it.second.first().album }.eachCount().filterValues { it > 1 }.keys}
     fun folderName(key:String) = folders.firstOrNull {it.first==key}?.second?.first()?.album ?: key
     fun folderLabel(key:String) = folderName(key).let {name-> if(name !in sameNames) name
         else strings.getString(if(key.startsWith(android.provider.MediaStore.VOLUME_EXTERNAL_PRIMARY)) R.string.folder_on_device else R.string.folder_on_card,name)}
@@ -70,7 +72,7 @@ fun AlbumsScreen(albums: List<VirtualAlbum>, library: List<GalleryMedia>, loadin
         val list=keys.toMutableList();val i=list.indexOf(key);val j=(i+direction).coerceIn(0,list.lastIndex)
         if(i>=0 && i!=j) {val other=list[j];list[j]=key;list[i]=other;onOrder(order.filter {it.startsWith(if(key.startsWith("virtual:")) "folder:" else "virtual:")}+list)}
     }
-    val keys=orderedAlbums.map {"virtual:${it.id}"}+(if(importedReferences.isNotEmpty()) listOf("imports") else emptyList())+folders.map {"folder:${it.first}"}
+    val keys=remember(orderedAlbums,importedReferences.isNotEmpty(),folders) {orderedAlbums.map {"virtual:${it.id}"}+(if(importedReferences.isNotEmpty()) listOf("imports") else emptyList())+folders.map {"folder:${it.first}"}}
     LaunchedEffect(keys) {selection=selection.intersect(keys.toSet())}
     val virtualSelection=selection.filter {it.startsWith("virtual:")}.map {it.removePrefix("virtual:")}.toSet()
     val folderSelection=selection.filter {it.startsWith("folder:")}.map {folderName(it.removePrefix("folder:"))}
@@ -91,7 +93,7 @@ fun AlbumsScreen(albums: List<VirtualAlbum>, library: List<GalleryMedia>, loadin
                 val items=album.mediaIds.mapNotNull {byId[it]}
                 Triple(key,{if(selection.isEmpty()) onOpen(album.id)},@Composable {ShortcutTile(album.name,null,null,items.maxByOrNull {it.timestamp},items.size,Modifier.fillMaxWidth())})
             } else shortcutInfo[key]?.let {(label,icon,hue)->actions[key]?.let {open->
-                val count=when(key) {"screenshots"->library.count {it.isScreenshot};"favorites"->favoriteCount;else->null}
+                val count=when(key) {"screenshots"->screenshotCount;"favorites"->favoriteCount;else->null}
                 val text=strings.getString(if(key=="review" && reviewResume) R.string.review_resume else label)
                 Triple(key,{if(selection.isEmpty()) open()},@Composable {ShortcutTile(text,icon,hue,null,count,Modifier.fillMaxWidth(),if(key=="duplicates") duplicateProgress else null)})
             }}

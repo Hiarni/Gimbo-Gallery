@@ -12,6 +12,35 @@
 
 </div>
 
+## 2.1.1
+- Sicheres Überschreiben: Fotos und Videos, die sich nicht verlustfrei ersetzen lassen (Panoramen über 16384 px, Ultra HDR, Motion Photos, erweiterter Farbraum, HDR-Videos), werden abgelehnt, mit dem Hinweis, eine Kopie zu speichern; Videos behalten Auflösung und Bitrate des Originals
+- Tresor robuster: über „Teilen“ übernommene Dateien ohne Endung lassen sich wiederherstellen, der Eingang liegt sicher im App-Speicher, unverschlüsselte Zwischenkopien werden aufgeräumt, Hinweis zur Displaysperre
+- Schneller bei großen Bibliotheken: Alben-Seite, Suche, große Sammlungen, Kopieren vieler Dateien und große Exporte mit vielen Ebenen
+- ZIP-Archiv behält die Standorte der Fotos und fragt dafür einmal nach der Berechtigung
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Gallery@main/docs/badges/fix-de-13.svg" alt="13 Fehlerbehebungen – Liste anzeigen"></picture></summary>
+
+<br>
+
+| Bereich | Was jetzt besser ist |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Tresor-EF4444?style=flat-square" alt="Tresor"></picture> | Eine pausierte Übernahme in den Tresor konnte ihre Dateien verlieren, wenn später erneut etwas geteilt wurde |
+| <picture><img src="https://img.shields.io/badge/Tresor-EF4444?style=flat-square" alt="Tresor"></picture> | Geteilte Dateien ohne Endung blieben im Tresor stecken und ließen sich nicht wiederherstellen |
+| <picture><img src="https://img.shields.io/badge/Tresor-EF4444?style=flat-square" alt="Tresor"></picture> | Brach das Teilen ab oder wurde der Tresor ohne Import geschlossen, blieben unverschlüsselte Kopien liegen |
+| <picture><img src="https://img.shields.io/badge/Update-3B82F6?style=flat-square" alt="Update"></picture> | Das Update blieb bei „Wird installiert“ hängen, wenn man während des Downloads die App verlassen hatte |
+| <picture><img src="https://img.shields.io/badge/%C3%96ffnen-10B981?style=flat-square" alt="Öffnen"></picture> | Nach einem Neustart durch Android ging eine Fotoauswahl für eine andere App verloren |
+| <picture><img src="https://img.shields.io/badge/Dateien-14B8A6?style=flat-square" alt="Dateien"></picture> | Beim Drehen im Ordnerwähler vergaßen die Dateiwerkzeuge Quelle und Ziel |
+| <picture><img src="https://img.shields.io/badge/Meldungen-EC4899?style=flat-square" alt="Meldungen"></picture> | „Quelle fehlt“ beim Kopieren und „Ergebnis wartet“ verschwanden sofort wieder |
+| <picture><img src="https://img.shields.io/badge/Widget-F97316?style=flat-square" alt="Widget"></picture> | Das Widget nannte um Neujahr die falsche Jahreszahl |
+| <picture><img src="https://img.shields.io/badge/Duplikate-F59E0B?style=flat-square" alt="Duplikate"></picture> | „Bestes Foto behalten“ zeigte keinen Fortschritt und maß gleiche Dateien mehrfach |
+| <picture><img src="https://img.shields.io/badge/Duplikate-F59E0B?style=flat-square" alt="Duplikate"></picture> | Die exakte Suche las auch Dateien, die nie doppelt sein können |
+| <picture><img src="https://img.shields.io/badge/Sicherung-6366F1?style=flat-square" alt="Sicherung"></picture> | Eine beschädigte Sicherungsdatei konnte die App bei jedem Start abstürzen lassen |
+| <picture><img src="https://img.shields.io/badge/Sicherung-6366F1?style=flat-square" alt="Sicherung"></picture> | Ein Projekt-Backup ließ sich speichern, aber später nicht wiederherstellen; jetzt fällt das schon beim Sichern auf |
+| <picture><img src="https://img.shields.io/badge/Editor-8B5CF6?style=flat-square" alt="Editor"></picture> | Überschreiben verkleinerte sehr große Panoramen und setzte 4K-Videos auf 1080p |
+
+</details>
+
 ## 2.1.0
 - Unscharfe Fotos finden: neue Quelle beim Aussortieren, prüft die neuesten 500 Fotos auf Schärfe; bei ähnlichen Duplikaten behält „Bestes Foto behalten“ das schärfste
 - Speicher im Blick: Screenshots, alte Screenshots, Videos und größte Dateien zeigen, wie viel Platz sie belegen
