@@ -33,7 +33,7 @@ import de.luma.gallery.localization.AppLanguage
 fun SettingsScreen(state: GalleryState, onBack: () -> Unit, onSettings: (AppSettings) -> Unit,
     onImport: () -> Unit, onTrash: () -> Unit,
     language: AppLanguage = AppLanguage.current(), onLanguage: (AppLanguage) -> Unit = { it.select() }, onRetrySettings: () -> Unit = {}, onFiles: () -> Unit = {}, onSaveBackup: () -> Unit = {}, onReadBackup: () -> Unit = {},
-    onSaveArchive: () -> Unit = {}, onReadArchive: () -> Unit = {}, onCancelBackup: () -> Unit = {}) {
+    onSaveArchive: () -> Unit = {}, onReadArchive: () -> Unit = {}, onCancelBackup: () -> Unit = {}, onPermissions: () -> Unit = {}) {
     val strings = appStrings()
     var sorting by remember {mutableStateOf(false)}
     val updateFirst = remember { de.luma.gallery.Updater.infoOf(de.luma.gallery.Updater.state) != null }
@@ -135,6 +135,7 @@ fun SettingsScreen(state: GalleryState, onBack: () -> Unit, onSettings: (AppSett
                 SettingSwitch(strings.getString(R.string.share_no_location), strings.getString(R.string.share_no_location_hint), state.settings.shareWithoutLocation, state.settingsReady) {
                     onSettings(state.settings.copy(shareWithoutLocation = it))
                 }
+                OutlinedButton(onClick = onPermissions, modifier = Modifier.fillMaxWidth()) { Icon(LumaIcons.PrivacyTip, null); Spacer(Modifier.width(8.dp)); Text(strings.getString(R.string.permissions_title)) }
                 Text(strings.getString(R.string.privacy_title), fontWeight = FontWeight.Medium)
                 PrivacyControls()
                 OpenSourceLicenses()

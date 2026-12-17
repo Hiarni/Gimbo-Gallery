@@ -30,7 +30,7 @@ import org.robolectric.annotation.*
 @OptIn(ExperimentalCoroutinesApi::class)
 class AlbumGalleryFlowTest {
     @get:Rule val compose = createAndroidComposeRule<androidx.activity.ComponentActivity>()
-    @Before fun setMain() { Dispatchers.setMain(android.os.Handler(android.os.Looper.getMainLooper()).asCoroutineDispatcher()) }
+    @Before fun setMain() { Dispatchers.setMain(android.os.Handler(android.os.Looper.getMainLooper()).asCoroutineDispatcher());PermissionSetup.markDone(androidx.test.core.app.ApplicationProvider.getApplicationContext()) }
     @After fun resetMain() { Dispatchers.resetMain() }
 
     @Test fun gallerySelectionCreatesAlbumAndViewerAndRemovalStayWithinTheCollection() {
