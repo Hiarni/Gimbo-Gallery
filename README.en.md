@@ -29,7 +29,7 @@ The fastest way to tidy up your gallery: swipe photo by photo, like a deck of ca
 
 - **Left** marks for deletion, **right** keeps, **up** makes it a favorite; what left and right do can be changed
 - Its own start page with stacks: newest, blurry photos, screenshots, old screenshots, videos, largest files, "On this day", oldest, random or any album; space hogs show right away how much room they take
-- Stamps, a short vibration and a counter for the space you free up; undo at any time, pause and continue later
+- Stamps, a short vibration and a counter for the space you free up; undo at any time or "Continue later" right where you left off
 - Nothing is deleted until you confirm the list at the end
 
 <div align="center">
@@ -44,13 +44,16 @@ The fastest way to tidy up your gallery: swipe photo by photo, like a deck of ca
 
 | Area | Content |
 | :--- | :--- |
-| **Gallery** | Zoomable grid with "Today", "Yesterday" and a date that follows the scroll, search with suggestions, favorites, archive, trash with undo, custom albums, device folders; full-screen view with a photo strip and slideshow, swipe down to close; "On this day" widget; works as the default gallery for "Open with" and "Share to"; tablet layout |
-| **Photo editor** | Crop, filters, tone curves, text, drawing, batch editing |
-| **Video editor** | Trimming, multiple clips, music, overlays, export |
-| **Sort out** | Card deck with swipes left, right and up, start page with stacks and albums, undo, continue later, summary at the end |
-| **Extras** | Collages, memories, color moods, duplicates (identical files and similar photos, optionally keeping the sharpest), customizable, collapsible quick access with your own albums |
-| **Security** | Encrypted vault with device lock, also straight from other apps via "Share"; share photos without location; local project backups, optional cloud backup |
-| **Appearance** | Light, dark or pure black for OLED, accent or system colors, compact, standard or airy thumbnails, video length and date headers on or off, albums with one large cover |
+| **Gallery** | Zoomable grid with "Today", "Yesterday" and a date that follows the scroll, a handle to jump quickly, search with suggestions, favorites, archive, trash with undo; full-screen view with a photo strip and slideshow, swipe down to close; "On this day" widget |
+| **Albums** | Custom albums and device folders with one large cover (always the newest photo); quick access with tiles you can show, hide, reorder and pin your own albums to; every section collapsible |
+| **Sort out** | Card deck with swipes left, right and up; stacks by newest, blurry photos, screenshots, videos, largest files, "On this day", oldest, shuffle or album; undo, "Continue later", summary at the end |
+| **Photo editor** | Light, color, tone curves, HSL, masks, details, crop with perspective, text, brush, shapes and arrows, pixelate and cover, clone and repair brush, content-aware repair, layers, filters; batch editing; export as JPEG or PNG up to 16384 px, with or without camera and location data |
+| **Video editor** | Trimming, multiple clips with crossfades, fade in and out, speed, volume and music, text and overlays, crop, rotate and flip, color; export up to 4K |
+| **Tidy up and storage** | Duplicates (identical files and similar photos, optionally keeping the sharpest), storage overview with used space, file tools to copy, move and rename folders; collages, memories, color moods |
+| **Security** | Encrypted vault with device lock, also straight from other apps via "Share"; share photos without location; safe overwrite that declines lossy cases (HDR, motion photos, wide gamut); project backups, ZIP archive with locations, optional cloud or folder backup |
+| **Appearance** | Light, dark or pure black for OLED, accent or system colors, compact, standard or airy thumbnails, video length and date headers on or off; tablet and landscape with a side rail |
+| **Android** | Works as the default gallery for "Open with", "Share to", photo picking and "Use as" (wallpaper, contact photo); background tasks with progress and notifications |
+| **Updates** | Checks for new versions on request and installs them; "What's new" with every change in the settings |
 | **Languages** | German and English, selectable in the app under Settings → Language; other system languages show English |
 
 Completely free: no ads, no purchases, no accounts, no telemetry. The app only asks GitHub for updates, which can be turned off under Settings → Updates; "What's new" lives there too.

@@ -29,7 +29,7 @@ Die schnellste Art, Ordnung in die Galerie zu bringen: Foto für Foto wischen, w
 
 - **Links** zum Löschen vormerken, **rechts** behalten, **nach oben** als Favorit; was links und rechts passiert, ist einstellbar
 - Eigene Startseite mit Stapeln: Neueste, unscharfe Fotos, Screenshots, alte Screenshots, Videos, größte Dateien, „An diesem Tag“, Älteste, Zufall oder ein Album; Speicherfresser zeigen gleich, wie viel Platz sie belegen
-- Stempel, kurzes Vibrieren und Zähler, wie viel Speicher frei wird; jederzeit Rückgängig, Pause und später weitermachen
+- Stempel, kurzes Vibrieren und Zähler, wie viel Speicher frei wird; jederzeit Rückgängig oder „Später fortsetzen“ an derselben Stelle
 - Nichts wird gelöscht, bis du am Ende die Liste bestätigst
 
 <div align="center">
@@ -44,13 +44,16 @@ Die schnellste Art, Ordnung in die Galerie zu bringen: Foto für Foto wischen, w
 
 | Bereich | Inhalt |
 | :--- | :--- |
-| **Galerie** | Zoombares Raster mit „Heute“, „Gestern“ und mitlaufendem Datum, Suche mit Vorschlägen, Favoriten, Archiv, Papierkorb mit Rückgängig, eigene Alben, Geräteordner; Vollansicht mit Fotoleiste und Diashow, Schließen per Wischen nach unten; Widget „An diesem Tag“; als Standard-Galerie für „Öffnen mit“ und „Teilen an“; Tablet-Ansicht |
-| **Fotoeditor** | Zuschnitt, Filter, Tonwertkurven, Text, Zeichnen, Stapelbearbeitung |
-| **Videoeditor** | Schnitt, mehrere Clips, Musik, Overlays, Export |
-| **Aussortieren** | Kartenstapel mit Wischgesten nach links, rechts und oben, Startseite mit Stapeln und Alben, Rückgängig, Weitermachen, Bilanz am Ende |
-| **Extras** | Collagen, Erinnerungen, Farbstimmungen, Duplikate (gleiche Dateien und ähnliche Fotos, auf Wunsch bleibt das schärfste), anpassbarer, aus- und zuklappbarer Schnellzugriff mit eigenen Alben |
-| **Sicherheit** | Verschlüsselter Tresor mit Gerätesperre, auch direkt über „Teilen“ aus anderen Apps; Fotos ohne Standort teilen; lokale Projektsicherungen, optionale Cloudsicherung |
-| **Darstellung** | Hell, dunkel oder Tiefschwarz für OLED, Akzentfarbe oder Systemfarben, Vorschaubilder kompakt, standard oder luftig, Videolänge und Datumsüberschriften ein- und ausblendbar, Alben mit großem Titelbild |
+| **Galerie** | Zoombares Raster mit „Heute“, „Gestern“ und mitlaufendem Datum, Ziehgriff zum schnellen Springen, Suche mit Vorschlägen, Favoriten, Archiv, Papierkorb mit Rückgängig; Vollansicht mit Fotoleiste und Diashow, Schließen per Wischen nach unten; Widget „An diesem Tag“ |
+| **Alben** | Eigene Alben und Geräteordner mit großem Titelbild (immer das neueste Foto); Schnellzugriff mit Kacheln zum Ein- und Ausblenden, Sortieren und Anheften eigener Alben; alle Bereiche auf- und zuklappbar |
+| **Aussortieren** | Kartenstapel mit Wischgesten nach links, rechts und oben; Stapel nach Neueste, unscharfen Fotos, Screenshots, Videos, größten Dateien, „An diesem Tag“, Älteste, Zufall oder Album; Rückgängig, „Später fortsetzen“, Bilanz am Ende |
+| **Fotoeditor** | Licht, Farbe, Tonwertkurven, HSL, Masken, Details, Zuschnitt mit Perspektive, Text, Pinsel, Formen und Pfeile, Verpixeln und Abdecken, Klon- und Reparaturpinsel, inhaltsbasierte Reparatur, Ebenen, Filter; Stapelbearbeitung; Export als JPEG oder PNG bis 16384 px, wahlweise mit Kamera- und Ortsdaten |
+| **Videoeditor** | Schnitt, mehrere Clips mit Überblendungen, Ein- und Ausblenden, Tempo, Lautstärke und Musik, Text und Overlays, Zuschnitt, Drehen und Spiegeln, Farbe; Export bis 4K |
+| **Ordnung und Speicher** | Duplikate (gleiche Dateien und ähnliche Fotos, auf Wunsch bleibt das schärfste), Speicherübersicht mit belegtem Platz, Dateiwerkzeuge zum Kopieren, Verschieben und Umbenennen von Ordnern; Collagen, Erinnerungen, Farbstimmungen |
+| **Sicherheit** | Verschlüsselter Tresor mit Gerätesperre, auch direkt über „Teilen“ aus anderen Apps; Fotos ohne Standort teilen; sicheres Überschreiben, das verlustbehaftete Fälle (HDR, Motion Photos, Breitfarbraum) ablehnt; Projekt-Sicherungen, ZIP-Archiv mit Standorten, optionale Cloud- oder Ordnersicherung |
+| **Darstellung** | Hell, dunkel oder Tiefschwarz für OLED, Akzentfarbe oder Systemfarben, Vorschaubilder kompakt, standard oder luftig, Videolänge und Datumsüberschriften ein- und ausblendbar; Tablet und Querformat mit Seitenleiste |
+| **Android** | Als Standard-Galerie für „Öffnen mit“, „Teilen an“, Fotoauswahl und „Verwenden als“ (Hintergrund, Kontaktbild); Hintergrundaufgaben mit Fortschritt und Benachrichtigung |
+| **Updates** | Sucht auf Wunsch selbst nach neuen Versionen und installiert sie; „Was ist neu“ mit allen Änderungen in den Einstellungen |
 | **Sprachen** | Deutsch und Englisch, in der App unter Einstellungen → Sprache wählbar; andere Systemsprachen zeigen Englisch |
 
 Komplett kostenlos: keine Werbung, keine Käufe, keine Konten, keine Telemetrie. Nach Updates fragt die App nur GitHub, abschaltbar unter Einstellungen → Updates; dort steht auch „Was ist neu“.
