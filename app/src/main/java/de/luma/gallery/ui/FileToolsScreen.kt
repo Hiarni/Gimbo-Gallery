@@ -29,6 +29,7 @@ import de.luma.gallery.localization.userMessage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -55,10 +56,10 @@ fun FileToolsScreen(onBack: () -> Unit, onChanged: () -> Unit,requestedFolder:St
     var error by remember { mutableStateOf<String?>(null) }
     var status by remember { mutableStateOf<String?>(null) }
     var job by remember { mutableStateOf<Job?>(null) }
-    var deleting by remember {mutableStateOf<DocumentEntry?>(null)}
-    var naming by remember { mutableStateOf(false) }
-    var renamed by remember { mutableStateOf<DocumentEntry?>(null) }
-    var name by remember { mutableStateOf("") }
+    var deleting by rememberSaveable(stateSaver = documentEntrySaver) {mutableStateOf<DocumentEntry?>(null)}
+    var naming by rememberSaveable { mutableStateOf(false) }
+    var renamed by rememberSaveable(stateSaver = documentEntrySaver) { mutableStateOf<DocumentEntry?>(null) }
+    var name by rememberSaveable { mutableStateOf("") }
     // Überlebt Drehen in der Ordnerauswahl, sonst kommt das Ziel ohne Quelle zurück und nichts passiert
     var source by rememberSaveable(stateSaver = documentEntrySaver) { mutableStateOf<DocumentEntry?>(null) }
     var moving by rememberSaveable { mutableStateOf(false) }
@@ -115,12 +116,15 @@ fun FileToolsScreen(onBack: () -> Unit, onChanged: () -> Unit,requestedFolder:St
             }
         }
     }
-    androidx.activity.compose.BackHandler {
-        when { transfer.running -> onBack(); busy -> Unit; stack.size > 1 -> run { stack = stack.dropLast(1); reload() }; else -> onBack() }
+    fun back() {
+        if (transfer.running) onBack()
+        // Laufendes Laden zuerst abbrechen, sonst bliebe Zurück wirkungslos
+        else scope.launch { job?.cancelAndJoin(); if (stack.size > 1) run { stack = stack.dropLast(1); reload() } else onBack() }
     }
+    androidx.activity.compose.BackHandler { back() }
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = { if (transfer.running) onBack() else if (stack.size > 1) run { stack = stack.dropLast(1); reload() } else onBack() }, enabled = !localBusy) { Icon(LumaIcons.ArrowBack, strings.getString(R.string.back)) }
+            IconButton(onClick = ::back) { Icon(LumaIcons.ArrowBack, strings.getString(R.string.back)) }
             Text(strings.getString(R.string.file_tools), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
         }
         Column(Modifier.weight(1f).pageWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

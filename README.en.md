@@ -8,7 +8,7 @@
 
 **Gallery. Editor. Your ideas.**
 
-![Version](https://img.shields.io/badge/Version-2.1.1-5b6cff)
+![Version](https://img.shields.io/badge/Version-2.25.0-5b6cff)
 ![Android](https://img.shields.io/badge/Android-10%2B-3ddc84?logo=android&logoColor=white)
 ![Kotlin](https://img.shields.io/badge/Kotlin-Jetpack_Compose-7f52ff?logo=kotlin&logoColor=white)
 ![License](https://img.shields.io/badge/License-MIT-f5a623)
@@ -50,9 +50,10 @@ The fastest way to tidy up your gallery: swipe photo by photo, like a deck of ca
 | **Sort out** | Card deck with swipes left, right and up, start page with stacks and albums, undo, continue later, summary at the end |
 | **Extras** | Collages, memories, color moods, duplicates (identical files and similar photos, optionally keeping the sharpest), customizable, collapsible quick access with your own albums |
 | **Security** | Encrypted vault with device lock, also straight from other apps via "Share"; share photos without location; local project backups, optional cloud backup |
+| **Appearance** | Light, dark or pure black for OLED, accent or system colors, compact, standard or airy thumbnails, video length and date headers on or off, albums with one large cover |
 | **Languages** | German and English, selectable in the app under Settings → Language; other system languages show English |
 
-Completely free: no ads, no purchases, no accounts, no telemetry. The app only asks GitHub for updates, which can be turned off under Settings → Updates.
+Completely free: no ads, no purchases, no accounts, no telemetry. The app only asks GitHub for updates, which can be turned off under Settings → Updates; "What's new" lives there too.
 
 ## Build
 

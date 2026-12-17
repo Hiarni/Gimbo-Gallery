@@ -39,6 +39,7 @@ object Updater {
         private set
 
     fun automatic(ctx: Context) = prefs(ctx).getBoolean("automatic", true)
+    fun lastChecked(ctx: Context) = prefs(ctx).getLong("checked", 0)
     fun automatic(ctx: Context, on: Boolean) = prefs(ctx).edit().putBoolean("automatic", on).apply()
 
     fun infoOf(s: UpdateState): UpdateInfo? = when (s) {
@@ -216,4 +217,36 @@ object Updater {
             }
         }
     }
+}
+
+data class ChangelogEntry(val version: String, val points: List<String>, val fixes: List<String>)
+
+/** Liest die mitgelieferten CHANGELOG-Dateien für „Was ist neu“. */
+object Changelog {
+    fun load(ctx: Context, german: Boolean): List<ChangelogEntry> = runCatching {
+        parse(ctx.assets.open(if (german) "changelog.de.md" else "changelog.en.md").bufferedReader().use { it.readText() })
+    }.getOrDefault(emptyList())
+
+    private val fixRow = Regex("""^\|\s*<picture>.*?</picture>\s*\|(.*)\|\s*$""")
+
+    fun parse(markdown: String): List<ChangelogEntry> {
+        val out = mutableListOf<ChangelogEntry>()
+        var version: String? = null
+        var points = mutableListOf<String>()
+        var fixes = mutableListOf<String>()
+        fun flush() { version?.let { out += ChangelogEntry(it, points, fixes) }; points = mutableListOf(); fixes = mutableListOf() }
+        for (raw in markdown.lines()) {
+            val line = raw.trim()
+            when {
+                line.startsWith("## ") -> { flush(); version = line.drop(3).trim() }
+                version == null -> Unit
+                line.startsWith("- ") -> points += clean(line.drop(2))
+                else -> fixRow.find(line)?.let { fixes += clean(it.groupValues[1]) }
+            }
+        }
+        flush()
+        return out
+    }
+
+    private fun clean(s: String) = s.replace("**", "").replace("`", "").trim()
 }

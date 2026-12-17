@@ -7,6 +7,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Color
@@ -20,8 +21,9 @@ import java.util.UUID
 fun PhotoTextControls(texts: List<PhotoText>, selected: PhotoText?, onSelect: (String) -> Unit,
     onChange: (PhotoText) -> Unit, onFinish: () -> Unit, onCommit: (List<PhotoText>) -> Unit) {
     val strings = appStrings()
-    var creating by remember { mutableStateOf(false) }
-    var editing by remember { mutableStateOf<PhotoText?>(null) }
+    var creating by rememberSaveable { mutableStateOf(false) }
+    var editingId by rememberSaveable { mutableStateOf<String?>(null) }
+    val editing = texts.firstOrNull { it.id == editingId }
     Text(strings.getString(R.string.text_intro),
         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     TextButton(onClick = { creating = true }, enabled = texts.size < PHOTO_TEXT_LIMIT) { Text(strings.getString(R.string.add_text)) }
@@ -32,7 +34,7 @@ fun PhotoTextControls(texts: List<PhotoText>, selected: PhotoText?, onSelect: (S
     }
     selected?.let { text ->
         Text(text.text, maxLines = 2, style = MaterialTheme.typography.bodyMedium)
-        TextButton(onClick = { editing = text }) { Text(strings.getString(R.string.edit_text_content)) }
+        TextButton(onClick = { editingId = text.id }) { Text(strings.getString(R.string.edit_text_content)) }
         EditorSlider(strings.getString(R.string.text_size), text.size * 100, 2.5f..20f, { onChange(text.copy(size = it / 100)) }, onFinish)
         EditorSlider(strings.getString(R.string.text_horizontal_position), text.x * 100, 0f..100f, { onChange(text.copy(x = it / 100)) }, onFinish)
         EditorSlider(strings.getString(R.string.text_vertical_position), text.y * 100, 0f..100f, { onChange(text.copy(y = it / 100)) }, onFinish)
@@ -57,12 +59,12 @@ fun PhotoTextControls(texts: List<PhotoText>, selected: PhotoText?, onSelect: (S
     }
     if (creating || editing != null) {
         val existing = editing
-        PhotoTextDialog(existing?.text.orEmpty(), existing != null, onDismiss = { creating = false; editing = null }, onSave = { value ->
+        PhotoTextDialog(existing?.text.orEmpty(), existing != null, onDismiss = { creating = false; editingId = null }, onSave = { value ->
             if (existing == null) {
                 val text = PhotoText(UUID.randomUUID().toString(), value)
                 onCommit(texts + text); onSelect(text.id)
             } else onCommit(texts.map { if (it.id == existing.id) it.copy(text = value) else it })
-            creating = false; editing = null
+            creating = false; editingId = null
         })
     }
 }
@@ -70,7 +72,7 @@ fun PhotoTextControls(texts: List<PhotoText>, selected: PhotoText?, onSelect: (S
 @Composable
 fun PhotoTextDialog(initial: String, existing: Boolean, onDismiss: () -> Unit, onSave: (String) -> Unit) {
     val strings = appStrings()
-    var value by remember { mutableStateOf(initial) }
+    var value by rememberSaveable { mutableStateOf(initial) }
     val valid = value.isNotBlank() && value.length <= PHOTO_TEXT_LENGTH && value.none { it.isISOControl() && it != '\n' } && value.count { it == '\n' } <= 3
     AlertDialog(onDismissRequest = onDismiss, title = { Text(if (existing) strings.getString(R.string.edit_text) else strings.getString(R.string.add_text)) }, text = {
         Column {

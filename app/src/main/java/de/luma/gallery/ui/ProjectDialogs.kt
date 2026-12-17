@@ -4,6 +4,7 @@ import de.luma.gallery.R
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
@@ -14,8 +15,8 @@ import de.luma.gallery.model.projectName
 @Composable
 fun SaveProjectDialog(initialName: String, existing: Boolean, onDismiss: () -> Unit, onSave: (String, Boolean) -> Unit) {
     val strings = appStrings()
-    var name by remember { mutableStateOf(initialName.take(80)) }
-    var asCopy by remember { mutableStateOf(false) }
+    var name by rememberSaveable { mutableStateOf(initialName.take(80)) }
+    var asCopy by rememberSaveable { mutableStateOf(false) }
     val valid = runCatching { projectName(name) }.isSuccess
     CompactDialog(if(existing) strings.getString(R.string.save_project) else strings.getString(R.string.new_project),onDismiss,actions={
         TextButton(onClick=onDismiss) {Text(strings.getString(R.string.cancel))}
@@ -33,7 +34,7 @@ fun SaveProjectDialog(initialName: String, existing: Boolean, onDismiss: () -> U
 @Composable
 fun RenameProjectDialog(initialName: String, onDismiss: () -> Unit, onRename: (String) -> Unit) {
     val strings = appStrings()
-    var name by remember { mutableStateOf(initialName) }
+    var name by rememberSaveable { mutableStateOf(initialName) }
     AlertDialog(onDismissRequest = onDismiss, title = { Text(strings.getString(R.string.rename_project)) }, text = {
         OutlinedTextField(name, { name = it.take(80) }, label = { Text(strings.getString(R.string.project_name)) }, singleLine = true)
     }, confirmButton = { TextButton(onClick = { onRename(projectName(name)) }, enabled = runCatching { projectName(name) }.isSuccess) { Text(strings.getString(R.string.rename)) } },

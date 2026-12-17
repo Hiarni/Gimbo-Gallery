@@ -32,7 +32,7 @@ class ReviewUiTest {
     private val photos get()=(1..2).map {GalleryMedia("$it",Uri.fromFile(image),"$it.jpg","Camera",0)}
     @Test fun swipingDoesNotApplyAnythingUntilTheSummaryIsConfirmedAndUndoWorks() {
         var applied:ReviewSession?=null
-        compose.setContent {LumaTheme(AppSettings()) {ReviewScreen(photos.map {it.id},photos,AppSettings(),{}, {applied=it})}}
+        compose.setContent {LumaTheme(AppSettings()) {ReviewScreen(photos.map {it.id},photos,AppSettings(),{}, onApply={applied=it})}}
         compose.onNodeWithTag("review_card").performTouchInput {swipeLeft()}
         compose.onNodeWithText("1 von 2").assertExists();assertNull(applied)
         compose.onNodeWithContentDescription("Rückgängig").performClick()
@@ -47,7 +47,7 @@ class ReviewUiTest {
     }
     @Test fun swipingUpMarksAFavoriteAndTheStarButtonDoesToo() {
         var applied:ReviewSession?=null
-        compose.setContent {LumaTheme(AppSettings()) {ReviewScreen(photos.map {it.id},photos,AppSettings(),{}, {applied=it})}}
+        compose.setContent {LumaTheme(AppSettings()) {ReviewScreen(photos.map {it.id},photos,AppSettings(),{}, onApply={applied=it})}}
         compose.onNodeWithTag("review_card").performTouchInput {swipeUp()}
         compose.onNodeWithText("1 von 2").assertExists()
         compose.onNodeWithContentDescription("Favorit").performClick()
@@ -59,7 +59,7 @@ class ReviewUiTest {
     }
     @Test fun disablingGesturesKeepsTheMenuAvailableWithoutFooterButtons() {
         val settings=AppSettings(reviewGestures=false,reviewLeft=ReviewAction.ARCHIVE,reviewRight=ReviewAction.FAVORITE)
-        compose.setContent {LumaTheme(settings) {ReviewScreen(photos.map {it.id},photos,settings,{}, {})}}
+        compose.setContent {LumaTheme(settings) {ReviewScreen(photos.map {it.id},photos,settings,{}, onApply={})}}
         compose.onNodeWithTag("review_card").performTouchInput {swipeLeft()}
         compose.onNodeWithText("0 von 2").assertExists()
         compose.onNodeWithContentDescription("Mehr").performClick()
@@ -67,7 +67,7 @@ class ReviewUiTest {
     }
 
     @Test fun dragStampUpdatesBeforeReleaseAndShortSwipesDoNotMakeAChoice() {
-        compose.setContent {LumaTheme(AppSettings()) {androidx.compose.material3.Surface(color=androidx.compose.material3.MaterialTheme.colorScheme.background) {ReviewScreen(photos.map {it.id},photos,AppSettings(),{}, {})}}}
+        compose.setContent {LumaTheme(AppSettings()) {androidx.compose.material3.Surface(color=androidx.compose.material3.MaterialTheme.colorScheme.background) {ReviewScreen(photos.map {it.id},photos,AppSettings(),{}, onApply={})}}}
         compose.onNodeWithTag("review_card").performTouchInput {down(center);moveTo(center+androidx.compose.ui.geometry.Offset(-width*.17f,0f),200)}
         compose.onNodeWithTag("review_drag_stamp").assertExists()
         compose.onNodeWithText("Weg damit").assertExists()
@@ -90,7 +90,7 @@ class ReviewUiTest {
     @Test fun customRightSwipeShowsArchiveAndMissingSourcesOnlySkip() {
         var applied:ReviewSession?=null
         val settings=AppSettings(reviewLeft=ReviewAction.FAVORITE,reviewRight=ReviewAction.ARCHIVE)
-        compose.setContent {LumaTheme(settings) {ReviewScreen(listOf("gone","1"),photos,settings,{}, {applied=it})}}
+        compose.setContent {LumaTheme(settings) {ReviewScreen(listOf("gone","1"),photos,settings,{}, onApply={applied=it})}}
         compose.onNodeWithText("Datei nicht verfügbar").assertExists()
         compose.onNodeWithContentDescription("Mehr").performClick()
         compose.onNodeWithText("Überspringen").performClick()
@@ -107,7 +107,7 @@ class ReviewUiTest {
     fun largeTextKeepsHeaderActionsReachableAndCalmModeHasNoFooterButtons() {
         val settings=AppSettings(reviewPlayful=false,thumbnailAnimations=false)
         compose.setContent {androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(androidx.compose.ui.platform.LocalDensity.current.density,1.5f)) {
-            LumaTheme(settings) {androidx.compose.material3.Surface(color=androidx.compose.material3.MaterialTheme.colorScheme.background) {ReviewScreen(photos.map {it.id},photos,settings,{}, {})}}
+            LumaTheme(settings) {androidx.compose.material3.Surface(color=androidx.compose.material3.MaterialTheme.colorScheme.background) {ReviewScreen(photos.map {it.id},photos,settings,{}, onApply={})}}
         }}
         compose.onNodeWithTag("review_card").performTouchInput {swipeRight()}
         compose.onNodeWithText("Bleibt!").assertDoesNotExist()
@@ -122,7 +122,7 @@ class ReviewUiTest {
     }
     @Test fun finishingEarlyExplainsUnreviewedFilesAndLeavingNeedsConfirmation() {
         var applied:ReviewSession?=null;var left=false
-        compose.setContent {LumaTheme(AppSettings()) {ReviewScreen(photos.map {it.id},photos,AppSettings(),{left=true}, {applied=it})}}
+        compose.setContent {LumaTheme(AppSettings()) {ReviewScreen(photos.map {it.id},photos,AppSettings(),{left=true}, onApply={applied=it})}}
         compose.onNodeWithTag("review_card").performTouchInput {swipeRight()}
         compose.onNodeWithContentDescription("Abschließen").performClick()
         compose.onNodeWithText("1 noch nicht durchgesehen; diese bleiben unverändert.").assertExists()
@@ -135,7 +135,7 @@ class ReviewUiTest {
         assertTrue(left);assertNull(applied)
     }
     @Test fun leavingDuringTheCardAnimationReturnsToTheSamePhotoWhenCanceled() {
-        compose.setContent {LumaTheme(AppSettings()) {ReviewScreen(photos.map {it.id},photos,AppSettings(),{}, {})}}
+        compose.setContent {LumaTheme(AppSettings()) {ReviewScreen(photos.map {it.id},photos,AppSettings(),{}, onApply={})}}
         compose.onNodeWithTag("review_card").performTouchInput {swipeRight()}
         compose.onNodeWithText("1 von 2").assertExists()
         compose.mainClock.autoAdvance=false
@@ -153,7 +153,7 @@ class ReviewUiTest {
     }
     @Test @Config(qualifiers="de-w640dp-h360dp")
     fun landscapeKeepsThePhotoLargeAndDirectionsBesideIt() {
-        compose.setContent {LumaTheme(AppSettings()) {androidx.compose.material3.Surface(color=androidx.compose.material3.MaterialTheme.colorScheme.background) {ReviewScreen(photos.map {it.id},photos,AppSettings(),{}, {})}}}
+        compose.setContent {LumaTheme(AppSettings()) {androidx.compose.material3.Surface(color=androidx.compose.material3.MaterialTheme.colorScheme.background) {ReviewScreen(photos.map {it.id},photos,AppSettings(),{}, onApply={})}}}
         val photo=compose.onNodeWithTag("review_card").fetchSemanticsNode().boundsInRoot
         val hints=compose.onNodeWithTag("review_directions").fetchSemanticsNode().boundsInRoot
         val root=compose.onRoot().fetchSemanticsNode().boundsInRoot
@@ -167,7 +167,7 @@ class ReviewUiTest {
     @Test @Config(qualifiers="de-w640dp-h740dp")
     fun resizingDuringASwipeKeepsGesturesAndUndoWorking() {
         var landscape by mutableStateOf(false)
-        compose.setContent {LumaTheme(AppSettings()) {androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.requiredSize(640.dp,if(landscape) 360.dp else 740.dp)) {ReviewScreen(photos.map {it.id},photos,AppSettings(),{}, {})}}}
+        compose.setContent {LumaTheme(AppSettings()) {androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.requiredSize(640.dp,if(landscape) 360.dp else 740.dp)) {ReviewScreen(photos.map {it.id},photos,AppSettings(),{}, onApply={})}}}
         compose.onNodeWithTag("review_card").assertExists()
         compose.mainClock.autoAdvance=false
         compose.onNodeWithTag("review_card").performTouchInput {swipeLeft()}
@@ -184,7 +184,7 @@ class ReviewUiTest {
     @Test fun repeatedChoicesShowDifferentBubblesAndDoNotApplyAnything() {
         val items=(1..4).map {GalleryMedia("$it",Uri.fromFile(image),"$it.jpg","Camera",0)}
         var applied:ReviewSession?=null
-        compose.setContent {LumaTheme(AppSettings()) {ReviewScreen(items.map {it.id},items,AppSettings(),{}, {applied=it})}}
+        compose.setContent {LumaTheme(AppSettings()) {ReviewScreen(items.map {it.id},items,AppSettings(),{}, onApply={applied=it})}}
         listOf("Guter Fang!","Das darf bleiben","Passt zu dir").forEachIndexed {index,title->
             compose.onNodeWithTag("review_card").performTouchInput {swipeRight()}
             compose.onNodeWithText("${index+1} von 4").assertExists()
@@ -194,7 +194,7 @@ class ReviewUiTest {
         capture("review-bubble")
     }
     @Test fun screenReaderCanMakeAChoiceAndRapidGesturesCommitOnlyOnce() {
-        compose.setContent {LumaTheme(AppSettings()) {ReviewScreen(photos.map {it.id},photos,AppSettings(),{}, {})}}
+        compose.setContent {LumaTheme(AppSettings()) {ReviewScreen(photos.map {it.id},photos,AppSettings(),{}, onApply={})}}
         val actions=compose.onNodeWithTag("review_card").fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsActions.CustomActions]
         compose.runOnIdle {assertTrue(actions.single {it.label=="Behalten"}.action())}
         compose.onNodeWithText("1 von 2").assertExists()
@@ -210,7 +210,7 @@ class ReviewUiTest {
     @Test fun rtlKeepsPhysicalDirectionsAndStaleMenuClicksCannotChooseTheNextFile() {
         var applied:ReviewSession?=null
         compose.setContent {CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Rtl) {
-            LumaTheme(AppSettings()) {ReviewScreen(photos.map {it.id},photos,AppSettings(),{}, {applied=it})}
+            LumaTheme(AppSettings()) {ReviewScreen(photos.map {it.id},photos,AppSettings(),{}, onApply={applied=it})}
         }}
         val left=compose.onNodeWithTag("review_direction_left",useUnmergedTree=true).fetchSemanticsNode().boundsInRoot
         val right=compose.onNodeWithTag("review_direction_right",useUnmergedTree=true).fetchSemanticsNode().boundsInRoot

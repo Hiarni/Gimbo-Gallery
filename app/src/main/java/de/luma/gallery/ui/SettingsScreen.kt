@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.sp
 import de.luma.gallery.GalleryState
 import de.luma.gallery.model.AppSettings
 import de.luma.gallery.model.ThemeMode
+import de.luma.gallery.model.TileStyle
 import de.luma.gallery.localization.AppLanguage
 
 @Composable
@@ -35,6 +36,7 @@ fun SettingsScreen(state: GalleryState, onBack: () -> Unit, onSettings: (AppSett
     onSaveArchive: () -> Unit = {}, onReadArchive: () -> Unit = {}, onCancelBackup: () -> Unit = {}) {
     val strings = appStrings()
     var sorting by remember {mutableStateOf(false)}
+    val updateFirst = remember { de.luma.gallery.Updater.infoOf(de.luma.gallery.Updater.state) != null }
     if(sorting) MediaSortDialog(state.settings,{sorting=false},onSettings)
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -45,7 +47,9 @@ fun SettingsScreen(state: GalleryState, onBack: () -> Unit, onSettings: (AppSett
         LazyColumn(modifier=Modifier.fillMaxWidth().semantics {contentDescription=strings.getString(R.string.settings)},contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             val column = Modifier.widthIn(max = 720.dp).fillMaxWidth()
-            item { Box(column) { SettingsCategory(strings.getString(R.string.appearance_title), initiallyOpen = true, icon = LumaIcons.Palette, hue = 0xFFE85D8A, summary = strings.getString(R.string.settings_appearance_summary)) {
+            // Wartet ein Update, steht der Bereich ganz oben (der Update-Knopf führt hierher)
+            if (updateFirst) item { Box(column) { SettingsCategory(strings.getString(R.string.update_title), initiallyOpen = de.luma.gallery.Updater.infoOf(de.luma.gallery.Updater.state) != null, icon = LumaIcons.Download, hue = 0xFF7C6CF0, summary = strings.getString(R.string.settings_update_summary)) { UpdateControls() } } }
+            item { Box(column) { SettingsCategory(strings.getString(R.string.appearance_title), initiallyOpen = !updateFirst, icon = LumaIcons.Palette, hue = 0xFFE85D8A, summary = strings.getString(R.string.settings_appearance_summary)) {
                 if (state.settingsLoading) LinearProgressIndicator(Modifier.fillMaxWidth())
                 state.settingsError?.let { error ->
                     Text(error, color = MaterialTheme.colorScheme.error)
@@ -55,6 +59,7 @@ fun SettingsScreen(state: GalleryState, onBack: () -> Unit, onSettings: (AppSett
                     ThemeMode.entries.forEach { mode -> FilterChip(selected = state.settings.theme == mode,
                         onClick = { onSettings(state.settings.copy(theme = mode)) }, label = { Text(strings.getString(mode.labelRes)) }, enabled = state.settingsReady) }
                 }
+                SettingSwitch(strings.getString(R.string.pure_black), strings.getString(R.string.pure_black_hint), state.settings.pureBlack, state.settingsReady) { onSettings(state.settings.copy(pureBlack = it)) }
                 Text(strings.getString(R.string.language_title), style = MaterialTheme.typography.titleSmall)
                 LanguageControls(language, onLanguage)
                 Text(strings.getString(R.string.accent_color), style = MaterialTheme.typography.titleSmall)
@@ -67,6 +72,13 @@ fun SettingsScreen(state: GalleryState, onBack: () -> Unit, onSettings: (AppSett
                         { onSettings(state.settings.copy(columns = count)) }, { Text("$count") }, enabled = state.settingsReady) } }
                 }
                 Text(strings.getString(R.string.pinch_grid_hint),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(strings.getString(R.string.tile_style), style = MaterialTheme.typography.titleSmall)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TileStyle.entries.forEach { style -> FilterChip(state.settings.tileStyle == style, { onSettings(state.settings.copy(tileStyle = style)) },
+                        { Text(strings.getString(style.labelRes)) }, enabled = state.settingsReady) }
+                }
+                SettingSwitch(strings.getString(R.string.date_headers), strings.getString(R.string.date_headers_hint), state.settings.groupByDay, state.settingsReady) { onSettings(state.settings.copy(groupByDay = it)) }
+                SettingSwitch(strings.getString(R.string.show_video_length), null, state.settings.showVideoLength, state.settingsReady) { onSettings(state.settings.copy(showVideoLength = it)) }
                 SettingSwitch(strings.getString(R.string.remember_grid),null,state.settings.rememberGrid,state.settingsReady) {onSettings(state.settings.copy(rememberGrid=it))}
                 SettingSwitch(strings.getString(R.string.auto_play_videos),strings.getString(R.string.auto_play_videos_hint),state.settings.autoPlayVideos,state.settingsReady) {onSettings(state.settings.copy(autoPlayVideos=it))}
                 FilledTonalButton(onClick={sorting=true},enabled=state.settingsReady,modifier=Modifier.fillMaxWidth()) {
@@ -79,6 +91,10 @@ fun SettingsScreen(state: GalleryState, onBack: () -> Unit, onSettings: (AppSett
                     SettingSwitch(strings.getString(label), null, section !in state.settings.hiddenSections, state.settingsReady) {
                         onSettings(state.settings.copy(hiddenSections = if (it) state.settings.hiddenSections - section else state.settings.hiddenSections + section))
                     }
+                }
+                Text(strings.getString(R.string.album_columns), style = MaterialTheme.typography.titleSmall)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    (2..4).forEach { count -> FilterChip(state.settings.albumColumns == count, { onSettings(state.settings.copy(albumColumns = count)) }, { Text("$count") }, enabled = state.settingsReady) }
                 }
                 if ("shortcuts" !in state.settings.hiddenSections) ShortcutEditor(state.settings.shortcuts, state.albums) { onSettings(state.settings.copy(shortcuts = it)) }
             } } }
@@ -125,7 +141,7 @@ fun SettingsScreen(state: GalleryState, onBack: () -> Unit, onSettings: (AppSett
                 Text(strings.getString(R.string.privacy_hint), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                 OutlinedButton(onClick = onImport) { Text(strings.getString(R.string.open_storage)) }
             } } }
-            item { Box(column) { SettingsCategory(strings.getString(R.string.update_title), initiallyOpen = de.luma.gallery.Updater.infoOf(de.luma.gallery.Updater.state) != null, icon = LumaIcons.Download, hue = 0xFF7C6CF0, summary = strings.getString(R.string.settings_update_summary)) { UpdateControls() } } }
+            if (!updateFirst) item { Box(column) { SettingsCategory(strings.getString(R.string.update_title), initiallyOpen = de.luma.gallery.Updater.infoOf(de.luma.gallery.Updater.state) != null, icon = LumaIcons.Download, hue = 0xFF7C6CF0, summary = strings.getString(R.string.settings_update_summary)) { UpdateControls() } } }
             item { Text("${strings.getString(R.string.app_name)} · ${BuildConfig.VERSION_NAME}", Modifier.padding(vertical = 12.dp), style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant) }
         }
     }

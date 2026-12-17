@@ -791,8 +791,9 @@
     <string name="review_apply">Entscheidungen übernehmen</string>
     <string name="review_action_count">%1$s: %2$d</string>
     <string name="review_discard_title">Ohne Übernehmen verlassen?</string>
-    <string name="review_discard_hint">Deine Entscheidungen werden verworfen. Es wurden noch keine Dateien verändert.</string>
+    <string name="review_discard_hint">Es wurden noch keine Dateien verändert. Mach später an derselben Stelle weiter oder verwirf deine Entscheidungen.</string>
     <string name="review_discard">Entscheidungen verwerfen</string>
+    <string name="review_pause">Später fortsetzen</string>
     <string name="review_source_missing">Datei nicht verfügbar</string>
     <string name="review_gestures">Aussortiergesten</string>
     <string name="review_settings_hint">Diese Gesten gelten nur im ausdrücklich gestarteten Aussortiermodus. In der normalen Ansicht blätterst du weiterhin per Wischen. Bis zu 200 Gerätedateien je Durchgang.</string>
@@ -823,6 +824,8 @@
     <string name="collage_vertical">Senkrechte Position</string>
     <string name="collage_save">Collage speichern</string>
     <string name="collage_save_hint">Speichert ein neues Bild unter Pictures/Gimbo Galerie. Originalfotos bleiben erhalten. Kamera- und Standortmetadaten werden nicht übernommen. Exporte lassen sich abbrechen und fortsetzen.</string>
+    <string name="collage_discard_title">Collage verwerfen?</string>
+    <string name="collage_discard">Verwerfen</string>
     <string name="memories_title">Erinnerungen</string>
     <string name="memories_hint">Lokale Rückblicke anhand verfügbarer Aufnahmedaten, ohne Screenshots.</string>
     <string name="memories_empty">Noch keine passenden Rückblicke vorhanden. Ältere Fotos oder Videos erscheinen hier, sobald ihre Datumsangaben verfügbar sind.</string>
@@ -865,8 +868,6 @@
     <string name="duplicates_kept">Diese Datei bleibt erhalten</string>
     <string name="duplicates_mark_file">%1$s zum Entfernen markieren</string>
     <string name="duplicates_review_title">Entfernen prüfen</string>
-    <string name="duplicates_review_action">Markierte Dateien prüfen</string>
-    <string name="duplicates_review_hint">Mindestens eine Datei pro Gruppe bleibt erhalten. Markierte Dateien und eine behaltene Datei werden erneut auf Änderungen geprüft. Anschließend benötigt das Löschen die übliche Bestätigung und die Android-Freigabe.</string>
     <string name="duplicates_changed">Dateien oder Zugriffsrechte haben sich geändert. Vor dem Entfernen erneut prüfen.</string>
     <string name="duplicates_scan_failed">Duplikatprüfung konnte nicht abgeschlossen werden.</string>
     <string name="library_shortcuts">Schnellzugriff</string>
@@ -995,6 +996,27 @@
     <string name="update_invalid">Die geladene Datei ist kein gültiges Update</string>
     <string name="update_install_failed">Das Update ließ sich nicht installieren</string>
     <string name="update_cancelled">Die Installation wurde abgebrochen</string>
+    <string name="tile_style">Vorschaubilder</string>
+    <string name="tile_compact">Kompakt</string>
+    <string name="tile_standard">Standard</string>
+    <string name="tile_airy">Luftig</string>
+    <string name="date_headers">Nach Tagen gruppieren</string>
+    <string name="date_headers_hint">Datumsüberschriften in der Fotoübersicht (bei Sortierung nach Datum)</string>
+    <string name="show_video_length">Videolänge auf Vorschaubildern</string>
+    <string name="pure_black">Tiefschwarz</string>
+    <string name="pure_black_hint">Echtes Schwarz im dunklen Design, schont den Akku bei OLED-Displays</string>
+    <string name="album_columns">Spalten der Alben</string>
+    <string name="update_last_checked">Zuletzt geprüft: %1$s</string>
+    <string name="update_badge_current">Aktuell</string>
+    <string name="update_badge_failed">Prüfung fehlgeschlagen</string>
+    <string name="update_badge_available">v%1$s verfügbar</string>
+    <string name="whats_new">Was ist neu</string>
+    <string name="changelog_older">Ältere Versionen anzeigen</string>
+    <string name="changelog_less">Weniger anzeigen</string>
+    <plurals name="changelog_fixes">
+        <item quantity="one">%1$d Fehlerbehebung</item>
+        <item quantity="other">%1$d Fehlerbehebungen</item>
+    </plurals>
     <string name="system_colors">Systemfarben</string>
     <string name="date_scrubber">Zu Datum springen</string>
     <string name="review_tab">Aussortieren</string>
@@ -1020,7 +1042,7 @@
     <string name="appearance_title">Darstellung</string>
     <string name="language_title">Sprache</string>
     <string name="settings_appearance_summary">Design, Akzentfarbe und Sprache</string>
-    <string name="settings_gallery_summary">Raster, Sortierung und Videos</string>
+    <string name="settings_gallery_summary">Raster, Vorschaubilder, Sortierung und Videos</string>
     <string name="settings_shortcuts_summary">Schnellzugriff und Alben auf der Alben-Seite</string>
     <string name="settings_review_summary">Wischrichtungen und Effekte</string>
     <string name="settings_editor_summary">Reihenfolge der Bearbeitungswerkzeuge</string>

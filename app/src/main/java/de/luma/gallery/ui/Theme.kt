@@ -36,9 +36,9 @@ fun LumaTheme(settings: AppSettings, content: @Composable () -> Unit) {
     }
     val activity = LocalActivity.current
     val context = androidx.compose.ui.platform.LocalContext.current
-    val scheme = if (settings.systemColors && android.os.Build.VERSION.SDK_INT >= 31) {
+    val scheme = (if (settings.systemColors && android.os.Build.VERSION.SDK_INT >= 31) {
         if (dark) androidx.compose.material3.dynamicDarkColorScheme(context) else androidx.compose.material3.dynamicLightColorScheme(context)
-    } else lumaColorScheme(settings, dark)
+    } else lumaColorScheme(settings, dark)).let { if (dark && settings.pureBlack) it.copy(background = Color.Black, surface = Color.Black, surfaceContainerLowest = Color.Black) else it }
     SideEffect {
         activity?.let {
             WindowCompat.getInsetsController(it.window, it.window.decorView).apply {

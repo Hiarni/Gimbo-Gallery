@@ -32,6 +32,11 @@ enum class ThemeMode(val labelRes: Int) {
     SYSTEM(R.string.system_theme), DARK(R.string.dark_theme), LIGHT(R.string.light_theme)
 }
 
+// Abstand und Eckenrundung der Vorschaubilder in dp
+enum class TileStyle(val labelRes: Int, val gap: Int, val corner: Int) {
+    COMPACT(R.string.tile_compact, 0, 0), STANDARD(R.string.tile_standard, 2, 6), AIRY(R.string.tile_airy, 6, 16)
+}
+
 val DEFAULT_PHOTO_TOOLS = listOf("LIGHT", "COLOR", "CURVES", "HSL", "MASKS", "DETAILS", "CROP", "TEXT", "MARKUP", "LAYERS", "FILTERS")
 
 data class AppSettings(
@@ -60,6 +65,10 @@ data class AppSettings(
     val collapsedSections:Set<String> = emptySet(),
     // Beim Teilen von Fotos GPS-Angaben entfernen (Kopie, Original bleibt)
     val shareWithoutLocation:Boolean = true,
+    val tileStyle:TileStyle = TileStyle.STANDARD,
+    val showVideoLength:Boolean = true,
+    // Dunkles Design mit echtem Schwarz (spart Strom auf OLED)
+    val pureBlack:Boolean = false,
 )
 
 val DEFAULT_SHORTCUTS = listOf("favorites","review","vault","trash","archive","screenshots","creative","duplicates")

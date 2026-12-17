@@ -64,7 +64,7 @@ import kotlin.math.abs
 internal val LocalReviewDraft=staticCompositionLocalOf<de.luma.gallery.data.ReviewDraft?> {null}
 
 @Composable
-fun ReviewScreen(ids:List<String>,media:List<GalleryMedia>,settings:AppSettings,onBack:()->Unit,onApply:(ReviewSession)->Unit) {
+fun ReviewScreen(ids:List<String>,media:List<GalleryMedia>,settings:AppSettings,onBack:()->Unit,onPause:(()->Unit)?=null,onApply:(ReviewSession)->Unit) {
     val strings=appStrings()
     val haptic=LocalHapticFeedback.current
     val draft=LocalReviewDraft.current
@@ -104,6 +104,7 @@ fun ReviewScreen(ids:List<String>,media:List<GalleryMedia>,settings:AppSettings,
     androidx.activity.compose.BackHandler {leave()}
     if(leaving) CompactDialog(strings.getString(R.string.review_discard_title),{leaving=false},actions={
         TextButton(onClick={leaving=false}) {Text(strings.getString(R.string.cancel))}
+        onPause?.let {TextButton(onClick={leaving=false;it()}) {Text(strings.getString(R.string.review_pause))}}
         TextButton(onClick=onBack) {Text(strings.getString(R.string.review_discard))}
     }) {Text(strings.getString(R.string.review_discard_hint))}
     if(finish) CompactDialog(strings.getString(R.string.review_summary),{finish=false},actions={

@@ -33,7 +33,8 @@ import kotlinx.coroutines.flow.conflate
 fun CollageEditor(initial:List<GalleryMedia>,library:List<GalleryMedia>,background:Long,busy:Boolean,onBack:()->Unit,onExport:(List<GalleryMedia>,CollageSpec,PhotoExportOptions)->Unit) {
     val strings=appStrings();val context=LocalContext.current
     var ids by rememberSaveable {mutableStateOf(initial.map {it.id})}
-    var recipe by rememberSaveable {mutableStateOf(CollageEngine.json(CollageSpec(background=background,tiles=initial.map {CollageTile()})))}
+    val start=remember {CollageEngine.json(CollageSpec(background=background,tiles=initial.map {CollageTile()}))}
+    var recipe by rememberSaveable {mutableStateOf(start)}
     val spec=CollageEngine.read(recipe)
     val available=remember(library,initial) {(library+initial).associateBy {it.id}}
     val photos=ids.mapNotNull {available[it]}
@@ -42,6 +43,10 @@ fun CollageEditor(initial:List<GalleryMedia>,library:List<GalleryMedia>,backgrou
     var colors by remember {mutableStateOf(false)}
     var exporting by remember {mutableStateOf(false)}
     var error by remember {mutableStateOf<String?>(null)}
+    var discarding by rememberSaveable {mutableStateOf(false)}
+    val dirty=ids!=initial.map {it.id} || recipe!=start
+    fun back() {if(dirty) discarding=true else onBack()}
+    androidx.activity.compose.BackHandler(dirty) {discarding=true}
     var preview by remember {mutableStateOf<Bitmap?>(null)}
     val decoded=remember {java.util.concurrent.ConcurrentHashMap<String,Bitmap>()}
     DisposableEffect(Unit) {onDispose {decoded.clear()}}
@@ -76,9 +81,13 @@ fun CollageEditor(initial:List<GalleryMedia>,library:List<GalleryMedia>,backgrou
             listOf(1920,2560,4096).forEach {edge->OutlinedButton(onClick={exporting=false;onExport(photos,spec,PhotoExportOptions(format,edge,95,MetadataMode.NONE))},enabled=!busy && photos.size==ids.size,modifier=Modifier.fillMaxWidth()) {Text("${format.label} · ${edge}px")}}
         }
     }
+    if(discarding) CompactDialog(strings.getString(R.string.collage_discard_title),{discarding=false},actions={
+        TextButton(onClick={discarding=false}) {Text(strings.getString(R.string.cancel))}
+        Button(onClick={discarding=false;onBack()}) {Text(strings.getString(R.string.collage_discard))}
+    }) {}
     Column(Modifier.fillMaxSize().safeDrawingPadding()) {
         Row(Modifier.fillMaxWidth().padding(horizontal=8.dp),verticalAlignment=Alignment.CenterVertically) {
-            IconButton(onClick=onBack) {Icon(LumaIcons.ArrowBack,strings.getString(R.string.back))}
+            IconButton(onClick=::back) {Icon(LumaIcons.ArrowBack,strings.getString(R.string.back))}
             Text(strings.getString(R.string.collage_title),Modifier.weight(1f),style=MaterialTheme.typography.titleLarge)
             Button(onClick={exporting=true},enabled=!busy && preview!=null && photos.size==ids.size) {Text(strings.getString(R.string.save))}
         }

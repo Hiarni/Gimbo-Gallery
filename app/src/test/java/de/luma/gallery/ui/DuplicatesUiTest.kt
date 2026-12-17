@@ -20,7 +20,7 @@ class DuplicatesUiTest {
     @get:Rule val compose=createComposeRule()
     private val photos=(1..2).map {GalleryMedia("$it",Uri.parse("content://media/external/images/media/$it"),"$it.jpg","Camera",0,size=100)}
     private fun report(kind:DuplicateKind)=DuplicateReport(listOf(DuplicateGroup("group",kind,photos.map {DuplicateFile(it,"hash",100)})),2,0)
-    @Test fun selectingCopiesKeepsOneUncheckedAndRequiresAReviewBeforeVerification() {
+    @Test fun selectingCopiesKeepsOneUncheckedAndHandsTheSelectionToTheRemovalReview() {
         var selected by mutableStateOf(emptySet<String>())
         var removal:Set<String>?=null
         compose.setContent {LumaTheme(AppSettings()) {DuplicatesScreen(GalleryState(media=photos,duplicateReport=report(DuplicateKind.EXACT)),selected,{selected=it},{},{_,_->},{},{},{_,_->},{removal=it})}}
@@ -30,8 +30,6 @@ class DuplicatesUiTest {
         compose.onNodeWithContentDescription("1.jpg zum Entfernen markieren").performScrollTo().assertIsNotEnabled().assertIsOff()
         compose.onNodeWithText("Diese Datei bleibt erhalten").assertExists();assertNull(removal)
         compose.onNodeWithText("Entfernen prüfen").performClick()
-        assertNull(removal)
-        compose.onNodeWithText("Markierte Dateien prüfen").performClick()
         assertEquals(setOf("2"),removal)
     }
     @Test fun changingScanSettingsKeepsFinishedResultsAndExplainsHowToApplyThem() {

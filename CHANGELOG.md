@@ -12,6 +12,35 @@
 
 </div>
 
+## 2.25.0
+- Ruhigere Alben: jedes Album und jeder Ordner zeigt ein großes Titelbild (das neueste Foto) statt vier kleiner, Name und Anzahl stehen kompakt darunter
+- Neuer Update-Bereich wie im Gimbo Kalender: Versionskarte mit Status und letzter Prüfung, „Was ist neu“ direkt aus dem Changelog, alle Fehlerbehebungen aufklappbar
+- Mehr Darstellungsoptionen: Tiefschwarz für OLED-Displays, Vorschaubilder kompakt, standard oder luftig, Videolänge ein- und ausblendbar, Datumsüberschriften und Spalten der Alben direkt in den Einstellungen
+- Aussortieren lässt sich unterbrechen: „Später fortsetzen“ merkt sich die Stelle
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Gallery@main/docs/badges/fix-de-13.svg" alt="13 Fehlerbehebungen – Liste anzeigen"></picture></summary>
+
+<br>
+
+| Bereich | Was jetzt besser ist |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Navigation-3B82F6?style=flat-square" alt="Navigation"></picture> | Auf Tablets und im Querformat lagen Auswahl-Aktionen und Aufgaben-Leiste unter den Systemtasten |
+| <picture><img src="https://img.shields.io/badge/Navigation-3B82F6?style=flat-square" alt="Navigation"></picture> | Zurück aus Archiv, Favoriten, Bildschirmfotos oder einer Kreativ-Sammlung landete auf Fotos mit gemischter Ansicht statt am Ausgangsort |
+| <picture><img src="https://img.shields.io/badge/Navigation-3B82F6?style=flat-square" alt="Navigation"></picture> | Zurück auf Alben, Aussortieren oder Suche beendete sofort die App; jetzt geht es erst zu den Fotos |
+| <picture><img src="https://img.shields.io/badge/Galerie-14B8A6?style=flat-square" alt="Galerie"></picture> | Der unsichtbare Datums-Ziehgriff am rechten Rand fing Tipps ab und ließ die Liste springen |
+| <picture><img src="https://img.shields.io/badge/Galerie-14B8A6?style=flat-square" alt="Galerie"></picture> | Ein Tipp auf eine Datumszeile markierte ungewollt den ganzen Tag |
+| <picture><img src="https://img.shields.io/badge/Galerie-14B8A6?style=flat-square" alt="Galerie"></picture> | „Alle auswählen“ hob die Auswahl auf, ohne die Beschriftung zu wechseln |
+| <picture><img src="https://img.shields.io/badge/Tresor-EF4444?style=flat-square" alt="Tresor"></picture> | Zurück mit markierten Elementen schloss und sperrte den Tresor, statt die Auswahl aufzuheben |
+| <picture><img src="https://img.shields.io/badge/Editor-8B5CF6?style=flat-square" alt="Editor"></picture> | Zurück verwarf eine Collage ohne Nachfrage |
+| <picture><img src="https://img.shields.io/badge/Editor-8B5CF6?style=flat-square" alt="Editor"></picture> | Beim Drehen gingen getippte Album-, Ordner-, Projekt- und Bildtexte samt Dialog verloren |
+| <picture><img src="https://img.shields.io/badge/Alben-10B981?style=flat-square" alt="Alben"></picture> | Ab fünf Spalten verschwanden die Album-Menüs und „Im Tresor sichern“ war nicht mehr erreichbar |
+| <picture><img src="https://img.shields.io/badge/Duplikate-F59E0B?style=flat-square" alt="Duplikate"></picture> | Entfernen brauchte bis zu vier Bestätigungen, eine davon falsch beschriftet |
+| <picture><img src="https://img.shields.io/badge/Dateien-6366F1?style=flat-square" alt="Dateien"></picture> | Zurück reagierte nicht, solange ein Ordner lud |
+| <picture><img src="https://img.shields.io/badge/Update-EC4899?style=flat-square" alt="Update"></picture> | Der Update-Knopf öffnete die Einstellungen oben statt beim Update |
+
+</details>
+
 ## 2.1.1
 - Sicheres Überschreiben: Fotos und Videos, die sich nicht verlustfrei ersetzen lassen (Panoramen über 16384 px, Ultra HDR, Motion Photos, erweiterter Farbraum, HDR-Videos), werden abgelehnt, mit dem Hinweis, eine Kopie zu speichern; Videos behalten Auflösung und Bitrate des Originals
 - Tresor robuster: über „Teilen“ übernommene Dateien ohne Endung lassen sich wiederherstellen, der Eingang liegt sicher im App-Speicher, unverschlüsselte Zwischenkopien werden aufgeräumt, Hinweis zur Displaysperre

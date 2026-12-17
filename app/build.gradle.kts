@@ -17,9 +17,12 @@ val prepareRobolectricSdk by tasks.registering(Copy::class) {
 // Lizenztexte für die App
 val licenseAssets = layout.buildDirectory.dir("generated/licenseAssets")
 val copyLicenseAssets by tasks.registering(Copy::class) {
-    from(rootProject.file("LICENSE"), rootProject.file("THIRD-PARTY-NOTICES.txt"))
-    from(rootProject.file("LICENSES")) { into("LICENSES") }
-    into(licenseAssets.map { it.dir("licenses") })
+    from(files(rootProject.file("LICENSE"), rootProject.file("THIRD-PARTY-NOTICES.txt"))) { into("licenses") }
+    from(rootProject.file("LICENSES")) { into("licenses/LICENSES") }
+    // Changelogs für „Was ist neu“ in den Einstellungen
+    from(rootProject.file("CHANGELOG.md")) { rename { "changelog.de.md" } }
+    from(rootProject.file("CHANGELOG.en.md")) { rename { "changelog.en.md" } }
+    into(licenseAssets)
 }
 tasks.named("preBuild") { dependsOn(copyLicenseAssets) }
 
@@ -33,8 +36,8 @@ android {
         applicationId = "dev.hiarni.gimbo.gallery"
         minSdk = 29
         targetSdk = 36
-        versionCode = 211
-        versionName = "2.1.1"
+        versionCode = 2250
+        versionName = "2.25.0"
         resourceConfigurations += listOf("en", "de")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

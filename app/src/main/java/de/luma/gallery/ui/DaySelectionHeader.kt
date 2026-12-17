@@ -22,15 +22,17 @@ internal fun DaySelectionHeader(title:String,ids:Set<String>,selection:Set<Strin
     val count=ids.count {it in selection}
     val state=when(count) {0->ToggleableState.Off;ids.size->ToggleableState.On;else->ToggleableState.Indeterminate}
     Surface(Modifier.fillMaxWidth(),shape=RoundedCornerShape(16.dp),color=MaterialTheme.colorScheme.surface) {
-        Row(modifier.fillMaxWidth().heightIn(min=56.dp).triStateToggleable(state,role=Role.Checkbox,onClick={
+        // Ohne laufende Auswahl ist der Kopf nur Überschrift, sonst wählt ein Fehltipp den ganzen Tag aus
+        val selecting=selection.isNotEmpty()
+        Row(modifier.fillMaxWidth().heightIn(min=56.dp).then(if(selecting) Modifier.triStateToggleable(state,role=Role.Checkbox,onClick={
             onSelection(if(state==ToggleableState.On) selection-ids else selection+ids)
         }).semantics {
             contentDescription=strings.getString(if(state==ToggleableState.On) R.string.clear_day_selection else R.string.select_day,title)
             stateDescription=strings.getString(R.string.day_selection_state,count,ids.size)
-        }.padding(start=12.dp),verticalAlignment=Alignment.CenterVertically) {
+        } else Modifier).padding(start=12.dp),verticalAlignment=Alignment.CenterVertically) {
             Text(title,Modifier.weight(1f),style=MaterialTheme.typography.titleSmall,maxLines=2,overflow=TextOverflow.Ellipsis)
             Text(if(count>0) "$count / ${ids.size}" else "${ids.size}",Modifier.padding(start=8.dp),style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
-            Box(Modifier.size(48.dp),contentAlignment=Alignment.Center) {SelectionIndicator(state)}
+            if(selecting) Box(Modifier.size(48.dp),contentAlignment=Alignment.Center) {SelectionIndicator(state)}
         }
     }
 }

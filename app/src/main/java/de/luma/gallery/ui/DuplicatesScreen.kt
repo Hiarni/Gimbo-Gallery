@@ -41,7 +41,6 @@ fun DuplicatesScreen(state:GalleryState,selection:Set<String>,onSelection:(Set<S
     var similar by rememberSaveable {mutableStateOf(true)}
     var archived by rememberSaveable {mutableStateOf(false)}
     LaunchedEffect(state.duplicateTask?.id) {state.duplicateTask?.let {similar=it.similar;archived=it.archived}}
-    var review by remember {mutableStateOf(false)}
     var filter by rememberSaveable {mutableStateOf<DuplicateKind?>(null)}
     val report=state.duplicateReport
     val currentReport by rememberUpdatedState(report)
@@ -49,13 +48,6 @@ fun DuplicatesScreen(state:GalleryState,selection:Set<String>,onSelection:(Set<S
     val scope=rememberCoroutineScope()
     var sharpening by remember {mutableStateOf<Pair<Int,Int>?>(null)}
     LaunchedEffect(report) {onSelection(selection.intersect(report?.groups.orEmpty().flatMap {it.files}.map {it.media.id}.toSet()))}
-    if(review && report!=null) CompactDialog(strings.getString(R.string.duplicates_review_title),{review=false},actions={
-        TextButton(onClick={review=false}) {Text(strings.getString(R.string.cancel))}
-        Button(onClick={review=false;onRemove(selection)},enabled=selection.isNotEmpty()) {Text(strings.getString(R.string.duplicates_review_action))}
-    }) {
-        Text(strings.getQuantityString(R.plurals.media_count,selection.size,selection.size))
-        Text(strings.getString(R.string.duplicates_review_hint))
-    }
     val withNotifications=rememberWithNotifications()
     Column(Modifier.fillMaxSize().safeDrawingPadding()) {
         Row(Modifier.fillMaxWidth().padding(horizontal=8.dp),verticalAlignment=Alignment.CenterVertically) {
@@ -150,7 +142,7 @@ fun DuplicatesScreen(state:GalleryState,selection:Set<String>,onSelection:(Set<S
                 Text(strings.getQuantityString(R.plurals.media_count,selection.size,selection.size))
                 Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                     TextButton(onClick={onSelection(emptySet())},enabled=!checking) {Text(strings.getString(R.string.clear_selection))}
-                    Button(onClick={review=true},enabled=!checking) {Text(strings.getString(R.string.duplicates_review_title))}
+                    Button(onClick={onRemove(selection)},enabled=!checking) {Text(strings.getString(R.string.duplicates_review_title))}
                 }
                 if(checking) LinearProgressIndicator(Modifier.fillMaxWidth())
             }

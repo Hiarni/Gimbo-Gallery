@@ -42,7 +42,7 @@ class ReviewVideoUiTest {
         val settings = AppSettings(autoPlayVideos = autoPlay, reviewPlayful = false, thumbnailAnimations = false)
         val factory: (android.content.Context) -> Player = { ReviewTestPlayer().also { players += it } }
         compose.setContent { CompositionLocalProvider(LocalReviewVideoPlayerFactory provides factory) {
-            LumaTheme(settings) { ReviewScreen(items.map { it.id }, items, settings, {}, {}) }
+            LumaTheme(settings) { ReviewScreen(items.map { it.id }, items, settings, {}, onApply={}) }
         } }
     }
     @Test fun videoCanPlayPauseAndEnableSoundWithoutMakingASortingChoice() {

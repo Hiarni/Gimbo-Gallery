@@ -800,8 +800,9 @@
     <string name="review_apply">Apply choices</string>
     <string name="review_action_count">%1$s: %2$d</string>
     <string name="review_discard_title">Leave without applying?</string>
-    <string name="review_discard_hint">Your choices will be discarded. No files have been changed.</string>
+    <string name="review_discard_hint">No files have been changed. Continue later where you left off, or discard your choices.</string>
     <string name="review_discard">Discard choices</string>
+    <string name="review_pause">Continue later</string>
     <string name="review_source_missing">File unavailable</string>
     <string name="review_gestures">Sort-through gestures</string>
     <string name="review_settings_hint">These gestures apply only in the explicitly started sort-through mode. Normal viewing keeps swipe navigation. Up to 200 device files per session.</string>
@@ -832,6 +833,8 @@
     <string name="collage_vertical">Vertical position</string>
     <string name="collage_save">Save collage</string>
     <string name="collage_save_hint">Save a new image in Pictures/Gimbo Galerie. Original photos stay unchanged. Camera and location metadata are not copied. Exports can be canceled and resumed.</string>
+    <string name="collage_discard_title">Discard collage?</string>
+    <string name="collage_discard">Discard</string>
     <string name="memories_title">Memories</string>
     <string name="memories_hint">Local retrospectives from available capture dates, without screenshots.</string>
     <string name="memories_empty">No dated memories available yet. Older photos or videos will appear here when their dates are available.</string>
@@ -874,8 +877,6 @@
     <string name="duplicates_kept">This file stays</string>
     <string name="duplicates_mark_file">Mark %1$s for removal</string>
     <string name="duplicates_review_title">Review removal</string>
-    <string name="duplicates_review_action">Check selected files</string>
-    <string name="duplicates_review_hint">At least one file per group stays. Selected files and a retained file are checked again for changes. Deletion then requires the usual confirmation and Android permission.</string>
     <string name="duplicates_changed">Files or permissions changed. Scan again before removing files.</string>
     <string name="duplicates_scan_failed">Duplicate scan could not be completed.</string>
     <string name="library_shortcuts">Quick access</string>
@@ -1004,6 +1005,27 @@
     <string name="update_invalid">The downloaded file is not a valid update</string>
     <string name="update_install_failed">The update could not be installed</string>
     <string name="update_cancelled">The installation was cancelled</string>
+    <string name="tile_style">Thumbnails</string>
+    <string name="tile_compact">Compact</string>
+    <string name="tile_standard">Standard</string>
+    <string name="tile_airy">Airy</string>
+    <string name="date_headers">Group by day</string>
+    <string name="date_headers_hint">Date headers in the photo grid (when sorted by date)</string>
+    <string name="show_video_length">Video length on thumbnails</string>
+    <string name="pure_black">Pure black</string>
+    <string name="pure_black_hint">True black in the dark theme, saves battery on OLED displays</string>
+    <string name="album_columns">Album columns</string>
+    <string name="update_last_checked">Last checked: %1$s</string>
+    <string name="update_badge_current">Up to date</string>
+    <string name="update_badge_failed">Check failed</string>
+    <string name="update_badge_available">v%1$s available</string>
+    <string name="whats_new">What\'s new</string>
+    <string name="changelog_older">Show older versions</string>
+    <string name="changelog_less">Show less</string>
+    <plurals name="changelog_fixes">
+        <item quantity="one">%1$d fix</item>
+        <item quantity="other">%1$d fixes</item>
+    </plurals>
     <string name="system_colors">System colors</string>
     <string name="date_scrubber">Jump to date</string>
     <string name="review_tab">Sort out</string>

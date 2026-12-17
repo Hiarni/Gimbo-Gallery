@@ -14,6 +14,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -43,9 +44,11 @@ fun AlbumsScreen(albums: List<VirtualAlbum>, library: List<GalleryMedia>, loadin
     fun toggleSection(section:String)=onCollapsed(if(sectionOpen(section)) collapsedSections+section else collapsedSections-section)
     var editingShortcuts by remember {mutableStateOf(false)}
     val strings = appStrings()
-    var creating by remember { mutableStateOf(false) }
-    var renaming by remember { mutableStateOf<VirtualAlbum?>(null) }
-    var deleting by remember { mutableStateOf<VirtualAlbum?>(null) }
+    var creating by rememberSaveable { mutableStateOf(false) }
+    var renamingId by rememberSaveable { mutableStateOf<String?>(null) }
+    val renaming=albums.firstOrNull {it.id==renamingId}
+    var deletingId by rememberSaveable { mutableStateOf<String?>(null) }
+    val deleting=albums.firstOrNull {it.id==deletingId}
     var selection by remember {mutableStateOf(emptySet<String>())}
     androidx.activity.compose.BackHandler(enabled=selection.isNotEmpty()) {selection=emptySet()}
     var removeMany by remember {mutableStateOf(false)}
@@ -81,9 +84,11 @@ fun AlbumsScreen(albums: List<VirtualAlbum>, library: List<GalleryMedia>, loadin
         ShortcutEditor(shortcutKeys,albums,onShortcuts)
     }
     Column(Modifier.fillMaxSize()) {
-    LazyVerticalGrid(GridCells.Fixed(columns.coerceIn(2,6)), state=grid,
+    // Ab fünf Spalten werden Namen unlesbar; Aktionen bleiben über die Auswahlleiste erreichbar
+    val shown=columns.coerceIn(2,4)
+    LazyVerticalGrid(GridCells.Fixed(shown), state=grid,
         modifier=Modifier.weight(1f).semantics {contentDescription=strings.getString(R.string.album_grid)}
-            .then(selectableGridGestures(grid,keys,columns,selection,onColumns,{selection=it},scope,6)),
+            .then(selectableGridGestures(grid,keys,shown,selection,onColumns,{selection=it},scope,4)),
         contentPadding = PaddingValues(12.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         // Schnellzugriff aus den Einstellungen: Reihenfolge, ausgeblendete Kacheln und angeheftete eigene Alben
@@ -144,23 +149,23 @@ fun AlbumsScreen(albums: List<VirtualAlbum>, library: List<GalleryMedia>, loadin
                     if(selection.isNotEmpty()) SelectionIndicator(if(key in selection) androidx.compose.ui.state.ToggleableState.On else androidx.compose.ui.state.ToggleableState.Off,Modifier.align(Alignment.TopStart).padding(8.dp),overMedia=true)
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(album.name, Modifier.weight(1f).clickable {if(selection.isEmpty()) onOpen(album.id) else toggle(key)}, fontWeight = FontWeight.Medium,
-                        maxLines = if(columns>3) 1 else 2, overflow = TextOverflow.Ellipsis)
+                    Column(Modifier.weight(1f).clickable {if(selection.isEmpty()) onOpen(album.id) else toggle(key)}) {
+                        Text(album.name, fontWeight = FontWeight.Medium, maxLines = if(shown>3) 1 else 2, overflow = TextOverflow.Ellipsis)
+                        Text(strings.getString(R.string.album_counts, available.size, album.mediaIds.size), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                     var menu by remember { mutableStateOf(false) }
-                    if(columns<=3) Box {
+                    if(shown<=3) Box {
                         IconButton(onClick = { menu = true }, enabled = !busy && error == null) { Icon(LumaIcons.More, strings.getString(R.string.album_actions, album.name)) }
                         DropdownMenu(menu, { menu = false }) {
                             if(onSecureMedia!=null) DropdownMenuItem(text={Text(strings.getString(R.string.vault_secure))},leadingIcon={Icon(LumaIcons.Lock,null)},enabled=available.isNotEmpty(),onClick={menu=false;onSecureMedia(available)})
                             DropdownMenuItem(text={Text(strings.getString(R.string.select_album))},onClick={menu=false;selection=selection+key})
                             DropdownMenuItem(text={Text(strings.getString(R.string.move_up))},onClick={menu=false;reorder("virtual:${album.id}",-1)})
                             DropdownMenuItem(text={Text(strings.getString(R.string.move_down))},onClick={menu=false;reorder("virtual:${album.id}",1)})
-                            DropdownMenuItem(text = { Text(strings.getString(R.string.rename)) }, onClick = { menu = false; renaming = album })
-                            DropdownMenuItem(text = { Text(strings.getString(R.string.remove_album)) }, onClick = { menu = false; deleting = album })
+                            DropdownMenuItem(text = { Text(strings.getString(R.string.rename)) }, onClick = { menu = false; renamingId = album.id })
+                            DropdownMenuItem(text = { Text(strings.getString(R.string.remove_album)) }, onClick = { menu = false; deletingId = album.id })
                         }
                     }
                 }
-                Text(strings.getString(R.string.album_counts, available.size, album.mediaIds.size), style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         if(importedReferences.isNotEmpty()) item(key="imports") {
@@ -172,8 +177,11 @@ fun AlbumsScreen(albums: List<VirtualAlbum>, library: List<GalleryMedia>, loadin
                     if(selection.isNotEmpty()) SelectionIndicator(if("imports" in selection) androidx.compose.ui.state.ToggleableState.On else androidx.compose.ui.state.ToggleableState.Off,Modifier.align(Alignment.TopStart).padding(8.dp),overMedia=true)
                 }
                 Row(verticalAlignment=Alignment.CenterVertically) {
-                    Text(strings.getString(R.string.imported_media_collection),Modifier.weight(1f).clickable {if(selection.isEmpty()) onOpenImports() else toggle("imports")},fontWeight=FontWeight.Medium,maxLines=2,overflow=TextOverflow.Ellipsis)
-                    if(columns<=3) {
+                    Column(Modifier.weight(1f).clickable {if(selection.isEmpty()) onOpenImports() else toggle("imports")}) {
+                        Text(strings.getString(R.string.imported_media_collection),fontWeight=FontWeight.Medium,maxLines=2,overflow=TextOverflow.Ellipsis)
+                        Text(strings.getString(R.string.album_counts,importedFiles.size,importedReferences.size),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    if(shown<=3) {
                         var menu by remember {mutableStateOf(false)}
                         Box {
                             IconButton(onClick={menu=true}) {Icon(LumaIcons.More,strings.getString(R.string.album_actions,strings.getString(R.string.imported_media_collection)))}
@@ -184,7 +192,6 @@ fun AlbumsScreen(albums: List<VirtualAlbum>, library: List<GalleryMedia>, loadin
                         }
                     }
                 }
-                Text(strings.getString(R.string.album_counts,importedFiles.size,importedReferences.size),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(strings.getString(R.string.import_collection_label),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.primary)
             }
         }
@@ -206,9 +213,12 @@ fun AlbumsScreen(albums: List<VirtualAlbum>, library: List<GalleryMedia>, loadin
                     if(selection.isNotEmpty()) SelectionIndicator(if(key in selection) androidx.compose.ui.state.ToggleableState.On else androidx.compose.ui.state.ToggleableState.Off,Modifier.align(Alignment.TopStart).padding(8.dp),overMedia=true)
                 }
                 Row(verticalAlignment=Alignment.CenterVertically) {
-                    Text(name,Modifier.weight(1f).clickable {if(selection.isEmpty()) onFolder(folderKey) else toggle(key)},fontWeight=FontWeight.Medium,maxLines=if(columns>3) 1 else 2,overflow=TextOverflow.Ellipsis)
+                    Column(Modifier.weight(1f).clickable {if(selection.isEmpty()) onFolder(folderKey) else toggle(key)}) {
+                        Text(name,fontWeight=FontWeight.Medium,maxLines=if(shown>3) 1 else 2,overflow=TextOverflow.Ellipsis)
+                        Text(strings.getQuantityString(R.plurals.media_count, files.size, files.size), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                     var folderMenu by remember {mutableStateOf(false)}
-                    if(columns<=3) Box {
+                    if(shown<=3) Box {
                         IconButton(onClick={folderMenu=true}) {Icon(LumaIcons.More,strings.getString(R.string.album_actions,name))}
                         DropdownMenu(folderMenu,{folderMenu=false}) {
                             if(onSecureMedia!=null) DropdownMenuItem(text={Text(strings.getString(R.string.vault_secure))},leadingIcon={Icon(LumaIcons.Lock,null)},enabled=files.isNotEmpty(),onClick={folderMenu=false;onSecureMedia(files)})
@@ -220,15 +230,18 @@ fun AlbumsScreen(albums: List<VirtualAlbum>, library: List<GalleryMedia>, loadin
                         }
                     }
                 }
-                Text(strings.getQuantityString(R.plurals.media_count, files.size, files.size), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
     if(selection.isNotEmpty()) Surface(color=MaterialTheme.colorScheme.surfaceContainerHigh) {Column {
-        SelectionSummary(selection.size,{selection=emptySet()},{selection=if(selection.size==keys.size) emptySet() else keys.toSet()})
+        SelectionSummary(selection.size,{selection=emptySet()},{selection=if(selection.size==keys.size) emptySet() else keys.toSet()},all=selection.size==keys.size)
         androidx.compose.foundation.lazy.LazyRow(contentPadding=PaddingValues(horizontal=12.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+            if(onSecureMedia!=null && (virtualSelection.isNotEmpty() || folderSelection.isNotEmpty())) item {
+                val files=(orderedAlbums.filter {it.id in virtualSelection}.flatMap {album->album.mediaIds.mapNotNull {byId[it]}}+folders.filter {"folder:${it.first}" in selection}.flatMap {it.second}).distinctBy {it.id}
+                TextButton(onClick={onSecureMedia(files)},enabled=!busy && files.isNotEmpty()) {Text(strings.getString(R.string.vault_secure))}
+            }
             if(virtualSelection.isNotEmpty()) item {TextButton(onClick={removeMany=true},enabled=!busy) {Text(strings.getString(R.string.remove_album))}}
-            if(selection.size==1 && virtualSelection.isNotEmpty()) item {TextButton(onClick={renaming=albums.firstOrNull {it.id in virtualSelection}},enabled=!busy) {Text(strings.getString(R.string.rename))}}
+            if(selection.size==1 && virtualSelection.isNotEmpty()) item {TextButton(onClick={renamingId=virtualSelection.firstOrNull()},enabled=!busy) {Text(strings.getString(R.string.rename))}}
             if("imports" in selection) item {TextButton(onClick={onRemoveImports(importedReferences)}) {Text(strings.getString(R.string.remove_import_references))}}
             if(folderSelection.size==1) FolderAction.entries.forEach {action->item {TextButton(onClick={onFolderAction(folderSelection.single(),action)},enabled=!busy) {Text(strings.getString(action.label))}}}
             if(folderSelection.isNotEmpty()) item {TextButton(onClick={if(folderSelection.size==1) onManageFolder(folderSelection.single()) else choosingFolder=true}) {Text(strings.getString(R.string.manage_folder))}}
@@ -248,28 +261,24 @@ fun AlbumsScreen(albums: List<VirtualAlbum>, library: List<GalleryMedia>, loadin
     if (creating) AlbumNameDialog("", false, albums.map { albumNameKey(it.name) }.toSet(), busy,
         { creating = false }, { name -> onCreate(name); creating = false })
     renaming?.let { album -> AlbumNameDialog(album.name, true, albums.filter { it.id != album.id }.map { albumNameKey(it.name) }.toSet(), busy,
-        { renaming = null }, { name -> onRename(album.id, name); renaming = null }) }
-    deleting?.let { album -> AlertDialog(onDismissRequest = { deleting = null }, title = { Text(strings.getString(R.string.remove_album_title)) },
+        { renamingId = null }, { name -> onRename(album.id, name); renamingId = null }) }
+    deleting?.let { album -> AlertDialog(onDismissRequest = { deletingId = null }, title = { Text(strings.getString(R.string.remove_album_title)) },
         text = { Text(strings.getString(R.string.remove_album_hint, album.name)) },
-        confirmButton = { TextButton(onClick = { onDelete(album.id); deleting = null }, enabled = !busy) { Text(strings.getString(R.string.remove_album)) } },
-        dismissButton = { TextButton(onClick = { deleting = null }) { Text(strings.getString(R.string.cancel)) } }) }
+        confirmButton = { TextButton(onClick = { onDelete(album.id); deletingId = null }, enabled = !busy) { Text(strings.getString(R.string.remove_album)) } },
+        dismissButton = { TextButton(onClick = { deletingId = null }) { Text(strings.getString(R.string.cancel)) } }) }
 }
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun AlbumThumbnail(items: List<GalleryMedia>, name: String, onSelect:()->Unit={}, onOpen: () -> Unit) {
     val strings = appStrings()
-    val media = items.firstOrNull()
+    // Ein ruhiges Titelbild: das neueste Medium, unabhängig von der gewählten Sortierung
+    val media = remember(items) { items.maxByOrNull { it.timestamp } }
     Surface(Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(16.dp)).clickable(onClick = onOpen).semantics {onLongClick {onSelect();true}},
         color = MaterialTheme.colorScheme.surfaceVariant) {
         Box(contentAlignment = Alignment.Center) {
-            if (items.size < 4) Icon(if (media?.isVideo == true) LumaIcons.PlayArrow else LumaIcons.FolderOpen, null, Modifier.size(36.dp))
-            // Ab vier Medien ein Mosaik aus den vier neuesten, sonst ein großes Cover
-            if (items.size >= 4) Column(Modifier.fillMaxSize().semantics { contentDescription = strings.getString(R.string.album_preview, name) }, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                items.take(4).chunked(2).forEach { row -> Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                    row.forEach { AsyncImage(it.uri, null, Modifier.weight(1f).fillMaxHeight(), contentScale = ContentScale.Crop) }
-                } }
-            } else if (media != null) AsyncImage(media.uri, strings.getString(R.string.album_preview, name), Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            if (media == null) Icon(LumaIcons.FolderOpen, null, Modifier.size(36.dp))
+            else AsyncImage(media.uri, strings.getString(R.string.album_preview, name), Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         }
     }
 }
@@ -278,7 +287,7 @@ private fun AlbumThumbnail(items: List<GalleryMedia>, name: String, onSelect:()-
 fun AlbumNameDialog(initialName: String, existing: Boolean, otherNameKeys: Set<String>, busy: Boolean,
     onDismiss: () -> Unit, onSave: (String) -> Unit) {
     val strings = appStrings()
-    var name by remember { mutableStateOf(initialName) }
+    var name by rememberSaveable { mutableStateOf(initialName) }
     val valid = runCatching { albumNameKey(name) !in otherNameKeys }.getOrDefault(false)
     AlertDialog(onDismissRequest = onDismiss, title = { Text(if (existing) strings.getString(R.string.rename_album) else strings.getString(R.string.new_album)) }, text = {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -296,8 +305,8 @@ fun AlbumNameDialog(initialName: String, existing: Boolean, otherNameKeys: Set<S
 fun AlbumPickerDialog(albums: List<VirtualAlbum>, count: Int, loading: Boolean, error: String?, busy: Boolean,
     onDismiss: () -> Unit, onAdd: (String) -> Unit, onCreate: (String) -> Unit) {
     val strings = appStrings()
-    var creating by remember { mutableStateOf(false) }
-    var name by remember { mutableStateOf("") }
+    var creating by rememberSaveable { mutableStateOf(false) }
+    var name by rememberSaveable { mutableStateOf("") }
     val valid = runCatching { albumNameKey(name) !in albums.map { albumNameKey(it.name) } }.getOrDefault(false)
     AlertDialog(onDismissRequest = onDismiss, title = { Text(strings.getString(R.string.add_to_album)) }, text = {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {

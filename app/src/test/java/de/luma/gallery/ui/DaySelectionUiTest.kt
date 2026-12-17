@@ -63,21 +63,27 @@ class DaySelectionUiTest {
         compose.onNodeWithContentDescription("Drei.mp4").assertIsSelected()
     }
     @Test fun daySelectionUsesOnlyTheVisibleFilteredFiles() {
-        var selection by mutableStateOf(emptySet<String>())
-        val visible=photos.take(1)
+        var selection by mutableStateOf(setOf("3"))
+        val visible=photos.take(1)+photos[2]
         compose.setContent {LumaTheme(AppSettings()) {MediaGrid(visible,3,emptySet(),selection,{}, {}, {}, {}, {selection=it})}}
         compose.onNodeWithTag("day_selection:2026-10-12").performClick()
-        compose.runOnIdle {assertEquals(setOf("1"),selection)}
+        compose.runOnIdle {assertEquals(setOf("1","3"),selection)}
         compose.onNodeWithContentDescription("Zwei.jpg").assertDoesNotExist()
     }
     @Test fun unknownDatesAreSeparateFromActualEpochDayPhotos() {
-        var selection by mutableStateOf(emptySet<String>())
-        val media=photos.take(2).mapIndexed {i,item->item.copy(timestamp=i.toLong())}
+        var selection by mutableStateOf(setOf("3"))
+        val media=photos.take(2).mapIndexed {i,item->item.copy(timestamp=i.toLong())}+photos[2]
         compose.setContent {LumaTheme(AppSettings()) {Surface(modifier=androidx.compose.ui.Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.background) {MediaGrid(media,3,emptySet(),selection,{}, {}, {}, {}, {selection=it})}}}
         compose.onNodeWithText("Datum unbekannt").assertExists()
         compose.onNodeWithTag("day_selection:unknown").performClick()
-        compose.runOnIdle {assertEquals(setOf("1"),selection)}
+        compose.runOnIdle {assertEquals(setOf("1","3"),selection)}
         compose.onNodeWithTag("day_selection:1970-01-01").assertIsOff()
+    }
+    @Test fun tappingADateHeadingOutsideSelectionModeSelectsNothing() {
+        var selection by mutableStateOf(emptySet<String>())
+        compose.setContent {LumaTheme(AppSettings()) {MediaGrid(photos,3,emptySet(),selection,{}, {}, {}, {}, {selection=it})}}
+        compose.onNodeWithTag("day_selection:2026-10-12").performClick()
+        compose.runOnIdle {assertTrue(selection.isEmpty())}
     }
     @Test fun pinchingOverADateHeadingChangesTheGridWithoutSelectingItsDay() {
         var selection by mutableStateOf(emptySet<String>());var columns by mutableIntStateOf(3)

@@ -69,6 +69,7 @@ fun VaultScreen(library:List<GalleryMedia>,initialSources:List<GalleryMedia>,onB
     DisposableEffect(Unit) {onDispose {authenticating?.cancel();if(activity?.isChangingConfigurations!=true) VaultController.lock(context)}}
     LaunchedEffect(state.unlocked) {if(!state.unlocked) {selected=emptySet();viewedId=null;removing=false}}
     LaunchedEffect(state.running) {if(!state.running && state.unlocked) VaultController.refresh(context)}
+    androidx.activity.compose.BackHandler(selected.isNotEmpty()) {selected=emptySet()}
     ImmersiveMedia(viewed!=null && state.unlocked)
     if(viewed!=null && state.unlocked) {
         VaultViewer(viewed,autoPlay,onBack={viewedId=null})
@@ -117,7 +118,10 @@ fun VaultScreen(library:List<GalleryMedia>,initialSources:List<GalleryMedia>,onB
                     else builder.setDeviceCredentialAllowed(true)
                     builder.build().authenticate(signal,context.mainExecutor,object:BiometricPrompt.AuthenticationCallback() {
                             override fun onAuthenticationSucceeded(result:BiometricPrompt.AuthenticationResult) {authenticating=null;unlock()}
-                            override fun onAuthenticationError(code:Int,message:CharSequence) {authenticating=null;if(code !in listOf(BiometricPrompt.BIOMETRIC_ERROR_USER_CANCELED,BiometricPrompt.BIOMETRIC_ERROR_CANCELED)) error=strings.getString(R.string.vault_auth_failed)}
+                            override fun onAuthenticationError(code:Int,message:CharSequence) {
+                                authenticating=null
+                                if(code !in listOf(BiometricPrompt.BIOMETRIC_ERROR_USER_CANCELED,BiometricPrompt.BIOMETRIC_ERROR_CANCELED)) error=strings.getString(R.string.vault_auth_failed)
+                            }
                         })
                 }
             },enabled=!opening && authenticating==null) {Text(strings.getString(if(keyguard.isDeviceSecure) R.string.vault_unlock else R.string.vault_setup_lock))}

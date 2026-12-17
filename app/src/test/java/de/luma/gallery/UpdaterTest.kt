@@ -20,4 +20,13 @@ class UpdaterTest {
         assertEquals(listOf("Neue Leiste", "Update-Funktion"), Updater.notes(body, german = true))
         assertEquals(listOf("New bar", "Update check"), Updater.notes(body, german = false))
     }
+
+    @Test fun readsChangelogPointsAndFixes() {
+        val md = "# Changelog\n\n## 2.25.0\n- **Neu**: Titelbild\n\n| Bereich | Was |\n|:--|:--|\n| <picture><img src=\"x\"></picture> | Fehler eins |\n\n## 2.1.1\n- Alt\n"
+        val log = Changelog.parse(md)
+        assertEquals(listOf("2.25.0", "2.1.1"), log.map { it.version })
+        assertEquals(listOf("Neu: Titelbild"), log[0].points)
+        assertEquals(listOf("Fehler eins"), log[0].fixes)
+        assertTrue(log[1].fixes.isEmpty())
+    }
 }

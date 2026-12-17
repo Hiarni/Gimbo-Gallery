@@ -39,7 +39,7 @@ class VideoEditorEntryTest {
             ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
                 scenario.onActivity { activity -> activity.setContent {
                     LumaTheme(AppSettings()) { Surface {
-                        if (open) ReviewScreen(listOf(source.id), listOf(source), AppSettings(autoPlayVideos = true), { open = false }, { open = false })
+                        if (open) ReviewScreen(listOf(source.id), listOf(source), AppSettings(autoPlayVideos = true), { open = false }, onApply={ open = false })
                     } }
                 } }
                 var playing = false

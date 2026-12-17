@@ -12,6 +12,35 @@
 
 </div>
 
+## 2.25.0
+- Calmer albums: every album and folder shows one large cover (the newest photo) instead of four small ones, with name and count close together below
+- New update section like in Gimbo Calendar: version card with status and last check, "What's new" straight from the changelog, all fixes expandable
+- More display options: pure black for OLED screens, compact, standard or airy thumbnails, video length on or off, date headers and album columns right in the settings
+- Sorting out can be paused: "Continue later" remembers where you were
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Gallery@main/docs/badges/fix-en-13.svg" alt="13 bug fixes – Show list"></picture></summary>
+
+<br>
+
+| Area | What is better now |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Navigation-3B82F6?style=flat-square" alt="Navigation"></picture> | On tablets and in landscape, selection actions and the task bar sat under the system buttons |
+| <picture><img src="https://img.shields.io/badge/Navigation-3B82F6?style=flat-square" alt="Navigation"></picture> | Back from archive, favorites, screenshots or a creative collection landed on a mixed photo view instead of where you came from |
+| <picture><img src="https://img.shields.io/badge/Navigation-3B82F6?style=flat-square" alt="Navigation"></picture> | Back on Albums, Sort out or Search closed the app at once; it now goes to Photos first |
+| <picture><img src="https://img.shields.io/badge/Gallery-14B8A6?style=flat-square" alt="Gallery"></picture> | The invisible date handle on the right edge caught taps and made the list jump |
+| <picture><img src="https://img.shields.io/badge/Gallery-14B8A6?style=flat-square" alt="Gallery"></picture> | Tapping a date header selected the whole day by accident |
+| <picture><img src="https://img.shields.io/badge/Gallery-14B8A6?style=flat-square" alt="Gallery"></picture> | “Select all” cleared the selection without changing its label |
+| <picture><img src="https://img.shields.io/badge/Vault-EF4444?style=flat-square" alt="Vault"></picture> | Back with items selected closed and locked the vault instead of clearing the selection |
+| <picture><img src="https://img.shields.io/badge/Editor-8B5CF6?style=flat-square" alt="Editor"></picture> | Back discarded a collage without asking |
+| <picture><img src="https://img.shields.io/badge/Editor-8B5CF6?style=flat-square" alt="Editor"></picture> | Rotating lost typed album, folder, project and photo text along with its dialog |
+| <picture><img src="https://img.shields.io/badge/Albums-10B981?style=flat-square" alt="Albums"></picture> | From five columns on, album menus vanished and “Secure in vault” was unreachable |
+| <picture><img src="https://img.shields.io/badge/Duplicates-F59E0B?style=flat-square" alt="Duplicates"></picture> | Removing needed up to four confirmations, one of them mislabeled |
+| <picture><img src="https://img.shields.io/badge/Files-6366F1?style=flat-square" alt="Files"></picture> | Back did nothing while a folder was loading |
+| <picture><img src="https://img.shields.io/badge/Update-EC4899?style=flat-square" alt="Update"></picture> | The update button opened the settings at the top instead of at the update |
+
+</details>
+
 ## 2.1.1
 - Safe overwrite: photos and videos that cannot be replaced without loss (panoramas above 16384 px, Ultra HDR, motion photos, wide color gamut, HDR videos) are declined with a hint to save a copy; videos keep the original's resolution and bitrate
 - Sturdier vault: files added via "Share" without an extension can be restored, the inbox lives safely in app storage, unencrypted temporary copies are cleaned up, a note about the screen lock
