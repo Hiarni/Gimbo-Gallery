@@ -15,7 +15,7 @@ internal fun showDoneNotice(context:Context,channel:String,id:Int,title:String,t
     if(text.isNullOrBlank() || !NotificationManagerCompat.from(context).areNotificationsEnabled()) return
     if(!always) ActivityManager.RunningAppProcessInfo().also(ActivityManager::getMyMemoryState).let {if(it.importance<=ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND) return}
     val open=PendingIntent.getActivity(context,id,Intent(context,MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-    val notification=NotificationCompat.Builder(context,channel).setSmallIcon(R.drawable.ic_notification).setContentTitle(title).setContentText(text)
+    val notification=NotificationCompat.Builder(context,channel).setSmallIcon(R.drawable.ic_notification).setColor(de.luma.gallery.Notices.accent(context)).setContentTitle(title).setContentText(text)
         .setStyle(NotificationCompat.BigTextStyle().bigText(text)).setContentIntent(open).setAutoCancel(true).build()
     try {context.getSystemService(NotificationManager::class.java).notify(id,notification)} catch(_:SecurityException) {}
 }

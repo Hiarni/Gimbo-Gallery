@@ -39,7 +39,7 @@ object Updater {
 
     fun automatic(ctx: Context) = prefs(ctx).getBoolean("automatic", true)
     fun lastChecked(ctx: Context) = prefs(ctx).getLong("checked", 0)
-    fun automatic(ctx: Context, on: Boolean) = prefs(ctx).edit().putBoolean("automatic", on).apply()
+    fun automatic(ctx: Context, on: Boolean) { prefs(ctx).edit().putBoolean("automatic", on).apply(); Notices.schedule(ctx) }
     fun keepFile(ctx: Context) = prefs(ctx).getBoolean("keepFile", false)
     fun keepFile(ctx: Context, on: Boolean) = prefs(ctx).edit().putBoolean("keepFile", on).apply()
     private fun folder(ctx: Context) = File(ctx.applicationContext.cacheDir, "update")

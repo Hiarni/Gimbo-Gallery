@@ -49,7 +49,7 @@ class CloudBackupWorker(context:Context,params:WorkerParameters):CoroutineWorker
         val manager=applicationContext.getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(NotificationChannel("luma-cloud",strings.getString(R.string.cloud_title),NotificationManager.IMPORTANCE_LOW))
         val pending=PendingIntent.getActivity(applicationContext,22,Intent(applicationContext,MainActivity::class.java),PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        val notification=NotificationCompat.Builder(applicationContext,"luma-cloud").setSmallIcon(R.drawable.ic_notification)
+        val notification=NotificationCompat.Builder(applicationContext,"luma-cloud").setSmallIcon(R.drawable.ic_notification).setColor(de.luma.gallery.Notices.accent(applicationContext))
             .setContentTitle(strings.getString(R.string.cloud_title)).setContentText(strings.getString(R.string.cloud_progress,done,total,name)).setContentIntent(pending)
             .setOngoing(true).setProgress(total,done,total==0).build()
         return ForegroundInfo(2003,notification,ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
@@ -75,6 +75,7 @@ class CloudBackupWorker(context:Context,params:WorkerParameters):CoroutineWorker
             var reported=0L
             repository.synchronize { done,total,name -> show(done,total,name)
                 val now=android.os.SystemClock.elapsedRealtime();if(now-reported>=500 || done>=total) {reported=now;setProgress(workDataOf("done" to done,"total" to total))} }
+            de.luma.gallery.Notices.cloud(applicationContext,false)
             Result.success()
         } catch(e:CancellationException) {
             if(isStopped && (android.os.Build.VERSION.SDK_INT<31 || stopReason!=WorkInfo.STOP_REASON_CANCELLED_BY_APP)) runCatching {repository.message(strings.getString(R.string.cloud_interrupted))}
@@ -82,7 +83,7 @@ class CloudBackupWorker(context:Context,params:WorkerParameters):CoroutineWorker
         }
         catch(e:Exception) {
             val text=e.userMessage(strings,R.string.cloud_failed);repository.message(text)
-            if(runAttemptCount>=2) {showDoneNotice(applicationContext,"luma-cloud",2117,strings.getString(R.string.cloud_title),text);Result.failure()} else Result.retry()
+            if(runAttemptCount>=2) {de.luma.gallery.Notices.cloud(applicationContext,true,text);Result.failure()} else Result.retry()
         }
     }
 }
@@ -96,7 +97,7 @@ class TrashReminderWorker(context:Context,params:WorkerParameters):CoroutineWork
                 val strings=localizedResources(context);val manager=context.getSystemService(NotificationManager::class.java)
                 manager.createNotificationChannel(NotificationChannel("luma-trash",strings.getString(R.string.trash),NotificationManager.IMPORTANCE_DEFAULT))
                 val pending=PendingIntent.getActivity(context,23,Intent(context,MainActivity::class.java),PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-                try {manager.notify(2004,NotificationCompat.Builder(context,"luma-trash").setSmallIcon(R.drawable.ic_notification).setContentTitle(strings.getString(R.string.trash_due_title))
+                try {manager.notify(2004,NotificationCompat.Builder(context,"luma-trash").setSmallIcon(R.drawable.ic_notification).setColor(de.luma.gallery.Notices.accent(context)).setContentTitle(strings.getString(R.string.trash_due_title))
                     .setContentText(strings.getQuantityString(R.plurals.trash_due_hint,due.size,due.size)).setContentIntent(pending).setAutoCancel(true).build())}catch(_:SecurityException) { }
             };Result.success()
         } catch(e:CancellationException) {throw e} catch(_:Exception) {Result.retry()}

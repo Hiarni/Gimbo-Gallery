@@ -26,7 +26,7 @@ class ExportService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
     override fun onCreate() { super.onCreate(); manager.createNotificationChannel(NotificationChannel(CHANNEL, strings.getString(R.string.export_channel), NotificationManager.IMPORTANCE_LOW)) }
     private fun notification(progress: Int? = null, completed: Int = 0, total: Int = 1) = NotificationCompat.Builder(this, CHANNEL)
-        .setSmallIcon(R.drawable.ic_notification).setContentTitle(strings.getString(R.string.export_notification_title))
+        .setSmallIcon(R.drawable.ic_notification).setColor(de.luma.gallery.Notices.accent(this)).setContentTitle(strings.getString(R.string.export_notification_title))
         .setContentText(strings.getString(R.string.export_count, completed, total))
         .setContentIntent(PendingIntent.getActivity(this, 1, Intent(this, MainActivity::class.java), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
         .setOngoing(true).setOnlyAlertOnce(true).setProgress(100, progress ?: 0, progress == null)

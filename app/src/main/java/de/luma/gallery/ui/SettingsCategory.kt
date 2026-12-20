@@ -21,7 +21,8 @@ import de.luma.gallery.R
 
 // Inhalt wird erst beim Aufklappen aufgebaut
 @Composable
-fun SettingsCategory(title:String,open:Boolean,onToggle:()->Unit,icon:ImageVector?=null,summary:String?=null,badge:String?=null,content:@Composable ()->Unit) {
+fun SettingsCategory(title:String,open:Boolean,onToggle:()->Unit,icon:ImageVector?=null,summary:String?=null,badge:String?=null,
+    attention:androidx.compose.ui.graphics.Color?=null,problem:String?=null,content:@Composable ()->Unit) {
     val strings=appStrings()
     val rotation by animateFloatAsState(if(open) 180f else 0f,label="settingsSection")
     Surface(shape=RoundedCornerShape(24.dp),color=MaterialTheme.colorScheme.surfaceContainer,modifier=Modifier.fillMaxWidth()) {
@@ -30,10 +31,11 @@ fun SettingsCategory(title:String,open:Boolean,onToggle:()->Unit,icon:ImageVecto
                 .clickable(role=Role.Button,onClick=onToggle).padding(horizontal=16.dp,vertical=14.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(16.dp)) {
                 if(icon!=null) Box(Modifier.size(40.dp).background(MaterialTheme.colorScheme.surfaceContainerHighest,RoundedCornerShape(12.dp)),contentAlignment=Alignment.Center) {
                     Icon(icon,null,Modifier.size(22.dp),tint=MaterialTheme.colorScheme.onSurfaceVariant)
+                    if(attention!=null) AttentionDot(attention,Modifier.align(Alignment.TopEnd).offset(x=3.dp,y=(-3).dp),MaterialTheme.colorScheme.surfaceContainer)
                 }
                 Column(Modifier.weight(1f)) {
                     Text(title,style=MaterialTheme.typography.titleMedium,maxLines=1,overflow=TextOverflow.Ellipsis)
-                    if(summary!=null) Text(summary,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant,maxLines=1,overflow=TextOverflow.Ellipsis)
+                    (problem ?: summary)?.let {Text(it,style=MaterialTheme.typography.bodySmall,color=if(problem!=null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,maxLines=1,overflow=TextOverflow.Ellipsis)}
                 }
                 if(badge!=null) Text(badge,Modifier.background(MaterialTheme.colorScheme.tertiary.copy(alpha=.15f),RoundedCornerShape(99.dp)).padding(horizontal=10.dp,vertical=4.dp),
                     style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.tertiary,maxLines=1)

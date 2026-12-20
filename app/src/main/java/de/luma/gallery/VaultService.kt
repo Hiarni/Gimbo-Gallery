@@ -22,7 +22,7 @@ class VaultService:Service() {
         val manager=getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(NotificationChannel("gimbo-vault",strings.getString(R.string.vault_title),NotificationManager.IMPORTANCE_LOW))
         val state=VaultController.state.value
-        return NotificationCompat.Builder(this,"gimbo-vault").setSmallIcon(R.drawable.ic_notification).setContentTitle(strings.getString(when(state.operation) {"DELETE"->R.string.vault_deleting;"EXPORT"->R.string.vault_restoring;else->R.string.vault_importing}))
+        return NotificationCompat.Builder(this,"gimbo-vault").setSmallIcon(R.drawable.ic_notification).setColor(de.luma.gallery.Notices.accent(this)).setContentTitle(strings.getString(when(state.operation) {"DELETE"->R.string.vault_deleting;"EXPORT"->R.string.vault_restoring;else->R.string.vault_importing}))
             .setContentText(strings.getString(R.string.review_progress,state.done,state.total)).setProgress(state.total,state.done,state.total==0).setOngoing(true).setOnlyAlertOnce(true)
             .setContentIntent(PendingIntent.getActivity(this,60,Intent(this,MainActivity::class.java),PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
             .addAction(0,strings.getString(R.string.background_pause),PendingIntent.getService(this,61,Intent(this,VaultService::class.java).setAction(PAUSE),PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)).build()

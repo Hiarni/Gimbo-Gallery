@@ -31,6 +31,9 @@ import de.luma.gallery.localization.AppLanguage
 import java.text.Normalizer
 import java.util.Locale
 
+/** Von einer Hinweis-Benachrichtigung angefragter Bereich, der beim Öffnen aufgeklappt wird. */
+internal val settingsRequest = mutableStateOf<String?>(null)
+
 private class SettingItem(val labels: List<Int>, val content: @Composable () -> Unit)
 private class SettingSection(val key: String, val title: Int, val summary: Int, val icon: ImageVector, val items: List<SettingItem>)
 
@@ -67,14 +70,20 @@ fun SettingsScreen(state: GalleryState, onBack: () -> Unit, onSettings: (AppSett
     var opened by rememberSaveable { mutableStateOf(listOf<String>()) }
     var closedInSearch by remember(query) { mutableStateOf(setOf<String>()) }
     val updateWaiting = Updater.infoOf(Updater.state) != null
-    // Reihenfolge nur beim Öffnen festlegen, damit nichts springt, während man im Update-Bereich ist
+    val problems = de.luma.gallery.Notices.problems
+    // Reihenfolge nur beim Öffnen festlegen, damit nichts springt, während man im Bereich ist
     val updateFirst = remember { updateWaiting }
+    // Von einer Benachrichtigung angefragter Bereich zuerst, dann Probleme, dann ein wartendes Update
+    var first by remember { mutableStateOf(listOfNotNull(settingsRequest.value) + problems + listOfNotNull("update".takeIf { updateWaiting })) }
+    val list = androidx.compose.foundation.lazy.rememberLazyListState()
+    val requested by settingsRequest
+    LaunchedEffect(requested) { requested?.let { opened = listOf(it); query = ""; first = listOf(it) + (first - it); settingsRequest.value = null; list.scrollToItem(0) } }
     if (sorting) MediaSortDialog(state.settings, { sorting = false }, onSettings)
 
     val sections = buildSections(state, onSettings, language, onLanguage, onImport, onTrash, onFiles, onSaveBackup, onReadBackup, onSaveArchive, onReadArchive, onCancelBackup, onPermissions) { sorting = true }
-        .let { list -> if (updateFirst) list.sortedByDescending { it.key == "update" } else list }
+        .sortedBy { section -> first.indexOf(section.key).let { if (it < 0) Int.MAX_VALUE else it } }
     val locale = strings.configuration.locales[0]
-    val searchable = remember(locale, updateFirst) {
+    val searchable = remember(locale, first) {
         sections.map { section -> SearchableSection(section.key, strings.getString(section.title) + " " + strings.getString(section.summary),
             section.items.map { item -> item.labels.joinToString(" ") { strings.getString(it) } }) }
     }
@@ -86,7 +95,7 @@ fun SettingsScreen(state: GalleryState, onBack: () -> Unit, onSettings: (AppSett
             Text(strings.getString(R.string.settings), fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
         }
         SettingsSearchField(query, { query = it }, Modifier.widthIn(max = 720.dp).fillMaxWidth().align(Alignment.CenterHorizontally).padding(horizontal = 20.dp, vertical = 4.dp))
-        LazyColumn(Modifier.fillMaxWidth().weight(1f).semantics { contentDescription = strings.getString(R.string.settings) },
+        LazyColumn(state = list, modifier = Modifier.fillMaxWidth().weight(1f).semantics { contentDescription = strings.getString(R.string.settings) },
             contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 40.dp), verticalArrangement = Arrangement.spacedBy(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             val column = Modifier.widthIn(max = 720.dp).fillMaxWidth()
             if (state.settingsLoading) item(key = "loading") { LinearProgressIndicator(column) }
@@ -112,7 +121,9 @@ fun SettingsScreen(state: GalleryState, onBack: () -> Unit, onSettings: (AppSett
                     if (matches != null) closedInSearch = if (open) closedInSearch + section.key else closedInSearch - section.key
                     else opened = if (open) opened - section.key else opened + section.key
                 }, icon = section.icon, summary = strings.getString(section.summary),
-                    badge = if (section.key == "update" && updateWaiting) strings.getString(R.string.settings2_update_badge) else null) {
+                    badge = if (section.key == "update" && updateWaiting) strings.getString(R.string.settings2_update_badge) else null,
+                    attention = when { section.key in problems -> MaterialTheme.colorScheme.error; section.key == "update" && updateWaiting -> MaterialTheme.colorScheme.primary; else -> null },
+                    problem = if (section.key in problems) strings.getString(when (section.key) { "cloud" -> R.string.notice_cloud_summary; else -> R.string.notice_access_summary }) else null) {
                     section.items.forEachIndexed { i, item -> if (shown == null || i in shown) item.content() }
                 } }
             }
@@ -289,6 +300,7 @@ private fun buildSections(state: GalleryState, onSettings: (AppSettings) -> Unit
         )),
         SettingSection("update", R.string.update_title, R.string.settings_update_summary, LumaIcons.Download, listOf(
             item(R.string.update_check, R.string.update_automatic, R.string.settings2_keep_file, R.string.settings2_keep_file_hint, R.string.whats_new, R.string.settings2_changelog_all, R.string.update_privacy) { UpdateControls() },
+            item(R.string.notices_title, R.string.notices_hint, *de.luma.gallery.Notices.Kind.entries.map { it.label }.toIntArray()) { NoticeControls() },
         )),
     )
 }
@@ -333,5 +345,17 @@ internal fun SettingSwitch(title: String, hint: String?, checked: Boolean, enabl
             if (hint != null) Text(hint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Switch(checked, null, enabled = enabled)
+    }
+}
+
+@Composable
+private fun NoticeControls() {
+    val strings = appStrings()
+    val context = androidx.compose.ui.platform.LocalContext.current
+    SettingsLabel(strings.getString(R.string.notices_title))
+    Text(strings.getString(R.string.notices_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    de.luma.gallery.Notices.Kind.entries.forEach { kind ->
+        var on by remember { mutableStateOf(de.luma.gallery.Notices.enabled(context, kind)) }
+        SettingSwitch(strings.getString(kind.label), null, on, true) { on = it; de.luma.gallery.Notices.enabled(context, kind, it) }
     }
 }

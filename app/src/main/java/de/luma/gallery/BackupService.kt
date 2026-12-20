@@ -23,7 +23,7 @@ class BackupService:Service() {
         val manager=getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(NotificationChannel("gimbo-backup",strings.getString(R.string.backup_title),NotificationManager.IMPORTANCE_LOW))
         val progress=BackupController.state.value
-        return NotificationCompat.Builder(this,"gimbo-backup").setSmallIcon(R.drawable.ic_notification)
+        return NotificationCompat.Builder(this,"gimbo-backup").setSmallIcon(R.drawable.ic_notification).setColor(de.luma.gallery.Notices.accent(this))
             .setContentTitle(strings.getString(R.string.backup_title)).setContentText(strings.getString(R.string.review_progress,progress.done,progress.total))
             .setProgress(progress.total,progress.done,progress.total==0).setOnlyAlertOnce(true).setOngoing(true)
             .setContentIntent(PendingIntent.getActivity(this,50,Intent(this,MainActivity::class.java),PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))

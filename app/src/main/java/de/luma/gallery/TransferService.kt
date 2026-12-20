@@ -23,7 +23,7 @@ class TransferService : Service() {
     override fun onCreate() { super.onCreate(); manager.createNotificationChannel(NotificationChannel(CHANNEL, strings.getString(R.string.transfer_channel), NotificationManager.IMPORTANCE_LOW)) }
     private fun notification(progress: DocumentTransferProgress? = null): Notification {
         val text = progress?.let { strings.getString(R.string.transfer_notice, it.completed, it.total, it.name) } ?: strings.getString(R.string.folder_scanning)
-        return NotificationCompat.Builder(this, CHANNEL).setSmallIcon(R.drawable.ic_notification)
+        return NotificationCompat.Builder(this, CHANNEL).setSmallIcon(R.drawable.ic_notification).setColor(de.luma.gallery.Notices.accent(this))
             .setContentTitle(strings.getString(R.string.transfer_channel)).setContentText(text).setOngoing(true).setOnlyAlertOnce(true)
             .setContentIntent(PendingIntent.getActivity(this, 10, Intent(this, MainActivity::class.java), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
             .setProgress(progress?.total ?: 0, progress?.completed ?: 0, progress == null || progress.total == 0)

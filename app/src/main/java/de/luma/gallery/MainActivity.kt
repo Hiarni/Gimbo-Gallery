@@ -32,7 +32,7 @@ internal object TextScale {
 class MainActivity : AppCompatActivity() {
     override fun attachBaseContext(newBase: android.content.Context) = super.attachBaseContext(TextScale.wrap(newBase))
     private val model: GalleryViewModel by viewModels()
-    override fun onResume() {super.onResume();Updater.resumeConfirm(this)}
+    override fun onResume() {super.onResume();Updater.resumeConfirm(this);Notices.refresh(this)}
     // Lief die Bestätigung im Vordergrund an, pausiert sie diese Activity: dann nicht beim Zurückkehren erneut zeigen
     override fun onPause() {Updater.pendingConfirm=null;super.onPause()}
     override fun onStop() {if(Updater.confirmRequested) Updater.confirmLeft=true;if(!isChangingConfigurations) de.luma.gallery.data.VaultController.lock(this);super.onStop()}
@@ -43,7 +43,7 @@ class MainActivity : AppCompatActivity() {
         val lost=!model.requestHandled && intent?.component?.className?.endsWith(".VaultShare")!=true &&
             intent?.action in listOf(Intent.ACTION_VIEW,Intent.ACTION_EDIT,Intent.ACTION_SEND,Intent.ACTION_GET_CONTENT,Intent.ACTION_PICK)
         if(savedInstanceState==null || lost) launchRequest(intent)
-        kotlin.concurrent.thread {Updater.cleanup(applicationContext);Updater.checkIfDue(applicationContext)}
+        kotlin.concurrent.thread {runCatching {Notices.channels(applicationContext)};Updater.cleanup(applicationContext);Notices.schedule(applicationContext);Notices.settle(applicationContext);Updater.checkIfDue(applicationContext)}
         // Widgets sofort neu zeichnen, etwa nachdem die Medienfreigabe erteilt wurde (sonst erst beim täglichen Lauf); das Zufallsfoto wechselt dabei nicht
         listOf(de.luma.gallery.widget.OnThisDayWidget::class.java,de.luma.gallery.widget.RandomPhotoWidget::class.java).forEach {widget->
             android.appwidget.AppWidgetManager.getInstance(this).getAppWidgetIds(android.content.ComponentName(this,widget))
@@ -70,6 +70,7 @@ class MainActivity : AppCompatActivity() {
         model.requestHandled=true
         intent?.getStringExtra("gimbo.analysis")?.takeIf {it=="DUPLICATES" || it=="MOODS"}?.let {model.launchRequest.value=it}
         intent?.getStringExtra(EXTRA_OPEN)?.takeIf {it==OPEN_REVIEW}?.let {model.launchRequest.value=it}
+        if(intent?.getStringExtra(EXTRA_OPEN)==Notices.OPEN_SETTINGS) {de.luma.gallery.ui.settingsRequest.value=intent.getStringExtra(Notices.EXTRA_SECTION);model.launchRequest.value=Notices.OPEN_SETTINGS}
         // Teilen-Ziel "In den Tresor": eigener Eintrag (activity-alias), damit Teilen an die Galerie weiter den Editor öffnet
         if(intent?.component?.className?.endsWith(".VaultShare")==true && intent.action in listOf(Intent.ACTION_SEND,Intent.ACTION_SEND_MULTIPLE)) {
             val uris=if(intent.action==Intent.ACTION_SEND) listOfNotNull(androidx.core.content.IntentCompat.getParcelableExtra(intent,Intent.EXTRA_STREAM,android.net.Uri::class.java))

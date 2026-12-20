@@ -1215,4 +1215,15 @@
         <item quantity="one">In total %1$s freed · %2$d item sorted out</item>
         <item quantity="other">In total %1$s freed · %2$d items sorted out</item>
     </plurals>
+    <string name="notices_title">Notices</string>
+    <string name="notices_hint">A dot on the gear and a quiet notification when something needs your attention. A tap leads straight to the right setting.</string>
+    <string name="notice_update">New version available</string>
+    <string name="notice_cloud">Cloud backup failed</string>
+    <string name="notice_access">Missing permissions</string>
+    <string name="notice_update_title">%1$s %2$s is here</string>
+    <string name="notice_update_text">Tap to update in Settings.</string>
+    <string name="notice_cloud_text">The last cloud backup failed: %1$s</string>
+    <string name="notice_cloud_summary">Last backup failed</string>
+    <string name="notice_access_summary">Photo access or notifications missing</string>
+    <string name="settings_attention">Please check</string>
 </resources>

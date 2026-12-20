@@ -97,7 +97,7 @@ class AnalysisWorker(context:Context,params:WorkerParameters):CoroutineWorker(co
         manager.createNotificationChannel(NotificationChannel("gimbo-analysis",strings.getString(R.string.background_tasks),NotificationManager.IMPORTANCE_LOW))
         val intent=Intent(applicationContext,MainActivity::class.java).putExtra("gimbo.analysis",kind.name)
         val pending=PendingIntent.getActivity(applicationContext,30+kind.ordinal,intent,PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        val notification=NotificationCompat.Builder(applicationContext,"gimbo-analysis").setSmallIcon(R.drawable.ic_notification)
+        val notification=NotificationCompat.Builder(applicationContext,"gimbo-analysis").setSmallIcon(R.drawable.ic_notification).setColor(de.luma.gallery.Notices.accent(applicationContext))
             .setContentTitle(strings.getString(if(kind==AnalysisKind.DUPLICATES) R.string.duplicates_title else R.string.moods_title))
             .setContentText(if(task==null) strings.getString(R.string.background_continues) else (if(kind==AnalysisKind.DUPLICATES) strings.getString(if(task.comparing) R.string.duplicates_comparing else R.string.duplicates_hashing)+" " else "")+strings.getString(R.string.review_progress,task.done,task.total))
             .setContentIntent(pending).setOnlyAlertOnce(true).setOngoing(true).setProgress(task?.total?:0,task?.done?:0,task==null || task.total==0)

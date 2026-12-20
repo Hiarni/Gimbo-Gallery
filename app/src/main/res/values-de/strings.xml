@@ -1206,4 +1206,15 @@
         <item quantity="one">Insgesamt %1$s frei · %2$d aussortiert</item>
         <item quantity="other">Insgesamt %1$s frei · %2$d aussortiert</item>
     </plurals>
+    <string name="notices_title">Hinweise</string>
+    <string name="notices_hint">Punkt am Zahnrad und leise Benachrichtigung, wenn etwas deine Aufmerksamkeit braucht. Ein Tipp führt direkt zur richtigen Einstellung.</string>
+    <string name="notice_update">Neue Version verfügbar</string>
+    <string name="notice_cloud">Cloud-Sicherung fehlgeschlagen</string>
+    <string name="notice_access">Fehlende Berechtigungen</string>
+    <string name="notice_update_title">%1$s %2$s ist da</string>
+    <string name="notice_update_text">Tippen, um in den Einstellungen zu aktualisieren.</string>
+    <string name="notice_cloud_text">Die letzte Cloud-Sicherung ist fehlgeschlagen: %1$s</string>
+    <string name="notice_cloud_summary">Letzte Sicherung fehlgeschlagen</string>
+    <string name="notice_access_summary">Zugriff auf Fotos oder Benachrichtigungen fehlt</string>
+    <string name="settings_attention">Bitte prüfen</string>
 </resources>

@@ -52,4 +52,19 @@ class SettingsSearchUiTest {
         compose.onNodeWithText("Name").performScrollTo().performClick()
         compose.runOnIdle { assertEquals(AlbumSort.NAME, settings.albumSort) }
     }
+
+    @Test fun problemShowsRedHintAndNoticeOpensItsSection() {
+        val context = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        context.getSharedPreferences("luma-cloud", android.content.Context.MODE_PRIVATE).edit().putString("tree", "content://drive/tree/x").commit()
+        de.luma.gallery.Notices.cloud(context, true, "x")
+        try {
+            compose.setContent { MaterialTheme { SettingsScreen(GalleryState(settings = AppSettings()), {}, {}, {}, {}) } }
+            // Problemgruppe steht oben und nennt das Problem
+            compose.onNodeWithText("Letzte Sicherung fehlgeschlagen").assertExists()
+            compose.runOnIdle { settingsRequest.value = "update" }
+            compose.onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(hasText("Cloud-Sicherung fehlgeschlagen"))
+            compose.onNode(isToggleable() and hasText("Cloud-Sicherung fehlgeschlagen")).assertIsOn().performClick()
+            compose.runOnIdle { assertTrue(de.luma.gallery.Notices.problems.isEmpty()) }
+        } finally { de.luma.gallery.Notices.cloud(context, false) }
+    }
 }

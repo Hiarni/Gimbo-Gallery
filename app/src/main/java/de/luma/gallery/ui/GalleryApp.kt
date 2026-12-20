@@ -429,6 +429,14 @@ fun GalleryApp(vm: GalleryViewModel) {
         val request = launchRequest ?: return@LaunchedEffect
         vm.launchRequest.value = null
         // Schnelleinstellung „Aussortieren“: Unterseiten schließen; Editor, Tresor und ein laufendes Aussortieren bleiben offen
+        if (request == de.luma.gallery.Notices.OPEN_SETTINGS) {
+            collageIds = null; reviewIds = null
+            if (!editing) { openedId = null; if (projectsOpen) { projectsOpen = false; vm.closeEditor() } }
+            duplicatesOpen = false; duplicatePreviewIds = null; creativeOpen = false; trashOpen = false
+            filesOpen = false; managedFolder = null; managedFolderAction = null
+            if (!editing) settingsOpen = true
+            return@LaunchedEffect
+        }
         if (request == de.luma.gallery.OPEN_REVIEW) {
             collageIds = null
             if (!editing) { openedId = null; if (projectsOpen) { projectsOpen = false; vm.closeEditor() } }
@@ -907,7 +915,10 @@ private fun AppHeader(title: String?, onTrash:()->Unit, onSettings: () -> Unit, 
                 }
             }
         }
-        LabeledIconButton(LumaIcons.Settings,strings.getString(R.string.settings),onSettings)
+        val problem=de.luma.gallery.Notices.problems.isNotEmpty()
+        val update=de.luma.gallery.Updater.infoOf(de.luma.gallery.Updater.state)!=null
+        LabeledIconButton(LumaIcons.Settings,strings.getString(R.string.settings)+when {problem->" · "+strings.getString(R.string.settings_attention);update->" · "+strings.getString(R.string.update_badge);else->""},onSettings,
+            dot=when {problem->MaterialTheme.colorScheme.error;update->MaterialTheme.colorScheme.primary;else->null})
     }
     }
 }
