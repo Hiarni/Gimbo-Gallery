@@ -969,7 +969,7 @@ internal fun MediaGrid(media: List<GalleryMedia>, columns: Int, favorites: Set<S
     var monthEntry by rememberSaveable { mutableStateOf<String?>(null) }
     val months = pinch && monthOverview && monthEntry != null
     BackHandler(months) { monthEntry = null }
-    LaunchedEffect(pinch) { if (!pinch) monthEntry = null }
+    LaunchedEffect(pinch, monthOverview) { if (!pinch || !monthOverview) monthEntry = null }
     if (months) {
         val monthList = remember(media, timeZone.id) { monthTiles(media, timeZone) }
         val monthGrid = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
