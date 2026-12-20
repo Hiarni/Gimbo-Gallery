@@ -31,6 +31,7 @@ class RandomPhotoWidget : AppWidgetProvider() {
         val pending = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try { AppWidgetManager.getInstance(context).updateAppWidget(id, render(context.applicationContext, id, force = true)) }
+            catch (error: Exception) { android.util.Log.w("RandomPhotoWidget", "update failed", error) }
             finally { pending.finish() }
         }
     }
@@ -39,6 +40,7 @@ class RandomPhotoWidget : AppWidgetProvider() {
         val pending = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try { ids.forEach { manager.updateAppWidget(it, render(context.applicationContext, it, force = false)) } }
+            catch (error: Exception) { android.util.Log.w("RandomPhotoWidget", "update failed", error) }
             finally { pending.finish() }
         }
         schedule(context)

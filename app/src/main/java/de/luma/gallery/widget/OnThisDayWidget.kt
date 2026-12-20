@@ -34,6 +34,9 @@ class OnThisDayWidget : AppWidgetProvider() {
             try {
                 val views = render(context.applicationContext)
                 ids.forEach { manager.updateAppWidget(it, views) }
+            } catch (error: Exception) {
+                // Ein misslungenes Widget-Update darf nicht die ganze App beenden
+                android.util.Log.w("OnThisDayWidget", "update failed", error)
             } finally { pending.finish() }
         }
         nextMidnight(context)
