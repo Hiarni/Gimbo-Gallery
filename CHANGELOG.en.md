@@ -20,15 +20,39 @@
 - Notifications in the app accent color
 
 <details>
-<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Gallery@main/docs/badges/fix-en-3.svg" alt="3 bug fixes – Show list"></picture></summary>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Gallery@main/docs/badges/fix-en-27.svg" alt="27 bug fixes – Show list"></picture></summary>
 
 <br>
 
 | Area | What is better now |
 |:--|:--|
+| <picture><img src="https://img.shields.io/badge/Vault-EF4444?style=flat-square" alt="Vault"></picture> | Without location access the vault no longer secures photos, which would lose the location data of the removed originals |
+| <picture><img src="https://img.shields.io/badge/Photo_editor-F59E0B?style=flat-square" alt="Photo editor"></picture> | Cropping no longer shifts or squeezes texts, drawings and masks; pixelation stays complete after cropping back and forth |
+| <picture><img src="https://img.shields.io/badge/Photo_editor-F59E0B?style=flat-square" alt="Photo editor"></picture> | Texts completely outside the crop are removed, as the hint says |
+| <picture><img src="https://img.shields.io/badge/Photo_editor-F59E0B?style=flat-square" alt="Photo editor"></picture> | If a file was deleted elsewhere while being overwritten, the original comes back as a new file instead of blocking every export |
+| <picture><img src="https://img.shields.io/badge/Gallery-8B5CF6?style=flat-square" alt="Gallery"></picture> | After the app restarts, a grid with your own column count stays where it was |
+| <picture><img src="https://img.shields.io/badge/Gallery-8B5CF6?style=flat-square" alt="Gallery"></picture> | In a creative collection, actions no longer apply to an earlier, invisible selection |
+| <picture><img src="https://img.shields.io/badge/Gallery-8B5CF6?style=flat-square" alt="Gallery"></picture> | Search, sorting by name and drag selection stay smooth in large libraries |
+| <picture><img src="https://img.shields.io/badge/Gallery-8B5CF6?style=flat-square" alt="Gallery"></picture> | The month overview only appears when sorting by date |
+| <picture><img src="https://img.shields.io/badge/Gallery-8B5CF6?style=flat-square" alt="Gallery"></picture> | Sharing without location: GIFs stay animated, large photos keep their size |
+| <picture><img src="https://img.shields.io/badge/Photo_editor-F59E0B?style=flat-square" alt="Photo editor"></picture> | Healing and cloning near the edge no longer produce wrong colours after cropping |
+| <picture><img src="https://img.shields.io/badge/Albums-10B981?style=flat-square" alt="Albums"></picture> | The favourites tile no longer counts deleted and archived favourites |
+| <picture><img src="https://img.shields.io/badge/Albums-10B981?style=flat-square" alt="Albums"></picture> | Assignments of deleted photos are cleaned up; albums stay within the backup limits |
+| <picture><img src="https://img.shields.io/badge/Backup-10B981?style=flat-square" alt="Backup"></picture> | Interrupted folder transfers can be discarded without the stick plugged in, your own files in the target stay untouched |
+| <picture><img src="https://img.shields.io/badge/Backup-10B981?style=flat-square" alt="Backup"></picture> | A ZIP backup that is too large is refused before copying instead of after hours |
+| <picture><img src="https://img.shields.io/badge/Backup-10B981?style=flat-square" alt="Backup"></picture> | Restoring into a cloud folder checks up front whether the files fit |
+| <picture><img src="https://img.shields.io/badge/Cloud_backup-0EA5E9?style=flat-square" alt="Cloud backup"></picture> | If a photo changes during backup, no orphaned copy is left behind |
+| <picture><img src="https://img.shields.io/badge/Cloud_backup-0EA5E9?style=flat-square" alt="Cloud backup"></picture> | Deferred photos are reported as “next run”, the stated limit is correct (30,000) |
+| <picture><img src="https://img.shields.io/badge/Moving-14B8A6?style=flat-square" alt="Moving"></picture> | Large folders are moved and copied much faster |
+| <picture><img src="https://img.shields.io/badge/Moving-14B8A6?style=flat-square" alt="Moving"></picture> | Back while a folder is loading works on the first tap |
+| <picture><img src="https://img.shields.io/badge/Analysis-0EA5E9?style=flat-square" alt="Analysis"></picture> | The search for similar photos also finishes in very large libraries |
+| <picture><img src="https://img.shields.io/badge/Vault-EF4444?style=flat-square" alt="Vault"></picture> | The vault progress notification no longer strains the system |
 | <picture><img src="https://img.shields.io/badge/Notifications-F59E0B?style=flat-square" alt="Notifications"></picture> | All notification channels show up in Android settings right after the first start, in the app language |
+| <picture><img src="https://img.shields.io/badge/Notifications-F59E0B?style=flat-square" alt="Notifications"></picture> | The daily update check pauses while notifications are off |
 | <picture><img src="https://img.shields.io/badge/Cloud_backup-0EA5E9?style=flat-square" alt="Cloud backup"></picture> | A failed backup was not reported while the app was open |
-| <picture><img src="https://img.shields.io/badge/Vault-14B8A6?style=flat-square" alt="Vault"></picture> | The vault viewer shows its controls at first, like the gallery |
+| <picture><img src="https://img.shields.io/badge/Vault-EF4444?style=flat-square" alt="Vault"></picture> | The vault viewer shows its controls at first, like the gallery |
+| <picture><img src="https://img.shields.io/badge/Widget-F97316?style=flat-square" alt="Widget"></picture> | “On this day” no longer shows archived photos |
+| <picture><img src="https://img.shields.io/badge/Update-EC4899?style=flat-square" alt="Update"></picture> | Rotating the phone no longer restarts the update check and cleanup |
 
 </details>
 

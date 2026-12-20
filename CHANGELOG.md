@@ -20,15 +20,39 @@
 - Benachrichtigungen in der Akzentfarbe der App
 
 <details>
-<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Gallery@main/docs/badges/fix-de-3.svg" alt="3 Fehlerbehebungen – Liste anzeigen"></picture></summary>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Gallery@main/docs/badges/fix-de-27.svg" alt="27 Fehlerbehebungen – Liste anzeigen"></picture></summary>
 
 <br>
 
 | Bereich | Was jetzt besser ist |
 |:--|:--|
+| <picture><img src="https://img.shields.io/badge/Tresor-EF4444?style=flat-square" alt="Tresor"></picture> | Ohne Standort-Freigabe sichert der Tresor nicht mehr, sonst gingen die Standortdaten der gelöschten Originale verloren |
+| <picture><img src="https://img.shields.io/badge/Fotoeditor-F59E0B?style=flat-square" alt="Fotoeditor"></picture> | Zuschneiden verschiebt und staucht Texte, Zeichnungen und Masken nicht mehr; Verpixelungen bleiben nach Hin und Her vollständig |
+| <picture><img src="https://img.shields.io/badge/Fotoeditor-F59E0B?style=flat-square" alt="Fotoeditor"></picture> | Texte ganz außerhalb des Zuschnitts werden entfernt, wie der Hinweis verspricht |
+| <picture><img src="https://img.shields.io/badge/Fotoeditor-F59E0B?style=flat-square" alt="Fotoeditor"></picture> | Wurde eine Datei während des Überschreibens anderswo gelöscht, kommt das Original als neue Datei zurück statt jeden Export zu blockieren |
+| <picture><img src="https://img.shields.io/badge/Galerie-8B5CF6?style=flat-square" alt="Galerie"></picture> | Nach einem Neustart der App bleibt das Raster mit eigener Spaltenzahl an seiner Stelle |
+| <picture><img src="https://img.shields.io/badge/Galerie-8B5CF6?style=flat-square" alt="Galerie"></picture> | In einer Kreativ-Sammlung wirken Aktionen nicht mehr auf eine vorher getroffene, unsichtbare Auswahl |
+| <picture><img src="https://img.shields.io/badge/Galerie-8B5CF6?style=flat-square" alt="Galerie"></picture> | Suche, Sortieren nach Name und Ziehauswahl laufen auch in großen Bibliotheken flüssig |
+| <picture><img src="https://img.shields.io/badge/Galerie-8B5CF6?style=flat-square" alt="Galerie"></picture> | Die Monatsübersicht erscheint nur noch bei Sortierung nach Datum |
+| <picture><img src="https://img.shields.io/badge/Galerie-8B5CF6?style=flat-square" alt="Galerie"></picture> | Teilen ohne Standort: GIFs bleiben animiert, große Fotos behalten ihre Größe |
+| <picture><img src="https://img.shields.io/badge/Fotoeditor-F59E0B?style=flat-square" alt="Fotoeditor"></picture> | Reparieren und Klonen am Bildrand färben nach dem Zuschneiden nicht mehr falsch ein |
+| <picture><img src="https://img.shields.io/badge/Alben-10B981?style=flat-square" alt="Alben"></picture> | Die Favoriten-Kachel zählt gelöschte und archivierte Favoriten nicht mehr mit |
+| <picture><img src="https://img.shields.io/badge/Alben-10B981?style=flat-square" alt="Alben"></picture> | Zuordnungen gelöschter Fotos werden aufgeräumt; Alben halten die Grenzen der Sicherung ein |
+| <picture><img src="https://img.shields.io/badge/Sicherung-10B981?style=flat-square" alt="Sicherung"></picture> | Abgebrochene Ordner-Übertragungen lassen sich auch ohne eingesteckten Stick verwerfen, eigene Dateien im Ziel bleiben unangetastet |
+| <picture><img src="https://img.shields.io/badge/Sicherung-10B981?style=flat-square" alt="Sicherung"></picture> | Eine zu große ZIP-Sicherung wird vor dem Kopieren abgelehnt statt nach Stunden |
+| <picture><img src="https://img.shields.io/badge/Sicherung-10B981?style=flat-square" alt="Sicherung"></picture> | Wiederherstellen in einen Cloud-Ordner prüft vorher, ob die Dateien hineinpassen |
+| <picture><img src="https://img.shields.io/badge/Cloud--Sicherung-0EA5E9?style=flat-square" alt="Cloud-Sicherung"></picture> | Ändert sich ein Foto während der Sicherung, bleibt keine verwaiste Kopie zurück |
+| <picture><img src="https://img.shields.io/badge/Cloud--Sicherung-0EA5E9?style=flat-square" alt="Cloud-Sicherung"></picture> | Aufgeschobene Fotos werden als „im nächsten Lauf“ gemeldet, die Grenze stimmt (30.000) |
+| <picture><img src="https://img.shields.io/badge/Verschieben-14B8A6?style=flat-square" alt="Verschieben"></picture> | Große Ordner werden deutlich schneller verschoben und kopiert |
+| <picture><img src="https://img.shields.io/badge/Verschieben-14B8A6?style=flat-square" alt="Verschieben"></picture> | Zurück während des Ladens eines Ordners wirkt beim ersten Tippen |
+| <picture><img src="https://img.shields.io/badge/Analyse-0EA5E9?style=flat-square" alt="Analyse"></picture> | Die Suche nach ähnlichen Fotos kommt auch in sehr großen Bibliotheken ans Ende |
+| <picture><img src="https://img.shields.io/badge/Tresor-EF4444?style=flat-square" alt="Tresor"></picture> | Die Fortschrittsanzeige des Tresors belastet das System nicht mehr |
 | <picture><img src="https://img.shields.io/badge/Benachrichtigungen-F59E0B?style=flat-square" alt="Benachrichtigungen"></picture> | Alle Benachrichtigungskanäle stehen gleich nach dem ersten Start in den Android-Einstellungen, in der App-Sprache |
+| <picture><img src="https://img.shields.io/badge/Benachrichtigungen-F59E0B?style=flat-square" alt="Benachrichtigungen"></picture> | Die tägliche Update-Suche ruht, solange Benachrichtigungen aus sind |
 | <picture><img src="https://img.shields.io/badge/Cloud--Sicherung-0EA5E9?style=flat-square" alt="Cloud-Sicherung"></picture> | Eine fehlgeschlagene Sicherung wurde nicht gemeldet, wenn die App gerade offen war |
-| <picture><img src="https://img.shields.io/badge/Tresor-14B8A6?style=flat-square" alt="Tresor"></picture> | Die Vollansicht im Tresor zeigt ihre Bedienelemente anfangs wie die Galerie |
+| <picture><img src="https://img.shields.io/badge/Tresor-EF4444?style=flat-square" alt="Tresor"></picture> | Die Vollansicht im Tresor zeigt ihre Bedienelemente anfangs wie die Galerie |
+| <picture><img src="https://img.shields.io/badge/Widget-F97316?style=flat-square" alt="Widget"></picture> | „Heute vor …“ zeigt keine archivierten Fotos mehr |
+| <picture><img src="https://img.shields.io/badge/Update-EC4899?style=flat-square" alt="Update"></picture> | Drehen des Handys startet die Update-Suche und das Aufräumen nicht mehr neu |
 
 </details>
 
