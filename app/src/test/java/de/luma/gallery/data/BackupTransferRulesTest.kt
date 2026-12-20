@@ -121,6 +121,20 @@ class BackupTransferRulesTest {
         assertEquals(2,cloud.records().size);assertNull(cloud.status().message)
     }
 
+    @Test fun sourceChangedWhileCopyingLeavesNoOrphanCopyBehind()=runBlocking {
+        originals.modified[1]=100;originals.modified[2]=200
+        val cloud=cloud();cloud.synchronize()
+        originals.files.getValue(1).writeBytes(byteArrayOf(7,8,9));originals.modified[1]=101
+        val before=docs.records.keys.filter {it.startsWith("new-")}.toSet()
+        // Erst wird die Quelle geprüft, beim Kopieren ist sie schon wieder anders
+        var reads=0;originals.onOpen={id->if(id==1L && ++reads==2) originals.files.getValue(1).writeBytes(byteArrayOf(4,4,4,4))}
+        cloud.synchronize()
+        assertEquals(before,docs.records.keys.filter {it.startsWith("new-")}.toSet());assertEquals(2,cloud.records().size)
+        originals.onOpen=null;cloud.synchronize()
+        assertEquals(3,cloud.records().size)
+        assertEquals(setOf("Photo-1.jpg","Photo-2.jpg","Photo-1 (2).jpg"),docs.records.filterKeys {it.startsWith("new-")}.values.filter {it.file!=null}.map {it.name}.toSet())
+    }
+
     @Test fun lostLedgerAdoptsVerifiedCloudCopiesInsteadOfUploadingDuplicates()=runBlocking {
         val cloud=cloud();cloud.synchronize()
         java.io.File(app.filesDir,"luma-cloud-ledger.json").delete()

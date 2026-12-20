@@ -674,7 +674,7 @@
     <string name="cloud_choose_folder">Choose backup folder</string>
     <string name="cloud_change_folder">Change backup folder</string>
     <string name="cloud_folder_changed">The backup folder or a file was moved externally. Reconnect the folder before continuing.</string>
-    <string name="cloud_limit">This backup supports up to 20,000 photos and videos. If older versions fill it up, review cloud deletions.</string>
+    <string name="cloud_limit">This backup keeps track of up to 30,000 photos, videos and older versions. If older versions fill it up, review cloud deletions.</string>
     <string name="cloud_interrupted">Android stopped the last backup early. It continues with the next run; verified copies have been kept.</string>
     <string name="cloud_conflict">A cloud copy was changed externally. It has been kept; check it before continuing.</string>
     <string name="cloud_failed">Backup could not finish. Verified copies have been kept.</string>
@@ -1185,8 +1185,12 @@
     <string name="gesture_drag_select_hint">Touch and hold a photo, then drag over more</string>
     <string name="review_up">Swipe up</string>
     <plurals name="cloud_skipped">
-        <item quantity="one">%1$d photo or video was not backed up in this run because the backup limit was reached.</item>
-        <item quantity="other">%1$d photos and videos were not backed up in this run because the backup limit was reached.</item>
+        <item quantity="one">%1$d photo or video was not backed up: the backup already keeps track of 30,000 photos, videos and older versions. Review cloud deletions to make room.</item>
+        <item quantity="other">%1$d photos and videos were not backed up: the backup already keeps track of 30,000 photos, videos and older versions. Review cloud deletions to make room.</item>
+    </plurals>
+    <plurals name="cloud_deferred">
+        <item quantity="one">%1$d more photo or video will be backed up in the next run.</item>
+        <item quantity="other">%1$d more photos and videos will be backed up in the next run.</item>
     </plurals>
     <string name="review_source_series">Series and bursts</string>
     <string name="review_source_months">By month</string>

@@ -131,9 +131,10 @@ class CloudBackup(private val context:Context) {
         val referenced=records.mapTo(mutableSetOf()) {it.target}
         val ranked=media.map {m->val previous=active[m.uri.toString()];m to cloudPriority(previous,cloudUnchanged(previous,states[m.uri.toString()],m.name,previous?.let {currentTargets[it.target]}))}.sortedBy {it.second}
         // Über dem Limit Neues und Geändertes zuerst sichern; der Rest folgt im nächsten Lauf
-        val ordered=ranked.take(LIMIT).map {it.first};var skipped=ranked.drop(LIMIT).count {it.second<2};var failed=0
+        val ordered=ranked.take(LIMIT).map {it.first};val deferred=ranked.drop(LIMIT).count {it.second<2};var skipped=0;var failed=0
         var saved=android.os.SystemClock.elapsedRealtime()
-        fun save(force:Boolean) {val now=android.os.SystemClock.elapsedRealtime();if(dirty && (force || now-saved>=2000)) {write(records);dirty=false;saved=now}}
+        // Das Ledger wird ganz neu geschrieben: je größer, desto seltener (bei 30.000 Einträgen alle 32 s)
+        fun save(force:Boolean) {val now=android.os.SystemClock.elapsedRealtime();if(dirty && (force || now-saved>=2000+records.size)) {write(records);dirty=false;saved=now}}
         fun replace(old:CloudRecord,updated:CloudRecord) {records=records.map {if(it.id==old.id) updated else it};active[updated.source]=updated;dirty=true;save(false)}
         try {
             ordered.forEachIndexed { i,m ->
@@ -157,7 +158,11 @@ class CloudBackup(private val context:Context) {
                     val created=if(adopted!=null) adopted.uri to hash!! else {
                         val mime=context.contentResolver.getType(m.uri).orEmpty();requireMessage(mime.startsWith("image/")||mime.startsWith("video/"),R.string.not_media_file)
                         val copy=tools.copyVerified(DocumentEntry(m.uri,m.name,mime,0),folder,names)
-                        requireMessage(hash==null || copy.fingerprint==hash,R.string.copy_source_changed)
+                        if(hash!=null && copy.fingerprint!=hash) {
+                            // Quelle hat sich beim Kopieren geändert: Kopie ohne Eintrag nicht liegen lassen, sonst legte jeder Lauf eine weitere an
+                            withContext(NonCancellable) {runCatching {DocumentsContract.deleteDocument(context.contentResolver,copy.uri)}}
+                            messageError(R.string.copy_source_changed)
+                        }
                         copy.uri to copy.fingerprint
                     }
                     val record=CloudRecord(UUID.randomUUID().toString(),key,created.first.toString(),m.name,created.second.sha256,created.second.size,cloudName=adopted?.name ?: tools.describe(created.first).name,
@@ -174,7 +179,8 @@ class CloudBackup(private val context:Context) {
         } finally {withContext(NonCancellable) {runCatching {save(true)}}}
         val pending=if(config.mirror) candidates(records).size else 0
         val strings=de.luma.gallery.localization.localizedResources(context)
-        val notes=listOfNotNull(failed.takeIf {it>0}?.let {strings.getQuantityString(R.plurals.vault_items_failed,it,it)},skipped.takeIf {it>0}?.let {strings.getQuantityString(R.plurals.cloud_skipped,it,it)})
+        val notes=listOfNotNull(failed.takeIf {it>0}?.let {strings.getQuantityString(R.plurals.vault_items_failed,it,it)},skipped.takeIf {it>0}?.let {strings.getQuantityString(R.plurals.cloud_skipped,it,it)},
+            deferred.takeIf {it>0}?.let {strings.getQuantityString(R.plurals.cloud_deferred,it,it)})
         write(records,pending);prefs.edit {putLong("last",System.currentTimeMillis());if(notes.isEmpty()) remove("message") else putString("message",notes.joinToString(" "))};progress(ordered.size,ordered.size,"")
     }
     private fun fullAccess(video:Boolean):Boolean {
@@ -202,7 +208,7 @@ class CloudBackup(private val context:Context) {
     suspend fun deleteConfirmed(ids:Set<String>)=mutex.withLock {
         val tools=DocumentTools(context);val folder=root();val records=records();val allowed=candidates(records).associateBy {it.id}
         val children=tools.children(folder,MAX_LEDGER+LIMIT).associateBy {it.uri.toString()}
-        // Ledger höchstens alle 2 s schreiben; geht ein Stand verloren, fehlt nur das Ziel und synchronize verwirft den Eintrag vor dem nächsten Kopieren
+        // Ledger höchstens alle 2 s (plus 1 ms je Eintrag) schreiben; geht ein Stand verloren, fehlt nur das Ziel und synchronize verwirft den Eintrag vor dem nächsten Kopieren
         val removed=HashSet<String>();var dirty=false;var saved=android.os.SystemClock.elapsedRealtime()
         fun remaining()=records.filter {it.id !in removed}
         try {
@@ -215,7 +221,7 @@ class CloudBackup(private val context:Context) {
                 withContext(NonCancellable+Dispatchers.IO) {
                     requireMessage(DocumentsContract.deleteDocument(context.contentResolver,target),R.string.provider_action_unsupported)
                     removed+=id;dirty=true
-                    val now=android.os.SystemClock.elapsedRealtime();if(now-saved>=2000) {write(remaining());dirty=false;saved=now}
+                    val now=android.os.SystemClock.elapsedRealtime();if(now-saved>=2000+records.size) {write(remaining());dirty=false;saved=now}
                 }
             }
         } catch(e:Throwable) {if(dirty) withContext(NonCancellable) {runCatching {write(remaining())}};throw e}

@@ -139,10 +139,11 @@ open class GalleryOperationsTest {
         val modified=mutableMapOf<Long,Long>()
         val broken=mutableSetOf<Long>()
         var opens=0
+        var onOpen:((Long)->Unit)?=null
         fun add(id:Long,bytes:ByteArray) {files[id]=File.createTempFile("gallery-source-", ".jpg",RuntimeEnvironment.getApplication().cacheDir).apply {writeBytes(bytes)}}
         override fun onCreate()=true
         override fun getType(uri:Uri)="image/jpeg"
-        override fun openFile(uri:Uri,mode:String):ParcelFileDescriptor {val id=uri.lastPathSegment!!.toLong();opens++;if(id in broken) throw java.io.FileNotFoundException()
+        override fun openFile(uri:Uri,mode:String):ParcelFileDescriptor {val id=uri.lastPathSegment!!.toLong();opens++;onOpen?.invoke(id);if(id in broken) throw java.io.FileNotFoundException()
             return ParcelFileDescriptor.open((if(uri.getQueryParameter("requireOriginal")=="1") located[id] else null) ?: files.getValue(id),ParcelFileDescriptor.MODE_READ_ONLY)}
         override fun query(uri:Uri,projection:Array<out String>?,queryArgs:android.os.Bundle?,signal:android.os.CancellationSignal?):Cursor? {
             val id=uri.lastPathSegment?.toLongOrNull()

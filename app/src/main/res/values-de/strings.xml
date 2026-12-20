@@ -665,7 +665,7 @@
     <string name="cloud_choose_folder">Sicherungsordner wählen</string>
     <string name="cloud_change_folder">Sicherungsordner wechseln</string>
     <string name="cloud_folder_changed">Der Sicherungsordner oder eine Datei wurde extern verschoben. Den Ordner vor dem Fortsetzen erneut verbinden.</string>
-    <string name="cloud_limit">Diese Sicherung unterstützt bis zu 20.000 Fotos und Videos. Wenn ältere Versionen sie füllen, prüfe die Cloud-Löschungen.</string>
+    <string name="cloud_limit">Diese Sicherung verwaltet bis zu 30.000 Fotos, Videos und ältere Versionen. Wenn ältere Versionen sie füllen, prüfe die Cloud-Löschungen.</string>
     <string name="cloud_interrupted">Android hat die letzte Sicherung vorzeitig beendet. Sie wird beim nächsten Lauf fortgesetzt; geprüfte Kopien bleiben erhalten.</string>
     <string name="cloud_conflict">Eine Cloud-Kopie wurde extern verändert. Sie bleibt erhalten; bitte vor dem Fortsetzen prüfen.</string>
     <string name="cloud_failed">Die Sicherung konnte nicht beendet werden. Geprüfte Kopien bleiben erhalten.</string>
@@ -1176,8 +1176,12 @@
     <string name="gesture_drag_select_hint">Ein Foto gedrückt halten, dann über weitere ziehen</string>
     <string name="review_up">Nach oben wischen</string>
     <plurals name="cloud_skipped">
-        <item quantity="one">%1$d Foto oder Video wurde in diesem Lauf nicht gesichert, weil die Obergrenze der Sicherung erreicht ist.</item>
-        <item quantity="other">%1$d Fotos und Videos wurden in diesem Lauf nicht gesichert, weil die Obergrenze der Sicherung erreicht ist.</item>
+        <item quantity="one">%1$d Foto oder Video wurde nicht gesichert: Die Sicherung verwaltet schon 30.000 Fotos, Videos und ältere Versionen. Prüfe die Cloud-Löschungen, um Platz zu schaffen.</item>
+        <item quantity="other">%1$d Fotos und Videos wurden nicht gesichert: Die Sicherung verwaltet schon 30.000 Fotos, Videos und ältere Versionen. Prüfe die Cloud-Löschungen, um Platz zu schaffen.</item>
+    </plurals>
+    <plurals name="cloud_deferred">
+        <item quantity="one">%1$d weiteres Foto oder Video wird im nächsten Lauf gesichert.</item>
+        <item quantity="other">%1$d weitere Fotos und Videos werden im nächsten Lauf gesichert.</item>
     </plurals>
     <string name="review_source_series">Serien</string>
     <string name="review_source_months">Nach Monat</string>
