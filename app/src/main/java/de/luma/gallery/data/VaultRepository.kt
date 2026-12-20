@@ -97,7 +97,7 @@ class VaultRepository(context:Context) {
         var size=0L
         val digest=java.security.MessageDigest.getInstance("SHA-256")
         try {
-            OriginalStreams.open(context,media.uri,strict=true).use {input->temporary.outputStream().use {raw->
+            OriginalStreams.open(context,media.uri,strict=true,denied=de.luma.gallery.R.string.vault_location_required).use {input->temporary.outputStream().use {raw->
                 val output=java.io.DataOutputStream(raw)
                 output.writeInt(MAGIC);output.write(prefix);val buffer=ByteArray(65536);var index=0
                 while(true) {
@@ -157,7 +157,7 @@ class VaultRepository(context:Context) {
     internal fun dataSource(key:ByteArray,item:VaultItem,check:()->Unit={})=VaultDataSource(this,mediaKey(key,item.id),item,File(directory,"${item.id}.media"),check)
     private suspend fun originalHash(media:GalleryMedia):String? = try {
         val digest=java.security.MessageDigest.getInstance("SHA-256")
-        OriginalStreams.open(context,media.uri,strict=true).use {input->val buffer=ByteArray(65536);while(true) {currentCoroutineContext().ensureActive();val count=input.read(buffer);if(count<0) break;digest.update(buffer,0,count)}}
+        OriginalStreams.open(context,media.uri,strict=true,denied=de.luma.gallery.R.string.vault_location_required).use {input->val buffer=ByteArray(65536);while(true) {currentCoroutineContext().ensureActive();val count=input.read(buffer);if(count<0) break;digest.update(buffer,0,count)}}
         hex(digest.digest())
     } catch(e:CancellationException) {throw e} catch(_:Exception) {null}
     private suspend fun copyMatches(key:ByteArray,item:VaultItem,check:()->Unit):Boolean = try {

@@ -13,12 +13,14 @@ import java.io.InputStream
 
 internal object OriginalStreams {
     fun eligible(uri:Uri)=uri.authority==MediaStore.AUTHORITY && uri.pathSegments.getOrNull(1) in setOf("images","video")
-    fun open(context:Context,uri:Uri,strict:Boolean=false):InputStream {
+    fun open(context:Context,uri:Uri,strict:Boolean=false,@androidx.annotation.StringRes denied:Int=R.string.move_location_required):InputStream {
         val resolver=context.contentResolver
         val granted=ContextCompat.checkSelfPermission(context,Manifest.permission.ACCESS_MEDIA_LOCATION)==PackageManager.PERMISSION_GRANTED
+        // Ohne Freigabe liefert MediaStore die Datei ohne Standort; wo das Original danach verschwindet, wäre er verloren
+        if(strict && eligible(uri) && !granted) messageError(denied)
         if(eligible(uri) && granted) {
             try {resolver.openInputStream(MediaStore.setRequireOriginal(uri))?.let {return it}} catch(_:SecurityException) {} catch(_:UnsupportedOperationException) {}
-            if(strict) messageError(R.string.move_location_required)
+            if(strict) messageError(denied)
         }
         return resolver.openInputStream(uri) ?: throw IOException()
     }
