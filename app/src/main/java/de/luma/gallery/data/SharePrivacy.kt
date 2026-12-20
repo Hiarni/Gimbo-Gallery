@@ -46,13 +46,31 @@ object SharePrivacy {
                 if(smaller!=null) return@map FileProvider.getUriForFile(context,"${context.packageName}.project-sources",smaller)
                 if(!strip) return@map item.uri
                 val mime=context.contentResolver.getType(item.uri) ?: "image/jpeg"
-                // GIF trägt keine EXIF-Standortdaten; neu kodiert wäre die Animation weg
-                if(mime=="image/gif") return@map item.uri
+                // GIF ohne XMP-Block trägt keinen Standort; neu kodiert wäre die Animation weg. Der Typ stammt aus der Dateiendung, daher Inhalt prüfen
+                if(mime=="image/gif" && OriginalStreams.open(context,item.uri).use {plainGif(it)}) return@map item.uri
                 // Immer kopieren: ohne ACCESS_MEDIA_LOCATION liefert MediaStore den Standort geschwärzt, die App könnte ihn also nicht sicher erkennen
                 val copy=strippedCopy(context,item,folder,mime,edge)
                 FileProvider.getUriForFile(context,"${context.packageName}.project-sources",copy)
             } catch(e:Exception) {throw IllegalStateException("share copy failed",e)}
         }
+    }
+    /** true, wenn der Inhalt wirklich ein GIF ohne XMP-Block ist; zu große Dateien gelten vorsichtshalber als nicht geprüft. */
+    internal fun plainGif(input:java.io.InputStream,limit:Long=256L shl 20):Boolean {
+        val header=ByteArray(4); if(input.readNBytesCompat(header)<4 || String(header,Charsets.ISO_8859_1)!="GIF8") return false
+        val marker="XMP DataXMP".toByteArray(Charsets.ISO_8859_1)
+        val buffer=ByteArray(65536+marker.size); var kept=0; var total=4L
+        while(true) {
+            val n=input.read(buffer,kept,buffer.size-kept); if(n<0) return true
+            total+=n; if(total>limit) return false
+            val end=kept+n
+            for(i in 0..end-marker.size) if((marker.indices).all {buffer[i+it]==marker[it]}) return false
+            // Ende behalten, damit ein Treffer über die Puffergrenze hinweg nicht verloren geht
+            kept=minOf(marker.size-1,end); System.arraycopy(buffer,end-kept,buffer,0,kept)
+        }
+    }
+    private fun java.io.InputStream.readNBytesCompat(target:ByteArray):Int {
+        var read=0; while(read<target.size) { val n=read(target,read,target.size-read); if(n<0) break; read+=n }
+        return read
     }
     /** Zielgröße der verkleinerten Kopie; null, wenn das Foto schon klein genug ist oder nicht verkleinert werden soll. */
     internal fun scaledSize(width:Int,height:Int,edge:Int):Pair<Int,Int>? =

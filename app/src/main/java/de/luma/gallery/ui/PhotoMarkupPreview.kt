@@ -90,7 +90,8 @@ fun PhotoMarkupPreview(bitmap: Bitmap, selected: PhotoMarkup?, tool: MarkupKind,
             clipRect(image.left - edge, image.top - edge, image.right + edge, image.bottom + edge) {
             selected?.let { mark ->
                 if (mark.kind == MarkupKind.CLONE || mark.kind == MarkupKind.HEAL) {
-                    val sample = position(mark.sample)
+                    // Liegt die Musterstelle nach dem Zuschnitt außerhalb, zeigt der Griff den Bildrand, von dem gelesen wird
+                    val sample = position(MarkupPoint(mark.sample.x.coerceIn(0f, 1f), mark.sample.y.coerceIn(0f, 1f)))
                     drawCircle(Color.Black, 8.dp.toPx(), sample, style = Stroke(4.dp.toPx()))
                     drawCircle(Color.White, 8.dp.toPx(), sample, style = Stroke(2.dp.toPx()))
                 }

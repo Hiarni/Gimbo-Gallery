@@ -91,6 +91,30 @@ class SharePrivacyTest {
         return de.luma.gallery.model.GalleryMedia(name, uri, name, "Camera", 0, size = file.length())
     }
 
+    @Test fun onlyRealGifsWithoutXmpCountAsFreeOfLocation() {
+        fun gif(vararg parts: ByteArray) = java.io.ByteArrayInputStream(parts.reduce { a, b -> a + b })
+        val header = "GIF89a".toByteArray(); val xmp = "XMP DataXMP<x:xmpmeta exif:GPSLatitude=\"48,12N\"/>".toByteArray()
+        assertTrue(SharePrivacy.plainGif(gif(header, ByteArray(200_000) { 7 })))
+        // XMP-Block an beliebiger Stelle, auch genau über eine Puffergrenze hinweg
+        assertFalse(SharePrivacy.plainGif(gif(header, ByteArray(100) { 1 }, xmp)))
+        for (offset in 65_530..65_550) assertFalse("$offset", SharePrivacy.plainGif(gif(header, ByteArray(offset), xmp, ByteArray(50))))
+        // Endung .gif, Inhalt JPEG: kein GIF
+        assertFalse(SharePrivacy.plainGif(gif(byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0xE1.toByte()), header)))
+        assertFalse(SharePrivacy.plainGif(gif("GIF".toByteArray())))
+        assertFalse(SharePrivacy.plainGif(gif(header, ByteArray(5000)), limit = 1000))
+    }
+
+    @Test fun aJpegNamedGifIsReencodedWithoutLocation() {
+        val context = org.robolectric.RuntimeEnvironment.getApplication()
+        val disguised = photo("disguised.jpg", 300, 200)
+        assertNotNull(ExifInterface(java.io.File(disguised.uri.path!!)).latLong)
+        val item = disguised.copy(name = "disguised.gif")
+        assertFalse(java.io.FileInputStream(java.io.File(disguised.uri.path!!)).use { SharePrivacy.plainGif(it) })
+        val copy = SharePrivacy.strippedCopy(context, item, folder.newFolder("share"), "image/gif", 0)
+        assertTrue(copy.name.endsWith("-disguised.jpg"))
+        assertNull(ExifInterface(copy).latLong)
+    }
+
     @Test fun prepareSharesGifUnchangedAndReencodesOtherFormatsInFullSize() {
         val context = org.robolectric.RuntimeEnvironment.getApplication()
         val provider = TypedProvider().apply { attachInfo(context, android.content.pm.ProviderInfo().apply { authority = "luma.test.typed"; exported = true }) }

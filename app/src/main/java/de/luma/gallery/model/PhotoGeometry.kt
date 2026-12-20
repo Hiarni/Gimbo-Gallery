@@ -117,8 +117,10 @@ fun PhotoRecipe.recroppedFrom(before: PhotoRecipe, imageAspect: Float): PhotoRec
                 blockSize = (it.blockSize * scale).coerceIn(MARKUP_BLOCK_MIN, MARKUP_BLOCK_MAX)) },
         texts = texts.filter {
             val (halfWidth, halfHeight) = it.halfExtent(oldAspect)
+            // Der Renderer schiebt Texte ganz ins Bild: maßgeblich ist, wo der Text bisher gezeichnet wurde
+            val cx = x(it.x.coerceIn(halfWidth, 1f - halfWidth)); val cy = y(it.y.coerceIn(halfHeight, 1f - halfHeight))
             val w = halfWidth * old.width / new.width; val h = halfHeight * old.height / new.height
-            x(it.x) + w >= 0f && x(it.x) - w <= 1f && y(it.y) + h >= 0f && y(it.y) - h <= 1f
+            cx + w >= 0f && cx - w <= 1f && cy + h >= 0f && cy - h <= 1f
         }.map { it.copy(x = reach(x(it.x)), y = reach(y(it.y)), size = (it.size * scale).coerceIn(TEXT_SIZE_MIN, TEXT_SIZE_MAX)) },
         masks = masks.map { if (it.shape == MaskShape.LUMINANCE || it.shape == MaskShape.COLOR) it else it.copy(x = reach(x(it.x)), y = reach(y(it.y)),
             width = (it.width * old.width / new.width).coerceIn(MASK_SIZE_MIN, MASK_SIZE_MAX), height = (it.height * old.height / new.height).coerceIn(MASK_SIZE_MIN, MASK_SIZE_MAX)) })

@@ -158,6 +158,29 @@ class PhotoAdvancedHostTest {
             assertEquals(recipe,RecipeJson.readPhoto(RecipeJson.photo(recipe)))
         }finally{file.delete();expected.recycle();bitmap.recycle()}
     }
+    @Test fun cloneAndHealWithSampleOutsideAfterCroppingReadFromTheNearestEdgeInPreviewAndTiledExport()=runBlocking{
+        val context=RuntimeEnvironment.getApplication();val file=File.createTempFile("tile-source",".png",context.cacheDir)
+        val bitmap=Bitmap.createBitmap(300,200,Bitmap.Config.ARGB_8888)
+        for(y in 0 until bitmap.height)for(x in 0 until bitmap.width)bitmap.setPixel(x,y,Color.rgb((x*7+y*3)%256,(x*2+y*5)%256,if(x<150)40 else 220))
+        file.outputStream().use{bitmap.compress(Bitmap.CompressFormat.PNG,100,it)}
+        fun recipe(clone: MarkupPoint, heal: MarkupPoint)=PhotoRecipe(markups=listOf(
+            PhotoMarkup("clone",MarkupKind.CLONE,listOf(MarkupPoint(.3f,.3f),MarkupPoint(.4f,.35f)),width=.08f,sample=clone),
+            PhotoMarkup("heal",MarkupKind.HEAL,listOf(MarkupPoint(.6f,.7f),MarkupPoint(.7f,.72f)),width=.08f,sample=heal)))
+        // Nach dem Zuschnitt außerhalb gespeichert; gelesen wird am nächsten Bildrand
+        val outside=recipe(MarkupPoint(1.4f,.5f),MarkupPoint(-.3f,-2f));val edge=recipe(MarkupPoint(1f,.5f),MarkupPoint(0f,0f))
+        val expected=PhotoEngine.render(bitmap,edge);val actual=PhotoEngine.render(bitmap,outside);val output=ByteArrayOutputStream()
+        try{
+            for(y in 0 until 200)for(x in 0 until 300)assertEquals("$x,$y",expected.getPixel(x,y),actual.getPixel(x,y))
+            // Kein grauer Fleck: geheilte Stelle bleibt nahe am Original
+            val healed=actual.getPixel(195,141);val original=bitmap.getPixel(195,141)
+            assertTrue(abs(Color.red(healed)-Color.red(original))+abs(Color.green(healed)-Color.green(original))+abs(Color.blue(healed)-Color.blue(original))<300)
+            TiledPhotoExporter(context, ::nativeRegions).render(GalleryMedia("source",Uri.fromFile(file),"Test.png","",0),outside,PhotoExportOptions(PhotoFormat.PNG,8192),output)
+            val tiled=BitmapFactory.decodeByteArray(output.toByteArray(),0,output.size())
+            try{for(y in 0 until 200)for(x in 0 until 300){val a=tiled.getPixel(x,y);val e=actual.getPixel(x,y)
+                assertTrue("$x,$y: ${Integer.toHexString(a)} / ${Integer.toHexString(e)}",abs(Color.red(a)-Color.red(e))<=3 && abs(Color.green(a)-Color.green(e))<=3 && abs(Color.blue(a)-Color.blue(e))<=3)}
+            }finally{tiled.recycle()}
+        }finally{file.delete();expected.recycle();actual.recycle();bitmap.recycle()}
+    }
     private fun nativeRegions(file: File): PhotoRegions {
         val source=BitmapFactory.decodeFile(file.path)
         return object: PhotoRegions {

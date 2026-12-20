@@ -188,7 +188,7 @@ class PhotoGeometryTest {
         assertEquals(1.25f, narrow.masks.single().width, 1e-5f)
         assertSameOverlays(before, narrow.copy(cropBounds = null).recroppedFrom(narrow, aspect))
         // Kleinster Zuschnitt (5 %) und zurück: alles bleibt im erlaubten Bereich
-        val tiny = before.copy(cropBounds = CropBounds(.9f, .9f, .95f, .95f)).recroppedFrom(before, aspect)
+        val tiny = before.copy(cropBounds = CropBounds(.92f, .92f, .97f, .97f)).recroppedFrom(before, aspect)
         assertSameOverlays(before.copy(markups = emptyList(), texts = emptyList()), tiny.copy(cropBounds = null).recroppedFrom(tiny, aspect))
     }
 
@@ -213,6 +213,25 @@ class PhotoGeometryTest {
         val right = mark.moved(.05f, 0f); assertEquals(-.15f, right.left, 1e-6f)
         val wide = PhotoMarkup("wide", MarkupKind.COVER, listOf(MarkupPoint(-.3f, 0f), MarkupPoint(1.4f, 1f)))
         assertEquals(-.2f, wide.moved(.1f, 0f).left, 1e-6f); assertEquals(1f, wide.moved(-.5f, 0f).right, 1e-5f)
+        // Größe ändern: Mitte bleibt beim Verkleinern, beim Vergrößern wächst es nur ins Bild hinein, nie weiter hinaus
+        val smaller = mark.resized(.3f, .2f); assertEquals(-.15f, smaller.left, 1e-6f); assertEquals(.15f, smaller.right, 1e-6f)
+        val larger = mark.resized(.6f, .2f); assertEquals(-.2f, larger.left, 1e-6f); assertEquals(.4f, larger.right, 1e-6f)
+        assertEquals(.4f, larger.top, 1e-6f); assertEquals(.6f, larger.bottom, 1e-6f)
+        val inside = PhotoMarkup("in", MarkupKind.RECTANGLE, listOf(MarkupPoint(.7f, .4f), MarkupPoint(.9f, .6f))).resized(.4f, .2f)
+        assertEquals(.6f, inside.left, 1e-6f); assertEquals(1f, inside.right, 1e-6f)
+    }
+
+    @Test fun aTextShiftedIntoTheFrameByTheRendererStaysWhileItIsStillVisible() {
+        // Halbe Breite 0,15 im vollen Bild: nach 25 % links bei -0,13 gespeichert, gezeichnet aber ganz im Bild
+        val text = PhotoText("t", "Hi", x = .15f, y = .5f, size = .184f)
+        assertEquals(.15f, text.halfExtent(1f).first, 1e-3f)
+        val before = PhotoRecipe(texts = listOf(text))
+        val first = before.copy(cropBounds = CropBounds(.25f, 0f, 1f, 1f)).recroppedFrom(before, 1f)
+        assertEquals(-.1333f, first.texts.single().x, 1e-3f)
+        val second = first.copy(cropBounds = CropBounds(.35f, 0f, 1f, 1f)).recroppedFrom(first, 1f)
+        assertEquals(1, second.texts.size)
+        val back = second.copy(cropBounds = null).recroppedFrom(second, 1f)
+        assertEquals(.15f, back.texts.single().x, 1e-4f); assertEquals(.184f, back.texts.single().size, 1e-5f)
     }
 
     @Test fun videoCaptionsStayInsideTheFrame() {

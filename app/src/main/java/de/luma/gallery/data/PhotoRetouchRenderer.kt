@@ -10,8 +10,9 @@ object PhotoRetouchRenderer {
     internal class Stroke(private val mark: PhotoMarkup, private val frameWidth: Int, private val frameHeight: Int, private val sample: (Int, Int) -> Int,
         private val delta: IntArray = if (mark.kind == MarkupKind.HEAL) healDelta(mark, frameWidth, frameHeight, sample) else IntArray(3)) {
         val radius = radius(mark, frameWidth, frameHeight)
-        private val offsetX = ((mark.sample.x - mark.points.first().x) * frameWidth).roundToInt()
-        private val offsetY = ((mark.sample.y - mark.points.first().y) * frameHeight).roundToInt()
+        // Nach dem Zuschnitt kann die Musterstelle außerhalb liegen: gelesen wird am nächsten Bildrand, das Rezept behält den Wert
+        private val offsetX = ((mark.sample.x.coerceIn(0f, 1f) - mark.points.first().x) * frameWidth).roundToInt()
+        private val offsetY = ((mark.sample.y.coerceIn(0f, 1f) - mark.points.first().y) * frameHeight).roundToInt()
         private val xs = FloatArray(mark.points.size) { mark.points[it].x * frameWidth }
         private val ys = FloatArray(mark.points.size) { mark.points[it].y * frameHeight }
         val left = floor(mark.left * frameWidth - radius).toInt().coerceIn(0, frameWidth)
@@ -50,7 +51,10 @@ object PhotoRetouchRenderer {
                 }
             return IntArray(3) { (sums[it] / count.coerceAtLeast(1)).toInt() }
         }
-        val from = average(mark.sample.x * frameWidth, mark.sample.y * frameHeight); val to = average(mark.points.first().x * frameWidth, mark.points.first().y * frameHeight)
+        // Beide Stellen aufs Bild begrenzt, sonst wäre der Mittelwert leer (0) und die Korrektur ein grauer Fleck
+        val start = mark.points.first()
+        val from = average(mark.sample.x.coerceIn(0f, 1f) * frameWidth, mark.sample.y.coerceIn(0f, 1f) * frameHeight)
+        val to = average(start.x.coerceIn(0f, 1f) * frameWidth, start.y.coerceIn(0f, 1f) * frameHeight)
         return IntArray(3) { to[it] - from[it] }
     }
     fun draw(bitmap: Bitmap, mark: PhotoMarkup, check: () -> Unit) {

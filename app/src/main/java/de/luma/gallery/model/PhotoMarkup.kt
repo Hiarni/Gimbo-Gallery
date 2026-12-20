@@ -55,9 +55,14 @@ data class PhotoMarkup(val id: String, val kind: MarkupKind,
     fun resized(width: Float, height: Float): PhotoMarkup {
         requireMessage(!stroke && width.isFinite() && height.isFinite(), R.string.invalid_markup)
         val w = width.coerceIn(.01f, 1f); val h = height.coerceIn(.01f, 1f)
-        val x = (centerX - w / 2).coerceIn(0f, 1f - w)
-        val y = (centerY - h / 2).coerceIn(0f, 1f - h)
-        return copy(points = listOf(MarkupPoint(x, y), MarkupPoint((x + w).coerceAtMost(1f), (y + h).coerceAtMost(1f))))
+        // Wie moved(): im Bild bleibt im Bild, was schon hinausragt, springt nicht hinein und wächst nicht weiter hinaus
+        fun start(center: Float, size: Float, low: Float, high: Float): Float {
+            val min = minOf(0f, low); val max = maxOf(1f, high) - size
+            return if (min <= max) (center - size / 2).coerceIn(min, max) else center - size / 2
+        }
+        val x = start(centerX, w, left, right); val y = start(centerY, h, top, bottom)
+        fun reach(value: Float) = value.coerceIn(OVERLAY_MIN, OVERLAY_MAX)
+        return copy(points = listOf(MarkupPoint(reach(x), reach(y)), MarkupPoint(reach(x + w), reach(y + h))))
     }
 }
 
