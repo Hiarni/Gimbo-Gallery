@@ -75,8 +75,8 @@ class GalleryScrollUiTest {
         back()
         assertEquals(mediaBefore,position("Medienraster"),.000001f)
         restore.emulateSavedInstanceStateRestore()
-        compose.waitUntil(10_000) {shadowOf(android.os.Looper.getMainLooper()).idle();compose.onAllNodesWithContentDescription("Medienraster").fetchSemanticsNodes().isNotEmpty()}
-        assertEquals(mediaBefore,position("Medienraster"),.000001f)
+        // Neues ViewModel lädt Medien, Alben und Einstellungen nacheinander; die Position zählt, sobald alles da ist
+        settledPosition("Medienraster",mediaBefore)
         compose.onNodeWithText("Alle Alben").performClick()
         assertEquals(albumsBefore,position("Albumraster"),.000001f)
         compose.onNodeWithText("Sammlung 16").assertIsDisplayed().performClick()
@@ -179,6 +179,11 @@ class GalleryScrollUiTest {
     }
 
     private fun position(label:String):Float = compose.onNodeWithContentDescription(label).fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value()
+    private fun settledPosition(label:String,expected:Float) {
+        try {compose.waitUntil(10_000) {shadowOf(android.os.Looper.getMainLooper()).idle();compose.onAllNodesWithContentDescription(label).fetchSemanticsNodes().isNotEmpty() && position(label)==expected}}
+        catch(_:androidx.compose.ui.test.ComposeTimeoutException) {}
+        assertEquals(expected,position(label),.000001f)
+    }
     private fun back() {compose.runOnIdle {compose.activity.onBackPressedDispatcher.onBackPressed()};compose.waitForIdle()}
 
     private fun withGallery(albums:Boolean=false,projects:Boolean=false,review:Boolean=false,restoreWithNewViewModel:Boolean=false,check:(GalleryViewModel,ProjectRepository,StateRestorationTester)->Unit) {
