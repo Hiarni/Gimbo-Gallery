@@ -89,6 +89,18 @@ object AnalysisController {
     internal fun failedSnapshot(last:AnalysisSnapshot?,message:String)=(last ?: AnalysisSnapshot()).let {it.copy(task=it.task?.copy(error=message),error=message)}
 }
 
+// Die Zeitscheibe zählt erst ab dem ersten noch nicht gespeicherten Eintrag: das Nachladen der Zwischenstände (beim Vergleich
+// samt Neuaufbau des Suchbaums) dauert bei großen Bibliotheken selbst Minuten und dürfte sonst jede Scheibe ohne Fortschritt aufbrauchen
+internal class SliceBudget(private val limit:Long,private val clock:()->Long=SystemClock::elapsedRealtime) {
+    private var started:Long?=null
+    fun fresh() {if(started==null) started=clock()}
+    val exceeded get()=started?.let {clock()-it>limit}==true
+}
+internal fun DuplicateScanner.Checkpoints.counting(budget:SliceBudget):DuplicateScanner.Checkpoints=object:DuplicateScanner.Checkpoints by this {
+    override fun file(media:GalleryMedia,original:Boolean)=this@counting.file(media,original).also {if(!it.first) budget.fresh()}
+    override fun visual(digest:String)=this@counting.visual(digest).also {if(!it.first) budget.fresh()}
+}
+
 class AnalysisWorker(context:Context,params:WorkerParameters):CoroutineWorker(context,params) {
     private val kind get()=AnalysisKind.valueOf(requireNotNull(inputData.getString("kind")))
     private val strings get()=localizedResources(applicationContext)
@@ -114,10 +126,10 @@ class AnalysisWorker(context:Context,params:WorkerParameters):CoroutineWorker(co
             store.transition(initial,AnalysisStatus.RUNNING)
             var task=store.task(kind) ?: return@withContext Result.success()
             AnalysisController.changed()
-            val started=SystemClock.elapsedRealtime()
+            val budget=SliceBudget(SLICE)
             var lastNotice=0L
             fun progress(comparing:Boolean,done:Int,total:Int) {
-                if(SystemClock.elapsedRealtime()-started>SLICE) throw AnalysisYield()
+                if(budget.exceeded) throw AnalysisYield()
                 if(task.comparing && !comparing) return
                 val completed=if(task.comparing==comparing) maxOf(task.done,done) else done
                 store.progress(task,comparing,completed,total)
@@ -136,13 +148,14 @@ class AnalysisWorker(context:Context,params:WorkerParameters):CoroutineWorker(co
                 try {
                     val sources=store.sources(task)
                     if(kind==AnalysisKind.DUPLICATES) {
-                        val report=DuplicateScanner.scan(applicationContext,sources,task.similar,store.checkpoints(task),::progress)
+                        val report=DuplicateScanner.scan(applicationContext,sources,task.similar,store.checkpoints(task).counting(budget),::progress)
                         ensureActive();store.complete(task,report)
                         finished(if(report.groups.isEmpty()) strings.getString(R.string.duplicates_none) else strings.getString(R.string.duplicates_finished,strings.getQuantityString(R.plurals.duplicates_groups,report.groups.size,report.groups.size)))
                     } else {
                         sources.forEachIndexed {index,media->
                             ensureActive()
                             if(!store.checkpoint(task,"mood",media.uri.toString()).first) {
+                                budget.fresh()
                                 val photo=MoodAnalysis.analyze(applicationContext,media)
                                 store.saveCheckpoint(task,"mood",media.uri.toString(),photo?.let {JSONObject().put("mood",it.mood.name).put("score",it.score)})
                             }

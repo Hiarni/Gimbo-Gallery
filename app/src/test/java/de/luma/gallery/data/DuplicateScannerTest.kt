@@ -122,4 +122,21 @@ class DuplicateScannerTest {
         job.join();assertNull(result);assertEquals(1,checked)
         assertTrue(files.all {it.exists()});assertArrayEquals(files[0].readBytes(),files[1].readBytes())
     }
+    @Test fun timeSliceStartsWithTheFirstItemThatIsNotStoredYet() {
+        var now=0L;val budget=SliceBudget(1000) {now}
+        val stored=setOf("a.png","digest-a")
+        val saved=mutableListOf<String>()
+        val checkpoints=object:DuplicateScanner.Checkpoints {
+            override fun file(media:GalleryMedia,original:Boolean)=(media.id in stored) to null
+            override fun saveFile(media:GalleryMedia,file:DuplicateFile?,original:Boolean) {saved+=media.id}
+            override fun visual(digest:String)=(digest in stored) to null
+            override fun saveVisual(digest:String,visual:DuplicateScanner.Visual?) {saved+=digest}
+        }.counting(budget)
+        // Zwischenstände nachladen kostet Zeit, aber keine Scheibe
+        checkpoints.file(media[0],false);checkpoints.visual("digest-a");now=5000
+        assertFalse(budget.exceeded)
+        checkpoints.file(media[1],false);now=5900;assertFalse(budget.exceeded)
+        checkpoints.visual("digest-b");now=6001;assertTrue(budget.exceeded)
+        checkpoints.saveFile(media[1],null,false);assertEquals(listOf("b.png"),saved)
+    }
 }
