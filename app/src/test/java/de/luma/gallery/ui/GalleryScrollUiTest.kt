@@ -183,7 +183,7 @@ class GalleryScrollUiTest {
         try {compose.waitUntil(10_000) {shadowOf(android.os.Looper.getMainLooper()).idle();compose.onAllNodesWithContentDescription(label).fetchSemanticsNodes().isNotEmpty() && position(label)==expected}}
         catch(_:androidx.compose.ui.test.ComposeTimeoutException) {}
         if(kotlin.math.abs(position(label)-expected)>.000001f) {
-            val visible=compose.onNodeWithContentDescription(label).onChildren().fetchSemanticsNodes().map {(it.config.getOrNull(SemanticsProperties.ContentDescription)?.joinToString() ?: it.config.getOrNull(SemanticsProperties.Text)?.joinToString())+"@"+it.boundsInRoot.top.toInt()}
+            val visible=compose.onNodeWithContentDescription(label).onChildren().fetchSemanticsNodes().map {node:androidx.compose.ui.semantics.SemanticsNode->(node.config.getOrElseNullable(SemanticsProperties.ContentDescription) {null}?.joinToString() ?: node.config.getOrElseNullable(SemanticsProperties.Text) {null}?.joinToString())+"@"+node.boundsInRoot.top.toInt()}
             println("SCROLLDIAG expected=$expected actual=${position(label)} visible=$visible")
             println("SCROLLDIAG tree="+compose.onRoot(useUnmergedTree=true).printToString())
         }
