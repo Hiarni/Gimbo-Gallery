@@ -12,6 +12,26 @@
 
 </div>
 
+## 2.31.0
+- Hinweise: Punkt am Zahnrad und an der betroffenen Einstellung, wenn etwas deine Aufmerksamkeit braucht
+- Leise Benachrichtigung bei neuer Version oder fehlgeschlagener Cloud-Sicherung, einzeln abschaltbar
+- Einmal am Tag im Hintergrund nach Updates suchen
+- Vollansicht: Android-Leisten erscheinen und verschwinden mit den Bedienelementen
+- Benachrichtigungen in der Akzentfarbe der App
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Gallery@main/docs/badges/fix-de-3.svg" alt="3 Fehlerbehebungen – Liste anzeigen"></picture></summary>
+
+<br>
+
+| Bereich | Was jetzt besser ist |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Benachrichtigungen-F59E0B?style=flat-square" alt="Benachrichtigungen"></picture> | Alle Benachrichtigungskanäle stehen gleich nach dem ersten Start in den Android-Einstellungen, in der App-Sprache |
+| <picture><img src="https://img.shields.io/badge/Cloud--Sicherung-0EA5E9?style=flat-square" alt="Cloud-Sicherung"></picture> | Eine fehlgeschlagene Sicherung wurde nicht gemeldet, wenn die App gerade offen war |
+| <picture><img src="https://img.shields.io/badge/Tresor-14B8A6?style=flat-square" alt="Tresor"></picture> | Die Vollansicht im Tresor zeigt ihre Bedienelemente anfangs wie die Galerie |
+
+</details>
+
 ## 2.30.0
 - Aussortieren: Serienbilder als eine Karte, das schärfste Foto ist schon gewählt
 - Aussortieren: Stapel nach Monat und Bilanz, wie viel Platz du je Monat frei geräumt hast

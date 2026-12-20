@@ -27,7 +27,7 @@ Local photo and video gallery with an editor. All media stay on the device.
 
 1. Download and install the [APK](../../releases/latest).
 2. On first start, allow all permissions once; after that the app does not ask again.
-3. Updates arrive on their own, without asking from Android 12.
+3. The app tells you about new versions on its own and installs them without asking from Android 12.
 
 ## Highlight: sort out by swiping
 
@@ -56,7 +56,7 @@ Swipe photo by photo like a card deck: **left** marks for deletion, **right** ke
 | **Video editor** | Trimming, multiple clips, speed, music, text, color |
 | **Tidy up** | Duplicates, storage overview, copy, move and rename folders, collages |
 | **Security** | Encrypted vault, share without location and shrunk, ZIP and cloud backup |
-| **Handling** | Configurable gestures, light, dark or black, accent color, text size, tablet and landscape, searchable settings |
+| **Handling** | Configurable gestures, light, dark or black, accent color, text size, tablet and landscape, searchable settings, notices for updates and problems |
 | **Android** | Default gallery for "Open with", "Share", photo picking and "Use as"; German and English |
 
 ## What works, what doesn't

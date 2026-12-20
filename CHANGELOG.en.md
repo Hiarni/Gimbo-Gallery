@@ -12,6 +12,26 @@
 
 </div>
 
+## 2.31.0
+- Notices: a dot on the gear and on the affected setting when something needs your attention
+- Quiet notification for a new version or a failed cloud backup, each can be switched off
+- Checks for updates once a day in the background
+- Viewer: the Android bars appear and hide together with the controls
+- Notifications in the app accent color
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Gallery@main/docs/badges/fix-en-3.svg" alt="3 bug fixes – Show list"></picture></summary>
+
+<br>
+
+| Area | What is better now |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Notifications-F59E0B?style=flat-square" alt="Notifications"></picture> | All notification channels show up in Android settings right after the first start, in the app language |
+| <picture><img src="https://img.shields.io/badge/Cloud_backup-0EA5E9?style=flat-square" alt="Cloud backup"></picture> | A failed backup was not reported while the app was open |
+| <picture><img src="https://img.shields.io/badge/Vault-14B8A6?style=flat-square" alt="Vault"></picture> | The vault viewer shows its controls at first, like the gallery |
+
+</details>
+
 ## 2.30.0
 - Sort out: burst shots as one card, with the sharpest photo already picked
 - Sort out: stacks by month and a tally of how much space you freed each month

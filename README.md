@@ -27,7 +27,7 @@ Lokale Foto- und Videogalerie mit Editor. Alle Medien bleiben auf dem Gerät.
 
 1. [APK](../../releases/latest) laden und installieren.
 2. Beim ersten Start einmal alle Berechtigungen erlauben, danach fragt die App nicht mehr.
-3. Updates kommen von selbst, ab Android 12 ohne Rückfrage.
+3. Neue Versionen meldet die App von selbst, installiert wird ab Android 12 ohne Rückfrage.
 
 ## Highlight: Aussortieren per Wischgeste
 
@@ -56,7 +56,7 @@ Foto für Foto wischen wie bei einem Kartenstapel: **links** zum Löschen vormer
 | **Videoeditor** | Schnitt, mehrere Clips, Tempo, Musik, Text, Farbe |
 | **Ordnung** | Duplikate, Speicherübersicht, Ordner kopieren, verschieben und umbenennen, Collagen |
 | **Sicherheit** | Verschlüsselter Tresor, Teilen ohne Standort und verkleinert, ZIP- und Cloud-Sicherung |
-| **Bedienung** | Gesten frei belegbar, Hell, Dunkel oder Schwarz, Akzentfarbe, Schriftgröße, Tablet und Querformat, Einstellungen mit Suche |
+| **Bedienung** | Gesten frei belegbar, Hell, Dunkel oder Schwarz, Akzentfarbe, Schriftgröße, Tablet und Querformat, Einstellungen mit Suche, Hinweise bei Updates und Problemen |
 | **Android** | Standard-Galerie für „Öffnen mit“, „Teilen“, Fotoauswahl und „Verwenden als“; Deutsch und Englisch |
 
 ## Was geht, was nicht
