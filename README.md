@@ -11,7 +11,7 @@
 ![Version](https://img.shields.io/github/v/release/Hiarni/Gimbo-Gallery?label=Version&color=5b6cff)
 ![Android](https://img.shields.io/badge/Android-10%2B-3ddc84?logo=android&logoColor=white)
 ![Kotlin](https://img.shields.io/badge/Kotlin-Jetpack_Compose-7f52ff?logo=kotlin&logoColor=white)
-![Lizenz](https://img.shields.io/badge/Lizenz-MIT-f5a623)
+![Lizenz](https://img.shields.io/badge/Lizenz-GPL--3.0-f5a623)
 
 [**APK herunterladen**](../../releases/latest) · [**Alle Versionen**](../../releases) · [**Änderungen**](CHANGELOG.md)
 
@@ -79,7 +79,7 @@ Foto für Foto wischen wie bei einem Kartenstapel: **links** zum Löschen vormer
 
 ## Lizenz
 
-[MIT](LICENSE), ohne Gewähr. Enthält AndroidX, Jetpack Compose, Media3, Coil und weitere Bibliotheken (Apache-2.0) sowie die Schrift Inter (OFL-1.1), deren Bedingungen gelten; Liste in [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt). Nur mit eigenen Medien oder mit Erlaubnis verwenden. [Datenschutz](PRIVACY.md). Android ist eine Marke von Google LLC.
+[GPL-3.0](LICENSE), ohne Gewähr: Veränderte Fassungen dürfen nur mit Quellcode und unter derselben Lizenz weitergegeben werden. Versionen bis 2.31.0 bleiben MIT. Enthält AndroidX, Jetpack Compose, Media3, Coil und weitere Bibliotheken (Apache-2.0) sowie die Schrift Inter (OFL-1.1), deren Bedingungen gelten; Liste in [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt). Nur mit eigenen Medien oder mit Erlaubnis verwenden. [Datenschutz](PRIVACY.md). Android ist eine Marke von Google LLC.
 
 ## Bauen
 

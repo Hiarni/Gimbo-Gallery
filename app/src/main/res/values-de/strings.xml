@@ -915,7 +915,7 @@
     <string name="video_sound_on">Ton einschalten</string>
     <string name="video_sound_off">Ton ausschalten</string>
     <string name="open_source_licenses">Open-Source-Lizenzen</string>
-    <string name="open_source_licenses_hint">Gimbo Galerie ist freie Software unter der MIT-Lizenz. Sie nutzt die folgenden Open-Source-Komponenten, jeweils unter ihrer eigenen Lizenz.</string>
+    <string name="open_source_licenses_hint">Gimbo Galerie ist freie Software unter der GNU General Public License 3.0. Sie nutzt die folgenden Open-Source-Komponenten, jeweils unter ihrer eigenen Lizenz.</string>
     <string name="backup_space_needed">Nicht genug freier Speicher, um dieses Archiv einzulesen. Speicher freigeben und erneut versuchen.</string>
     <string name="backup_restore_space">Im gewählten Ordner ist nicht genug Speicher frei, um dieses Archiv wiederherzustellen. Gib Speicher frei oder wähle einen anderen Ordner.</string>
     <string name="backup_restore_device_storage">Dieses Archiv enthält zu viele Fotos und Videos für diesen Ordner. Aus Ordnern außerhalb des Gerätespeichers kann die Galerie nur eine begrenzte Zahl von Dateien zeigen (noch frei: %1$d). Wähle stattdessen einen Ordner im Gerätespeicher.</string>

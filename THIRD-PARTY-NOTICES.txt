@@ -1,7 +1,7 @@
 Gimbo Galerie - Third-party notices
 ===================================
 
-Gimbo Galerie is licensed under the MIT License (see LICENSE).
+Gimbo Galerie is licensed under the GNU General Public License v3.0 (see LICENSE).
 It includes the following third-party components. Each component remains
 under its own license. Full license texts are provided in the LICENSES folder.
 
