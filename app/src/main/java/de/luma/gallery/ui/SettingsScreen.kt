@@ -14,9 +14,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -78,21 +79,16 @@ fun SettingsScreen(state: GalleryState, onBack: () -> Unit, onSettings: (AppSett
             section.items.map { item -> item.labels.joinToString(" ") { strings.getString(it) } }) }
     }
     val matches = remember(query, searchable) { if (query.isBlank()) null else searchSettings(query, searchable) }
-    val wide = LocalConfiguration.current.screenWidthDp >= 600
 
     Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))) {
-        // Kopf mit Suche: im Querformat in einer Zeile, sonst darunter
-        Column(Modifier.fillMaxWidth().wrapContentWidth().widthIn(max = 1000.dp).padding(horizontal = 8.dp)) {
-            Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onBack) { Icon(LumaIcons.ArrowBack, strings.getString(R.string.back)) }
-                Text(strings.getString(R.string.settings), Modifier.padding(start = 4.dp, end = 16.dp), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
-                if (wide) SettingsSearchField(query, { query = it }, Modifier.weight(1f))
-            }
-            if (!wide) SettingsSearchField(query, { query = it }, Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, bottom = 6.dp))
+        Row(Modifier.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBack) { Icon(LumaIcons.ArrowBack, strings.getString(R.string.back)) }
+            Text(strings.getString(R.string.settings), fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
         }
+        SettingsSearchField(query, { query = it }, Modifier.widthIn(max = 720.dp).fillMaxWidth().align(Alignment.CenterHorizontally).padding(horizontal = 20.dp, vertical = 4.dp))
         LazyColumn(Modifier.fillMaxWidth().weight(1f).semantics { contentDescription = strings.getString(R.string.settings) },
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            val column = Modifier.widthIn(max = 1000.dp).fillMaxWidth()
+            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 40.dp), verticalArrangement = Arrangement.spacedBy(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            val column = Modifier.widthIn(max = 720.dp).fillMaxWidth()
             if (state.settingsLoading) item(key = "loading") { LinearProgressIndicator(column) }
             state.settingsError?.let { error -> item(key = "error") {
                 Surface(column, shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.errorContainer) {
@@ -112,13 +108,13 @@ fun SettingsScreen(state: GalleryState, onBack: () -> Unit, onSettings: (AppSett
             items(visible, key = { it.key }) { section ->
                 val shown = matches?.get(section.key)
                 val open = if (matches != null) section.key !in closedInSearch else section.key in opened
-                SettingsCategory(strings.getString(section.title), open, onToggle = {
+                Box(column) { SettingsCategory(strings.getString(section.title), open, onToggle = {
                     if (matches != null) closedInSearch = if (open) closedInSearch + section.key else closedInSearch - section.key
                     else opened = if (open) opened - section.key else opened + section.key
                 }, icon = section.icon, summary = strings.getString(section.summary),
                     badge = if (section.key == "update" && updateWaiting) strings.getString(R.string.settings2_update_badge) else null) {
                     section.items.forEachIndexed { i, item -> if (shown == null || i in shown) item.content() }
-                }
+                } }
             }
             item(key = "version") { Text("${strings.getString(R.string.app_name)} · ${BuildConfig.VERSION_NAME}", Modifier.padding(vertical = 8.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             // Abstand zur Navigationsleiste nur, wenn ihn nicht schon ein äußerer Rahmen abzieht
@@ -130,12 +126,19 @@ fun SettingsScreen(state: GalleryState, onBack: () -> Unit, onSettings: (AppSett
 @Composable
 private fun SettingsSearchField(query: String, onQuery: (String) -> Unit, modifier: Modifier) {
     val strings = appStrings()
-    TextField(query, onQuery, modifier.heightIn(min = 52.dp), singleLine = true,
-        placeholder = { Text(strings.getString(R.string.settings2_search_hint)) }, leadingIcon = { Icon(LumaIcons.Search, null) },
-        trailingIcon = { if (query.isNotEmpty()) IconButton(onClick = { onQuery("") }) { Icon(LumaIcons.Close, strings.getString(R.string.clear_search)) } },
-        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), shape = RoundedCornerShape(26.dp),
-        colors = TextFieldDefaults.colors(focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh, unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
-            focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent, disabledIndicatorColor = Color.Transparent))
+    val hint = strings.getString(R.string.settings2_search_hint)
+    Surface(modifier.heightIn(min = 44.dp), shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+        Row(Modifier.padding(start = 14.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(LumaIcons.Search, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            Box(Modifier.weight(1f).padding(start = 10.dp), contentAlignment = Alignment.CenterStart) {
+                if (query.isEmpty()) Text(hint, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                BasicTextField(query, onQuery, Modifier.fillMaxWidth().semantics { contentDescription = hint }, singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface), cursorBrush = SolidColor(MaterialTheme.colorScheme.primary))
+            }
+            if (query.isNotEmpty()) IconButton(onClick = { onQuery("") }, Modifier.size(36.dp)) { Icon(LumaIcons.Close, strings.getString(R.string.clear_search), Modifier.size(18.dp)) }
+        }
+    }
 }
 
 @Composable
@@ -164,7 +167,7 @@ private fun buildSections(state: GalleryState, onSettings: (AppSettings) -> Unit
             item(R.string.settings2_nav_labels, R.string.settings2_nav_labels_hint) { toggle(R.string.settings2_nav_labels, R.string.settings2_nav_labels_hint, s.navLabels) { s.copy(navLabels = it) } },
             item(R.string.thumbnail_animation) { toggle(R.string.thumbnail_animation, null, s.thumbnailAnimations) { s.copy(thumbnailAnimations = it) } },
             item(R.string.language_title, R.string.choose_language, R.string.language_hint) {
-                Text(strings.getString(R.string.language_title), style = MaterialTheme.typography.titleSmall)
+                SettingsLabel(strings.getString(R.string.language_title))
                 LanguageControls(language, onLanguage)
             },
         )),
@@ -208,13 +211,13 @@ private fun buildSections(state: GalleryState, onSettings: (AppSettings) -> Unit
         )),
         SettingSection("gestures", R.string.gestures_title, R.string.gestures_summary, LumaIcons.Gesture, listOf(
             item(R.string.gestures_viewer, R.string.gesture_swipe_up, R.string.gesture_swipe_down, R.string.gesture_double_tap, *ViewerGesture.entries.map { it.labelRes }.toIntArray()) {
-                Text(strings.getString(R.string.gestures_viewer), style = MaterialTheme.typography.titleSmall)
+                SettingsLabel(strings.getString(R.string.gestures_viewer))
                 GestureChoice(strings.getString(R.string.gesture_swipe_up), LumaIcons.ArrowUpward, ViewerGesture.swipes, s.swipeUp, ready) { onSettings(s.copy(swipeUp = it)) }
                 GestureChoice(strings.getString(R.string.gesture_swipe_down), LumaIcons.ArrowDownward, ViewerGesture.swipes, s.swipeDown, ready) { onSettings(s.copy(swipeDown = it)) }
                 GestureChoice(strings.getString(R.string.gesture_double_tap), LumaIcons.Gesture, ViewerGesture.taps, s.doubleTap, ready) { onSettings(s.copy(doubleTap = it)) }
             },
             item(R.string.gestures_grid, R.string.gesture_pinch, R.string.gesture_drag_select, R.string.gesture_drag_select_hint) {
-                Text(strings.getString(R.string.gestures_grid), style = MaterialTheme.typography.titleSmall)
+                SettingsLabel(strings.getString(R.string.gestures_grid))
                 toggle(R.string.gesture_pinch, null, s.pinchColumns) { s.copy(pinchColumns = it) }
                 toggle(R.string.gesture_drag_select, R.string.gesture_drag_select_hint, s.dragSelect) { s.copy(dragSelect = it) }
             },

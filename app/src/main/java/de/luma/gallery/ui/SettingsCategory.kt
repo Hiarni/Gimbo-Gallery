@@ -11,13 +11,12 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import de.luma.gallery.R
 
 // Inhalt wird erst beim Aufklappen aufgebaut
@@ -25,26 +24,32 @@ import de.luma.gallery.R
 fun SettingsCategory(title:String,open:Boolean,onToggle:()->Unit,icon:ImageVector?=null,summary:String?=null,badge:String?=null,content:@Composable ()->Unit) {
     val strings=appStrings()
     val rotation by animateFloatAsState(if(open) 180f else 0f,label="settingsSection")
-    Surface(shape=RoundedCornerShape(20.dp),color=MaterialTheme.colorScheme.surfaceContainer,modifier=Modifier.fillMaxWidth()) {
+    Surface(shape=RoundedCornerShape(24.dp),color=MaterialTheme.colorScheme.surfaceContainer,modifier=Modifier.fillMaxWidth()) {
         Column(Modifier.animateContentSize()) {
-            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).semantics(mergeDescendants=true) {stateDescription=strings.getString(if(open) R.string.section_expanded else R.string.section_collapsed)}
-                .clickable(role=Role.Button,onClick=onToggle).heightIn(min=56.dp).padding(horizontal=14.dp,vertical=8.dp),verticalAlignment=Alignment.CenterVertically) {
-                if(icon!=null) {
-                    val tint=MaterialTheme.colorScheme.onSecondaryContainer
-                    Surface(shape=RoundedCornerShape(12.dp),color=MaterialTheme.colorScheme.secondaryContainer) {
-                        Icon(icon,null,Modifier.padding(8.dp).size(20.dp),tint=tint)
-                    }
-                    Spacer(Modifier.width(12.dp))
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).semantics(mergeDescendants=true) {stateDescription=strings.getString(if(open) R.string.section_expanded else R.string.section_collapsed)}
+                .clickable(role=Role.Button,onClick=onToggle).padding(horizontal=16.dp,vertical=14.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(16.dp)) {
+                if(icon!=null) Box(Modifier.size(40.dp).background(MaterialTheme.colorScheme.surfaceContainerHighest,RoundedCornerShape(12.dp)),contentAlignment=Alignment.Center) {
+                    Icon(icon,null,Modifier.size(22.dp),tint=MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Column(Modifier.weight(1f)) {
                     Text(title,style=MaterialTheme.typography.titleMedium,maxLines=1,overflow=TextOverflow.Ellipsis)
                     if(summary!=null) Text(summary,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant,maxLines=1,overflow=TextOverflow.Ellipsis)
                 }
-                if(badge!=null) Text(badge,Modifier.padding(start=8.dp).background(MaterialTheme.colorScheme.primary,RoundedCornerShape(99.dp)).padding(horizontal=10.dp,vertical=3.dp),
-                    style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.onPrimary,maxLines=1)
-                Icon(LumaIcons.ChevronDown,null,Modifier.padding(start=6.dp).size(22.dp).graphicsLayer {rotationZ=rotation},tint=MaterialTheme.colorScheme.onSurfaceVariant)
+                if(badge!=null) Text(badge,Modifier.background(MaterialTheme.colorScheme.tertiary.copy(alpha=.15f),RoundedCornerShape(99.dp)).padding(horizontal=10.dp,vertical=4.dp),
+                    style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.tertiary,maxLines=1)
+                Icon(LumaIcons.ChevronDown,null,Modifier.size(18.dp).graphicsLayer {rotationZ=rotation},tint=MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            if(open) Column(Modifier.padding(start=16.dp,end=16.dp,top=2.dp,bottom=14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {content()}
+            if(open) Column(Modifier.fillMaxWidth().padding(start=18.dp,end=18.dp,bottom=18.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
+                HorizontalDivider(color=MaterialTheme.colorScheme.outlineVariant.copy(alpha=.5f))
+                content()
+            }
         }
     }
+}
+
+/** Zwischenüberschrift in einer Einstellungsgruppe, in Großbuchstaben wie im Gimbo Kalender. */
+@Composable
+internal fun SettingsLabel(text:String) {
+    val locale=androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
+    Text(text.uppercase(locale),Modifier.padding(top=4.dp),fontSize=11.sp,letterSpacing=2.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
 }
