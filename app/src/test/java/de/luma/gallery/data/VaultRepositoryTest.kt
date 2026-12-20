@@ -95,6 +95,19 @@ class VaultRepositoryTest {
             assertEquals((0..4).map {it to 4},progress)
         } finally {other.delete()}
     }
+    @Test fun missingLocationAccessDuringVerificationIsReportedInsteadOfCountingOriginalsAsChanged():Unit=runBlocking {
+        val originals=GalleryOperationsTest.OriginalProvider()
+        originals.attachInfo(context,android.content.pm.ProviderInfo().apply {authority="media";exported=true;grantUriPermissions=true})
+        org.robolectric.shadows.ShadowContentResolver.registerProviderInternal("media",originals);originals.add(1,source.readBytes())
+        try {
+            val shadow=org.robolectric.Shadows.shadowOf(context);shadow.grantPermissions(android.Manifest.permission.ACCESS_MEDIA_LOCATION)
+            val item=repository.import(key,UUID.randomUUID().toString(),GalleryMedia("1",GalleryOperationsTest.OriginalProvider.uri(1),source.name,"Private album",0,size=source.length()))
+            assertEquals(VaultVerification(listOf(item.media),0,0),repository.verifyOriginals(key,listOf(item)))
+            shadow.denyPermissions(android.Manifest.permission.ACCESS_MEDIA_LOCATION)
+            val failure=runCatching {repository.verifyOriginals(key,listOf(item))}.exceptionOrNull()
+            assertEquals(de.luma.gallery.R.string.vault_location_required,(failure as de.luma.gallery.localization.ResourceFailure).messageRes)
+        } finally {originals.files.values.forEach {it.delete()}}
+    }
     @Test fun aLockDuringVerificationIsReportedAsLockedNotAsChanged():Unit=runBlocking {
         val item=secure()
         val failure=runCatching {repository.verifyOriginals(key,listOf(item),check={error("locked")})}.exceptionOrNull()

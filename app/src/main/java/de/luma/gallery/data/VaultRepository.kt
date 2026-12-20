@@ -159,7 +159,8 @@ class VaultRepository(context:Context) {
         val digest=java.security.MessageDigest.getInstance("SHA-256")
         OriginalStreams.open(context,media.uri,strict=true,denied=de.luma.gallery.R.string.vault_location_required).use {input->val buffer=ByteArray(65536);while(true) {currentCoroutineContext().ensureActive();val count=input.read(buffer);if(count<0) break;digest.update(buffer,0,count)}}
         hex(digest.digest())
-    } catch(e:CancellationException) {throw e} catch(_:Exception) {null}
+    // Fehlende Standort-Freigabe heißt nicht "Original geändert": sonst gälten alle als verändert
+    } catch(e:CancellationException) {throw e} catch(e:Exception) {if(e is de.luma.gallery.localization.ResourceFailure) throw e;null}
     private suspend fun copyMatches(key:ByteArray,item:VaultItem,check:()->Unit):Boolean = try {
         val digest=java.security.MessageDigest.getInstance("SHA-256");var position=0L
         dataSource(key,item,check).use {source->
