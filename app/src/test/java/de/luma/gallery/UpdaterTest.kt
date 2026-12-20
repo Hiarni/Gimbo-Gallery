@@ -34,4 +34,13 @@ class UpdaterTest {
         assertEquals("https://github.com/Hiarni/Gimbo-Gallery/blob/main/CHANGELOG.md", de.luma.gallery.ui.changelogUrl(german = true))
         assertEquals("https://github.com/Hiarni/Gimbo-Gallery/blob/main/CHANGELOG.en.md", de.luma.gallery.ui.changelogUrl(german = false))
     }
+
+    @Test fun acceptsOnlySameAppWithHigherVersionCode() {
+        val own = "dev.hiarni.gimbo.gallery"
+        assertFalse("fremdes Paket", Updater.acceptable("com.example.other", 9999, own, 2310))
+        assertFalse("keine lesbare APK", Updater.acceptable(null, 9999, own, 2310))
+        assertFalse("gleiche Version", Updater.acceptable(own, 2310, own, 2310))
+        assertFalse("ältere Version", Updater.acceptable(own, 2300, own, 2310))
+        assertTrue(Updater.acceptable(own, 2320, own, 2310))
+    }
 }

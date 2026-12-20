@@ -124,8 +124,7 @@ object Updater {
         val pm = app.packageManager
         val archive = pm.getPackageArchiveInfo(file.path, 0)
         val installed = pm.getPackageInfo(app.packageName, 0)
-        if (archive == null || archive.packageName != app.packageName ||
-            PackageInfoCompat.getLongVersionCode(archive) <= PackageInfoCompat.getLongVersionCode(installed)) {
+        if (archive == null || !acceptable(archive.packageName, PackageInfoCompat.getLongVersionCode(archive), app.packageName, PackageInfoCompat.getLongVersionCode(installed))) {
             file.delete()
             state = UpdateState.Failed(R.string.update_invalid, info)
             return@exclusive
@@ -163,17 +162,26 @@ object Updater {
         val c = open(API).apply { setRequestProperty("Accept", "application/vnd.github+json") }
         try {
             kotlin.check(c.responseCode == 200) { "HTTP ${c.responseCode}" }
-            val root = JSONObject(c.inputStream.bufferedReader().use { it.readText() })
-            if (root.optBoolean("draft") || root.optBoolean("prerelease")) return null
-            val assets = root.optJSONArray("assets") ?: return null
-            val apk = (0 until assets.length()).map { assets.getJSONObject(it) }.firstOrNull { it.optString("name").endsWith(".apk") } ?: return null
-            val url = apk.getString("browser_download_url")
-            kotlin.check(url.startsWith("https://")) { "url" }
-            return UpdateInfo(root.getString("tag_name").removePrefix("v"), url, apk.optLong("size"), notes(root.optString("body")))
+            return parseRelease(c.inputStream.bufferedReader().use { it.readText() })
         } finally {
             c.disconnect()
         }
     }
+
+    /** Antwort der Releases-API: null bei Entwurf, Vorabversion oder ohne APK; eine Nicht-HTTPS-Adresse gilt als Fehler. */
+    internal fun parseRelease(json: String): UpdateInfo? {
+        val root = JSONObject(json)
+        if (root.optBoolean("draft") || root.optBoolean("prerelease")) return null
+        val assets = root.optJSONArray("assets") ?: return null
+        val apk = (0 until assets.length()).map { assets.getJSONObject(it) }.firstOrNull { it.optString("name").endsWith(".apk") } ?: return null
+        val url = apk.getString("browser_download_url")
+        kotlin.check(url.startsWith("https://")) { "url" }
+        return UpdateInfo(root.getString("tag_name").removePrefix("v"), url, apk.optLong("size"), notes(root.optString("body")))
+    }
+
+    /** Nur dieselbe App mit höherem versionCode; gleiche oder ältere Versionen nie. */
+    internal fun acceptable(archivePackage: String?, archiveCode: Long, ownPackage: String, installedCode: Long) =
+        archivePackage == ownPackage && archiveCode > installedCode
 
     /** Hauptpunkte aus dem versteckten Block der Release-Notizen: „- Deutsch · English“. */
     fun notes(body: String, german: Boolean = java.util.Locale.getDefault().language == "de"): List<String> =
