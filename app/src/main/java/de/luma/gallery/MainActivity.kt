@@ -44,10 +44,12 @@ class MainActivity : AppCompatActivity() {
             intent?.action in listOf(Intent.ACTION_VIEW,Intent.ACTION_EDIT,Intent.ACTION_SEND,Intent.ACTION_GET_CONTENT,Intent.ACTION_PICK)
         if(savedInstanceState==null || lost) launchRequest(intent)
         kotlin.concurrent.thread {Updater.cleanup(applicationContext);Updater.checkIfDue(applicationContext)}
-        // Widget sofort neu zeichnen, etwa nachdem die Medienfreigabe erteilt wurde (sonst erst beim täglichen Lauf)
-        android.appwidget.AppWidgetManager.getInstance(this).getAppWidgetIds(android.content.ComponentName(this,de.luma.gallery.widget.OnThisDayWidget::class.java))
-            .takeIf {it.isNotEmpty()}?.let {ids->sendBroadcast(Intent(android.appwidget.AppWidgetManager.ACTION_APPWIDGET_UPDATE).setClass(this,de.luma.gallery.widget.OnThisDayWidget::class.java)
-                .putExtra(android.appwidget.AppWidgetManager.EXTRA_APPWIDGET_IDS,ids))}
+        // Widgets sofort neu zeichnen, etwa nachdem die Medienfreigabe erteilt wurde (sonst erst beim täglichen Lauf); das Zufallsfoto wechselt dabei nicht
+        listOf(de.luma.gallery.widget.OnThisDayWidget::class.java,de.luma.gallery.widget.RandomPhotoWidget::class.java).forEach {widget->
+            android.appwidget.AppWidgetManager.getInstance(this).getAppWidgetIds(android.content.ComponentName(this,widget))
+                .takeIf {it.isNotEmpty()}?.let {ids->sendBroadcast(Intent(android.appwidget.AppWidgetManager.ACTION_APPWIDGET_UPDATE).setClass(this,widget)
+                    .putExtra(android.appwidget.AppWidgetManager.EXTRA_APPWIDGET_IDS,ids))}
+        }
         de.luma.gallery.data.CloudScheduler.trash(this)
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -67,6 +69,7 @@ class MainActivity : AppCompatActivity() {
     private fun launchRequest(intent: Intent?) {
         model.requestHandled=true
         intent?.getStringExtra("gimbo.analysis")?.takeIf {it=="DUPLICATES" || it=="MOODS"}?.let {model.launchRequest.value=it}
+        intent?.getStringExtra(EXTRA_OPEN)?.takeIf {it==OPEN_REVIEW}?.let {model.launchRequest.value=it}
         // Teilen-Ziel "In den Tresor": eigener Eintrag (activity-alias), damit Teilen an die Galerie weiter den Editor öffnet
         if(intent?.component?.className?.endsWith(".VaultShare")==true && intent.action in listOf(Intent.ACTION_SEND,Intent.ACTION_SEND_MULTIPLE)) {
             val uris=if(intent.action==Intent.ACTION_SEND) listOfNotNull(androidx.core.content.IntentCompat.getParcelableExtra(intent,Intent.EXTRA_STREAM,android.net.Uri::class.java))

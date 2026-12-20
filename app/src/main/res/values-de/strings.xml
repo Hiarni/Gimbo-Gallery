@@ -1112,6 +1112,11 @@
         <item quantity="one">Vor %1$d Jahr</item>
         <item quantity="other">Vor %1$d Jahren</item>
     </plurals>
+    <string name="widget_random_label">Zufallsfoto</string>
+    <string name="widget_random_description">Ein zufälliges Foto aus der Bibliothek, das ein paarmal am Tag wechselt</string>
+    <string name="widget_random_empty">Noch keine Fotos</string>
+    <string name="widget_random_shuffle">Anderes Foto zeigen</string>
+    <string name="month_overview">Monatsübersicht</string>
     <string name="album_sort_newest">Neueste zuerst</string>
     <string name="album_sort_name">Name</string>
     <string name="album_sort_count">Anzahl</string>

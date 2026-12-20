@@ -19,11 +19,15 @@ import java.util.Calendar
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class OnThisDayWidgetAlarmTest {
+    // Robolectric stellt Widget-Aktualisierungen allen Empfängern der Aktion zu; nur den eigenen Alarm prüfen
+    private fun midnightAlarm(context: Context) = shadowOf(context.getSystemService(AlarmManager::class.java)).scheduledAlarms
+        .single { shadowOf(it.operation).savedIntent.component?.className == OnThisDayWidget::class.java.name }
+
     @Test fun updateSchedulesNextRefreshShortlyAfterMidnight() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         context.sendBroadcast(Intent(context, OnThisDayWidget::class.java).setAction(AppWidgetManager.ACTION_APPWIDGET_UPDATE).putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, intArrayOf(7)))
         shadowOf(Looper.getMainLooper()).idle()
-        val alarm = shadowOf(context.getSystemService(AlarmManager::class.java)).nextScheduledAlarm!!
+        val alarm = midnightAlarm(context)
         val at = Calendar.getInstance().apply { timeInMillis = alarm.triggerAtTime }
         val tomorrow = Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR, 1) }
         assertEquals(AlarmManager.RTC, alarm.type)
@@ -39,7 +43,7 @@ class OnThisDayWidgetAlarmTest {
         widgets.bindAppWidgetId(8, ComponentName(context, OnThisDayWidget::class.java))
         context.sendBroadcast(Intent(context, OnThisDayWidget::class.java).setAction(AppWidgetManager.ACTION_APPWIDGET_UPDATE).putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, intArrayOf(8)))
         shadowOf(Looper.getMainLooper()).idle()
-        val alarm = shadowOf(context.getSystemService(AlarmManager::class.java)).nextScheduledAlarm!!
+        val alarm = midnightAlarm(context)
         val ids = shadowOf(alarm.operation).savedIntent.getIntArrayExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS)!!
         assertArrayEquals(intArrayOf(7, 8), ids.sortedArray())
     }

@@ -384,15 +384,6 @@ fun GalleryApp(vm: GalleryViewModel) {
     val opened = state.editor?.source?.takeIf { it.id == openedId } ?: state.media.find { it.id == openedId } ?: external?.item?.takeIf { it.id == openedId }
     ImmersiveMedia(opened != null || collageIds!=null || reviewIds!=null)
     LaunchedEffect(opened == null, state.loading) { if (openedId != null && opened == null && !state.loading) { openedId = null; editing = false } }
-    val launchRequest by vm.launchRequest.collectAsStateWithLifecycle()
-    LaunchedEffect(launchRequest) {
-        val request = launchRequest ?: return@LaunchedEffect
-        vm.launchRequest.value = null
-        collageIds = null; reviewIds = null
-        if (!editing) openedId = null
-        if (request == "MOODS") { duplicatesOpen = false; duplicatePreviewIds = null; creativeOpen = true } else duplicatesOpen = true
-        if (editing || vaultOpen) uiScope.launch { snackbar.showSnackbar(strings.getString(R.string.analysis_results_waiting)) }
-    }
     LaunchedEffect(state.editor?.token) {
         state.editor?.let { openedId = it.source.id; editing = true; settingsOpen = false }
     }
@@ -433,6 +424,24 @@ fun GalleryApp(vm: GalleryViewModel) {
         }
         page=index;creativeIds=null;archivedOpen=false;importsOpen=false;headerOffset=0f;album=null;virtualAlbumId=null;selection=emptySet()
         filter=when(index) {0->MediaFilter.PHOTOS;1->MediaFilter.VIDEOS;else->MediaFilter.ALL}
+    }
+    val launchRequest by vm.launchRequest.collectAsStateWithLifecycle()
+    LaunchedEffect(launchRequest) {
+        val request = launchRequest ?: return@LaunchedEffect
+        vm.launchRequest.value = null
+        // Schnelleinstellung „Aussortieren“: Unterseiten schließen; Editor, Tresor und ein laufendes Aussortieren bleiben offen
+        if (request == de.luma.gallery.OPEN_REVIEW) {
+            collageIds = null
+            if (!editing) { openedId = null; if (projectsOpen) { projectsOpen = false; vm.closeEditor() } }
+            duplicatesOpen = false; duplicatePreviewIds = null; creativeOpen = false; settingsOpen = false; trashOpen = false
+            filesOpen = false; managedFolder = null; managedFolderAction = null
+            navigate(5)
+            return@LaunchedEffect
+        }
+        collageIds = null; reviewIds = null
+        if (!editing) openedId = null
+        if (request == "MOODS") { duplicatesOpen = false; duplicatePreviewIds = null; creativeOpen = true } else duplicatesOpen = true
+        if (editing || vaultOpen) uiScope.launch { snackbar.showSnackbar(strings.getString(R.string.analysis_results_waiting)) }
     }
     LaunchedEffect(Unit) { vm.refreshTrash() }
     BackHandler(enabled = vaultOpen || duplicatesOpen || creativeOpen || collageIds!=null || reviewIds!=null || creativeIds!=null || (filter==MediaFilter.SCREENSHOTS || filter==MediaFilter.FAVORITES) || importsOpen || archivedOpen || filesOpen || settingsOpen || projectsOpen || trashOpen || opened != null || (album != null || virtualAlbumId != null) || selection.isNotEmpty() || page>1) {
@@ -922,9 +931,38 @@ internal fun MediaGrid(media: List<GalleryMedia>, columns: Int, favorites: Set<S
     val fallbackGrid=androidx.compose.foundation.lazy.grid.rememberLazyGridState()
     val grid=gridState ?: fallbackGrid
     val scope = rememberCoroutineScope()
-    val gestures = selectableGridGestures(grid, remember(media) { media.map { it.id } }, shown, selection, resize, onSelection, scope, maximumColumns = 8 + extra, pinch = pinch, dragSelect = dragSelect).semantics {contentDescription=strings.getString(R.string.media_grid)}
     // Zeitstempel je Listeneintrag (Überschriften und Kacheln) für die Scrollleiste mit Datum
     val stamps = remember(groups) { groups.values.flatMap { group -> (if(groupByDay) listOf(group.first().timestamp) else emptyList()) + group.map { it.timestamp } } }
+    // Monatsübersicht nur für diese Sitzung; Einstieg merkt sich den Monat der obersten sichtbaren Zeile
+    var monthEntry by rememberSaveable { mutableStateOf<String?>(null) }
+    val months = pinch && monthEntry != null
+    BackHandler(months) { monthEntry = null }
+    LaunchedEffect(pinch) { if (!pinch) monthEntry = null }
+    if (months) {
+        val monthList = remember(media, timeZone.id) { monthTiles(media, timeZone) }
+        val monthGrid = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
+        LaunchedEffect(Unit) {
+            // Jahres-Überschriften mitzählen; beginnt der Monat ein Jahr, die Überschrift mit zeigen
+            var position = 0; var year: Int? = null
+            for (tile in monthList) {
+                val opensYear = tile.year != year
+                if (opensYear) { year = tile.year; position++ }
+                if (tile.key == monthEntry) { monthGrid.scrollToItem(maxOf(0, if (opensYear) position - 1 else position)); break }
+                position++
+            }
+        }
+        MonthOverview(monthList, revision, monthGrid, onOpen = { key ->
+            val start = monthStartIndices(groups, groupByDay, timeZone)[key] ?: 0
+            monthEntry = null
+            grid.requestScrollToItem(start)
+        })
+        return
+    }
+    val gestures = selectableGridGestures(grid, remember(media) { media.map { it.id } }, shown, selection, resize, onSelection, scope, maximumColumns = 8 + extra, pinch = pinch, dragSelect = dragSelect,
+        onPinchBeyond = { monthEntry = stamps.getOrNull(grid.firstVisibleItemIndex)?.let { monthKey(java.util.Calendar.getInstance(timeZone), it) } ?: UNKNOWN_MONTH }).semantics {contentDescription=strings.getString(R.string.media_grid)}
+    val scrubberShown = stamps.size>shown*12
+    // Dauerhaft eingeblendeter Ziehgriff liegt rechts über den Überschriften: Anzahl und Auswahlkreis davon freihalten
+    val headerEnd = if(scrubberAlways && scrubberShown) (48 - tiles.gap).coerceAtLeast(0).dp else 0.dp
     Box {
     LazyVerticalGrid(GridCells.Fixed(shown), state = grid, modifier = gestures, contentPadding = PaddingValues(tiles.gap.dp, 0.dp, tiles.gap.dp, 12.dp),
         horizontalArrangement = Arrangement.spacedBy(tiles.gap.dp), verticalArrangement = Arrangement.spacedBy(tiles.gap.dp)) {
@@ -932,7 +970,7 @@ internal fun MediaGrid(media: List<GalleryMedia>, columns: Int, favorites: Set<S
             if(groupByDay) item(key = "date:$key", span = { GridItemSpan(maxLineSpan) }) {
                 val ids=remember(group) {group.map {it.id}.toSet()}
                 DaySelectionHeader(if(key=="unknown") strings.getString(R.string.date_unknown) else dayLabel(group.first().timestamp,locale),
-                    ids,selection,onSelection,Modifier.padding(top=12.dp,bottom=4.dp).testTag("day_selection:$key"))
+                    ids,selection,onSelection,Modifier.padding(top=12.dp,bottom=4.dp).testTag("day_selection:$key"),end=headerEnd)
             }
             items(group, key = { it.id }) { item ->
                 var thumbnailFailed by remember(item.uri, revision, item.dateModified) { mutableStateOf(false) }
@@ -961,7 +999,7 @@ internal fun MediaGrid(media: List<GalleryMedia>, columns: Int, favorites: Set<S
             }
         }
     }
-    if(stamps.size>shown*12) DateScrubber(grid,stamps,scrubberAlways,Modifier.align(Alignment.TopEnd))
+    if(scrubberShown) DateScrubber(grid,stamps,scrubberAlways,Modifier.align(Alignment.TopEnd))
     // Mitlaufendes Datum beim Scrollen (LazyGrid kennt keine festen Überschriften)
     if(groupByDay) {
         val current by remember(stamps) { derivedStateOf { stamps.getOrNull(grid.firstVisibleItemIndex)?.takeIf {grid.firstVisibleItemIndex>0} } }

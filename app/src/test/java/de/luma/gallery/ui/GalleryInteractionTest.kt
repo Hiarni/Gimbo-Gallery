@@ -100,6 +100,34 @@ class GalleryInteractionTest {
         }
         compose.runOnIdle {assertEquals(2,columns);assertEquals(setOf("photo-1"),selection)}
     }
+    @Test fun pinchingPastMaximumColumnsOpensMonthsAndTappingAMonthJumpsToIt() {
+        fun at(month:Int,day:Int)=java.util.Calendar.getInstance().apply {clear();set(2026,month-1,day,12,0)}.timeInMillis
+        fun dated(id:String,time:Long)=GalleryMedia(id,Uri.fromFile(file),"$id.png","Camera",time)
+        // März: 20 Tage mit je 2 Fotos (20 Überschriften + 40 Kacheln), danach beginnt der Februar bei Position 60
+        val media=(0 until 40).map {dated("m$it",at(3,28-it/2))}+(0 until 40).map {dated("f$it",at(2,28-it/2))}+(0 until 200).map {dated("j$it",at(1,28-it/8))}
+        lateinit var state:androidx.compose.foundation.lazy.grid.LazyGridState
+        compose.setContent {MaterialTheme {state=androidx.compose.foundation.lazy.grid.rememberLazyGridState()
+            MediaGrid(media,8,emptySet(),emptySet(),onOpen={},onSelect={},onColumns={},onSelection={},gridState=state)}}
+        fun pinch(inward:Boolean)=compose.onRoot().performTouchInput {
+            val (from,step)=if(inward) 120f to -20f else 30f to 20f
+            down(0,center+Offset(-from,0f));down(1,center+Offset(from,0f))
+            for(i in 1..5) {updatePointerTo(0,center+Offset(-from-i*step,0f));updatePointerTo(1,center+Offset(from+i*step,0f));move();advanceEventTime(20)}
+            up(0);up(1)
+        }
+        pinch(inward=true)
+        compose.onNodeWithTag("month_overview").assertExists()
+        compose.onNodeWithTag("month:2026-01").assertExists()
+        compose.onNodeWithTag("month:2026-02").performClick()
+        compose.onNodeWithTag("month_overview").assertDoesNotExist()
+        compose.runOnIdle {assertEquals(60,state.firstVisibleItemIndex)}
+        compose.onNodeWithTag("day_selection:2026-02-28").assertIsDisplayed()
+        // Auseinanderziehen in der Übersicht führt ebenfalls zurück ins Raster
+        pinch(inward=true)
+        compose.onNodeWithTag("month_overview").assertExists()
+        pinch(inward=false)
+        compose.onNodeWithTag("month_overview").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Medienraster").assertExists()
+    }
     @Test fun draggingAfterLongPressSelectsARange() {
         var selection by mutableStateOf(emptySet<String>())
         val media=(1..12).map(::media)

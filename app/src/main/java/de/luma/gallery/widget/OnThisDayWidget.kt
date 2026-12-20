@@ -58,11 +58,11 @@ class OnThisDayWidget : AppWidgetProvider() {
         views.setOnClickPendingIntent(R.id.widget_root, PendingIntent.getActivity(context, 0,
             Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
         fun empty(text: Int) = views.apply { setTextViewText(R.id.widget_title, context.getString(text)) }
-        if (!hasAccess(context)) return empty(R.string.widget_on_this_day_permission)
+        if (!hasWidgetMediaAccess(context)) return empty(R.string.widget_on_this_day_permission)
         val today = Calendar.getInstance()
         val (uri, timestamp) = runCatching { pickForDay(candidates(context, today), today) }.getOrNull()
             ?: return empty(R.string.widget_on_this_day_empty)
-        val bitmap = runCatching { thumbnail(context, uri) }.getOrNull() ?: return empty(R.string.widget_on_this_day_empty)
+        val bitmap = runCatching { widgetThumbnail(context, uri) }.getOrNull() ?: return empty(R.string.widget_on_this_day_empty)
         val years = yearsAgo(timestamp, today)
         return views.apply {
             setImageViewBitmap(R.id.widget_photo, bitmap)
@@ -76,10 +76,6 @@ class OnThisDayWidget : AppWidgetProvider() {
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
         }
     }
-
-    private fun hasAccess(context: Context) =
-        (if (Build.VERSION.SDK_INT >= 33) listOf(Manifest.permission.READ_MEDIA_IMAGES, Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED)
-        else listOf(Manifest.permission.READ_EXTERNAL_STORAGE)).any { context.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }
 
     // Gleiche Sammlung und Zeitstempel-Regel wie GalleryRepository.loadLibrary, damit die App das Foto per ID wiederfindet
     private fun candidates(context: Context, today: Calendar): List<Pair<Uri, Long>> {
@@ -95,14 +91,18 @@ class OnThisDayWidget : AppWidgetProvider() {
         }
         return items
     }
+}
 
-    // Software-Bitmap in RGB_565: höchstens 600 × 600 × 2 Byte, bleibt unter der Binder-Grenze von RemoteViews
-    private fun thumbnail(context: Context, uri: Uri): Bitmap {
-        val source = context.contentResolver.loadThumbnail(uri, Size(600, 600), null)
-        val scale = minOf(1f, 600f / maxOf(source.width, source.height))
-        val scaled = if (scale < 1f) Bitmap.createScaledBitmap(source, (source.width * scale).toInt().coerceAtLeast(1), (source.height * scale).toInt().coerceAtLeast(1), true) else source
-        return scaled.copy(Bitmap.Config.RGB_565, false)
-    }
+internal fun hasWidgetMediaAccess(context: Context) =
+    (if (Build.VERSION.SDK_INT >= 33) listOf(Manifest.permission.READ_MEDIA_IMAGES, Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED)
+    else listOf(Manifest.permission.READ_EXTERNAL_STORAGE)).any { context.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }
+
+// Software-Bitmap in RGB_565: höchstens 600 × 600 × 2 Byte, bleibt unter der Binder-Grenze von RemoteViews
+internal fun widgetThumbnail(context: Context, uri: Uri): Bitmap {
+    val source = context.contentResolver.loadThumbnail(uri, Size(600, 600), null)
+    val scale = minOf(1f, 600f / maxOf(source.width, source.height))
+    val scaled = if (scale < 1f) Bitmap.createScaledBitmap(source, (source.width * scale).toInt().coerceAtLeast(1), (source.height * scale).toInt().coerceAtLeast(1), true) else source
+    return scaled.copy(Bitmap.Config.RGB_565, false)
 }
 
 // Gleiche Regel wie sameDay in ui/ReviewHome.kt: ±3 Tage über Monats- und Jahresgrenzen, nur aus früheren Jahren

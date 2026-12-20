@@ -1121,6 +1121,11 @@
         <item quantity="one">%1$d year ago</item>
         <item quantity="other">%1$d years ago</item>
     </plurals>
+    <string name="widget_random_label">Random photo</string>
+    <string name="widget_random_description">A random photo from your library that changes a few times a day</string>
+    <string name="widget_random_empty">No photos yet</string>
+    <string name="widget_random_shuffle">Show another photo</string>
+    <string name="month_overview">Month overview</string>
     <string name="album_sort_newest">Newest first</string>
     <string name="album_sort_name">Name</string>
     <string name="album_sort_count">Count</string>

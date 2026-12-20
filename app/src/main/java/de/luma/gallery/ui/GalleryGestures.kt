@@ -40,8 +40,9 @@ fun rangeSelection(base: Set<String>, ids: List<String>, anchor: String, end: St
 @Composable
 fun selectableGridGestures(grid: LazyGridState, ids: List<String>, columns: Int, selection: Set<String>,
     onColumns: (Int) -> Unit, onSelection: (Set<String>) -> Unit, scope: CoroutineScope, maximumColumns: Int = 8,
-    pinch: Boolean = true, dragSelect: Boolean = true): Modifier {
+    pinch: Boolean = true, dragSelect: Boolean = true, onPinchBeyond: (() -> Unit)? = null): Modifier {
     val pinchEnabled by rememberUpdatedState(pinch)
+    val beyond by rememberUpdatedState(onPinchBeyond)
     val dragEnabled by rememberUpdatedState(dragSelect)
     val currentColumns by rememberUpdatedState(columns)
     val selected by rememberUpdatedState(selection)
@@ -87,6 +88,8 @@ fun selectableGridGestures(grid: LazyGridState, ids: List<String>, columns: Int,
                         if (scale > 1.22f || scale < .82f) {
                             val next = (currentColumns + if (scale > 1f) -1 else 1).coerceIn(2,maximumColumns)
                             if (next != currentColumns) resize(next)
+                            // Schon bei der höchsten Spaltenzahl weiter zusammengezogen: nächste Stufe (Monatsübersicht)
+                            else if (scale < 1f && currentColumns >= maximumColumns) beyond?.invoke()
                             scale = 1f
                         }
                         event.changes.forEach {it.consume()}

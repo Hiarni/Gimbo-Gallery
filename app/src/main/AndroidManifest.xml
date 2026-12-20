@@ -54,6 +54,19 @@
             </intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_on_this_day_info" />
         </receiver>
+        <receiver android:name=".widget.RandomPhotoWidget" android:exported="false" android:label="@string/widget_random_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_random_photo_info" />
+        </receiver>
+        <!-- Schnelleinstellung „Aussortieren“ -->
+        <service android:name=".ReviewTileService" android:exported="true" android:label="@string/review_tab"
+            android:icon="@drawable/ic_tile_review" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
         <service android:name=".VaultService" android:exported="false" android:foregroundServiceType="dataSync" />
         <service android:name=".BackupService" android:exported="false" android:foregroundServiceType="dataSync" />
         <service android:name=".TransferService" android:exported="false" android:foregroundServiceType="dataSync" />

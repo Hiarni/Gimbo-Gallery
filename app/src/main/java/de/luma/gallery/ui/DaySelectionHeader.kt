@@ -13,11 +13,12 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import de.luma.gallery.R
 
 @Composable
-internal fun DaySelectionHeader(title:String,ids:Set<String>,selection:Set<String>,onSelection:(Set<String>)->Unit,modifier:Modifier=Modifier) {
+internal fun DaySelectionHeader(title:String,ids:Set<String>,selection:Set<String>,onSelection:(Set<String>)->Unit,modifier:Modifier=Modifier,end:Dp=0.dp) {
     val strings=appStrings()
     val count=ids.count {it in selection}
     val state=when(count) {0->ToggleableState.Off;ids.size->ToggleableState.On;else->ToggleableState.Indeterminate}
@@ -29,7 +30,7 @@ internal fun DaySelectionHeader(title:String,ids:Set<String>,selection:Set<Strin
         }).semantics {
             contentDescription=strings.getString(if(state==ToggleableState.On) R.string.clear_day_selection else R.string.select_day,title)
             stateDescription=strings.getString(R.string.day_selection_state,count,ids.size)
-        } else Modifier).padding(start=12.dp),verticalAlignment=Alignment.CenterVertically) {
+        } else Modifier).padding(start=12.dp,end=end),verticalAlignment=Alignment.CenterVertically) {
             Text(title,Modifier.weight(1f),style=MaterialTheme.typography.titleSmall,maxLines=2,overflow=TextOverflow.Ellipsis)
             Text(if(count>0) "$count / ${ids.size}" else "${ids.size}",Modifier.padding(start=8.dp),style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
             if(selecting) Box(Modifier.size(48.dp),contentAlignment=Alignment.Center) {SelectionIndicator(state)}
