@@ -41,19 +41,34 @@ class AlbumCleanupTest {
         assertNull(GalleryRepository(context).vanished(ids))
     }
 
-    @Test fun cleanupNeedsFullAccessAndEveryKnownStorageAndNeverRunsOnTheFirstCheck() {
+    @Test fun cleanupNeedsFullAccessAndWaitsOnlyForRecentlySeenStorageThatIsNotMounted() {
         val repository = GalleryRepository(context)
-        val both = listOf(item(1, "external_primary"), item(2, "1234-abcd"))
-        assertFalse(repository.canForgetMissing(both))
+        val day = 24L * 60 * 60 * 1000
+        val primary = setOf("external_primary"); val both = primary + "1234-abcd"
+        val library = listOf(item(1, "external_primary"), item(2, "1234-abcd"))
+        assertFalse(repository.canForgetMissing(library, 0, both))
         shadowOf(context).grantPermissions(Manifest.permission.READ_EXTERNAL_STORAGE)
-        assertFalse(repository.canForgetMissing(emptyList()))
-        // Erster Lauf nach dem Update, Karte gerade ausgeworfen: nur merken, nichts vergessen
-        assertFalse(repository.canForgetMissing(both.take(1)))
-        assertTrue(repository.canForgetMissing(both.take(1)))
-        // Taucht ein weiterer Speicher auf, bleibt er bekannt; fehlt er später, wird nichts vergessen, auch nach Monaten
-        assertTrue(repository.canForgetMissing(both))
-        assertFalse(repository.canForgetMissing(both.take(1)))
-        assertFalse(repository.canForgetMissing(both.take(1)))
+        assertFalse(repository.canForgetMissing(emptyList(), 0, both))
+        // Erster Lauf: nur merken, nichts vergessen
+        assertFalse(repository.canForgetMissing(library, 0, both))
+        assertTrue(repository.canForgetMissing(library, day, both))
+        // Karte ausgeworfen: warten
+        assertFalse(repository.canForgetMissing(library.take(1), 10 * day, primary))
+        // Karte eingehängt, aber leer (Fotos in den Gerätespeicher verschoben): blockiert nicht
+        assertTrue(repository.canForgetMissing(library.take(1), 20 * day, both))
+        // Ein USB-Stick, einmal gesehen und dann für immer fort, blockiert nur 180 Tage
+        assertTrue(repository.canForgetMissing(library.take(1) + item(3, "usb-1"), 30 * day, both + "usb-1"))
+        assertFalse(repository.canForgetMissing(library.take(1), 100 * day, both))
+        assertTrue(repository.canForgetMissing(library.take(1), 211 * day, both))
+    }
+
+    @Test fun storedVolumesInAnOlderFormatAreDroppedInsteadOfFailingEveryTime() {
+        shadowOf(context).grantPermissions(Manifest.permission.READ_EXTERNAL_STORAGE)
+        context.getSharedPreferences("luma", 0).edit().putString("mediaVolumes", "{\"external_primary\":1}").commit()
+        val repository = GalleryRepository(context); val library = listOf(item(1, "external_primary"))
+        assertFalse(repository.canForgetMissing(library, 0, setOf("external_primary")))
+        assertFalse(context.getSharedPreferences("luma", 0).contains("mediaVolumes"))
+        assertTrue(repository.canForgetMissing(library, 1, setOf("external_primary")))
     }
 
     @Test fun onlyMediaMissingOnSeveralChecksOverThirtyDaysIsForgottenAndReappearingResets() = runBlocking {
