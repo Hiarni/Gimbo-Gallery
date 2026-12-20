@@ -87,5 +87,21 @@ class ResumableTransferTest {
         assertTrue(provider.records.containsKey("source"))
         assertEquals("outside",provider.records.getValue("source").parent)
     }
-
+    @Test fun lossOfTheJournalAfterCreatingFilesAdoptsThemByTheirPlannedNames()=runBlocking {
+        provider.addFolder("folder","root","Folder");provider.add("a","folder","A.jpg",byteArrayOf(1));provider.add("b","folder","B.jpg",byteArrayOf(2))
+        provider.add("taken","target","Folder",byteArrayOf(3))
+        var writes=0
+        // Journal geht nach dem Anlegen verloren: nur Stände ohne fertige Kopie erreichen die Platte
+        assertTrue(runCatching{ResumableTransfer(context){if(it.nodes.any{n->n.hash!=null})throw java.io.IOException() else {writes++;TransferJournal(context).write(it)}}.run(task("folder")){} }.isFailure)
+        val saved=TransferJournal(context).read()!!
+        assertEquals(listOf("Folder (2)","A.jpg","B.jpg"),saved.nodes.map{it.targetName});assertEquals(listOf(null,null),saved.nodes.drop(1).map{it.target})
+        // Ein Journal je Ordner, nicht je Datei
+        assertTrue(writes<=4)
+        val created=provider.records.keys.filter{it.startsWith("new-")}.toSet();assertEquals(3,created.size)
+        engine().run(saved){}
+        assertEquals(created,provider.records.keys.filter{it.startsWith("new-")}.toSet())
+        val copies=provider.records.filterKeys{it in created}.values.filter{it.file!=null}.associate{it.name to it.file!!.readBytes().toList()}
+        assertEquals(mapOf("A.jpg" to listOf<Byte>(1),"B.jpg" to listOf<Byte>(2)),copies)
+        assertTrue(TransferJournal(context).read()!!.nodes.all{it.target!=null && (it.directory || it.hash!=null)})
+    }
 }

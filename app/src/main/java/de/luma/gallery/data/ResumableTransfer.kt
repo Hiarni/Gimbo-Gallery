@@ -66,21 +66,30 @@ internal class ResumableTransfer(private val context: Context, private val check
         val parent = tools.describe(Uri.parse(task.destination))
         requireMessage(parent.directory && parent.canCreate, R.string.provider_action_unsupported)
         val targets = HashMap<Uri, List<DocumentEntry>>()
-        val names = HashMap<Uri, MutableSet<String>>()
         for ((index, node) in task.nodes.withIndex()) {
             ensureActive()
             progress(DocumentTransferProgress(DocumentTransferPhase.COPYING, index, task.nodes.size, node.name))
             val destination = if (node.parent < 0) Uri.parse(task.destination) else Uri.parse(requireNotNull(task.nodes[node.parent].target))
             if (node.target == null) {
                 requireMessage(!task.verified, R.string.copy_verification_failed)
-                val existing = names.getOrPut(destination) { targets.getOrPut(destination) { tools.children(destination) }.mapTo(mutableSetOf()) { it.name.lowercase(Locale.ROOT) } }
-                requireMessage(existing.size < 5000, R.string.folder_too_large)
-                val name = DocumentTools.freeName(node.name, existing)
-                val created = requireNotNull(DocumentsContract.createDocument(resolver, destination, node.mime, name))
-                existing += name.lowercase(Locale.ROOT)
+                val listed = targets.getOrPut(destination) { tools.children(destination) }
+                if (node.targetName == null) {
+                    // Namen aller Geschwister auf einmal vergeben und sichern: ein Journal je Ordner statt je Datei.
+                    // Nach einem Abbruch findet der nächste Lauf eine schon angelegte Datei unter diesem Namen wieder.
+                    val siblings = task.nodes.filter { it.parent == node.parent }
+                    val existing = (listed.map { it.name } + siblings.mapNotNull { it.targetName }).mapTo(mutableSetOf()) { it.lowercase(Locale.ROOT) }
+                    for (sibling in siblings) if (sibling.target == null && sibling.targetName == null) {
+                        sibling.targetName = DocumentTools.freeName(sibling.name, existing).also { existing += it.lowercase(Locale.ROOT) }
+                    }
+                    requireMessage(existing.size <= 5000, R.string.folder_too_large)
+                    withContext(NonCancellable) { save(task, true) }
+                }
+                val planned = requireNotNull(node.targetName)
+                val created = listed.firstOrNull { it.name == planned }?.uri ?: requireNotNull(DocumentsContract.createDocument(resolver, destination, node.mime, planned))
                 node.target = created.toString(); node.targetName = tools.describe(created).name
-                targets[destination] = targets[destination].orEmpty() + DocumentEntry(created, node.targetName!!, node.mime, 0)
-                withContext(NonCancellable) { save(task, true) }
+                if (listed.none { it.uri == created }) targets[destination] = listed + DocumentEntry(created, node.targetName!!, node.mime, 0)
+                // Ändert der Anbieter den Namen, fände ein Neustart die Datei nicht wieder: dann sofort sichern
+                withContext(NonCancellable) { save(task, node.targetName != planned) }
             }
             val target = Uri.parse(node.target)
             val current = tools.describe(target)
@@ -120,7 +129,11 @@ internal class ResumableTransfer(private val context: Context, private val check
             val expected = task.nodes.filter { it.parent == index && !it.removed }.map { DocumentsContract.getDocumentId(Uri.parse(it.source)) }.toSet()
             requireMessage(tools.children(Uri.parse(node.source)).map { DocumentsContract.getDocumentId(it.uri) }.toSet() == expected, R.string.folder_source_changed)
         }
-        task.verified = true; save(task, true)
+        task.verified = true
+        // Löschabsicht für alle auf einmal sichern statt vor jeder Datei: fehlt eine Quelle nach einem Abbruch, gilt sie nur
+        // als gelöscht, weil ihre Kopie oben schon geprüft wurde
+        if (task.move) task.nodes.forEach { if (!it.removed) it.deleting = true }
+        save(task, true)
         if (task.move) for ((index, node) in task.nodes.withIndex().toList().asReversed()) {
             if (node.removed) continue
             progress(DocumentTransferProgress(DocumentTransferPhase.REMOVING, task.nodes.count { it.removed }, task.nodes.size, node.name))
@@ -129,7 +142,6 @@ internal class ResumableTransfer(private val context: Context, private val check
             else verifySource(node)
             ensureActive()
             withContext(NonCancellable) {
-                node.deleting = true; save(task, true)
                 requireMessage(DocumentsContract.deleteDocument(resolver, Uri.parse(node.source)), R.string.folder_delete_failed)
                 node.removed = true; save(task, false)
             }
