@@ -33,7 +33,7 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
             it[ANIMATIONS] = value.thumbnailAnimations; it[TOOLS] = value.toolOrder.joinToString(",")
             it[SHORTCUTS] = org.json.JSONArray(value.shortcuts.distinct().take(64)).toString()
             it[HIDDEN_SECTIONS] = value.hiddenSections; it[COLLAPSED_SECTIONS] = value.collapsedSections; it[SHARE_NO_LOCATION] = value.shareWithoutLocation
-            it[TILE_STYLE] = value.tileStyle.name; it[VIDEO_LENGTH] = value.showVideoLength; it[PURE_BLACK] = value.pureBlack
+            it[TILE_STYLE] = value.tileStyle.name; it[VIDEO_LENGTH] = value.showVideoLength; it[SCRUBBER_ALWAYS] = value.scrubberAlways; it[PURE_BLACK] = value.pureBlack
             it[REVIEW_SOUND] = value.reviewSound; it[ALBUM_SORT] = value.albumSort.name; it[TEXT_SIZE] = value.textSize.name; it[NAV_LABELS] = value.navLabels
             it[SWIPE_UP] = value.swipeUp.name; it[SWIPE_DOWN] = value.swipeDown.name; it[DOUBLE_TAP] = value.doubleTap.name
             it[PINCH] = value.pinchColumns; it[DRAG_SELECT] = value.dragSelect; it[REVIEW_UP] = value.reviewUp.name
@@ -69,7 +69,7 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
             collapsedSections = (raw[COLLAPSED_SECTIONS] as? Set<*>)?.filterIsInstance<String>()?.toSet() ?: emptySet(),
             shareWithoutLocation = raw[SHARE_NO_LOCATION] as? Boolean ?: true,
             tileStyle = (raw[TILE_STYLE] as? String)?.let { runCatching { TileStyle.valueOf(it) }.getOrNull() } ?: TileStyle.STANDARD,
-            showVideoLength = raw[VIDEO_LENGTH] as? Boolean ?: true, pureBlack = raw[PURE_BLACK] as? Boolean ?: false,
+            showVideoLength = raw[VIDEO_LENGTH] as? Boolean ?: true, scrubberAlways = raw[SCRUBBER_ALWAYS] as? Boolean ?: false, pureBlack = raw[PURE_BLACK] as? Boolean ?: false,
             reviewSound = raw[REVIEW_SOUND] as? Boolean ?: true,
             albumSort = (raw[ALBUM_SORT] as? String)?.let { runCatching { AlbumSort.valueOf(it) }.getOrNull() } ?: if ((raw[ALBUM_ORDER] as? String).let { it != null && it != "[]" }) AlbumSort.MANUAL else AlbumSort.NEWEST, // vor 2.27 galt eine gespeicherte Reihenfolge immer
             albumCovers = (raw[ALBUM_COVERS] as? String)?.let { runCatching { val o = org.json.JSONObject(it); o.keys().asSequence().take(5000).associateWith { k -> o.getString(k) } }.getOrNull() }.orEmpty(),
@@ -89,7 +89,7 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
         val REVIEW_GESTURES=booleanPreferencesKey("reviewGestures");val REVIEW_LEFT=stringPreferencesKey("reviewLeft");val REVIEW_RIGHT=stringPreferencesKey("reviewRight")
         val REVIEW_PLAYFUL=booleanPreferencesKey("reviewPlayful"); val SYSTEM_COLORS=booleanPreferencesKey("systemColors"); val SHORTCUTS=stringPreferencesKey("shortcuts"); val HIDDEN_SECTIONS=stringSetPreferencesKey("hiddenSections"); val COLLAPSED_SECTIONS=stringSetPreferencesKey("collapsedSections"); val SHARE_NO_LOCATION=booleanPreferencesKey("shareWithoutLocation")
         val AUTO_PLAY = booleanPreferencesKey("autoPlayVideos")
-        val TILE_STYLE = stringPreferencesKey("tileStyle"); val VIDEO_LENGTH = booleanPreferencesKey("showVideoLength"); val PURE_BLACK = booleanPreferencesKey("pureBlack")
+        val TILE_STYLE = stringPreferencesKey("tileStyle"); val VIDEO_LENGTH = booleanPreferencesKey("showVideoLength"); val SCRUBBER_ALWAYS = booleanPreferencesKey("scrubberAlways"); val PURE_BLACK = booleanPreferencesKey("pureBlack")
         val REVIEW_SOUND = booleanPreferencesKey("reviewSound"); val ALBUM_SORT = stringPreferencesKey("albumSort"); val ALBUM_COVERS = stringPreferencesKey("albumCovers")
         val TEXT_SIZE = stringPreferencesKey("textSize"); val NAV_LABELS = booleanPreferencesKey("navLabels")
         val SWIPE_UP = stringPreferencesKey("swipeUp"); val SWIPE_DOWN = stringPreferencesKey("swipeDown"); val DOUBLE_TAP = stringPreferencesKey("doubleTap")

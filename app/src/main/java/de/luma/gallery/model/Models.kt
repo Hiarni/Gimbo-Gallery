@@ -85,6 +85,7 @@ data class AppSettings(
     val shareWithoutLocation:Boolean = true,
     val tileStyle:TileStyle = TileStyle.STANDARD,
     val showVideoLength:Boolean = true,
+    val scrubberAlways:Boolean = false,
     val pureBlack:Boolean = false,
     val reviewSound:Boolean = true,
     val albumSort:AlbumSort = AlbumSort.NEWEST,

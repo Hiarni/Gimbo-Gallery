@@ -1041,6 +1041,8 @@
     </plurals>
     <string name="system_colors">System colors</string>
     <string name="date_scrubber">Jump to date</string>
+    <string name="scrubber_always">Always show the date handle</string>
+    <string name="scrubber_always_hint">The handle on the right edge of the photo overview stays visible instead of only while scrolling</string>
     <string name="review_tab">Sort out</string>
     <string name="review_home_title">Tidy up with a swipe</string>
     <string name="review_home_hint">Photo by photo: swipe away what you don\'t need, keep the best and mark favorites. Nothing is deleted until you confirm.</string>

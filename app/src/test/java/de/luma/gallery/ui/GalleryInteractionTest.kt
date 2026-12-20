@@ -55,6 +55,37 @@ class GalleryInteractionTest {
         compose.mainClock.advanceTimeBy(9000)
         compose.runOnIdle {assertEquals(3,index)}
     }
+    private fun scrubberGrid(always:Boolean):androidx.compose.foundation.lazy.grid.LazyGridState {
+        lateinit var state:androidx.compose.foundation.lazy.grid.LazyGridState
+        val media=(1..300).map(::media)
+        compose.setContent {MaterialTheme {state=androidx.compose.foundation.lazy.grid.rememberLazyGridState()
+            MediaGrid(media,3,emptySet(),emptySet(),onOpen={},onSelect={},onColumns={},onSelection={},gridState=state,scrubberAlways=always)}}
+        return state
+    }
+    private fun dragHandleDown()=compose.onNodeWithContentDescription("Zu Datum springen").performTouchInput {
+        down(center);repeat(25) {moveBy(Offset(0f,40f));advanceEventTime(30)};up()
+    }
+    @Test fun dateHandleStaysGrabbableAfterScrollingAndCanBeShownPermanently() {
+        // Ohne Option ist der Griff ohne Scrollen unsichtbar und fängt keine Gesten ab
+        var state=scrubberGrid(always=false)
+        dragHandleDown()
+        compose.runOnIdle {assertEquals(0,state.firstVisibleItemIndex)}
+        // Nach dem Scrollen bleibt er 3 s greifbar: 2,5 s später springt er noch durch die Bibliothek
+        compose.mainClock.autoAdvance=false
+        compose.onNodeWithContentDescription("Medienraster").performTouchInput {
+            down(center);repeat(10) {moveBy(Offset(0f,-30f));advanceEventTime(200)};advanceEventTime(500);up()
+        }
+        compose.mainClock.advanceTimeBy(2500)
+        dragHandleDown()
+        compose.mainClock.advanceTimeBy(500)
+        compose.runOnIdle {assertTrue(state.firstVisibleItemIndex.toString(),state.firstVisibleItemIndex>200)}
+        compose.mainClock.autoAdvance=true
+    }
+    @Test fun permanentDateHandleWorksWithoutScrollingFirst() {
+        val state=scrubberGrid(always=true)
+        dragHandleDown()
+        compose.runOnIdle {assertTrue(state.firstVisibleItemIndex.toString(),state.firstVisibleItemIndex>200)}
+    }
     @Test fun pinchingGridChangesColumnCountAndLongPressStartsSelection() {
         var columns by mutableIntStateOf(3);var selection by mutableStateOf(emptySet<String>())
         val media=(1..9).map(::media)

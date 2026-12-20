@@ -22,6 +22,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
 import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.selected
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -758,7 +760,7 @@ fun GalleryApp(vm: GalleryViewModel) {
                                         LaunchedEffect(sortEpoch) {if(gridEpoch!=sortEpoch) {gridEpoch=sortEpoch;galleryGrid.scrollToItem(0)}}
                                         MediaGrid(visible, sessionColumns, state.favorites, selection,
                                         onColumns = { sessionColumns = it; vm.galleryColumns = it; if (state.settings.rememberGrid) vm.settings(state.settings.copy(columns = it)) },
-                                        onSelection = { selection = it }, animate = state.settings.thumbnailAnimations, revision = state.thumbnailRevision, gridState=galleryGrid, groupByDay = state.settings.groupByDay && state.settings.sort == MediaSort.DATE, tiles = state.settings.tileStyle, videoLength = state.settings.showVideoLength, pinch = state.settings.pinchColumns, dragSelect = state.settings.dragSelect,
+                                        onSelection = { selection = it }, animate = state.settings.thumbnailAnimations, revision = state.thumbnailRevision, gridState=galleryGrid, groupByDay = state.settings.groupByDay && state.settings.sort == MediaSort.DATE, tiles = state.settings.tileStyle, videoLength = state.settings.showVideoLength, pinch = state.settings.pinchColumns, scrubberAlways = state.settings.scrubberAlways, dragSelect = state.settings.dragSelect,
                                         onOpen = { item -> when {
                                             picking != null && !picking.multiple -> if (!item.isDemo) deliver(listOf(item))
                                             picking != null || selection.isNotEmpty() -> selection = selection.toggle(item.id)
@@ -901,7 +903,7 @@ private fun AppHeader(title: String?, onTrash:()->Unit, onSettings: () -> Unit, 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun MediaGrid(media: List<GalleryMedia>, columns: Int, favorites: Set<String>, selection: Set<String>,
-    onOpen: (GalleryMedia) -> Unit, onSelect: (GalleryMedia) -> Unit, onColumns: (Int) -> Unit, onSelection: (Set<String>) -> Unit, animate: Boolean = true, revision: Long = 0, groupByDay: Boolean = true, gridState:androidx.compose.foundation.lazy.grid.LazyGridState?=null, tiles: TileStyle = TileStyle.STANDARD, videoLength: Boolean = true, pinch: Boolean = true, dragSelect: Boolean = true) {
+    onOpen: (GalleryMedia) -> Unit, onSelect: (GalleryMedia) -> Unit, onColumns: (Int) -> Unit, onSelection: (Set<String>) -> Unit, animate: Boolean = true, revision: Long = 0, groupByDay: Boolean = true, gridState:androidx.compose.foundation.lazy.grid.LazyGridState?=null, tiles: TileStyle = TileStyle.STANDARD, videoLength: Boolean = true, pinch: Boolean = true, dragSelect: Boolean = true, scrubberAlways: Boolean = false) {
     val strings = appStrings()
     val extra = (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp - 360).coerceAtLeast(0) / 240
     val shown = columns + extra
@@ -955,7 +957,7 @@ internal fun MediaGrid(media: List<GalleryMedia>, columns: Int, favorites: Set<S
             }
         }
     }
-    if(stamps.size>shown*12) DateScrubber(grid,stamps,Modifier.align(Alignment.TopEnd))
+    if(stamps.size>shown*12) DateScrubber(grid,stamps,scrubberAlways,Modifier.align(Alignment.TopEnd))
     // Mitlaufendes Datum beim Scrollen (LazyGrid kennt keine festen Überschriften)
     if(groupByDay) {
         val current by remember(stamps) { derivedStateOf { stamps.getOrNull(grid.firstVisibleItemIndex)?.takeIf {grid.firstVisibleItemIndex>0} } }
@@ -971,28 +973,38 @@ internal fun MediaGrid(media: List<GalleryMedia>, columns: Int, favorites: Set<S
 
 // Ziehgriff am rechten Rand: springt durch die Bibliothek und zeigt dabei Monat und Jahr
 @Composable
-private fun DateScrubber(grid:androidx.compose.foundation.lazy.grid.LazyGridState,stamps:List<Long>,modifier:Modifier) {
+private fun DateScrubber(grid:androidx.compose.foundation.lazy.grid.LazyGridState,stamps:List<Long>,always:Boolean,modifier:Modifier) {
     val strings=appStrings()
     val scope=rememberCoroutineScope()
     val month=remember(strings.appLocale) {SimpleDateFormat("LLLL yyyy",strings.appLocale)}
     var dragging by remember {mutableStateOf(false)}
+    var held by remember {mutableStateOf(false)}
     var fraction by remember {mutableFloatStateOf(0f)}
     val current by rememberUpdatedState(stamps)
-    val shown=dragging || grid.isScrollInProgress
-    // Bleibt nach dem Scrollen kurz stehen, damit man ihn noch greifen kann
+    val shown=always || dragging || held || grid.isScrollInProgress
+    // Bleibt nach dem Scrollen 3 s stehen, damit man ihn in Ruhe greifen kann; ein aufgelegter Finger hält ihn sichtbar
     val alpha by androidx.compose.animation.core.animateFloatAsState(if(shown) 1f else 0f,
-        if(shown) androidx.compose.animation.core.tween(120) else androidx.compose.animation.core.tween(500,delayMillis=1500),label="scrubber")
+        if(shown) androidx.compose.animation.core.tween(120) else androidx.compose.animation.core.tween(400,delayMillis=3000),label="scrubber")
     fun positionOf()=(grid.firstVisibleItemIndex.toFloat()/(current.size-1).coerceAtLeast(1)).coerceIn(0f,1f)
     BoxWithConstraints(modifier.fillMaxHeight().width(if(dragging) 240.dp else 48.dp)) {
         val track=constraints.maxHeight.toFloat().coerceAtLeast(1f)
-        val thumb=with(LocalDensity.current) {48.dp.toPx()}
+        val thumb=with(LocalDensity.current) {64.dp.toPx()}
         // Aktuelle Spurlänge lesen: die Kopfleiste ändert die Höhe während des Ziehens
         val span by rememberUpdatedState((track-thumb).coerceAtLeast(1f))
         val position=if(dragging) fraction else positionOf()
         val index=(position*(stamps.size-1)).toInt().coerceIn(0,stamps.lastIndex)
         Box(Modifier.align(Alignment.TopEnd).offset {androidx.compose.ui.unit.IntOffset(0,(position*(track-thumb)).toInt())}.graphicsLayer {this.alpha=alpha}
             // Unsichtbar fängt er keine Tipps ab; sichtbar lässt er sich über die ganze Höhe ziehen
-            .then(if(alpha>0f) Modifier.pointerInput(Unit) {
+            // Solange der Finger liegt, bleibt der Griff angemeldet: sonst bricht das Ausblenden eine begonnene Geste ab
+            .then(if(alpha>0f || held) Modifier.pointerInput(Unit) {
+                awaitEachGesture {
+                    awaitFirstDown(requireUnconsumed=false)
+                    held=true
+                    try {
+                        do {val event=awaitPointerEvent()} while(event.changes.any {it.pressed})
+                    } finally {held=false}
+                }
+            }.pointerInput(Unit) {
                 detectVerticalDragGestures(onDragStart={fraction=positionOf();dragging=true},onDragEnd={dragging=false},onDragCancel={dragging=false}) {change,amount->
                     change.consume()
                     fraction=(fraction+amount/span).coerceIn(0f,1f)
@@ -1005,7 +1017,7 @@ private fun DateScrubber(grid:androidx.compose.foundation.lazy.grid.LazyGridStat
                     Text(month.format(Date(stamps[index])),Modifier.padding(horizontal=14.dp,vertical=8.dp),style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.onPrimaryContainer)
                 }
                 // Großer Greifbereich, schmale sichtbare Lasche
-                Box(Modifier.size(width=40.dp,height=48.dp),contentAlignment=Alignment.CenterEnd) {
+                Box(Modifier.size(width=48.dp,height=64.dp),contentAlignment=Alignment.CenterEnd) {
                     Surface(shape=RoundedCornerShape(topStart=24.dp,bottomStart=24.dp),color=MaterialTheme.colorScheme.primary,modifier=Modifier.size(width=if(dragging) 30.dp else 24.dp,height=48.dp)) {
                         Box(contentAlignment=Alignment.Center) {Icon(LumaIcons.ChevronDown,null,Modifier.size(16.dp).graphicsLayer {rotationZ=90f},tint=MaterialTheme.colorScheme.onPrimary)}
                     }

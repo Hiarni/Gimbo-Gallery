@@ -183,6 +183,7 @@ private fun buildSections(state: GalleryState, onSettings: (AppSettings) -> Unit
                 }
             },
             item(R.string.date_headers, R.string.date_headers_hint) { toggle(R.string.date_headers, R.string.date_headers_hint, s.groupByDay) { s.copy(groupByDay = it) } },
+            item(R.string.scrubber_always, R.string.scrubber_always_hint) { toggle(R.string.scrubber_always, R.string.scrubber_always_hint, s.scrubberAlways) { s.copy(scrubberAlways = it) } },
             item(R.string.show_video_length) { toggle(R.string.show_video_length, null, s.showVideoLength) { s.copy(showVideoLength = it) } },
             item(R.string.auto_play_videos, R.string.auto_play_videos_hint) { toggle(R.string.auto_play_videos, R.string.auto_play_videos_hint, s.autoPlayVideos) { s.copy(autoPlayVideos = it) } },
             item(R.string.remember_grid) { toggle(R.string.remember_grid, null, s.rememberGrid) { s.copy(rememberGrid = it) } },

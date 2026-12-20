@@ -1032,6 +1032,8 @@
     </plurals>
     <string name="system_colors">Systemfarben</string>
     <string name="date_scrubber">Zu Datum springen</string>
+    <string name="scrubber_always">Datums-Ziehgriff immer zeigen</string>
+    <string name="scrubber_always_hint">Der Griff am rechten Rand der Fotoübersicht bleibt sichtbar, statt nur beim Scrollen zu erscheinen</string>
     <string name="review_tab">Aussortieren</string>
     <string name="review_home_title">Aufräumen per Wisch</string>
     <string name="review_home_hint">Foto für Foto: Wisch weg, was du nicht brauchst, behalte das Beste und markiere Favoriten. Gelöscht wird erst, wenn du bestätigst.</string>

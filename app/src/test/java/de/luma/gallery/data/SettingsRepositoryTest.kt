@@ -63,7 +63,7 @@ class SettingsRepositoryTest {
     }
     @Test fun gesturesSurviveReopeningAndSwipesNeverZoom()=runBlocking {
         val expected=AppSettings(swipeUp=ViewerGesture.FAVORITE,swipeDown=ViewerGesture.TRASH,doubleTap=ViewerGesture.NONE,
-            pinchColumns=false,dragSelect=false,reviewUp=ReviewAction.ARCHIVE)
+            pinchColumns=false,dragSelect=false,reviewUp=ReviewAction.ARCHIVE,scrubberAlways=true)
         repository.saveAppearance(expected);job.cancelAndJoin();open()
         assertEquals(expected,repository.values.first().appearance)
         // Zoomen beim Wischen ist nicht vorgesehen: gespeichert fällt es auf die Vorgabe zurück
