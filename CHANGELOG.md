@@ -12,6 +12,9 @@
 
 </div>
 
+## 2.31.1
+- Gimbo Galerie steht jetzt unter der GPL-3.0 (bisher MIT): veränderte Fassungen bleiben offen
+
 ## 2.31.0
 - Hinweise: Punkt am Zahnrad und an der betroffenen Einstellung, wenn etwas deine Aufmerksamkeit braucht
 - Leise Benachrichtigung bei neuer Version oder fehlgeschlagener Cloud-Sicherung, einzeln abschaltbar

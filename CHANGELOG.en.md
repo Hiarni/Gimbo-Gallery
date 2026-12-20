@@ -12,6 +12,9 @@
 
 </div>
 
+## 2.31.1
+- Gimbo Galerie is now licensed under the GPL-3.0 (previously MIT): modified versions stay open
+
 ## 2.31.0
 - Notices: a dot on the gear and on the affected setting when something needs your attention
 - Quiet notification for a new version or a failed cloud backup, each can be switched off
