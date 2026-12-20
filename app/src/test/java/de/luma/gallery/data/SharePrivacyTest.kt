@@ -71,4 +71,52 @@ class SharePrivacyTest {
         assertNull(SharePrivacy.shrink(context, photo("small.jpg", 800, 600), output, 1280, stripLocation = true))
         assertEquals(1, output.listFiles()!!.size)
     }
+
+    // Liefert Dateien mit frei wählbarem MIME-Typ, wie MediaStore es für GIF und HEIC tut
+    class TypedProvider : android.content.ContentProvider() {
+        val files = mutableMapOf<String, Pair<String, java.io.File>>()
+        override fun onCreate() = true
+        override fun getType(uri: android.net.Uri) = files[uri.lastPathSegment]?.first
+        override fun openFile(uri: android.net.Uri, mode: String): android.os.ParcelFileDescriptor =
+            android.os.ParcelFileDescriptor.open(files.getValue(uri.lastPathSegment!!).second, android.os.ParcelFileDescriptor.MODE_READ_ONLY)
+        override fun query(uri: android.net.Uri, projection: Array<out String>?, selection: String?, args: Array<out String>?, order: String?): android.database.Cursor? = null
+        override fun insert(uri: android.net.Uri, values: android.content.ContentValues?): android.net.Uri? = null
+        override fun update(uri: android.net.Uri, values: android.content.ContentValues?, selection: String?, args: Array<out String>?) = 0
+        override fun delete(uri: android.net.Uri, selection: String?, args: Array<out String>?) = 0
+    }
+
+    private fun typed(provider: TypedProvider, name: String, mime: String, file: java.io.File): de.luma.gallery.model.GalleryMedia {
+        provider.files[name] = mime to file
+        val uri = android.net.Uri.parse("content://luma.test.typed/$name")
+        return de.luma.gallery.model.GalleryMedia(name, uri, name, "Camera", 0, size = file.length())
+    }
+
+    @Test fun prepareSharesGifUnchangedAndReencodesOtherFormatsInFullSize() {
+        val context = org.robolectric.RuntimeEnvironment.getApplication()
+        val provider = TypedProvider().apply { attachInfo(context, android.content.pm.ProviderInfo().apply { authority = "luma.test.typed"; exported = true }) }
+        org.robolectric.shadows.ShadowContentResolver.registerProviderInternal("luma.test.typed", provider)
+        val strip = SharePrivacy.stripLocation; val edge = SharePrivacy.maxEdge
+        try {
+            SharePrivacy.stripLocation = true; SharePrivacy.maxEdge = 0
+            val gif = typed(provider, "anim.gif", "image/gif", folder.newFile("anim.gif").apply { writeBytes("GIF89a".toByteArray()) })
+            assertEquals(listOf(gif.uri), SharePrivacy.prepare(context, listOf(gif)))
+            // Als HEIC gemeldet, ExifInterface kann es nicht schreiben: neu kodiert, aber nicht auf 4096 px verkleinert
+            val large = folder.newFile("large.png")
+            android.graphics.Bitmap.createBitmap(4600, 300, android.graphics.Bitmap.Config.ARGB_8888).apply { eraseColor(android.graphics.Color.rgb(200, 80, 40)) }
+                .also { bitmap -> large.outputStream().use { bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }; bitmap.recycle() }
+            val heic = typed(provider, "large.heic", "image/heic", large)
+            // prepare() selbst scheitert hier nur am FileProvider-Pfad der Testumgebung, daher die Kopie direkt
+            val copy = SharePrivacy.strippedCopy(context, heic, folder.newFolder("share"), "image/heic", SharePrivacy.maxEdge)
+            assertTrue(copy.name.endsWith("-large.jpg"))
+            val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            android.graphics.BitmapFactory.decodeFile(copy.path, bounds)
+            assertEquals(4600 to 300, bounds.outWidth to bounds.outHeight)
+            // Gewählte Größe bleibt Obergrenze; reicht der Speicher nicht, wird es so groß wie möglich statt abzubrechen
+            assertEquals(2560, SharePrivacy.decodeEdge(4600, 300, 2560, Long.MAX_VALUE))
+            assertEquals(4600, SharePrivacy.decodeEdge(4600, 300, 0, Long.MAX_VALUE))
+            val tight = SharePrivacy.decodeEdge(20000, 10000, 0, 20L * 50_000_000)
+            assertTrue(tight in 9000..10000)
+            assertTrue(de.luma.gallery.model.fitWithin(20000, 10000, tight).let { it.first.toLong() * it.second * 20 < 20L * 50_000_000 })
+        } finally { SharePrivacy.stripLocation = strip; SharePrivacy.maxEdge = edge }
+    }
 }

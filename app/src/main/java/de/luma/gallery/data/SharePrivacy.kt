@@ -45,17 +45,11 @@ object SharePrivacy {
                 val smaller=if(edge>0 && context.contentResolver.getType(item.uri) in SHRINKABLE) runCatching {shrink(context,item,folder,edge,strip)}.getOrNull() else null
                 if(smaller!=null) return@map FileProvider.getUriForFile(context,"${context.packageName}.project-sources",smaller)
                 if(!strip) return@map item.uri
-                // Immer kopieren: ohne ACCESS_MEDIA_LOCATION liefert MediaStore den Standort geschwärzt, die App könnte ihn also nicht sicher erkennen
                 val mime=context.contentResolver.getType(item.uri) ?: "image/jpeg"
-                val base=item.name.substringBeforeLast('.').ifBlank {"photo"}.replace(Regex("[^A-Za-z0-9._ -]"),"_")
-                val copy=if(mime in WRITABLE) File(folder,"${System.nanoTime()}-$base.${item.name.substringAfterLast('.',"jpg")}").also {file->
-                    OriginalStreams.open(context,item.uri).use {input->file.outputStream().use {input.copyTo(it)}}
-                    strip(file)
-                } else File(folder,"${System.nanoTime()}-$base.jpg").also {file->
-                    // HEIC und andere Formate kann ExifInterface nicht schreiben: neu kodiert und damit ohne jede Metadaten
-                    val image=PhotoEngine.decode(context,item.uri,4096)
-                    try {file.outputStream().use {image.compress(Bitmap.CompressFormat.JPEG,95,it)}} finally {image.recycle()}
-                }
+                // GIF trägt keine EXIF-Standortdaten; neu kodiert wäre die Animation weg
+                if(mime=="image/gif") return@map item.uri
+                // Immer kopieren: ohne ACCESS_MEDIA_LOCATION liefert MediaStore den Standort geschwärzt, die App könnte ihn also nicht sicher erkennen
+                val copy=strippedCopy(context,item,folder,mime,edge)
                 FileProvider.getUriForFile(context,"${context.packageName}.project-sources",copy)
             } catch(e:Exception) {throw IllegalStateException("share copy failed",e)}
         }
@@ -63,6 +57,29 @@ object SharePrivacy {
     /** Zielgröße der verkleinerten Kopie; null, wenn das Foto schon klein genug ist oder nicht verkleinert werden soll. */
     internal fun scaledSize(width:Int,height:Int,edge:Int):Pair<Int,Int>? =
         if(edge<=0 || width<=0 || height<=0 || maxOf(width,height)<=edge) null else fitWithin(width,height,edge)
+
+    /** Kopie ohne Standort: JPEG, PNG und WebP unverändert bis auf die Metadaten, andere Formate neu als JPEG kodiert. */
+    internal fun strippedCopy(context:Context,item:GalleryMedia,folder:File,mime:String,edge:Int):File {
+        val base=item.name.substringBeforeLast('.').ifBlank {"photo"}.replace(Regex("[^A-Za-z0-9._ -]"),"_")
+        if(mime in WRITABLE) return File(folder,"${System.nanoTime()}-$base.${item.name.substringAfterLast('.',"jpg")}").also {file->
+            OriginalStreams.open(context,item.uri).use {input->file.outputStream().use {input.copyTo(it)}}
+            strip(file)
+        }
+        // HEIC und andere Formate kann ExifInterface nicht schreiben: neu kodiert und damit ohne jede Metadaten
+        val file=File(folder,"${System.nanoTime()}-$base.jpg")
+        val budget=PhotoEngine.bitmapBudget(context)
+        val image=PhotoEngine.decode(context,item.uri) {w,h->decodeEdge(w,h,edge,budget)}
+        try {file.outputStream().use {image.compress(Bitmap.CompressFormat.JPEG,95,it)}} catch(e:Exception) {file.delete();throw e} finally {image.recycle()}
+        return file
+    }
+    /** Längste Kante der neu kodierten Kopie: gewählte Größe bzw. Originalgröße, bei zu wenig Speicher das Größte, was noch hineinpasst. */
+    internal fun decodeEdge(width:Int,height:Int,edge:Int,budget:Long):Int {
+        val longest=maxOf(width,height); val wanted=if(edge>0) minOf(edge,longest) else longest
+        // Gleiche Grenzen wie in PhotoEngine.decode (20 Byte je Pixel, höchstens Int.MAX_VALUE Byte), mit etwas Luft fürs Runden
+        val pixels=minOf(budget/20,Int.MAX_VALUE/4L)*.98
+        val scale=minOf(1.0,kotlin.math.sqrt(pixels/(width.toDouble()*height)))
+        return maxOf(1,minOf(wanted,(longest*scale).toInt()))
+    }
 
     /** Verkleinerte JPEG-Kopie mit aufrecht gedrehten Pixeln und Aufnahmezeit; null, wenn das Foto schon klein genug ist. */
     internal fun shrink(context:Context,item:GalleryMedia,folder:File,edge:Int,stripLocation:Boolean):File? {
