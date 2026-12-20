@@ -382,7 +382,6 @@ fun GalleryApp(vm: GalleryViewModel) {
         target.setResult(Activity.RESULT_OK, result); target.finish()
     }
     val opened = state.editor?.source?.takeIf { it.id == openedId } ?: state.media.find { it.id == openedId } ?: external?.item?.takeIf { it.id == openedId }
-    ImmersiveMedia(opened != null || collageIds!=null || reviewIds!=null)
     LaunchedEffect(opened == null, state.loading) { if (openedId != null && opened == null && !state.loading) { openedId = null; editing = false } }
     LaunchedEffect(state.editor?.token) {
         state.editor?.let { openedId = it.source.id; editing = true; settingsOpen = false }

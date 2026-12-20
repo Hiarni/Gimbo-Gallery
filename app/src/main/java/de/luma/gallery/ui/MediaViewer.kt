@@ -47,6 +47,8 @@ internal fun MediaViewer(item: GalleryMedia, state: GalleryState, onBack: () -> 
     // Diashow: alle 4 s weiter, hält am letzten Element an; Zurück und jede Berührung beenden sie
     var slideshow by remember {mutableStateOf(false)}
     var controls by remember { mutableStateOf(true) }
+    // Android-Leisten folgen den eigenen Bedienelementen: ein Tippen blendet beide aus
+    ImmersiveMedia(!controls)
     var dockHeight by remember {mutableIntStateOf(0)}
     val density=LocalDensity.current
     val playerInset=dockHeight+with(density) {24.dp.roundToPx()}+WindowInsets.safeDrawing.getBottom(density)

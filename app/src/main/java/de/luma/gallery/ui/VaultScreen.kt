@@ -77,7 +77,6 @@ fun VaultScreen(library:List<GalleryMedia>,initialSources:List<GalleryMedia>,onB
     LaunchedEffect(state.unlocked) {if(!state.unlocked) {selected=emptySet();viewedId=null;removing=false}}
     LaunchedEffect(state.running) {if(!state.running && state.unlocked) VaultController.refresh(context)}
     androidx.activity.compose.BackHandler(selected.isNotEmpty()) {selected=emptySet()}
-    ImmersiveMedia(viewed!=null && state.unlocked)
     if(viewed!=null && state.unlocked) {
         VaultViewer(viewed,autoPlay,onBack={viewedId=null})
         return
@@ -208,7 +207,8 @@ private fun VaultViewer(item:VaultItem,autoPlay:Boolean,onBack:()->Unit) {
     var position by remember {mutableFloatStateOf(0f)}
     var duration by remember {mutableFloatStateOf(0f)}
     var error by remember {mutableStateOf(false)}
-    var controls by remember {mutableStateOf(false)}
+    var controls by remember {mutableStateOf(true)}
+    ImmersiveMedia(!controls)
     val scope=rememberCoroutineScope()
     var mediaSource by remember {mutableStateOf<VaultDataSource?>(null)}
     val player=remember(item.id) {if(item.media.isVideo) android.media.MediaPlayer() else null}
