@@ -62,6 +62,9 @@ class GalleryScrollUiTest {
     }
 
     @Test fun albumOverviewAndItsPhotoGridKeepIndependentPositionsIncludingRestoration() = withGallery(albums=true,restoreWithNewViewModel=true) {vm,_,restore->
+        // Eigene Spaltenzahl: nach der Wiederherstellung darf das Raster nicht erst mit der Standardzahl aufbauen
+        compose.runOnIdle {vm.settings(vm.state.value.settings.copy(columns=4,albumColumns=3))}
+        compose.waitUntil(10_000) {shadowOf(android.os.Looper.getMainLooper()).idle();vm.state.value.settings.columns==4}
         compose.onNodeWithContentDescription("Alben").performClick()
         compose.onNodeWithContentDescription("Albumraster").performScrollToNode(hasText("Sammlung 16"))
         val albumsBefore=position("Albumraster")
@@ -182,11 +185,6 @@ class GalleryScrollUiTest {
     private fun settledPosition(label:String,expected:Float) {
         try {compose.waitUntil(10_000) {shadowOf(android.os.Looper.getMainLooper()).idle();compose.onAllNodesWithContentDescription(label).fetchSemanticsNodes().isNotEmpty() && position(label)==expected}}
         catch(_:androidx.compose.ui.test.ComposeTimeoutException) {}
-        if(kotlin.math.abs(position(label)-expected)>.000001f) {
-            val visible=compose.onNodeWithContentDescription(label).onChildren().fetchSemanticsNodes().map {node:androidx.compose.ui.semantics.SemanticsNode->(node.config.getOrElseNullable(SemanticsProperties.ContentDescription) {null}?.joinToString() ?: node.config.getOrElseNullable(SemanticsProperties.Text) {null}?.joinToString())+"@"+node.boundsInRoot.top.toInt()}
-            println("SCROLLDIAG expected=$expected actual=${position(label)} visible=$visible")
-            println("SCROLLDIAG tree="+compose.onRoot(useUnmergedTree=true).printToString())
-        }
         assertEquals(expected,position(label),.000001f)
     }
     private fun back() {compose.runOnIdle {compose.activity.onBackPressedDispatcher.onBackPressed()};compose.waitForIdle()}

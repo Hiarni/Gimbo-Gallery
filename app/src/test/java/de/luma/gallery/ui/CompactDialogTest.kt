@@ -43,7 +43,8 @@ class CompactDialogTest {
         compose.setContent {CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density,1.7f)) {
             MaterialTheme {MediaDetailsDialog(media,{})}
         }}
-        compose.waitUntil(30_000) {compose.onAllNodesWithText(media.name).fetchSemanticsNodes().isNotEmpty()}
+        // Gepauster Hauptlooper: die Rückkehr aus dem Lesen der Details läuft erst, wenn er abgearbeitet wird; der Ladekreis hält Compose sonst nie still
+        compose.waitUntil(30_000) {org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();compose.onAllNodesWithText(media.name).fetchSemanticsNodes().isNotEmpty()}
         assertContained()
         compose.onNodeWithTag("compact_dialog_content").performScrollToNode(hasText("Storage and file reference"))
         compose.onNodeWithText("Storage and file reference").performClick()

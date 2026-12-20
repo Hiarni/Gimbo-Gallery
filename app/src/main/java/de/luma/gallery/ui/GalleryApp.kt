@@ -108,7 +108,9 @@ fun GalleryApp(vm: GalleryViewModel) {
     var filter by rememberSaveable { mutableStateOf(MediaFilter.PHOTOS) }
     // Reiter, von dem aus Archiv, Favoriten, Bildschirmfotos oder eine Kreativ-Sammlung geöffnet wurden; Zurück führt dorthin
     var backPage by rememberSaveable { mutableIntStateOf(0) }
-    var sessionColumns by remember { mutableIntStateOf(vm.galleryColumns ?: state.settings.columns) }
+    // Gesichert: nach Prozessende baute das Raster sonst erst mit der Standardzahl auf und die Scrollstelle verrutschte
+    var sessionColumns by rememberSaveable { mutableIntStateOf(vm.galleryColumns ?: state.settings.columns) }
+    var sessionColumnsDefault by rememberSaveable { mutableStateOf(vm.galleryDefaultColumns) }
     // Startfenster (Android 12+) im gewählten App-Design statt im Systemdesign zeigen
     LaunchedEffect(state.settingsReady,state.settings.theme) {
         if(state.settingsReady && android.os.Build.VERSION.SDK_INT>=31) context.getSystemService(android.app.UiModeManager::class.java)?.setApplicationNightMode(when(state.settings.theme) {
@@ -116,13 +118,19 @@ fun GalleryApp(vm: GalleryViewModel) {
     }
     LaunchedEffect(state.settingsReady,state.settings.columns) {
         if(state.settingsReady && vm.galleryDefaultColumns != state.settings.columns) {
-            vm.galleryDefaultColumns=state.settings.columns;vm.galleryColumns=state.settings.columns;sessionColumns=state.settings.columns
+            // Neues ViewModel nach Prozessende, Einstellung unverändert: die gesicherte Sitzung gilt weiter
+            val keep=vm.galleryDefaultColumns==null && sessionColumnsDefault==state.settings.columns
+            vm.galleryDefaultColumns=state.settings.columns;sessionColumnsDefault=state.settings.columns
+            if(keep) vm.galleryColumns=sessionColumns else {vm.galleryColumns=state.settings.columns;sessionColumns=state.settings.columns}
         }
     }
-    var sessionAlbumColumns by remember {mutableIntStateOf(vm.albumColumns ?: state.settings.albumColumns)}
+    var sessionAlbumColumns by rememberSaveable {mutableIntStateOf(vm.albumColumns ?: state.settings.albumColumns)}
+    var sessionAlbumColumnsDefault by rememberSaveable {mutableStateOf(vm.albumDefaultColumns)}
     LaunchedEffect(state.settingsReady,state.settings.albumColumns) {
         if(state.settingsReady && vm.albumDefaultColumns!=state.settings.albumColumns) {
-            vm.albumDefaultColumns=state.settings.albumColumns;vm.albumColumns=state.settings.albumColumns;sessionAlbumColumns=state.settings.albumColumns
+            val keep=vm.albumDefaultColumns==null && sessionAlbumColumnsDefault==state.settings.albumColumns
+            vm.albumDefaultColumns=state.settings.albumColumns;sessionAlbumColumnsDefault=state.settings.albumColumns
+            if(keep) vm.albumColumns=sessionAlbumColumns else {vm.albumColumns=state.settings.albumColumns;sessionAlbumColumns=state.settings.albumColumns}
         }
     }
     var duplicateChecking by remember {mutableStateOf(false)}
