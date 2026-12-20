@@ -237,8 +237,9 @@ fun GalleryApp(vm: GalleryViewModel) {
     // Suchtexte nur auf der Suchseite und nur einmal je Bibliothek; Favoriten zählen nur für den Favoriten-Filter
     // Im Hintergrund, sobald die Suchseite offen ist: Tippen wartet dann nicht auf 100.000 Datumsformate
     val searchKeys by produceState<Map<String, String>?>(null, state.media, locale, page == 4) {
-        value = null
-        if (page == 4) value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { mediaSearchKeys(state.media, locale) }
+        // Alte Tabelle bis zur neuen behalten: sonst baut jeder Tastendruck alle Suchtexte im Hauptthread neu
+        if (page != 4) value = null
+        else value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { mediaSearchKeys(state.media, locale) }
     }
     val selectFilter = if(archivedOpen || duplicatesOpen) MediaFilter.ALL else filter
     val visibleMedia = remember(albumLibrary, selectFilter, archivedOpen, state.favorites.takeIf { selectFilter == MediaFilter.FAVORITES }, page, query, album, state.settings.newestFirst, state.settings.sort, locale,duplicatesOpen,searchKeys) {
@@ -939,12 +940,12 @@ private fun AppHeader(title: String?, onTrash:()->Unit, onSettings: () -> Unit, 
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
 // Nach dem Systemdialog: nur dann gelten Folgeaktionen (Marken des Aussortierens, Bilanz, Entwurf löschen).
 // Nach Prozessende fehlt pending; dann zählt die bestätigte, noch laufende Aktion selbst
 internal fun mediaActionSucceeded(confirmed: Boolean, lastSucceeded: Boolean, pendingKnown: Boolean, running: Boolean) =
     confirmed && (lastSucceeded || !pendingKnown && running)
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun MediaGrid(media: List<GalleryMedia>, columns: Int, favorites: Set<String>, selection: Set<String>,
     onOpen: (GalleryMedia) -> Unit, onSelect: (GalleryMedia) -> Unit, onColumns: (Int) -> Unit, onSelection: (Set<String>) -> Unit, animate: Boolean = true, revision: Long = 0, groupByDay: Boolean = true, monthOverview: Boolean = true, gridState:androidx.compose.foundation.lazy.grid.LazyGridState?=null, tiles: TileStyle = TileStyle.STANDARD, videoLength: Boolean = true, pinch: Boolean = true, dragSelect: Boolean = true, scrubberAlways: Boolean = false) {
@@ -966,7 +967,7 @@ internal fun MediaGrid(media: List<GalleryMedia>, columns: Int, favorites: Set<S
     val stamps = remember(groups) { groups.values.flatMap { group -> (if(groupByDay) listOf(group.first().timestamp) else emptyList()) + group.map { it.timestamp } } }
     // Monatsübersicht nur für diese Sitzung; Einstieg merkt sich den Monat der obersten sichtbaren Zeile
     var monthEntry by rememberSaveable { mutableStateOf<String?>(null) }
-    val months = pinch && monthEntry != null
+    val months = pinch && monthOverview && monthEntry != null
     BackHandler(months) { monthEntry = null }
     LaunchedEffect(pinch) { if (!pinch) monthEntry = null }
     if (months) {
