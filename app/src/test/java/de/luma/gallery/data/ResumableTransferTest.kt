@@ -100,6 +100,10 @@ class ResumableTransferTest {
         val created=provider.records.keys.filter{it.startsWith("new-")}.toSet();assertEquals(3,created.size)
         // Verwerfen fände die angelegten, aber noch nicht vermerkten Dateien über ihren Namen
         assertEquals(setOf("A.jpg","B.jpg"),TransferController.partialTargets(context,saved).map{provider.records.getValue(DocumentsContract.getDocumentId(Uri.parse(it))).name}.toSet())
+        // Ist die Quelle fort (vom Nutzer selbst verschoben), wird die gleichnamige Datei nie gelöscht
+        val source=provider.records.remove("b")!!
+        assertEquals(setOf("A.jpg"),TransferController.partialTargets(context,saved).map{provider.records.getValue(DocumentsContract.getDocumentId(Uri.parse(it))).name}.toSet())
+        provider.records["b"]=source
         engine().run(saved){}
         assertEquals(created,provider.records.keys.filter{it.startsWith("new-")}.toSet())
         val copies=provider.records.filterKeys{it in created}.values.filter{it.file!=null}.associate{it.name to it.file!!.readBytes().toList()}
