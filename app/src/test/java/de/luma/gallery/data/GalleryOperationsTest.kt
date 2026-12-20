@@ -54,6 +54,10 @@ open class GalleryOperationsTest {
     }
     @Test fun moveWaitsForSystemDeletionAndRechecksChangedOriginalBeforeRequest()=runBlocking {
         val initial=task(true);SelectionJournal(app).write(initial)
+        // Ohne Freigabe für Standortdaten kein stilles Verschieben ohne Standort
+        val denied=runCatching {SelectionTransfer(app).run(initial) {}}.exceptionOrNull() as de.luma.gallery.localization.ResourceFailure
+        assertEquals(de.luma.gallery.R.string.move_location_required,denied.messageRes);assertEquals(2,originals.files.size)
+        org.robolectric.Shadows.shadowOf(app).grantPermissions(android.Manifest.permission.ACCESS_MEDIA_LOCATION)
         assertEquals(2,SelectionTransfer(app).run(initial) {}.size)
         assertTrue(SelectionJournal(app).read()!!.waiting);assertEquals(2,originals.files.size)
         assertEquals(2,SelectionTransfer(app).verifyMove().size)
@@ -62,6 +66,7 @@ open class GalleryOperationsTest {
         assertEquals(2,originals.files.size)
     }
     @Test fun sourceChangesAndDestinationCorruptionStopResumptionWithoutDeletion()=runBlocking {
+        org.robolectric.Shadows.shadowOf(app).grantPermissions(android.Manifest.permission.ACCESS_MEDIA_LOCATION)
         val initial=task(true);SelectionJournal(app).write(initial);SelectionTransfer(app).run(initial) {}
         val copy=SelectionJournal(app).read()!!.copies.first()
         docs.records.getValue(DocumentsContract.getDocumentId(Uri.parse(copy.target))).file!!.writeBytes(byteArrayOf(8))
@@ -117,6 +122,7 @@ open class GalleryOperationsTest {
     @Test fun copiesReadUnredactedOriginalsWhenLocationAccessIsGranted()=runBlocking {
         shadowOf(app).grantPermissions(android.Manifest.permission.ACCESS_MEDIA_LOCATION)
         originals.located[1]=File.createTempFile("gallery-located-",".jpg",app.cacheDir).apply {writeBytes(byteArrayOf(1,2,3,77))}
+        org.robolectric.Shadows.shadowOf(app).grantPermissions(android.Manifest.permission.ACCESS_MEDIA_LOCATION)
         val initial=task(true);SelectionJournal(app).write(initial);SelectionTransfer(app).run(initial) {}
         val copied=DocumentTools(app).children(DocumentTools(app).root(tree)).first {it.name=="Photo-1.jpg"}
         assertArrayEquals(byteArrayOf(1,2,3,77),docs.records.getValue(DocumentsContract.getDocumentId(copied.uri)).file!!.readBytes())
