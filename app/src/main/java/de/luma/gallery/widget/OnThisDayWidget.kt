@@ -63,7 +63,7 @@ class OnThisDayWidget : AppWidgetProvider() {
         fun empty(text: Int) = views.apply { setTextViewText(R.id.widget_title, context.getString(text)) }
         if (!hasWidgetMediaAccess(context)) return empty(R.string.widget_on_this_day_permission)
         val today = Calendar.getInstance()
-        val (uri, timestamp) = runCatching { pickForDay(candidates(context, today), today) }.getOrNull()
+        val (uri, timestamp) = runCatching { pickForDay(onThisDayCandidates(context, today), today) }.getOrNull()
             ?: return empty(R.string.widget_on_this_day_empty)
         val bitmap = runCatching { widgetThumbnail(context, uri) }.getOrNull() ?: return empty(R.string.widget_on_this_day_empty)
         val years = yearsAgo(timestamp, today)
@@ -79,22 +79,29 @@ class OnThisDayWidget : AppWidgetProvider() {
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
         }
     }
-
-    // Gleiche Sammlung und Zeitstempel-Regel wie GalleryRepository.loadLibrary, damit die App das Foto per ID wiederfindet
-    private fun candidates(context: Context, today: Calendar): List<Pair<Uri, Long>> {
-        val collection = MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL)
-        val selection = if (Build.VERSION.SDK_INT >= 30) "is_pending = 0 AND is_trashed = 0" else "is_pending = 0"
-        val projection = arrayOf(MediaStore.MediaColumns._ID, MediaStore.Images.Media.DATE_TAKEN, MediaStore.MediaColumns.DATE_ADDED)
-        val items = mutableListOf<Pair<Uri, Long>>()
-        context.contentResolver.query(collection, projection, selection, null, "${MediaStore.MediaColumns._ID} ASC")?.use { cursor ->
-            while (cursor.moveToNext()) {
-                val taken = cursor.getLong(1).takeIf { it > 0 } ?: (cursor.getLong(2) * 1000)
-                if (isOnThisDay(taken, today)) items += ContentUris.withAppendedId(collection, cursor.getLong(0)) to taken
-            }
-        }
-        return items
-    }
 }
+
+// Gleiche Sammlung und Zeitstempel-Regel wie GalleryRepository.loadLibrary, damit die App das Foto per ID wiederfindet
+internal fun onThisDayCandidates(context: Context, today: Calendar): List<Pair<Uri, Long>> {
+    val collection = MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL)
+    val selection = if (Build.VERSION.SDK_INT >= 30) "is_pending = 0 AND is_trashed = 0" else "is_pending = 0"
+    val projection = arrayOf(MediaStore.MediaColumns._ID, MediaStore.Images.Media.DATE_TAKEN, MediaStore.MediaColumns.DATE_ADDED)
+    val hidden = archivedUris(context)
+    val items = mutableListOf<Pair<Uri, Long>>()
+    context.contentResolver.query(collection, projection, selection, null, "${MediaStore.MediaColumns._ID} ASC")?.use { cursor ->
+        while (cursor.moveToNext()) {
+            val taken = cursor.getLong(1).takeIf { it > 0 } ?: (cursor.getLong(2) * 1000)
+            if (!isOnThisDay(taken, today)) continue
+            val uri = ContentUris.withAppendedId(collection, cursor.getLong(0))
+            if (uri.toString() !in hidden) items += uri to taken
+        }
+    }
+    return items
+}
+
+// Im App-Archiv Versteckte sollen nicht groß auf dem Startbildschirm erscheinen
+internal fun archivedUris(context: Context): Set<String> =
+    context.getSharedPreferences("luma", Context.MODE_PRIVATE).getStringSet("archived", emptySet()).orEmpty()
 
 internal fun hasWidgetMediaAccess(context: Context) =
     (if (Build.VERSION.SDK_INT >= 33) listOf(Manifest.permission.READ_MEDIA_IMAGES, Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED)

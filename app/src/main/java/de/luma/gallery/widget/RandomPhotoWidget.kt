@@ -116,15 +116,12 @@ class RandomPhotoWidget : AppWidgetProvider() {
 
     private fun photo(context: Context, id: Long): Photo? =
         context.contentResolver.query(collection, projection, "$visible AND ${MediaStore.MediaColumns._ID} = ?", arrayOf(id.toString()), null)?.use { if (it.moveToFirst()) it.photo() else null }
-            ?.takeIf { it.uri.toString() !in archived(context) }
-
-    // Im App-Archiv Versteckte sollen nicht groß auf dem Startbildschirm erscheinen
-    private fun archived(context: Context) = context.getSharedPreferences("luma", Context.MODE_PRIVATE).getStringSet("archived", emptySet()).orEmpty()
+            ?.takeIf { it.uri.toString() !in archivedUris(context) }
 
     // Nur der Cursor springt an eine zufällige Stelle; es wird nichts außer dieser einen Zeile gelesen
     private fun randomPhoto(context: Context, exclude: Long): Photo? =
         context.contentResolver.query(collection, projection, visible, null, "${MediaStore.MediaColumns._ID} ASC")?.use { cursor ->
-            val hidden = archived(context)
+            val hidden = archivedUris(context)
             repeat(10) {
                 val index = pickRandom(cursor.count, Random.Default) { cursor.moveToPosition(it) && cursor.getLong(0) == exclude } ?: return null
                 val pick = if (cursor.moveToPosition(index)) cursor.photo() else null
