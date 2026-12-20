@@ -137,6 +137,12 @@ class MediaArchive(private val context: Context, private val backups: ProjectBac
     suspend fun restore(review:ArchiveReview,tree:Uri,journal:ArchiveRestoreJournal?=null,progress:(Int,Int)->Unit={_,_->}):List<Uri> = restoreChecked(validate(review.file),tree,journal,progress)
     internal suspend fun restoreFile(file:File,tree:Uri,journal:ArchiveRestoreJournal,progress:(Int,Int)->Unit):List<Uri> = restoreChecked(validate(file),tree,journal,progress)
     private suspend fun restoreChecked(checked:ArchiveReview,tree:Uri,journal:ArchiveRestoreJournal?,progress:(Int,Int)->Unit):List<Uri> = withContext(Dispatchers.IO) {
+        // Außerhalb des Gerätespeichers kennt MediaStore die Dateien nicht: jede würde ein Import, und dafür gilt dieselbe Grenze wie beim Importieren
+        if (tree.authority != EXTERNAL_STORAGE) {
+            val gallery = GalleryRepository(context)
+            val free = (gallery.importBudget - gallery.importedReferences().size).coerceAtLeast(0)
+            requireMessage(checked.media.count { it.mime.startsWith("image/") || it.mime.startsWith("video/") } <= free, R.string.backup_restore_device_storage, free)
+        }
         val tools = DocumentTools(context)
         val parent = tools.root(tree)
         if (journal?.folder == null) freeBytes(tree)?.let { requireMessage(it >= checked.totalBytes + 64L * 1024 * 1024, R.string.backup_restore_space) }
@@ -200,7 +206,7 @@ class MediaArchive(private val context: Context, private val backups: ProjectBac
         uris
     }
     private fun freeBytes(tree: Uri): Long? = try {
-        if (tree.authority != "com.android.externalstorage.documents") null else {
+        if (tree.authority != EXTERNAL_STORAGE) null else {
             val volume = DocumentsContract.getTreeDocumentId(tree).substringBefore(':')
             val storage = context.getSystemService(android.os.storage.StorageManager::class.java)
             val directory = if (volume.equals("primary", true)) android.os.Environment.getExternalStorageDirectory()
@@ -220,5 +226,6 @@ class MediaArchive(private val context: Context, private val backups: ProjectBac
         // Je Eintrag die Quelle plus Reserve für Eintragsname, MIME-Typ, Größe und Prüfsumme (zusammen gut 150 Byte)
         internal fun manifestEstimate(projects: String, sources: List<GalleryMedia>): Long =
             projects.toByteArray(Charsets.UTF_8).size + 64L + sources.sumOf { RecipeJson.media(it).toString().toByteArray(Charsets.UTF_8).size + 200L }
+        private const val EXTERNAL_STORAGE = "com.android.externalstorage.documents"
         const val MAX_FILES = 100_000; const val MAX_MANIFEST = 32 * 1024 * 1024; const val MAX_FILE = 20L * 1024 * 1024 * 1024; const val MAX_TOTAL = 100L * 1024 * 1024 * 1024 }
 }

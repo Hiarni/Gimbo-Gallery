@@ -964,6 +964,7 @@
     <string name="open_source_licenses_hint">Gimbo Galerie ist freie Software unter der MIT-Lizenz. Sie nutzt die folgenden Open-Source-Komponenten, jeweils unter ihrer eigenen Lizenz.</string>
     <string name="backup_space_needed">Nicht genug freier Speicher, um dieses Archiv einzulesen. Speicher freigeben und erneut versuchen.</string>
     <string name="backup_restore_space">Im gewählten Ordner ist nicht genug Speicher frei, um dieses Archiv wiederherzustellen. Gib Speicher frei oder wähle einen anderen Ordner.</string>
+    <string name="backup_restore_device_storage">Dieses Archiv enthält zu viele Fotos und Videos für diesen Ordner. Aus Ordnern außerhalb des Gerätespeichers kann die Galerie nur eine begrenzte Zahl von Dateien zeigen (noch frei: %1$d). Wähle stattdessen einen Ordner im Gerätespeicher.</string>
     <string name="backup_too_large">Die Mediathek ist zu groß für ein Medienarchiv (höchstens 100.000 Dateien und 100 GB).</string>
     <string name="backup_replaces_existing">Damit wird die vorhandene Datei ersetzt. Schlägt die neue Sicherung fehl, ist die alte verloren.</string>
     <string name="backup_replace_title">Vorhandene Datei ersetzen?</string>

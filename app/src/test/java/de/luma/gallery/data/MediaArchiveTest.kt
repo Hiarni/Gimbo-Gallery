@@ -112,20 +112,32 @@ class MediaArchiveTest {
 
     @Test fun largerArchiveRestoresIntoBrowsableGroupsWithAtMostOneThousandFiles()=runBlocking {
         val bytes=provider.records.getValue("source").file!!.readBytes()
+        // Tonspuren: sie werden keine Importe, also gilt die Grenze für Ordner außerhalb des Gerätespeichers nicht
         val library=(0..1000).map { i ->
-            provider.add("input-$i","root","Photo-$i.jpg",bytes)
-            GalleryMedia("input-$i",uri("input-$i"),"Photo-$i.jpg","",0)
+            provider.add("input-$i","root","Sound-$i.m4a",bytes);provider.records["input-$i"]=provider.records.getValue("input-$i").copy(mime="audio/mp4")
+            GalleryMedia("input-$i",uri("input-$i"),"Sound-$i.m4a","",0)
         }
         val target=DocumentsContract.createDocument(context.contentResolver,uri("target"),"application/zip","Large.zip")!!
         archive.write(target,library)
         val review=archive.read(target)
-        val restored=archive.restore(review,tree)
-        assertEquals(1001,restored.size)
+        assertEquals(1001,review.media.size);archive.restore(review,tree)
         val root=DocumentTools(context).children(uri("root")).single{it.name=="Gimbo-Galerie-Restore"}
         val groups=DocumentTools(context).children(root.uri)
         assertEquals(listOf("0001","0002"),groups.map{it.name})
         assertEquals(listOf(1000,1),groups.map{DocumentTools(context).children(it.uri).size})
-        assertArrayEquals(bytes,context.contentResolver.openInputStream(restored.last())!!.use{it.readBytes()})
+        assertArrayEquals(bytes,context.contentResolver.openInputStream(DocumentTools(context).children(groups.last().uri).single().uri)!!.use{it.readBytes()})
+        assertTrue(GalleryRepository(context).importedReferences().isEmpty())
+    }
+    @Test fun restoringMorePhotosThanImportsCanHoldIntoAFolderOutsideDeviceStorageIsRefusedUpFront()=runBlocking {
+        val bytes=provider.records.getValue("source").file!!.readBytes()
+        val budget=GalleryRepository(context).importBudget
+        val library=(0..budget).map { i -> provider.add("input-$i","root","Photo-$i.jpg",bytes);GalleryMedia("input-$i",uri("input-$i"),"Photo-$i.jpg","",0) }
+        val target=DocumentsContract.createDocument(context.contentResolver,uri("target"),"application/zip","Many.zip")!!
+        archive.write(target,library)
+        val review=archive.read(target);val before=provider.records.keys.toSet()
+        val failure=runCatching{archive.restore(review,tree)}.exceptionOrNull() as de.luma.gallery.localization.ResourceFailure
+        assertEquals(de.luma.gallery.R.string.backup_restore_device_storage,failure.messageRes)
+        assertEquals(before,provider.records.keys.toSet());assertTrue(GalleryRepository(context).importedReferences().isEmpty())
     }
 
     @Test fun missingLibraryItemsAreSkippedAndProjectsWithMissingSourcesAreLeftOut():Unit=runBlocking {

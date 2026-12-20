@@ -191,7 +191,7 @@ class GalleryRepository(private val context: Context, private val projectDatabas
         val persistent = prefs.getStringSet("imports", emptySet())!!.toMutableSet()
         val failures = mutableListOf<Exception>()
         val held = runCatching { resolver.persistedUriPermissions.map { it.uri.toString() }.toSet() }.getOrDefault(emptySet())
-        val budget = if (Build.VERSION.SDK_INT >= 30) 400 else 100
+        val budget = importBudget
         requireMessage(held.size + uris.count { it.toString() !in held } <= budget, R.string.import_too_many, (budget - held.size).coerceAtLeast(0))
         uris.forEach { uri ->
             ensureActive()
@@ -209,6 +209,9 @@ class GalleryRepository(private val context: Context, private val projectDatabas
         failures
     }}
 
+
+    // Android behält nur begrenzt viele Freigaben, und jeder Import wird beim Laden einzeln beschrieben
+    internal val importBudget get() = if (Build.VERSION.SDK_INT >= 30) 400 else 100
 
     internal suspend fun registerGranted(uris: List<Uri>) = withContext(Dispatchers.IO) {importsMutex.withLock {
         val persistent = prefs.getStringSet("imports", emptySet())!!.toMutableSet()
