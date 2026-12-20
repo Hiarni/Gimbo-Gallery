@@ -101,8 +101,8 @@ class ExportService : Service() {
             }
             catch (error: Exception) {
                 TaskRecovery.automatic(this@ExportService,"export",false); message = error.userMessage(strings, R.string.export_failed)
-                // Verlustfreies Überschreiben unmöglich: endgültig beenden, sonst blockiert der Auftrag das empfohlene „als Kopie speichern“
-                if (request?.overwrite == true && (error as? de.luma.gallery.localization.ResourceFailure)?.messageRes == R.string.overwrite_full_quality_hint) canceled = true
+                // Verlustfreies Überschreiben unmöglich oder die Datei samt Original schon anders gesichert: endgültig beenden, sonst blockiert der Auftrag das empfohlene „als Kopie speichern“
+                if (request?.overwrite == true && (error as? de.luma.gallery.localization.ResourceFailure)?.messageRes in listOf(R.string.overwrite_full_quality_hint, R.string.overwrite_restored_as_copy)) canceled = true
             }
             catch (error: VirtualMachineError) { TaskRecovery.automatic(this@ExportService,"export",false); message = strings.getString(R.string.image_memory_limit) }
             finally {

@@ -5,13 +5,15 @@ import android.net.Uri
 import android.util.AtomicFile
 import de.luma.gallery.R
 import de.luma.gallery.model.*
+import de.luma.gallery.localization.messageError
 import de.luma.gallery.localization.requireMessage
 import kotlinx.coroutines.*
 import org.json.JSONObject
 import java.io.File
 import java.security.MessageDigest
 
-internal class SafeReplacement(private val context:Context,private val clearDraft:suspend (String)->Unit={id->GalleryRepository(context).clearDraft(id)}) {
+internal class SafeReplacement(private val context:Context,private val clearDraft:suspend (String)->Unit={id->GalleryRepository(context).clearDraft(id)},
+    private val mountedVolumes:()->Set<String>?={runCatching {android.provider.MediaStore.getExternalVolumeNames(context)}.getOrNull()}) {
     private val resolver=context.contentResolver
     private val drafts=context.getSharedPreferences("luma",Context.MODE_PRIVATE)
     private fun draftKeys(id:String)=listOf("recipe:$id","videoRecipe:$id")
@@ -60,6 +62,8 @@ internal class SafeReplacement(private val context:Context,private val clearDraf
                 return@withContext
             }
             recover(task.id)
+            // Die Datei ist fort und ihr Original schon als neue Datei gesichert: nichts mehr zu ersetzen
+            if(journal.openRead().use {JSONObject(it.readBytes().toString(Charsets.UTF_8))}.has("restoredAs")) messageError(R.string.overwrite_restored_as_copy)
             requireMessage(hash(item.uri)==saved.getString("originalHash"),R.string.copy_source_changed)
         }
         // Video vor dem Kopieren prüfen: eine Ablehnung soll nicht erst nach Gigabytes Sicherungskopie kommen
@@ -102,7 +106,7 @@ internal class SafeReplacement(private val context:Context,private val clearDraf
         currentCoroutineContext().ensureActive()
         requireMessage(hash(item.uri)==originalHash,R.string.copy_source_changed)
         val saved=JSONObject().put("uri",item.uri.toString()).put("original",old.name).put("originalHash",originalHash)
-            .put("editedHash",editedHash).put("phase","WRITING").put("draftId",item.id).put("draft",draftSnapshot(item.id)).put("name",item.name)
+            .put("editedHash",editedHash).put("phase","WRITING").put("draftId",item.id).put("draft",draftSnapshot(item.id)).put("name",item.name).put("volume",volume(item.uri))
         ProjectSourceProtection(context).protect(item,old,task.id)
         requireMessage(hash(item.uri)==originalHash,R.string.copy_source_changed)
         currentCoroutineContext().ensureActive()
@@ -138,18 +142,24 @@ internal class SafeReplacement(private val context:Context,private val clearDraf
         val name=saved.getString("original");require(name=="original.jpg"||name=="original.png"||name=="original.mp4")
         val original=File(dir,name);val uri=Uri.parse(saved.getString("uri"))
         requireMessage(hash(original)==saved.getString("originalHash"),R.string.copy_verify_failed)
+        var restoredAs:Uri?=null
         val target=try {copy(original,uri);uri} catch(e:java.io.FileNotFoundException) {
-            // Die halb geschriebene Datei wurde inzwischen gelöscht: das Original als neue Datei zurückbringen, sonst bliebe die Aufgabe für immer offen
+            // Die halb geschriebene Datei wurde inzwischen gelöscht: das Original als neue Datei zurückbringen, sonst bliebe die Aufgabe für immer offen.
+            // Liegt sie auf einer gerade nicht eingesteckten Karte, blendet MediaStore sie nur aus: dann warten statt doppelt anlegen.
             if(listed(uri)!=false) throw e
+            val volume=saved.optString("volume").ifEmpty {null}
+            if(volume!=null && mountedVolumes()?.contains(volume)!=true) throw e
             val video=name.endsWith(".mp4");val extension=name.substringAfterLast('.')
             val base=saved.optString("name").substringBeforeLast('.').trim().ifEmpty {"Gimbo-Galerie"}.take(80)
-            GalleryRepository(context).saveCopy(original,video,if(video) "video/mp4" else if(extension=="png") "image/png" else "image/jpeg",extension,"$base-${id.take(8)}")
+            GalleryRepository(context).saveCopy(original,video,if(video) "video/mp4" else if(extension=="png") "image/png" else "image/jpeg",extension,"$base-${id.take(8)}").also {restoredAs=it}
         }
         requireMessage(hash(target)==saved.getString("originalHash"),R.string.copy_verify_failed)
         restoreDraft(saved)
-        write(journal,saved.put("phase","RESTORED"))
+        write(journal,saved.put("phase","RESTORED").apply {restoredAs?.let {put("restoredAs",it.toString())}})
     }
     // null: unbekannt, dann lieber den Fehler zeigen als eine zweite Datei anlegen
+    private fun volume(uri:Uri):String?=runCatching {resolver.query(uri,arrayOf(android.provider.MediaStore.MediaColumns.VOLUME_NAME),null,null,null)?.use {c->
+        val column=c.getColumnIndex(android.provider.MediaStore.MediaColumns.VOLUME_NAME);if(column>=0 && c.moveToFirst()) c.getString(column) else null}}.getOrNull()
     private fun listed(uri:Uri):Boolean?=resolver.query(uri,arrayOf(android.provider.MediaStore.MediaColumns._ID),null,null,null)?.use {it.count>0}
     fun cleanup(id:String) {directory(id).deleteRecursively()}
     companion object {

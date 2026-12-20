@@ -705,6 +705,7 @@
     <string name="overwrite_original">Overwrite original</string>
     <string name="overwrite_review">Replace “%1$s” with the edited version? A local recovery copy protects interrupted writes. Once replacing begins it cannot be cancelled.</string>
     <string name="overwrite_format_hint">Overwriting requires the original file format: JPEG, PNG or MP4. Use a copy for other formats.</string>
+    <string name="overwrite_restored_as_copy">The file was deleted while it was being replaced. Its original was saved again as a new file in the Gimbo Galerie folder.</string>
     <string name="overwrite_full_quality_hint">This original cannot be overwritten without loss (very high resolution, HDR, motion photo or wide color gamut). Please save a copy instead.</string>
     <string name="overwrite_keeps_original">Overwriting keeps the full resolution and the photo data (date, location, camera). Size and metadata choices only apply to copies.</string>
     <string name="overwrite_permission_hint">Write or metadata access was not granted. Your original is unchanged; grant access or save a copy.</string>

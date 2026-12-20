@@ -112,17 +112,27 @@ class SafeReplacementTest {
         assertTrue(runCatching {SafeReplacement(app).replace(task)}.isFailure)
         assertTrue(SafeReplacement(app).needsRecovery(task.id))
         provider.deleted=true
-        SafeReplacement(app).recover(task.id)
+        SafeReplacement(app,mountedVolumes={setOf("external_primary")}).recover(task.id)
         assertFalse(SafeReplacement(app).needsRecovery(task.id))
         val values=provider.inserted.single()
         assertEquals("Pictures/Gimbo Galerie",values.getAsString(android.provider.MediaStore.MediaColumns.RELATIVE_PATH))
         assertTrue(values.getAsString(android.provider.MediaStore.MediaColumns.DISPLAY_NAME).startsWith("original-"))
         assertArrayEquals(before,provider.created.values.single().readBytes())
-        // Ein zweiter Aufruf legt keine weitere Kopie an
+        // Ein zweiter Aufruf legt keine weitere Kopie an, und das Fortsetzen endet mit klarer Meldung statt endlos zu scheitern
         SafeReplacement(app).recover(task.id);assertEquals(1,provider.inserted.size)
+        val resumed=runCatching {SafeReplacement(app).replace(task)}.exceptionOrNull() as de.luma.gallery.localization.ResourceFailure
+        assertEquals(de.luma.gallery.R.string.overwrite_restored_as_copy,resumed.messageRes);assertEquals(1,provider.inserted.size)
+    }
+    @Test fun interruptedOverwriteOnAnEjectedCardWaitsInsteadOfCreatingACopy()=runBlocking {
+        provider.volume="1234-abcd";provider.failWrites=2
+        assertTrue(runCatching {SafeReplacement(app).replace(task)}.isFailure)
+        // Karte ausgeworfen: MediaStore blendet die Datei aus, sie ist aber nicht gelöscht
+        provider.deleted=true
+        assertTrue(runCatching {SafeReplacement(app,mountedVolumes={setOf("external_primary")}).recover(task.id)}.isFailure)
+        assertTrue(SafeReplacement(app).needsRecovery(task.id));assertTrue(provider.inserted.isEmpty())
     }
     class WritableProvider:ContentProvider() {
-        lateinit var file:File;var writes=0;var failNextWrite=false;var failWrites=0;var deleted=false
+        lateinit var file:File;var writes=0;var failNextWrite=false;var failWrites=0;var deleted=false;var volume="external_primary"
         val inserted=mutableListOf<ContentValues>();val created=linkedMapOf<String,File>()
         override fun onCreate()=true
         override fun getType(uri:Uri)="image/jpeg"
@@ -136,10 +146,10 @@ class SafeReplacementTest {
             return ParcelFileDescriptor.open(file,if(mode.contains('w')) ParcelFileDescriptor.MODE_READ_WRITE or ParcelFileDescriptor.MODE_TRUNCATE else ParcelFileDescriptor.MODE_READ_ONLY)
         }
         override fun query(uri:Uri,projection:Array<out String>?,selection:String?,args:Array<out String>?,order:String?):Cursor=
-            android.database.MatrixCursor(arrayOf("_id","is_pending")).apply {
-                if(uri.path=="/external/images/media/1" && !deleted) addRow(arrayOf<Any>(1,0))
+            android.database.MatrixCursor(arrayOf("_id","is_pending","volume_name")).apply {
+                if(uri.path=="/external/images/media/1" && !deleted) addRow(arrayOf<Any>(1,0,volume))
                 // Nachschlagen nach Name: schon angelegte Kopien gelten als fertig
-                if(selection!=null) inserted.forEachIndexed {index,values->if(values.getAsString("_display_name")==args?.getOrNull(0) && values.getAsString("relative_path")+"/"==args.getOrNull(1)) addRow(arrayOf<Any>(100+index,0))}
+                if(selection!=null) inserted.forEachIndexed {index,values->if(values.getAsString("_display_name")==args?.getOrNull(0) && values.getAsString("relative_path")+"/"==args.getOrNull(1)) addRow(arrayOf<Any>(100+index,0,"external_primary"))}
             }
         override fun insert(uri:Uri,values:ContentValues?):Uri {
             inserted+=ContentValues(values);val result=uri.buildUpon().appendPath((99+inserted.size).toString()).build()
