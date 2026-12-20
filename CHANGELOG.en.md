@@ -19,7 +19,7 @@
 - Editor rearranged: fixed header with undo, compare and export, tools at the bottom within thumb reach, larger preview, side panel in landscape
 - Sort out with sound: videos play with sound (can be turned off, also right in the stack), in landscape with controls left and right
 - Calmer look: uniform icons in the accent tone instead of colorful tiles; more display options with text size, bottom bar labels; landscape and notched devices without covered controls everywhere
-- Less battery: no library reload when returning if nothing changed; sharp zoom version only when needed; the update file is deleted after installing (keep it if you like)
+- Less battery: no library reload when returning if nothing changed; sharp zoom version only when needed; the update file is deleted after installing (or kept in Downloads/Gimbo if you like)
 
 <details>
 <summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Gallery@main/docs/badges/fix-en-13.svg" alt="13 bug fixes – Show list"></picture></summary>

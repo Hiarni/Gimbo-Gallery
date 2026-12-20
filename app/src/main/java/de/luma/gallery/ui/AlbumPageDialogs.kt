@@ -1,5 +1,6 @@
 package de.luma.gallery.ui
 
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -99,8 +100,9 @@ internal fun AlbumCoverDialog(name: String, items: List<GalleryMedia>, chosen: S
 @Composable
 internal fun AlbumArrangeDialog(albums: List<AlbumCard>, folders: List<AlbumCard>, onDismiss: () -> Unit, onSave: (albums: List<AlbumCard>, folders: List<AlbumCard>) -> Unit) {
     val strings = appStrings()
-    val albumList = remember { albums.toMutableStateList() }
-    val folderList = remember { folders.toMutableStateList() }
+    // Ungespeichertes Umordnen übersteht das Drehen: gesichert wird die Reihenfolge der Schlüssel
+    val albumList = rememberSaveable(saver = arrangeSaver(albums)) { albums.toMutableStateList() }
+    val folderList = rememberSaveable(saver = arrangeSaver(folders)) { folders.toMutableStateList() }
     CompactDialog(strings.getString(R.string.albums2_arrange), onDismiss, actions = {
         TextButton(onClick = onDismiss) { Text(strings.getString(R.string.cancel)) }
         TextButton(onClick = { onSave(albumList.toList(), folderList.toList()) }) { Text(strings.getString(R.string.save)) }
@@ -146,3 +148,7 @@ private fun ArrangeGroup(title: String, list: MutableList<AlbumCard>) {
         }
     }
 }
+
+private fun arrangeSaver(cards: List<AlbumCard>) = androidx.compose.runtime.saveable.listSaver<androidx.compose.runtime.snapshots.SnapshotStateList<AlbumCard>, String>(
+    save = { list -> list.map { it.key } },
+    restore = { keys -> (keys.mapNotNull { key -> cards.find { it.key == key } } + cards.filter { it.key !in keys }).toMutableStateList() })

@@ -13,7 +13,24 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import de.luma.gallery.ui.GalleryApp
 
+// Eigene Schriftgröße als Faktor auf die System-Schriftgröße; wirkt in allen Fenstern und behält Androids nichtlineare Skalierung
+internal object TextScale {
+    private fun prefs(c: android.content.Context) = c.getSharedPreferences("display", android.content.Context.MODE_PRIVATE)
+    fun wrap(base: android.content.Context): android.content.Context {
+        val scale = prefs(base).getFloat("textScale", 1f)
+        if (scale == 1f) return base
+        val config = android.content.res.Configuration(base.resources.configuration).apply { fontScale *= scale }
+        return base.createConfigurationContext(config)
+    }
+    /** true, wenn sich der Faktor geändert hat und die Activity neu aufgebaut werden muss */
+    fun store(c: android.content.Context, scale: Float): Boolean {
+        if (prefs(c).getFloat("textScale", 1f) == scale) return false
+        prefs(c).edit().putFloat("textScale", scale).commit(); return true
+    }
+}
+
 class MainActivity : AppCompatActivity() {
+    override fun attachBaseContext(newBase: android.content.Context) = super.attachBaseContext(TextScale.wrap(newBase))
     private val model: GalleryViewModel by viewModels()
     override fun onResume() {super.onResume();Updater.resumeConfirm(this)}
     // Lief die Bestätigung im Vordergrund an, pausiert sie diese Activity: dann nicht beim Zurückkehren erneut zeigen

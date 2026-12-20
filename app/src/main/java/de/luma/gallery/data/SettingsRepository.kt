@@ -69,7 +69,7 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
             tileStyle = (raw[TILE_STYLE] as? String)?.let { runCatching { TileStyle.valueOf(it) }.getOrNull() } ?: TileStyle.STANDARD,
             showVideoLength = raw[VIDEO_LENGTH] as? Boolean ?: true, pureBlack = raw[PURE_BLACK] as? Boolean ?: false,
             reviewSound = raw[REVIEW_SOUND] as? Boolean ?: true,
-            albumSort = (raw[ALBUM_SORT] as? String)?.let { runCatching { AlbumSort.valueOf(it) }.getOrNull() } ?: AlbumSort.NEWEST,
+            albumSort = (raw[ALBUM_SORT] as? String)?.let { runCatching { AlbumSort.valueOf(it) }.getOrNull() } ?: if ((raw[ALBUM_ORDER] as? String).let { it != null && it != "[]" }) AlbumSort.MANUAL else AlbumSort.NEWEST, // vor 2.27 galt eine gespeicherte Reihenfolge immer
             albumCovers = (raw[ALBUM_COVERS] as? String)?.let { runCatching { val o = org.json.JSONObject(it); o.keys().asSequence().take(5000).associateWith { k -> o.getString(k) } }.getOrNull() }.orEmpty(),
             textSize = (raw[TEXT_SIZE] as? String)?.let { runCatching { TextSize.valueOf(it) }.getOrNull() } ?: TextSize.NORMAL,
             navLabels = raw[NAV_LABELS] as? Boolean ?: true), PhotoExportOptions(format, size, quality, metadata))

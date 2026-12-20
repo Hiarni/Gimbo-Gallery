@@ -19,7 +19,7 @@
 - Editor neu angeordnet: feste Kopfzeile mit Rückgängig, Vergleichen und Export, Werkzeuge unten in Daumennähe, größere Vorschau, im Querformat als Seitenleiste
 - Aussortieren mit Ton: Videos spielen mit Ton (abschaltbar, auch direkt im Stapel), im Querformat mit Bedienung links und rechts
 - Ruhigere Optik: einheitliche Symbole im Ton der Akzentfarbe statt bunter Kacheln; mehr Darstellung mit Schriftgröße, Beschriftung der unteren Leiste; Querformat und Geräte mit Notch überall ohne verdeckte Bedienelemente
-- Weniger Akku: kein Neuladen der Bibliothek beim Zurückkehren, wenn sich nichts geändert hat; scharfe Zoomfassung nur bei Bedarf; Update-Datei wird nach dem Installieren gelöscht (auf Wunsch behalten)
+- Weniger Akku: kein Neuladen der Bibliothek beim Zurückkehren, wenn sich nichts geändert hat; scharfe Zoomfassung nur bei Bedarf; Update-Datei wird nach dem Installieren gelöscht (auf Wunsch in Downloads/Gimbo behalten)
 
 <details>
 <summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Gallery@main/docs/badges/fix-de-13.svg" alt="13 Fehlerbehebungen – Liste anzeigen"></picture></summary>

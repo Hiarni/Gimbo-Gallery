@@ -22,13 +22,13 @@ class UpdaterCleanupTest {
         assertFalse(file.exists())
     }
 
-    @Test fun keepsUpdateFileWhenWanted() {
+    // Behaltene Dateien liegen in Downloads/Gimbo; der Cache wird immer geleert
+    @Test fun cacheIsClearedEvenWhenFilesAreKept() {
         val file = apk()
         Updater.keepFile(app, true)
-        Updater.cleanup(app)
-        assertTrue(file.exists())
-        Updater.keepFile(app, false)
+        assertTrue(Updater.keepFile(app))
         Updater.cleanup(app)
         assertFalse(file.exists())
+        Updater.keepFile(app, false)
     }
 }

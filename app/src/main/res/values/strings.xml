@@ -1142,7 +1142,7 @@
     <string name="settings2_review_sound_hint">Play videos with sound while sorting out</string>
     <string name="settings2_album_sort">Sort albums</string>
     <string name="settings2_keep_file">Keep update file after installing</string>
-    <string name="settings2_keep_file_hint">Otherwise it is deleted automatically and frees up space</string>
+    <string name="settings2_keep_file_hint">Saved to Downloads/Gimbo; otherwise it is deleted automatically</string>
     <string name="settings2_changelog_all">All changes on GitHub</string>
     <string name="settings2_update_badge">Update available</string>
     <string name="settings2_appearance_summary">Theme, colors, text size and language</string>

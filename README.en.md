@@ -53,7 +53,7 @@ The fastest way to tidy up your gallery: swipe photo by photo, like a deck of ca
 | **Security** | Encrypted vault with device lock, also straight from other apps via "Share"; share photos without location; safe overwrite that declines lossy cases (HDR, motion photos, wide gamut); project backups, ZIP archive with locations, optional cloud or folder backup |
 | **Appearance** | Light, dark or pure black for OLED, accent or system colors, compact, standard or airy thumbnails, text size, bottom bar labels, video length and date headers on or off; tablet and landscape with a side rail, nothing hidden by the notch or system bars; settings with search |
 | **Android** | Works as the default gallery for "Open with", "Share to", photo picking and "Use as" (wallpaper, contact photo); background tasks with progress and notifications; all permissions asked once on first start, delete and overwrite without asking from Android 12 |
-| **Updates** | Checks for new versions on request and installs them without asking from Android 12; "What's new" for the current version in the settings; the update file is deleted afterwards (keep it if you like) |
+| **Updates** | Checks for new versions on request and installs them without asking from Android 12; "What's new" for the current version in the settings; the update file is deleted afterwards (or kept in Downloads/Gimbo if you like) |
 | **Languages** | German and English, selectable in the app under Settings → Language; other system languages show English |
 
 Completely free: no ads, no purchases, no accounts, no telemetry. The app only asks GitHub for updates, which can be turned off under Settings → Updates; "What's new" lives there too.

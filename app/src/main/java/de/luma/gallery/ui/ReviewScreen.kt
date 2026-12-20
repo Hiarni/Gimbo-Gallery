@@ -308,7 +308,8 @@ private fun ReviewPhotoDeck(item:GalleryMedia?,next:GalleryMedia?,settings:AppSe
                         onBusy(true)
                         scope.launch {flight.snapTo(start);flying=true;flight.animateTo(target,tween(200,easing=FastOutLinearInEasing));updatedChoose(choice)}
                     } else updatedChoose(choice)
-                } else {
+                } else if(!exiting) {
+                    // Während die Karte hinausfliegt, darf ein neuer Wisch den Flug nicht abbrechen (sonst bliebe der Stapel gesperrt)
                     val start=drag;dragging=false;drag=Offset.Zero;crossed=false
                     if(animate && start!=Offset.Zero) returning=scope.launch {
                         flight.snapTo(start);flying=true

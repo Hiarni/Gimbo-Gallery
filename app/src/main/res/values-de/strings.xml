@@ -1133,7 +1133,7 @@
     <string name="settings2_review_sound_hint">Videos beim Aussortieren mit Ton abspielen</string>
     <string name="settings2_album_sort">Alben sortieren</string>
     <string name="settings2_keep_file">Update-Datei nach dem Installieren behalten</string>
-    <string name="settings2_keep_file_hint">Sonst wird sie automatisch gelöscht und gibt Speicher frei</string>
+    <string name="settings2_keep_file_hint">Landet in Downloads/Gimbo; sonst wird sie automatisch gelöscht</string>
     <string name="settings2_changelog_all">Alle Änderungen auf GitHub</string>
     <string name="settings2_update_badge">Update verfügbar</string>
     <string name="settings2_appearance_summary">Design, Farben, Schriftgröße und Sprache</string>

@@ -55,12 +55,8 @@ fun LumaTheme(settings: AppSettings, content: @Composable () -> Unit) {
     val typography=remember {Typography().let {type->type.copy(headlineLarge=type.headlineLarge.copy(fontFamily=Inter),headlineMedium=type.headlineMedium.copy(fontFamily=Inter),
         headlineSmall=type.headlineSmall.copy(fontFamily=Inter,fontWeight=FontWeight.SemiBold,letterSpacing=(-.4).sp),titleLarge=type.titleLarge.copy(fontFamily=Inter,fontWeight=FontWeight.SemiBold,letterSpacing=(-.3).sp),
         titleMedium=type.titleMedium.copy(fontFamily=Inter,letterSpacing=(-.2).sp),titleSmall=type.titleSmall.copy(fontFamily=Inter),labelLarge=type.labelLarge.copy(letterSpacing=.1.sp))}}
-    // Eigene Schriftgröße zusätzlich zur Systemeinstellung, wirkt auf alle sp-Angaben; „Normal“ behält Androids eigene (nichtlineare) Skalierung
-    val system=LocalDensity.current
-    val density=remember(system,settings.textSize) {if(settings.textSize.scale==1f) system else Density(system.density,system.fontScale*settings.textSize.scale)}
-    CompositionLocalProvider(LocalDensity provides density) {
-        MaterialTheme(colorScheme=scheme,shapes=LumaShapes,typography=typography,content=content)
-    }
+    // Die eigene Schriftgröße setzt MainActivity als Systemfaktor (TextScale), damit sie auch in Dialogen und Menüs gilt
+    MaterialTheme(colorScheme=scheme,shapes=LumaShapes,typography=typography,content=content)
 }
 
 private val LumaShapes=Shapes(extraSmall=RoundedCornerShape(8.dp),small=RoundedCornerShape(14.dp),medium=RoundedCornerShape(22.dp),large=RoundedCornerShape(28.dp),extraLarge=RoundedCornerShape(32.dp))

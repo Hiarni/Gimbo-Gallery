@@ -13,6 +13,8 @@ class SettingsSearchTest {
         assertEquals(mapOf("appearance" to null), searchSettings("darstellung", sections))
         assertEquals(mapOf("appearance" to setOf(2)), searchSettings("GROSSE", sections))
         assertEquals(mapOf("update" to setOf(1)), searchSettings("  datei ", sections))
+        // Tastatur ohne Umlaute
+        assertEquals(mapOf("appearance" to setOf(2)), searchSettings("schriftgroesse", sections))
     }
 
     @Test fun everyWordMustOccurInTheSection() {

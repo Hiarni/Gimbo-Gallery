@@ -48,7 +48,7 @@ internal fun GalleryNavigation(page:Int,labels:Boolean=true,onNavigate:(Int)->Un
 @Composable
 internal fun GalleryRail(page:Int,onNavigate:(Int)->Unit) {
     val strings=appStrings()
-    NavigationRail(Modifier.fillMaxHeight(),containerColor=MaterialTheme.colorScheme.surfaceContainer,windowInsets=WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical+WindowInsetsSides.Start)) {
+    NavigationRail(Modifier.fillMaxHeight(),containerColor=MaterialTheme.colorScheme.surfaceContainer,windowInsets=WindowInsets.safeDrawing.only(WindowInsetsSides.Top+WindowInsetsSides.Start)) {
         Spacer(Modifier.weight(1f))
         navDestinations.forEach {(index,resource,icon)->
             NavigationRailItem(selected=page==index || index==0 && page==1,onClick={onNavigate(index)},icon={Icon(icon,null)},label={Text(strings.getString(resource))},

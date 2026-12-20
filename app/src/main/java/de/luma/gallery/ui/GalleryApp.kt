@@ -227,7 +227,13 @@ fun GalleryApp(vm: GalleryViewModel) {
         selectMedia(albumLibrary,if(archivedOpen || duplicatesOpen) MediaFilter.ALL else filter,state.favorites,if(page==4 && !duplicatesOpen) query else "",if(duplicatesOpen) null else album,state.settings.newestFirst,locale,state.settings.sort)
     }
     val scrollStates=rememberSaveableStateHolder()
-    val mediaScrollStates=key(state.settings.sort.name,state.settings.newestFirst,state.settings.groupByDay) {rememberSaveableStateHolder()}
+    // Jede neue Sortierung beginnt oben, auch beim Zurückwechseln auf eine frühere: eigener Zähler statt des Sortierschlüssels,
+    // sonst konnte ein gleicher Schlüssel die alte Scrollstelle wiederherstellen
+    val sortSignature="${state.settings.sort.name}:${state.settings.newestFirst}:${state.settings.groupByDay}"
+    var sortEpoch by rememberSaveable {mutableIntStateOf(0)}
+    var seenSort by rememberSaveable {mutableStateOf<String?>(null)}
+    if(state.settingsReady && seenSort!=sortSignature) {if(seenSort!=null) sortEpoch++;seenSort=sortSignature}
+    val mediaScrollStates=rememberSaveableStateHolder()
     fun collectionKey(targetPage:Int=page,targetFilter:MediaFilter=filter,targetAlbum:String?=album,targetVirtualAlbum:String?=virtualAlbumId,targetImports:Boolean=importsOpen,targetArchive:Boolean=archivedOpen,targetCreative:String?=creativeTitle.takeIf {creativeIds!=null}) =
         listOf("media",targetPage.toString(),targetFilter.name,targetAlbum,targetVirtualAlbum,targetImports.toString(),targetArchive.toString(),targetCreative,state.settings.sort.name,state.settings.newestFirst.toString(),state.settings.groupByDay.toString()).joinToString("|") {value->value?.let {"${it.length}:$it"} ?: "-"}
 
@@ -491,6 +497,11 @@ fun GalleryApp(vm: GalleryViewModel) {
 
         }
     }
+    // Schriftgröße gilt als Systemfaktor der Activity, damit auch Dialoge und Menüs (eigene Fenster) mitwachsen
+    val textActivity = androidx.activity.compose.LocalActivity.current
+    LaunchedEffect(state.settingsReady, state.settings.textSize) {
+        if (state.settingsReady && textActivity != null && de.luma.gallery.TextScale.store(textActivity, state.settings.textSize.scale)) textActivity.recreate()
+    }
     LumaTheme(state.settings) {
         importsToRemove?.let {ids->CompactDialog(strings.getString(R.string.remove_import_references),{importsToRemove=null},actions={
             TextButton(onClick={importsToRemove=null}) {Text(strings.getString(R.string.cancel))}
@@ -685,7 +696,7 @@ fun GalleryApp(vm: GalleryViewModel) {
                                 val needle = query.trim()
                                 val hits = remember(needle, state.albums, state.media) {
                                     state.albums.filter { it.name.contains(needle, true) }.map { Triple(it.id, it.name, it.mediaIds.size) to true } +
-                                        state.media.asSequence().filter { !it.isDemo && it.album.contains(needle, true) }.groupingBy { it.album }.eachCount().entries.sortedByDescending { it.value }.take(20).map { Triple(it.key, it.key, it.value) to false }
+                                        state.media.asSequence().filter { !it.isDemo && it.album.contains(needle, true) }.groupBy { it.folder }.entries.sortedByDescending { it.value.size }.take(20).map { Triple(it.key, it.value.first().album, it.value.size) to false }
                                 }
                                 if (hits.isNotEmpty()) androidx.compose.foundation.lazy.LazyRow(Modifier.fillMaxWidth().testTag("search_albums"), contentPadding = PaddingValues(horizontal = 24.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     items(hits.size) { i -> val (hit, own) = hits[i]
@@ -738,6 +749,9 @@ fun GalleryApp(vm: GalleryViewModel) {
                                         else if (filter == MediaFilter.FAVORITES) strings.getString(R.string.favorites_hint) else strings.getString(R.string.search_empty_hint))
                                     else key(page, filter, album, virtualAlbumId, query, archivedOpen) {
                                         val galleryGrid=rememberSaveable(query,saver=androidx.compose.foundation.lazy.grid.LazyGridState.Saver) {androidx.compose.foundation.lazy.grid.LazyGridState()}
+                                        // Neue Sortierung: nach oben (das Raster hielte sonst die erste sichtbare Kachel fest und spränge mit ihr)
+                                        var gridEpoch by rememberSaveable {mutableIntStateOf(sortEpoch)}
+                                        LaunchedEffect(sortEpoch) {if(gridEpoch!=sortEpoch) {gridEpoch=sortEpoch;galleryGrid.scrollToItem(0)}}
                                         MediaGrid(visible, sessionColumns, state.favorites, selection,
                                         onColumns = { sessionColumns = it; vm.galleryColumns = it; if (state.settings.rememberGrid) vm.settings(state.settings.copy(columns = it)) },
                                         onSelection = { selection = it }, animate = state.settings.thumbnailAnimations, revision = state.thumbnailRevision, gridState=galleryGrid, groupByDay = state.settings.groupByDay && state.settings.sort == MediaSort.DATE, tiles = state.settings.tileStyle, videoLength = state.settings.showVideoLength,
@@ -964,6 +978,8 @@ private fun DateScrubber(grid:androidx.compose.foundation.lazy.grid.LazyGridStat
     BoxWithConstraints(modifier.fillMaxHeight().width(if(dragging) 240.dp else 48.dp)) {
         val track=constraints.maxHeight.toFloat().coerceAtLeast(1f)
         val thumb=with(LocalDensity.current) {48.dp.toPx()}
+        // Aktuelle Spurlänge lesen: die Kopfleiste ändert die Höhe während des Ziehens
+        val span by rememberUpdatedState((track-thumb).coerceAtLeast(1f))
         val position=if(dragging) fraction else positionOf()
         val index=(position*(stamps.size-1)).toInt().coerceIn(0,stamps.lastIndex)
         Box(Modifier.align(Alignment.TopEnd).offset {androidx.compose.ui.unit.IntOffset(0,(position*(track-thumb)).toInt())}.graphicsLayer {this.alpha=alpha}
@@ -971,7 +987,7 @@ private fun DateScrubber(grid:androidx.compose.foundation.lazy.grid.LazyGridStat
             .then(if(alpha>0f) Modifier.pointerInput(Unit) {
                 detectVerticalDragGestures(onDragStart={fraction=positionOf();dragging=true},onDragEnd={dragging=false},onDragCancel={dragging=false}) {change,amount->
                     change.consume()
-                    fraction=(fraction+amount/(track-thumb)).coerceIn(0f,1f)
+                    fraction=(fraction+amount/span).coerceIn(0f,1f)
                     val target=(fraction*(current.size-1)).toInt()
                     scope.launch {grid.scrollToItem(target)}
                 }

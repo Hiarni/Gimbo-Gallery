@@ -45,9 +45,9 @@ object Updater {
     fun keepFile(ctx: Context, on: Boolean) = prefs(ctx).edit().putBoolean("keepFile", on).apply()
     private fun folder(ctx: Context) = File(ctx.applicationContext.cacheDir, "update")
 
-    /** Beim App-Start: übrig gebliebene Update-Dateien löschen, außer sie sollen bleiben oder eine Installation läuft. */
+    /** Beim App-Start: übrig gebliebene Update-Dateien im Cache löschen, außer eine Installation läuft (behaltene liegen in Downloads). */
     fun cleanup(ctx: Context) {
-        if (keepFile(ctx) || state is UpdateState.Downloading || state is UpdateState.Installing) return
+        if (state is UpdateState.Downloading || state is UpdateState.Installing) return
         folder(ctx).listFiles()?.forEach { it.delete() }
     }
 
@@ -117,8 +117,20 @@ object Updater {
         }
         state = UpdateState.Installing(info)
         val committed = runCatching { commit(app, file) }.onFailure { state = UpdateState.Failed(R.string.update_install_failed, info) }.isSuccess
-        // Der Installer hat seine eigene Kopie; die Datei bleibt nur auf Wunsch liegen
-        if (!committed || !keepFile(app)) file.delete()
+        // Der Installer hat seine eigene Kopie; auf Wunsch kommt die Datei nach Downloads/Gimbo, im Cache wäre sie unerreichbar
+        if (committed && keepFile(app)) runCatching { keepInDownloads(app, file, info.version) }
+        file.delete()
+    }
+
+    private fun keepInDownloads(app: Context, file: File, version: String) {
+        val values = android.content.ContentValues().apply {
+            put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, "Gimbo-Gallery-$version.apk")
+            put(android.provider.MediaStore.MediaColumns.MIME_TYPE, "application/vnd.android.package-archive")
+            put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, android.os.Environment.DIRECTORY_DOWNLOADS + "/Gimbo")
+        }
+        val uri = app.contentResolver.insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: return
+        val copied = runCatching { app.contentResolver.openOutputStream(uri)!!.use { out -> file.inputStream().use { it.copyTo(out) } } }.isSuccess
+        if (!copied) app.contentResolver.delete(uri, null, null)
     }
 
     private fun open(url: String) = (URL(url).openConnection() as HttpURLConnection).apply {

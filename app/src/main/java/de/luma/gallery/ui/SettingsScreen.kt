@@ -39,7 +39,7 @@ internal class SearchableSection(val key: String, val head: String, val items: L
 
 /** Klein, ohne Akzente und ß, damit „grosse“ auch „Größe“ findet. */
 internal fun normalizeSearch(text: String): String =
-    Normalizer.normalize(text.lowercase(Locale.ROOT), Normalizer.Form.NFD).replace(Regex("\\p{Mn}+"), "").replace("ß", "ss")
+    Normalizer.normalize(text.lowercase(Locale.ROOT), Normalizer.Form.NFD).replace(Regex("\\p{Mn}+"), "").replace("ß", "ss").replace("ae", "a").replace("oe", "o").replace("ue", "u")
 
 /**
  * Passende Bereiche zur Suche: jedes Wort muss irgendwo im Bereich vorkommen.
