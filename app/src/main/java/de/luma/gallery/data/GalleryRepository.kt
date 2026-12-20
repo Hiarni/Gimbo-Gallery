@@ -142,7 +142,8 @@ class GalleryRepository(private val context: Context, private val projectDatabas
         val seen = HashMap<String, Long>()
         stored?.keys()?.forEach { volume -> stored.optLong(volume).takeIf { now - it <= VOLUME_MEMORY_MS }?.let { seen[volume] = it } }
         val blocked = seen.any { (volume, _) -> volume !in attached && volume !in present }
-        (present + attached).forEach { seen[it] = now }
+        // Nur Speicher mit Medien merken: ein kurz gesteckter Stick ohne Fotos hielte das Aufräumen sonst lange an
+        present.forEach { seen[it] = now }
         prefs.edit { putString(MEDIA_VOLUMES, org.json.JSONObject(seen).toString()) }
         return stored != null && !blocked
     }

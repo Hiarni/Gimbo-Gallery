@@ -20,7 +20,8 @@ internal object OriginalStreams {
         if(strict && eligible(uri) && !granted) messageError(denied)
         if(eligible(uri) && granted) {
             try {resolver.openInputStream(MediaStore.setRequireOriginal(uri))?.let {return it}} catch(_:SecurityException) {} catch(_:UnsupportedOperationException) {}
-            if(strict) messageError(denied)
+            // Freigabe erteilt, aber das Original nicht lesbar: kein Hinweis auf die Freigabe, sondern ein normaler Lesefehler
+            if(strict) throw IOException()
         }
         return resolver.openInputStream(uri) ?: throw IOException()
     }

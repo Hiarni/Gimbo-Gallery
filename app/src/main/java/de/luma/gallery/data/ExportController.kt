@@ -61,12 +61,14 @@ object ExportController {
         try { ContextCompat.startForegroundService(context, Intent(context, ExportService::class.java).setAction(ExportService.START)) }
         catch (error: Throwable) { update(state.value.copy(running = false, interrupted = true)); throw error }
     }
-    suspend fun discard(context: Context) = mutex.withLock {
+    // true: das Original liegt jetzt als neue Datei im Ordner "Gimbo Galerie"
+    suspend fun discard(context: Context): Boolean = mutex.withLock {
         requireMessage(!state.value.running, R.string.export_already_pending)
         val task = try { read(context) } catch (error: Exception) { if (error is kotlinx.coroutines.CancellationException) throw error; null }
-        if (task?.overwrite == true) { SafeReplacement(context).recover(task.id, force = true); SafeReplacement(context).cleanup(task.id) }
+        val restoredAs = if (task?.overwrite == true) SafeReplacement(context).recover(task.id, force = true).also { SafeReplacement(context).cleanup(task.id) } else null
         TaskRecovery.automatic(context,"export",false)
         remove(context); update(state.value.copy(interrupted = false, completed = 0, total = 0))
+        restoredAs != null
     }
     fun cancel(context: Context) {
         TaskRecovery.automatic(context,"export",false)

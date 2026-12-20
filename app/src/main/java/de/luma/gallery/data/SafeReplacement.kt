@@ -135,11 +135,12 @@ internal class SafeReplacement(private val context:Context,private val clearDraf
             try {(output as? java.io.FileOutputStream)?.fd?.sync()} catch(_:java.io.SyncFailedException) {}}
     }
     // force: ausdrückliches Verwerfen; dann auch bei fehlender Karte das Original als neue Datei sichern, statt es unsichtbar liegen zu lassen
-    suspend fun recover(id:String,force:Boolean=false)=withContext(Dispatchers.IO+NonCancellable) {
+    // Liefert die neue Datei, wenn das Original nicht an seine Stelle zurück konnte
+    suspend fun recover(id:String,force:Boolean=false):Uri?=withContext(Dispatchers.IO+NonCancellable) {
         val dir=directory(id);val journal=AtomicFile(File(dir,"journal.json"))
-        if(!journal.baseFile.exists() && !File(journal.baseFile.path+".bak").exists()) return@withContext
+        if(!journal.baseFile.exists() && !File(journal.baseFile.path+".bak").exists()) return@withContext null
         val saved=journal.openRead().use {JSONObject(it.readBytes().toString(Charsets.UTF_8))}
-        if(saved.getString("phase")!="WRITING") return@withContext
+        if(saved.getString("phase")!="WRITING") return@withContext null
         val name=saved.getString("original");require(name=="original.jpg"||name=="original.png"||name=="original.mp4")
         val original=File(dir,name);val uri=Uri.parse(saved.getString("uri"))
         requireMessage(hash(original)==saved.getString("originalHash"),R.string.copy_verify_failed)
@@ -157,6 +158,7 @@ internal class SafeReplacement(private val context:Context,private val clearDraf
         requireMessage(hash(target)==saved.getString("originalHash"),R.string.copy_verify_failed)
         restoreDraft(saved)
         write(journal,saved.put("phase","RESTORED").apply {restoredAs?.let {put("restoredAs",it.toString())}})
+        restoredAs
     }
     // null: unbekannt, dann lieber den Fehler zeigen als eine zweite Datei anlegen
     private fun volume(uri:Uri):String?=runCatching {resolver.query(uri,arrayOf(android.provider.MediaStore.MediaColumns.VOLUME_NAME),null,null,null)?.use {c->
