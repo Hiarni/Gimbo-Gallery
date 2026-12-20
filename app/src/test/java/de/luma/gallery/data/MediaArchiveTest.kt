@@ -145,6 +145,19 @@ class MediaArchiveTest {
         assertEquals(de.luma.gallery.R.string.backup_too_large,(failure as de.luma.gallery.localization.ResourceFailure).messageRes)
         assertEquals(0L,provider.records.getValue(DocumentsContract.getDocumentId(target)).file!!.length())
     }
+    @Test fun libraryWhoseManifestWouldOverflowIsRejectedBeforeCopyingAnything():Unit=runBlocking {
+        val target=DocumentsContract.createDocument(context.contentResolver,uri("target"),"application/zip","Many.zip")!!
+        var opened=0;provider.onOpenDocument={opened++}
+        val long="x".repeat(100_000)
+        val library=(0 until 400).map {i->provider.add("many-$i","root","Many-$i.jpg",byteArrayOf(1));GalleryMedia("many-$i",uri("many-$i"),"$long-$i.jpg","",0)}
+        assertTrue(MediaArchive.manifestEstimate("{}",library)>MediaArchive.MAX_MANIFEST)
+        val failure=runCatching{archive.write(target,library,discardOnFailure=false)}.exceptionOrNull()
+        assertEquals(de.luma.gallery.R.string.backup_too_large,(failure as de.luma.gallery.localization.ResourceFailure).messageRes)
+        // Höchstens das Leeren des Ziels öffnet ein Dokument, keine Quelle wurde gelesen
+        assertTrue(opened<=1);assertEquals(0L,provider.records.getValue(DocumentsContract.getDocumentId(target)).file!!.length())
+        // Eine gewöhnliche Bibliothek bleibt weit unter der Grenze
+        assertTrue(MediaArchive.manifestEstimate("{}",List(70_000) {source.copy(id="content://media/external/images/media/$it",uri=android.net.Uri.parse("content://media/external/images/media/$it"),name="IMG_20240501_101112_$it.jpg",album="Camera")})<MediaArchive.MAX_MANIFEST)
+    }
     @Test fun failedRestoreRemovesTheUnverifiedCopyAndTracksVerifiedOnes():Unit=runBlocking {
         val file=save();val checked=archive.validate(file)
         ArchiveRestoreJournal(context,"test-failure").use {journal->

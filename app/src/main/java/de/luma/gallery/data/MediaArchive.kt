@@ -43,13 +43,16 @@ class MediaArchive(private val context: Context, private val backups: ProjectBac
         return try { mime to open(source) } catch (_: FileNotFoundException) { null } catch (_: SecurityException) { null }
     }
     private suspend fun writeArchive(uri: Uri, library: List<GalleryMedia>,snapshot:String?,progress:(Int,Int)->Unit): ArchiveWriteResult = withContext(Dispatchers.IO) {
-        val review = ProjectBackup.decode(snapshot ?: backups.snapshot())
+        val projectsJson = snapshot ?: backups.snapshot()
+        val review = ProjectBackup.decode(projectsJson)
         val referenced = review.projects.flatMap { p -> listOf(p.source) + p.video?.extraClips.orEmpty().map { it.source } +
             listOfNotNull(p.video?.music?.let { GalleryMedia(it.uri, Uri.parse(it.uri), it.name, "", 0, durationMs = it.durationMs) }) +
             p.video?.audioTracks.orEmpty().map { GalleryMedia(it.music.uri, Uri.parse(it.music.uri), it.music.name, "", 0, durationMs = it.music.durationMs) } +
             p.video?.overlays.orEmpty().mapNotNull { o -> o.imageUri?.let { GalleryMedia(it,Uri.parse(it),"Overlay.png","",0) } } }
         val sources = (library + referenced).distinctBy { it.uri.toString() }
         requireMessage(sources.size <= MAX_FILES && sources.sumOf { it.size.coerceAtLeast(0) } <= MAX_TOTAL, R.string.backup_too_large)
+        // Das Verzeichnis entsteht erst nach dem Kopieren: was nicht hineinpasst, vorher ablehnen statt nach Stunden
+        requireMessage(manifestEstimate(projectsJson, sources) <= MAX_MANIFEST, R.string.backup_too_large)
         val needed = referenced.mapTo(HashSet()) { it.uri.toString() }
         val missing = mutableSetOf<String>()
         var skipped = 0
@@ -213,5 +216,9 @@ class MediaArchive(private val context: Context, private val backups: ProjectBac
         return total to digest.digest().joinToString("") { "%02x".format(it) }
     }
     private suspend fun boundedBytes(input: InputStream, limit: Int): ByteArray { val out = ByteArrayOutputStream(); copy(input, out, limit.toLong()); return out.toByteArray() }
-    companion object { const val MAX_FILES = 100_000; const val MAX_MANIFEST = 32 * 1024 * 1024; const val MAX_FILE = 20L * 1024 * 1024 * 1024; const val MAX_TOTAL = 100L * 1024 * 1024 * 1024 }
+    companion object {
+        // Je Eintrag die Quelle plus Reserve für Eintragsname, MIME-Typ, Größe und Prüfsumme (zusammen gut 150 Byte)
+        internal fun manifestEstimate(projects: String, sources: List<GalleryMedia>): Long =
+            projects.toByteArray(Charsets.UTF_8).size + 64L + sources.sumOf { RecipeJson.media(it).toString().toByteArray(Charsets.UTF_8).size + 200L }
+        const val MAX_FILES = 100_000; const val MAX_MANIFEST = 32 * 1024 * 1024; const val MAX_FILE = 20L * 1024 * 1024 * 1024; const val MAX_TOTAL = 100L * 1024 * 1024 * 1024 }
 }
