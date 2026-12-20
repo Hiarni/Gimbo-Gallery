@@ -5,6 +5,8 @@ import android.app.Application
 import android.app.NotificationManager
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import androidx.work.WorkInfo
+import androidx.work.WorkManager
 import de.luma.gallery.ui.PermissionSetup
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -91,5 +93,18 @@ class NoticesTest {
         assertEquals(NotificationManager.IMPORTANCE_LOW, channels.getValue(Notices.CHANNEL).importance)
         assertTrue(listOf("gimbo-backup", "luma-cloud", "gimbo-analysis", "luma-exports", "luma-transfers", "gimbo-vault", "luma-trash").all { it in channels })
         assertFalse(channels.getValue("luma-trash").importance == NotificationManager.IMPORTANCE_LOW)
+    }
+
+    // Ohne Benachrichtigungen bliebe die tägliche Update-Prüfung unsichtbar: dann gar nicht erst planen
+    @Test fun dailyUpdateCheckNeedsNotifications() {
+        fun planned() = WorkManager.getInstance(context).getWorkInfosForUniqueWork(Notices.UPDATE_WORK).get().any { it.state == WorkInfo.State.ENQUEUED }
+        Notices.schedule(context)
+        assertTrue(planned())
+        shadowOf(manager).setNotificationsEnabled(false)
+        Notices.schedule(context)
+        assertFalse(planned())
+        shadowOf(manager).setNotificationsEnabled(true)
+        Notices.schedule(context)
+        assertTrue("nach dem Erlauben plant der nächste Start wieder", planned())
     }
 }

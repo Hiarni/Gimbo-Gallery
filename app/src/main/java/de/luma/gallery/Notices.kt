@@ -131,7 +131,10 @@ object Notices {
 
     fun schedule(context: Context) {
         val work = try { WorkManager.getInstance(context) } catch (_: IllegalStateException) { return }
-        if (!Updater.automatic(context) || !enabled(context, Kind.UPDATE)) { work.cancelUniqueWork(UPDATE_WORK); return }
+        // Ohne erlaubte Benachrichtigungen bliebe die tägliche Prüfung unsichtbar; der nächste App-Start plant sie neu
+        if (!Updater.automatic(context) || !enabled(context, Kind.UPDATE) || !NotificationManagerCompat.from(context).areNotificationsEnabled()) {
+            work.cancelUniqueWork(UPDATE_WORK); return
+        }
         work.enqueueUniquePeriodicWork(UPDATE_WORK, ExistingPeriodicWorkPolicy.KEEP, PeriodicWorkRequestBuilder<UpdateCheckWorker>(1, TimeUnit.DAYS).setInitialDelay(1, TimeUnit.DAYS)
             .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).setRequiresBatteryNotLow(true).build()).build())
     }
