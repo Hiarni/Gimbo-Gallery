@@ -26,10 +26,6 @@ internal fun photoToolIcon(page:PhotoToolPage):ImageVector=when(page) {
 }
 
 @Composable
-fun EditorToolChip(page:PhotoToolPage,selected:Boolean,onClick:()->Unit) =
-    EditorToolChip(photoToolIcon(page),appStrings().getString(page.labelRes),selected,onClick)
-
-@Composable
 fun EditorToolChip(icon:ImageVector,label:String,selected:Boolean,onClick:()->Unit) {
     Surface(shape=RoundedCornerShape(16.dp),color=if(selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
         contentColor=if(selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant) {

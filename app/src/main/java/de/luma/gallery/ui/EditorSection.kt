@@ -15,9 +15,9 @@ import androidx.compose.ui.semantics.*
 import de.luma.gallery.R
 
 @Composable
-fun EditorSection(title:String,icon:ImageVector,initiallyOpen:Boolean=false,content:@Composable ColumnScope.()->Unit) {
+fun EditorSection(title:String,icon:ImageVector,content:@Composable ColumnScope.()->Unit) {
     val strings=appStrings()
-    var expanded by rememberSaveable(title) {mutableStateOf(initiallyOpen)}
+    var expanded by rememberSaveable(title) {mutableStateOf(false)}
     Surface(shape=RoundedCornerShape(16.dp),color=MaterialTheme.colorScheme.surfaceContainerHigh,modifier=Modifier.fillMaxWidth().padding(vertical=4.dp)) {
         Column(Modifier.padding(horizontal=12.dp,vertical=4.dp)) {
             Row(Modifier.fillMaxWidth().heightIn(min=48.dp).semantics {stateDescription=strings.getString(if(expanded) R.string.collapse_tools else R.string.expand_tools)}.clickable {expanded=!expanded},verticalAlignment=Alignment.CenterVertically) {
