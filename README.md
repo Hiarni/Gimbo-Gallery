@@ -21,16 +21,20 @@
 
 ---
 
-Lokale Foto- und Videogalerie mit integriertem Editor. Alle Medien bleiben auf dem Gerät.
+Lokale Foto- und Videogalerie mit Editor. Alle Medien bleiben auf dem Gerät.
 
-### Aussortieren per Wischgeste
+## Schnellstart
 
-Die schnellste Art, Ordnung in die Galerie zu bringen: Foto für Foto wischen, wie bei einem Kartenstapel.
+1. [APK](../../releases/latest) laden und installieren.
+2. Beim ersten Start einmal alle Berechtigungen erlauben, danach fragt die App nicht mehr.
+3. Updates kommen von selbst, ab Android 12 ohne Rückfrage.
 
-- **Links** zum Löschen vormerken, **rechts** behalten, **nach oben** als Favorit; was links und rechts passiert, ist einstellbar
-- Eigene Startseite mit Stapeln: Neueste, unscharfe Fotos, Screenshots, alte Screenshots, Videos, größte Dateien, „An diesem Tag“, Älteste, Zufall oder ein Album; Speicherfresser zeigen gleich, wie viel Platz sie belegen
-- Stempel, kurzes Vibrieren und Zähler, wie viel Speicher frei wird; Videos spielen mit Ton; jederzeit Rückgängig oder „Später fortsetzen“ an derselben Stelle
-- Nichts wird gelöscht, bis du am Ende die Liste bestätigst
+## Highlight: Aussortieren per Wischgeste
+
+Foto für Foto wischen wie bei einem Kartenstapel: **links** zum Löschen vormerken, **rechts** behalten, **nach oben** Favorit, jede Richtung frei belegbar.
+
+- Stapel nach Neueste, unscharfen Fotos, Screenshots, Videos, größten Dateien, „An diesem Tag“ oder Album, mit Anzeige, wie viel Platz frei wird
+- Rückgängig und „Später fortsetzen“ jederzeit; gelöscht wird erst, wenn du am Ende bestätigst
 
 <div align="center">
 
@@ -42,52 +46,47 @@ Die schnellste Art, Ordnung in die Galerie zu bringen: Foto für Foto wischen, w
 
 ## Funktionen
 
-| Bereich | Inhalt |
+| Bereich | Was es tut |
 | :--- | :--- |
-| **Galerie** | Zoombares Raster mit „Heute“, „Gestern“ und mitlaufendem Datum, Ziehgriff am Rand, um mit Monatsanzeige durch die ganze Bibliothek zu springen, Leiste oben verschwindet beim Scrollen, Suche mit Vorschlägen (findet auch Alben und Ordner), Favoriten, Archiv, Papierkorb mit Rückgängig; Vollansicht mit Fotoleiste und Diashow, Schließen per Wischen nach unten; Widget „An diesem Tag“ |
-| **Alben** | Eigene Alben und Geräteordner mit großem Titelbild (das neueste Foto oder selbst gewählt); eigene Sortierung nach Neueste, Name, Anzahl oder Wunschreihenfolge; Schnellzugriff mit Kacheln zum Ein- und Ausblenden, Sortieren und Anheften eigener Alben; alle Bereiche auf- und zuklappbar |
-| **Aussortieren** | Kartenstapel mit Wischgesten nach links, rechts und oben; Stapel nach Neueste, unscharfen Fotos, Screenshots, Videos, größten Dateien, „An diesem Tag“, Älteste, Zufall oder Album; Videos mit Ton (abschaltbar); Rückgängig, „Später fortsetzen“, Bilanz am Ende; im Querformat Bedienung links und rechts |
-| **Fotoeditor** | Licht, Farbe, Tonwertkurven, HSL, Masken, Details, Zuschnitt mit Perspektive, Text, Pinsel, Formen und Pfeile, Verpixeln und Abdecken, Klon- und Reparaturpinsel, inhaltsbasierte Reparatur, Ebenen, Filter; Stapelbearbeitung; Export als JPEG oder PNG bis 16384 px, wahlweise mit Kamera- und Ortsdaten |
-| **Videoeditor** | Schnitt, mehrere Clips mit Überblendungen, Ein- und Ausblenden, Tempo, Lautstärke und Musik, Text und Overlays, Zuschnitt, Drehen und Spiegeln, Farbe; Export bis 4K |
-| **Ordnung und Speicher** | Duplikate (gleiche Dateien und ähnliche Fotos, auf Wunsch bleibt das schärfste), Speicherübersicht mit belegtem Platz, Dateiwerkzeuge zum Kopieren, Verschieben und Umbenennen von Ordnern; Collagen, Erinnerungen, Farbstimmungen |
-| **Sicherheit** | Verschlüsselter Tresor mit Gerätesperre, auch direkt über „Teilen“ aus anderen Apps; Fotos ohne Standort teilen; sicheres Überschreiben, das verlustbehaftete Fälle (HDR, Motion Photos, Breitfarbraum) ablehnt; Projekt-Sicherungen, ZIP-Archiv mit Standorten, optionale Cloud- oder Ordnersicherung |
-| **Darstellung** | Hell, dunkel oder Tiefschwarz für OLED, Akzentfarbe oder Systemfarben, Vorschaubilder kompakt, standard oder luftig, Schriftgröße, Beschriftung der unteren Leiste, Videolänge und Datumsüberschriften ein- und ausblendbar; Tablet und Querformat mit Seitenleiste, Notch und Systemleisten verdecken nichts; Einstellungen mit Suche |
-| **Gesten** | Frei belegbar: Wischen nach oben und unten und Doppeltippen in der Vollansicht, Wischen nach oben beim Aussortieren; Spalten mit zwei Fingern ändern und Auswählen durch Ziehen einzeln abschaltbar |
-| **Android** | Als Standard-Galerie für „Öffnen mit“, „Teilen an“, Fotoauswahl und „Verwenden als“ (Hintergrund, Kontaktbild); Hintergrundaufgaben mit Fortschritt und Benachrichtigung; alle Berechtigungen einmal beim ersten Start, Löschen und Überschreiben ab Android 12 ohne Rückfrage |
-| **Updates** | Sucht auf Wunsch selbst nach neuen Versionen und installiert sie ab Android 12 ohne Rückfrage; „Was ist neu“ zur aktuellen Version in den Einstellungen; die Update-Datei wird danach gelöscht (auf Wunsch in Downloads/Gimbo behalten) |
-| **Sprachen** | Deutsch und Englisch, in der App unter Einstellungen → Sprache wählbar; andere Systemsprachen zeigen Englisch |
+| **Galerie** | Zoombares Raster mit Datum und Ziehgriff, Suche, Favoriten, Archiv, Papierkorb, Diashow, Widget „An diesem Tag“ |
+| **Alben** | Eigene Alben und Geräteordner, eigene Sortierung und Titelbilder, Schnellzugriff |
+| **Fotoeditor** | Licht, Farbe, Kurven, Masken, Zuschnitt mit Perspektive, Text, Pinsel, Retusche, Ebenen, Filter |
+| **Videoeditor** | Schnitt, mehrere Clips, Tempo, Musik, Text, Farbe |
+| **Ordnung** | Duplikate, Speicherübersicht, Ordner kopieren, verschieben und umbenennen, Collagen |
+| **Sicherheit** | Verschlüsselter Tresor, Teilen ohne Standort, ZIP- und Cloud-Sicherung |
+| **Bedienung** | Gesten frei belegbar, Hell, Dunkel oder Schwarz, Akzentfarbe, Schriftgröße, Tablet und Querformat, Einstellungen mit Suche |
+| **Android** | Standard-Galerie für „Öffnen mit“, „Teilen“, Fotoauswahl und „Verwenden als“; Deutsch und Englisch |
 
-Komplett kostenlos: keine Werbung, keine Käufe, keine Konten, keine Telemetrie. Nach Updates fragt die App nur GitHub, abschaltbar unter Einstellungen → Updates; dort steht auch „Was ist neu“.
+## Was geht, was nicht
 
-## Bauen
+- **Android 10 oder neuer**, Handy und Tablet.
+- Fotos als JPEG oder PNG bis 16384 px, Videos bis 4K.
+- Überschreiben lehnt Fotos ab, die dabei Daten verlieren würden (HDR, Motion Photos, Breitfarbraum); dann als Kopie speichern.
+- Eigene Reihenfolge gibt es für Alben, nicht für die Fotoübersicht.
+- Kein eigener Cloud-Dienst: Die Sicherung geht in einen Ordner, den Android anbietet, etwa Google Drive oder eine SD-Karte.
 
-Voraussetzungen: JDK 17 bis 24 (Gradle 8.13 läuft nicht mit neueren Versionen), Android SDK 36 mit Build Tools 36.0.0, SDK-Pfad in `local.properties`.
+## Darauf ist Verlass
 
-```sh
-./gradlew assembleDebug
-./gradlew testDebugUnitTest lintDebug
-python3 scripts/package_release.py
-```
-
-| Variante | Befehl |
-| :--- | :--- |
-| Debug-APK | `./gradlew assembleDebug` |
-| Release-Bundle | `./gradlew bundleRelease` |
-| Übersetzungen prüfen | `python3 scripts/check_translations.py` |
-
-## Projekt
-
-- App-ID: `dev.hiarni.gimbo.gallery`
-- Kotlin, Jetpack Compose, Material 3, Room, WorkManager, Media3
+- Nichts wird ohne Bestätigung gelöscht, und Gelöschtes landet zuerst im Papierkorb.
+- Beim Überschreiben wird das Original vorher gesichert und nach einem Fehler wiederhergestellt.
+- Export, Sicherung und Tresor laufen nach einem Abbruch oder Neustart an derselben Stelle weiter.
+- Updates sind mit dem Gimbo-Schlüssel signiert, Android prüft die Signatur vor der Installation. Über 450 automatische Tests laufen bei jeder Änderung.
+- Kein Konto, keine Werbung, keine Telemetrie. Die App verbindet sich nur mit GitHub (Updates), abschaltbar unter Einstellungen → Updates.
 
 <p align="center"><img src="docs/banner.png" width="760" alt="Gimbo Galerie"></p>
 
-## Lizenz und Rechtliches
+## Lizenz
 
-- **Lizenz:** [MIT](LICENSE) © 2026 Hiarni
-- **Drittanbieter:** [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt), Lizenztexte in [LICENSES](LICENSES); in der App unter Einstellungen → Open-Source-Lizenzen
-- **Datenschutz:** [PRIVACY.md](PRIVACY.md)
-- Android ist eine Marke von Google LLC.
+[MIT](LICENSE), ohne Gewähr. Enthält AndroidX, Jetpack Compose, Media3, Coil und weitere Bibliotheken (Apache-2.0) sowie die Schrift Inter (OFL-1.1), deren Bedingungen gelten; Liste in [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt). Nur mit eigenen Medien oder mit Erlaubnis verwenden. [Datenschutz](PRIVACY.md). Android ist eine Marke von Google LLC.
+
+## Bauen
+
+JDK 17 bis 24, Android SDK 36 mit Build Tools 36.0.0, SDK-Pfad in `local.properties`:
+
+```sh
+./gradlew assembleDebug testDebugUnitTest lintDebug
+python3 scripts/check_translations.py
+```
 
 <div align="center">
 

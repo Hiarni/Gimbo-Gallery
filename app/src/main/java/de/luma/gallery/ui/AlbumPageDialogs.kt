@@ -44,7 +44,6 @@ internal fun albumThumbnailRequest(media: GalleryMedia, revision: Long): ImageRe
     }
 }
 
-// Sortier-Knopf der Alben-Seite: Menü mit Häkchen und Zugang zum Umordnen
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun AlbumSortButton(sort: AlbumSort, onSort: (AlbumSort) -> Unit, onArrange: () -> Unit, enabled: Boolean = true) {

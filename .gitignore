@@ -1,23 +1,14 @@
-# Gradle und Build
 .gradle/
 .kotlin/
 **/build/
-
-# IDE und lokale Konfiguration
 .idea/
 local.properties
 signing.properties
-
-# Signierschlüssel
 *.jks
 *.keystore
-
-# Release-Dateien
-release/
-
-# Python
-__pycache__/
-*.pyc
 *.p12
 *.pfx
 passwort*.txt
+release/
+__pycache__/
+*.pyc

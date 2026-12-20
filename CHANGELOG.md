@@ -13,11 +13,10 @@
 </div>
 
 ## 2.28.0
-- Gesten nach Wunsch: neuer Bereich „Gesten“ in den Einstellungen; in der Vollansicht legst du fest, was Wischen nach oben und unten und Doppeltippen tun (Schließen, Infos, Zoom, Favorit, Teilen, Bearbeiten, Archivieren, Papierkorb oder nichts)
-- Aussortieren: auch das Wischen nach oben ist jetzt frei belegbar, wie links und rechts
-- Fotoübersicht: Spalten mit zwei Fingern ändern und Auswählen durch Halten und Ziehen lassen sich einzeln abschalten
-- Schnellzugriff wieder farbig: jede Kachel hat ihre eigene Farbe, der Rest der App bleibt ruhig im Ton der Akzentfarbe
-- Robuster: Cloud-Sicherung, Tresor, Updates und Export überstehen Fehler, Abbrüche und große Bibliotheken deutlich besser
+- Gesten frei belegbar: Wischen hoch und runter und Doppeltippen in der Vollansicht, Wischen nach oben beim Aussortieren
+- Spalten-Zoom und Auswählen per Ziehen in der Fotoübersicht einzeln abschaltbar
+- Schnellzugriff wieder farbig
+- Robuster bei Cloud-Sicherung, Tresor, Updates und Export
 
 <details>
 <summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Gallery@main/docs/badges/fix-de-17.svg" alt="17 Fehlerbehebungen – Liste anzeigen"></picture></summary>
@@ -47,13 +46,11 @@
 </details>
 
 ## 2.27.0
-- Einstellungen mit Suche: alles zugeklappt als Übersicht, ein Suchfeld findet jede Option; „Was ist neu“ zeigt nur die aktuelle Version, alle Änderungen gibt es auf GitHub
-- Ruhigeres Scrollen: die obere Leiste verschwindet beim Hinunterscrollen und kommt beim Hochwischen sofort zurück, der Datums-Ziehgriff lässt sich bequem durch die ganze Bibliothek ziehen
-- Alben nach Wunsch: eigene Sortierung (Neueste, Name, Anzahl oder eigene Reihenfolge), getrennt von der Fotoübersicht, und Titelbild selbst wählen; die Suche findet jetzt auch Alben und Ordner
-- Editor neu angeordnet: feste Kopfzeile mit Rückgängig, Vergleichen und Export, Werkzeuge unten in Daumennähe, größere Vorschau, im Querformat als Seitenleiste
-- Aussortieren mit Ton: Videos spielen mit Ton (abschaltbar, auch direkt im Stapel), im Querformat mit Bedienung links und rechts
-- Ruhigere Optik: einheitliche Symbole im Ton der Akzentfarbe statt bunter Kacheln; mehr Darstellung mit Schriftgröße, Beschriftung der unteren Leiste; Querformat und Geräte mit Notch überall ohne verdeckte Bedienelemente
-- Weniger Akku: kein Neuladen der Bibliothek beim Zurückkehren, wenn sich nichts geändert hat; scharfe Zoomfassung nur bei Bedarf; Update-Datei wird nach dem Installieren gelöscht (auf Wunsch in Downloads/Gimbo behalten)
+- Einstellungen mit Suche, beim Öffnen zugeklappt
+- Ruhigeres Scrollen mit verschwindender Kopfleiste und Datums-Ziehgriff
+- Alben mit eigener Sortierung und selbst gewähltem Titelbild
+- Editor neu angeordnet, Werkzeuge unten in Daumennähe
+- Aussortieren mit Ton, mehr Darstellungsoptionen, weniger Akkuverbrauch
 
 <details>
 <summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Gallery@main/docs/badges/fix-de-13.svg" alt="13 Fehlerbehebungen – Liste anzeigen"></picture></summary>
@@ -79,16 +76,16 @@
 </details>
 
 ## 2.26.0
-- Berechtigungen auf einen Blick: beim ersten Start fragt die App einmal alles ab, was sie braucht (Fotos und Videos, Aufnahmeorte, Benachrichtigungen, Medien verwalten, Updates), mit „Alle erlauben“; danach nicht mehr. Wieder aufrufbar unter Einstellungen → Datenschutz
-- Medien ohne Rückfrage verwalten: ab Android 12 gehen Löschen, Papierkorb und Überschreiben ohne die Android-Bestätigung bei jedem Mal, wenn du es erlaubst
-- Updates ohne Rückfrage: ab Android 12 installiert die App neue Versionen still im Hintergrund
-- Widget „An diesem Tag“ wechselt kurz nach Mitternacht zum neuen Tag, auch im Tiefschlaf, statt erst 24 Stunden nach dem Platzieren
+- Alle Berechtigungen einmal beim ersten Start
+- Löschen, Papierkorb und Überschreiben ab Android 12 ohne Rückfrage
+- Updates ab Android 12 ohne Rückfrage
+- Widget „An diesem Tag“ wechselt um Mitternacht
 
 ## 2.25.0
-- Ruhigere Alben: jedes Album und jeder Ordner zeigt ein großes Titelbild (das neueste Foto) statt vier kleiner, Name und Anzahl stehen kompakt darunter
-- Neuer Update-Bereich wie im Gimbo Kalender: Versionskarte mit Status und letzter Prüfung, „Was ist neu“ direkt aus dem Changelog, alle Fehlerbehebungen aufklappbar
-- Mehr Darstellungsoptionen: Tiefschwarz für OLED-Displays, Vorschaubilder kompakt, standard oder luftig, Videolänge ein- und ausblendbar, Datumsüberschriften und Spalten der Alben direkt in den Einstellungen
-- Aussortieren lässt sich unterbrechen: „Später fortsetzen“ merkt sich die Stelle
+- Alben mit einem großen Titelbild statt vier kleiner
+- Neuer Update-Bereich mit „Was ist neu“
+- Mehr Darstellungsoptionen, darunter Schwarz für OLED
+- Aussortieren später fortsetzen
 
 <details>
 <summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Gallery@main/docs/badges/fix-de-13.svg" alt="13 Fehlerbehebungen – Liste anzeigen"></picture></summary>
@@ -114,10 +111,10 @@
 </details>
 
 ## 2.1.1
-- Sicheres Überschreiben: Fotos und Videos, die sich nicht verlustfrei ersetzen lassen (Panoramen über 16384 px, Ultra HDR, Motion Photos, erweiterter Farbraum, HDR-Videos), werden abgelehnt, mit dem Hinweis, eine Kopie zu speichern; Videos behalten Auflösung und Bitrate des Originals
-- Tresor robuster: über „Teilen“ übernommene Dateien ohne Endung lassen sich wiederherstellen, der Eingang liegt sicher im App-Speicher, unverschlüsselte Zwischenkopien werden aufgeräumt, Hinweis zur Displaysperre
-- Schneller bei großen Bibliotheken: Alben-Seite, Suche, große Sammlungen, Kopieren vieler Dateien und große Exporte mit vielen Ebenen
-- ZIP-Archiv behält die Standorte der Fotos und fragt dafür einmal nach der Berechtigung
+- Überschreiben lehnt verlustbehaftete Fälle ab (HDR, Motion Photos, große Panoramen)
+- Tresor robuster beim Teilen aus anderen Apps
+- Schneller bei großen Bibliotheken
+- ZIP-Archiv behält die Standorte
 
 <details>
 <summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Gallery@main/docs/badges/fix-de-13.svg" alt="13 Fehlerbehebungen – Liste anzeigen"></picture></summary>
@@ -143,13 +140,11 @@
 </details>
 
 ## 2.1.0
-- Unscharfe Fotos finden: neue Quelle beim Aussortieren, prüft die neuesten 500 Fotos auf Schärfe; bei ähnlichen Duplikaten behält „Bestes Foto behalten“ das schärfste
-- Speicher im Blick: Screenshots, alte Screenshots, Videos und größte Dateien zeigen, wie viel Platz sie belegen
-- Teilen ohne Standort: geteilte Fotos gehen als Kopie ohne GPS-Angaben hinaus, das Original bleibt unverändert (Einstellungen → Datenschutz)
-- Diashow in der Vollansicht, Widget „An diesem Tag“ für den Startbildschirm und „In den Tresor“ direkt aus anderen Apps über Teilen
-- Alben-Seite: Schnellzugriff und eigene Alben lassen sich ausblenden, alle Bereiche auf- und zuklappen, der Zustand bleibt gespeichert
-- Hintergrundaufgaben melden sich: Fortschritt als Pille mit Name und Prozent, Abschluss und Fehler als Benachrichtigung, auch wenn die App zu ist
-- Einheitlicher Stil für Duplikate, Dateien, Projekte, Papierkorb, Tresor, Videoeditor und Suche, auf breiten Bildschirmen mittig
+- Unscharfe Fotos finden und beim Aussortieren zeigen, wie viel Platz frei wird
+- Teilen ohne Standort
+- Diashow, Widget „An diesem Tag“ und „In den Tresor“ aus anderen Apps
+- Alben-Bereiche ausblend- und zuklappbar
+- Hintergrundaufgaben mit Fortschritt und Benachrichtigung
 
 <details>
 <summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Gallery@main/docs/badges/fix-de-9.svg" alt="9 Fehlerbehebungen – Liste anzeigen"></picture></summary>
@@ -171,13 +166,11 @@
 </details>
 
 ## 2.0.0
-- Aussortieren als Hauptfunktion: eigener Reiter mit Startseite, Stapel nach Neueste, Screenshots, Videos, größten Dateien, „An diesem Tag“, Älteste, Zufall oder Album
-- Neuer Kartenstapel: großes Foto mit Datum und Größe, nach oben wischen für Favorit, Stempel und kurzes Vibrieren, große Knöpfe, Zähler für frei werdenden Speicher
-- Duplikate genauer: ähnliche Fotos werden mit einem neuen Bildvergleich erkannt, verschiedene Screenshots und Fotos gleicher Farben gelten nicht mehr als doppelt
-- Schnellzugriff in den Alben anpassbar: Kacheln ein- und ausblenden, sortieren, eigene Alben anheften (Alben → Anpassen oder Einstellungen)
-- Einstellungen neu geordnet: aufklappbare Gruppen mit Symbol und Kurzbeschreibung, Sprache bei der Darstellung
-- Neues Aussehen: Symbole im runden Material-Stil, farbige Kacheln, Farben aus der Akzentfarbe abgeleitet, App-Icon randlos wie bei Gimbo Air
-- Querformat und Tablet: beim Aussortieren Knöpfe neben dem Foto, Schnellzugriff in einer Reihe, Einstellungen mittig
+- Aussortieren als eigener Reiter mit Stapeln nach Quelle
+- Neuer Kartenstapel mit Wischen nach oben für Favorit
+- Genauere Duplikatsuche
+- Schnellzugriff anpassbar, Einstellungen neu geordnet
+- Neues Aussehen, besser im Querformat und auf Tablets
 
 <details>
 <summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Gallery@main/docs/badges/fix-de-6.svg" alt="6 Fehlerbehebungen – Liste anzeigen"></picture></summary>
@@ -196,13 +189,10 @@
 </details>
 
 ## 1.1.0
-- Mehr Platz: Kopfzeile ohne App-Namen, Fotos und Videos sitzen bei den Knöpfen, die Leiste verschwindet beim Scrollen und kommt beim Zurückscrollen wieder
-- Tagesüberschriften als „Heute“, „Gestern“ und Wochentag, beim Scrollen läuft das Datum mit, feineres Raster
-- Vollansicht mit unscharfem Fotohintergrund und Fotoleiste zum Springen, Schließen durch Wischen nach unten oder mit der Zurück-Geste
-- Papierkorb ohne doppelte Rückfrage, danach „Rückgängig“
-- Suche mit Vorschlägen: zuletzt gesucht, Monate und Ordner
-- Schnellzugriff in den Alben als Raster mit Zahlen, kurzes Vibrieren beim Auswählen
-- Startbild im gewählten Design statt weiß
+- Mehr Platz: Kopfleiste verschwindet beim Scrollen
+- Tagesüberschriften und mitlaufendes Datum
+- Vollansicht mit Fotoleiste, Schließen per Wischen
+- Papierkorb mit Rückgängig, Suche mit Vorschlägen
 
 <details>
 <summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Gallery@main/docs/badges/fix-de-2.svg" alt="2 Fehlerbehebungen – Liste anzeigen"></picture></summary>
@@ -217,17 +207,11 @@
 </details>
 
 ## 1.0.0
-- Wichtig: Neuer Signierschlüssel und neue App-ID. 0.97 einmal deinstallieren (Tresor und Projekte vorher sichern), dann 1.0 installieren. Ab jetzt kommen Updates direkt in der App
-- Updates in der App: sucht auf Wunsch selbst nach neuen Versionen und installiert sie, abschaltbar unter Einstellungen → Updates
-- Als Standard-Galerie nutzbar: „Öffnen mit“, „Teilen an“, Fotoauswahl für andere Apps und „Verwenden als“ für Hintergrund und Kontaktbild
-- Neue untere Leiste mit Fotos, Alben und Suche, Videos als Filter oben, Favoriten und Aussortieren im Schnellzugriff der Alben
-- Pink als Standardfarbe passend zum Icon, ab Android 12 auch Systemfarben
-- Editor-Regler füllen sich vom Nullpunkt aus, Aussortieren mit großen Knöpfen unten
-- Fotos öffnen sich aus ihrer Kachel heraus, Scrollleiste mit Monat und Jahr, sanftere Übergänge beim Umsortieren
-- Alben zeigen ein Mosaik aus vier Fotos, Überschriften in der Schrift Inter, HDR-Fotos in voller Helligkeit
-- Tablets und Querformat: Seitenleiste statt unterer Leiste und mehr Spalten
-- Nur noch Deutsch und Englisch, dafür vollständig. Andere Systemsprachen zeigen Englisch
-- Kleinere APK (7 MB statt 46 MB)
+- Wichtig: neuer Signierschlüssel und neue App-ID; 0.97 einmal deinstallieren (Tresor und Projekte vorher sichern)
+- Updates direkt in der App
+- Als Standard-Galerie nutzbar
+- Neue Navigation, Seitenleiste auf Tablets und im Querformat
+- Nur noch Deutsch und Englisch, APK 7 statt 46 MB
 
 ## 0.97 Beta
 - Neues App-Icon: eigene Farbe und großes Motiv, auf dem Startbildschirm und in Benachrichtigungen klar zu unterscheiden

@@ -19,8 +19,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import de.luma.gallery.R
 
-// Drei Reiter: Fotos (Seite 0, Videos als Filter auf Seite 1), Alben (3), Suche (4)
-// Aussortieren ist eine Hauptfunktion und hat einen eigenen Reiter
+// Seiten: Fotos 0 (Videos als Filter auf 1), Alben 3, Aussortieren 5, Suche 4
 private val navDestinations get()=listOf(Triple(0,R.string.photos,LumaIcons.PhotoLibrary),Triple(3,R.string.albums,LumaIcons.FolderOpen),Triple(5,R.string.review_tab,LumaIcons.Review),Triple(4,R.string.search,LumaIcons.Search))
 
 @Composable
@@ -44,7 +43,6 @@ internal fun GalleryNavigation(page:Int,labels:Boolean=true,onNavigate:(Int)->Un
     }
 }
 
-// Seitenleiste für breite Bildschirme, gleiche Ziele wie die untere Leiste
 @Composable
 internal fun GalleryRail(page:Int,onNavigate:(Int)->Unit) {
     val strings=appStrings()

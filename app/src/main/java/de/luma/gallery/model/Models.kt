@@ -82,21 +82,16 @@ data class AppSettings(
     // Bereiche der Alben-Seite ("shortcuts", "albums", "folders"): ausgeblendet bzw. zugeklappt
     val hiddenSections:Set<String> = emptySet(),
     val collapsedSections:Set<String> = emptySet(),
-    // Beim Teilen von Fotos GPS-Angaben entfernen (Kopie, Original bleibt)
     val shareWithoutLocation:Boolean = true,
     val tileStyle:TileStyle = TileStyle.STANDARD,
     val showVideoLength:Boolean = true,
-    // Dunkles Design mit echtem Schwarz (spart Strom auf OLED)
     val pureBlack:Boolean = false,
-    // Ton von Videos beim Aussortieren
     val reviewSound:Boolean = true,
     val albumSort:AlbumSort = AlbumSort.NEWEST,
     // Selbst gewählte Titelbilder: Album- bzw. Ordnerschlüssel -> Medien-ID
     val albumCovers:Map<String,String> = emptyMap(),
     val textSize:TextSize = TextSize.NORMAL,
-    // Beschriftung unter den Symbolen der unteren Leiste
     val navLabels:Boolean = true,
-    // Gesten: Vollansicht, Fotoübersicht und Aussortieren nach oben
     val swipeUp:ViewerGesture = ViewerGesture.INFO,
     val swipeDown:ViewerGesture = ViewerGesture.CLOSE,
     val doubleTap:ViewerGesture = ViewerGesture.ZOOM,

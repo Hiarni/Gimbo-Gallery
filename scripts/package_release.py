@@ -7,7 +7,7 @@ import re
 import shutil
 import subprocess
 
-# Fingerabdruck des Gimbo-Schlüssels; nur damit signierte APKs kommen ins Release (sonst lehnt Android Updates ab)
+# Nur mit dem Gimbo-Schlüssel signierte APKs, sonst lehnt Android die Updates ab
 GIMBO_CERT = "bd97bbeb03d657184e13f5591f5e525f6c0c8f88ab5c6ed058bae315c874f31a"
 
 root = Path(__file__).resolve().parents[1]

@@ -61,7 +61,6 @@ internal fun MediaViewer(item: GalleryMedia, state: GalleryState, onBack: () -> 
     val move by rememberUpdatedState(onMove)
     val previous by rememberUpdatedState(canPrevious)
     val next by rememberUpdatedState(canNext)
-    // Sanftes Aufgehen beim Öffnen statt hartem Schnitt
     val appear=remember {androidx.compose.animation.core.Animatable(if(state.settings.thumbnailAnimations) 0f else 1f)}
     LaunchedEffect(Unit) {appear.animateTo(1f,androidx.compose.animation.core.tween(260,easing=androidx.compose.animation.core.FastOutSlowInEasing))}
     val from=remember {ViewerLaunch.bounds.also {ViewerLaunch.bounds=null}}

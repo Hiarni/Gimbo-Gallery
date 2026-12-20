@@ -22,10 +22,9 @@ import de.luma.gallery.UpdateState
 import de.luma.gallery.Updater
 import kotlin.concurrent.thread
 
-/** Changelog auf GitHub in der Sprache der App. */
 internal fun changelogUrl(german: Boolean) = "https://github.com/Hiarni/Gimbo-Gallery/blob/main/" + if (german) "CHANGELOG.md" else "CHANGELOG.en.md"
 
-// Aufbau wie im Gimbo Kalender: Versionskarte mit Status, darunter „Was ist neu“ nur für die installierte Version
+// „Was ist neu“ nur für die installierte Version, ältere stehen auf GitHub
 @Composable
 internal fun UpdateControls() {
     val strings = appStrings()

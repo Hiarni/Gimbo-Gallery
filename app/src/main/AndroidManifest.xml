@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
-    <!-- Medienzugriff -->
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
     <uses-permission android:name="android.permission.ACCESS_MEDIA_LOCATION" />
     <!-- Ab Android 12: Löschen und Überschreiben ohne Systemdialog, wenn der Nutzer es erlaubt -->
@@ -10,17 +9,14 @@
     <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
     <uses-permission android:name="android.permission.READ_MEDIA_VISUAL_USER_SELECTED" />
 
-    <!-- Hintergrundaufgaben und Benachrichtigungen -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROCESSING" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
 
-    <!-- Tresor -->
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
 
-    <!-- App-Update von GitHub -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- Ab Android 14 Pflicht für Updates ohne Rückfrage -->
@@ -38,7 +34,6 @@
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:supportsRtl="true"
         android:theme="@style/Theme.GimboGalerie">
-        <!-- Provider -->
         <provider android:name=".ProtectedSourceProvider" android:authorities="${applicationId}.project-sources" android:exported="false" android:grantUriPermissions="true">
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/project_source_paths" />
         </provider>
@@ -46,7 +41,6 @@
             <meta-data android:name="androidx.work.WorkManagerInitializer" tools:node="remove" />
         </provider>
 
-        <!-- Dienste -->
         <service android:name="androidx.appcompat.app.AppLocalesMetadataHolderService"
             android:enabled="false" android:exported="false">
             <meta-data android:name="autoStoreLocales" android:value="true" />
@@ -65,7 +59,6 @@
         <service android:name=".TransferService" android:exported="false" android:foregroundServiceType="dataSync" />
         <service android:name=".ExportService" android:exported="false" android:foregroundServiceType="dataSync|mediaProcessing" />
 
-        <!-- Einstieg -->
         <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTop" android:configChanges="uiMode">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -97,7 +90,7 @@
                 <data android:mimeType="vnd.android.cursor.dir/video" />
             </intent-filter>
         </activity>
-        <!-- Teilen-Ziel "In den Tresor": eigener Eintrag im Teilen-Menü, öffnet die Galerie mit dem Tresor -->
+        <!-- Eigener Eintrag „In den Tresor“ im Teilen-Menü -->
         <activity-alias android:name=".VaultShare" android:targetActivity=".MainActivity" android:exported="true"
             android:label="@string/vault_share_label" android:icon="@mipmap/ic_launcher">
             <intent-filter>

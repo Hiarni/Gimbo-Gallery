@@ -59,7 +59,6 @@ private fun reviewPools(media:List<GalleryMedia>):ReviewPools {
     return ReviewPools(pool,sources,pool.groupBy {it.folder}.values.sortedByDescending {it.size}.take(12))
 }
 
-// Startseite fürs Aussortieren: Fortsetzen, Quellen mit Anzahl, Alben
 @Composable
 fun ReviewHome(media:List<GalleryMedia>,settings:AppSettings,resume:ReviewSession?,onResume:()->Unit,onStart:(List<GalleryMedia>)->Unit,onSettings:()->Unit) {
     val strings=appStrings()
@@ -153,7 +152,6 @@ private fun ReviewHero(settings:AppSettings,resume:ReviewSession?,cover:GalleryM
         Column(Modifier.padding(24.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
             Text(strings.getString(R.string.review_home_title),style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.SemiBold,color=scheme.onPrimaryContainer)
             Text(strings.getString(R.string.review_home_hint),style=MaterialTheme.typography.bodyMedium,color=scheme.onSurface.copy(alpha=.86f))
-            // Die drei Gesten auf einen Blick
             @OptIn(ExperimentalLayoutApi::class)
             FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp),verticalArrangement=Arrangement.spacedBy(6.dp),modifier=Modifier.padding(vertical=4.dp)) {
                 listOf(LumaIcons.ArrowBack to settings.reviewLeft,LumaIcons.ArrowUpward to settings.reviewUp,LumaIcons.ArrowForward to settings.reviewRight).forEach {(arrow,action)->

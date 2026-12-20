@@ -15,7 +15,6 @@ import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 
-// App-Update von GitHub wie bei Gimbo Air und Gimbo Launcher
 
 data class UpdateInfo(val version: String, val url: String, val size: Long, val notes: List<String>)
 
@@ -229,7 +228,7 @@ object Updater {
         installer.mySessions.forEach { runCatching { installer.abandonSession(it.sessionId) } }
         val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
             setAppPackageName(ctx.packageName)
-            // Ab Android 12 still aktualisieren; wo Android trotzdem fragt, kommt STATUS_PENDING_USER_ACTION wie bisher
+            // Ab Android 12 still; fragt Android trotzdem, kommt STATUS_PENDING_USER_ACTION
             if (Build.VERSION.SDK_INT >= 31) setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
         }
         val id = installer.createSession(params)
@@ -276,7 +275,6 @@ object Updater {
 
 data class ChangelogEntry(val version: String, val points: List<String>, val fixes: List<String>)
 
-/** Liest die mitgelieferten CHANGELOG-Dateien für „Was ist neu“. */
 object Changelog {
     fun load(ctx: Context, german: Boolean): List<ChangelogEntry> = runCatching {
         parse(ctx.assets.open(if (german) "changelog.de.md" else "changelog.en.md").bufferedReader().use { it.readText() })

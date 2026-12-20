@@ -22,8 +22,7 @@ jobs:
           sdk_manager="${sdk_managers[0]}"
           test -x "$sdk_manager"
           "$sdk_manager" 'platform-tools' 'platforms;android-36' 'build-tools;36.0.0'
-      # Plugins und Abhängigkeiten vorab laden; Maven Central meldet dem Läufer gelegentlich "nicht gefunden". Gradle merkt sich das,
-      # darum fragen die Wiederholungen mit --refresh-dependencies neu nach
+      # Maven Central meldet gelegentlich "nicht gefunden" und Gradle merkt sich das: Wiederholungen mit --refresh-dependencies
       - name: Resolve Gradle plugins
         run: ./gradlew help --console=plain || for i in 1 2 3; do sleep 60; ./gradlew help --refresh-dependencies --console=plain && exit 0; done
       - name: Verify translations
@@ -63,11 +62,10 @@ jobs:
           sdk_manager="${sdk_managers[0]}"
           test -x "$sdk_manager"
           "$sdk_manager" 'platform-tools' 'platforms;android-36' 'build-tools;36.0.0'
-      # Plugins und Abhängigkeiten vorab laden; Maven Central meldet dem Läufer gelegentlich "nicht gefunden". Gradle merkt sich das,
-      # darum fragen die Wiederholungen mit --refresh-dependencies neu nach
+      # Maven Central meldet gelegentlich "nicht gefunden" und Gradle merkt sich das: Wiederholungen mit --refresh-dependencies
       - name: Resolve Gradle plugins
         run: ./gradlew help --console=plain || for i in 1 2 3; do sleep 60; ./gradlew help --refresh-dependencies --console=plain && exit 0; done
-      # Signiert mit dem Gimbo-Schlüssel, wenn die Secrets gesetzt sind, sonst mit dem Debug-Schlüssel des Läufers
+      # Ohne Secrets signiert der Debug-Schlüssel des Läufers
       - name: Build release APK
         env:
           GIMBO_KEYSTORE: ${{ secrets.GIMBO_KEYSTORE }}

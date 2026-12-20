@@ -20,7 +20,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import de.luma.gallery.R
 
-// Aufklappbare Gruppe: farbiges Symbol, Titel, eine Zeile Beschreibung und optional ein Hinweis-Abzeichen; Inhalt erst beim Öffnen
+// Inhalt wird erst beim Aufklappen aufgebaut
 @Composable
 fun SettingsCategory(title:String,open:Boolean,onToggle:()->Unit,icon:ImageVector?=null,summary:String?=null,badge:String?=null,content:@Composable ()->Unit) {
     val strings=appStrings()

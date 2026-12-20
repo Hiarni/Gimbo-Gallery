@@ -13,11 +13,10 @@
 </div>
 
 ## 2.28.0
-- Gestures your way: new "Gestures" section in the settings; in the viewer you choose what swiping up and down and double tapping do (close, info, zoom, favorite, share, edit, archive, trash or nothing)
-- Sort out: swiping up can now be set freely too, like left and right
-- Photo overview: pinching the columns and selecting by holding and dragging can each be turned off
-- Quick access in color again: every tile has its own color, the rest of the app stays calm in the accent tone
-- Sturdier: cloud backup, vault, updates and export handle errors, interruptions and large libraries much better
+- Configurable gestures: swipe up and down and double tap in the viewer, swipe up while sorting out
+- Column zoom and drag-select in the photo overview can each be turned off
+- Quick access in color again
+- Sturdier cloud backup, vault, updates and export
 
 <details>
 <summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Gallery@main/docs/badges/fix-en-17.svg" alt="17 bug fixes – Show list"></picture></summary>
@@ -47,13 +46,11 @@
 </details>
 
 ## 2.27.0
-- Settings with search: everything collapsed as an overview, a search field finds every option; "What's new" shows only the current version, all changes are on GitHub
-- Calmer scrolling: the top bar hides when scrolling down and returns right away when swiping up, the date handle drags comfortably through the whole library
-- Albums your way: their own sort order (newest, name, count or custom), separate from the photo overview, and a cover picture of your choice; search now also finds albums and folders
-- Editor rearranged: fixed header with undo, compare and export, tools at the bottom within thumb reach, larger preview, side panel in landscape
-- Sort out with sound: videos play with sound (can be turned off, also right in the stack), in landscape with controls left and right
-- Calmer look: uniform icons in the accent tone instead of colorful tiles; more display options with text size, bottom bar labels; landscape and notched devices without covered controls everywhere
-- Less battery: no library reload when returning if nothing changed; sharp zoom version only when needed; the update file is deleted after installing (or kept in Downloads/Gimbo if you like)
+- Searchable settings, collapsed when opened
+- Calmer scrolling with a hiding top bar and a date handle
+- Albums with their own sort order and a cover of your choice
+- Editor rearranged, tools at the bottom within thumb reach
+- Sort out with sound, more display options, less battery use
 
 <details>
 <summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Gallery@main/docs/badges/fix-en-13.svg" alt="13 bug fixes – Show list"></picture></summary>
@@ -79,16 +76,16 @@
 </details>
 
 ## 2.26.0
-- Permissions at a glance: on first start the app asks once for everything it needs (photos and videos, photo locations, notifications, media management, updates), with "Allow all"; never again after that. Reopen it under Settings → Privacy
-- Manage media without asking: from Android 12, delete, trash and overwrite work without an Android confirmation every time, if you allow it
-- Updates without asking: from Android 12 the app installs new versions quietly in the background
-- The "On this day" widget switches to the new day shortly after midnight, even in deep sleep, instead of 24 hours after it was placed
+- All permissions once on first start
+- Delete, trash and overwrite without asking from Android 12
+- Updates without asking from Android 12
+- "On this day" widget switches at midnight
 
 ## 2.25.0
-- Calmer albums: every album and folder shows one large cover (the newest photo) instead of four small ones, with name and count close together below
-- New update section like in Gimbo Calendar: version card with status and last check, "What's new" straight from the changelog, all fixes expandable
-- More display options: pure black for OLED screens, compact, standard or airy thumbnails, video length on or off, date headers and album columns right in the settings
-- Sorting out can be paused: "Continue later" remembers where you were
+- Albums with one large cover instead of four small ones
+- New update section with "What's new"
+- More display options, including black for OLED
+- Continue sorting out later
 
 <details>
 <summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Gallery@main/docs/badges/fix-en-13.svg" alt="13 bug fixes – Show list"></picture></summary>
@@ -114,10 +111,10 @@
 </details>
 
 ## 2.1.1
-- Safe overwrite: photos and videos that cannot be replaced without loss (panoramas above 16384 px, Ultra HDR, motion photos, wide color gamut, HDR videos) are declined with a hint to save a copy; videos keep the original's resolution and bitrate
-- Sturdier vault: files added via "Share" without an extension can be restored, the inbox lives safely in app storage, unencrypted temporary copies are cleaned up, a note about the screen lock
-- Faster with large libraries: albums page, search, large collections, copying many files and large exports with many layers
-- ZIP archive keeps the photos' locations and asks once for the permission
+- Overwriting refuses lossy cases (HDR, motion photos, large panoramas)
+- Sturdier vault when sharing from other apps
+- Faster with large libraries
+- ZIP archive keeps locations
 
 <details>
 <summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Gallery@main/docs/badges/fix-en-13.svg" alt="13 bug fixes – Show list"></picture></summary>
@@ -143,13 +140,11 @@
 </details>
 
 ## 2.1.0
-- Find blurry photos: a new source for sorting out checks the newest 500 photos for sharpness; for similar duplicates "Keep the sharpest" keeps the best one
-- Storage at a glance: screenshots, old screenshots, videos and largest files show how much space they take
-- Share without location: shared photos go out as a copy without GPS data, the original stays unchanged (Settings → Privacy)
-- Slideshow in the full view, an "On this day" home screen widget and "Add to vault" straight from other apps via share
-- Albums page: quick access and my albums can be hidden, every section collapses and remembers its state
-- Background tasks report back: progress as a pill with name and percent, completion and errors as a notification, even with the app closed
-- One style for duplicates, files, projects, trash, vault, video editor and search, centered on wide screens
+- Find blurry photos and see how much space sorting out frees
+- Share without location
+- Slideshow, "On this day" widget and "To vault" from other apps
+- Album sections can be hidden and collapsed
+- Background tasks with progress and notifications
 
 <details>
 <summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Gallery@main/docs/badges/fix-en-9.svg" alt="9 bug fixes – Show list"></picture></summary>
@@ -171,13 +166,11 @@
 </details>
 
 ## 2.0.0
-- Sorting out is now a main feature: its own tab with a start page and stacks for newest, screenshots, videos, largest files, "On this day", oldest, random or an album
-- New card deck: big photo with date and size, swipe up for favorite, stamps and a short vibration, large buttons, a counter for the space you free up
-- More accurate duplicates: similar photos are found with a new image comparison, different screenshots and photos with the same colors no longer count as duplicates
-- Customizable quick access in Albums: show, hide and reorder tiles, pin your own albums (Albums → Edit or Settings)
-- Settings reorganized: expandable groups with an icon and a short description, language under Appearance
-- New look: rounded Material icons, colored tiles, colors derived from the accent color, edge-to-edge app icon like Gimbo Air
-- Landscape and tablets: buttons beside the photo when sorting out, quick access in one row, settings centered
+- Sort out as its own tab with stacks by source
+- New card deck with swipe up for favorite
+- More accurate duplicate search
+- Customizable quick access, reorganized settings
+- New look, better in landscape and on tablets
 
 <details>
 <summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Gallery@main/docs/badges/fix-en-6.svg" alt="6 bug fixes – Show list"></picture></summary>
@@ -196,13 +189,10 @@
 </details>
 
 ## 1.1.0
-- More room: header without the app name, Photos and Videos sit next to the buttons, the bar hides while scrolling and comes back when scrolling up
-- Day headings as "Today", "Yesterday" and weekday, the date follows while scrolling, finer grid
-- Full-screen view with a blurred photo background and a photo strip to jump, close by swiping down or with the back gesture
-- Trash without a double confirmation, followed by "Undo"
-- Search with suggestions: recent searches, months and folders
-- Album shortcuts as a grid with counts, a short vibration when selecting
-- Splash screen in the chosen theme instead of white
+- More room: the top bar hides while scrolling
+- Day headers and a date that follows the scroll
+- Viewer with photo strip, close by swiping
+- Trash with undo, search with suggestions
 
 <details>
 <summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Gallery@main/docs/badges/fix-en-2.svg" alt="2 bug fixes – Show list"></picture></summary>
@@ -217,17 +207,11 @@
 </details>
 
 ## 1.0.0
-- Important: new signing key and new app ID. Uninstall 0.97 once (back up the vault and projects first), then install 1.0. From now on updates arrive right in the app
-- In-app updates: optionally checks for new versions and installs them, can be turned off under Settings → Updates
-- Works as the default gallery: "Open with", "Share to", photo picker for other apps and "Use as" for wallpaper and contact photo
-- New bottom bar with Photos, Albums and Search, videos as a filter at the top, favorites and sorting in the albums quick access
-- Pink as the default color to match the icon, system colors from Android 12
-- Editor sliders fill from their zero point, sorting with large buttons at the bottom
-- Photos open out of their tile, scroll bar with month and year, smoother transitions when rearranging
-- Albums show a mosaic of four photos, headings in the Inter typeface, HDR photos at full brightness
-- Tablets and landscape: side rail instead of the bottom bar and more columns
-- German and English only, both complete. Other system languages show English
-- Smaller APK (7 MB instead of 46 MB)
+- Important: new signing key and app ID; uninstall 0.97 once (back up vault and projects first)
+- Updates right in the app
+- Works as the default gallery
+- New navigation, side bar on tablets and in landscape
+- German and English only, APK 7 instead of 46 MB
 
 ## 0.97 Beta
 - New app icon: its own color and a large motif, easy to tell apart on the home screen and in notifications

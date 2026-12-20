@@ -21,16 +21,20 @@
 
 ---
 
-Local photo and video gallery with a built-in editor. All media stays on your device.
+Local photo and video gallery with an editor. All media stay on the device.
 
-### Sort out with a swipe
+## Quick start
 
-The fastest way to tidy up your gallery: swipe photo by photo, like a deck of cards.
+1. Download and install the [APK](../../releases/latest).
+2. On first start, allow all permissions once; after that the app does not ask again.
+3. Updates arrive on their own, without asking from Android 12.
 
-- **Left** marks for deletion, **right** keeps, **up** makes it a favorite; what left and right do can be changed
-- Its own start page with stacks: newest, blurry photos, screenshots, old screenshots, videos, largest files, "On this day", oldest, random or any album; space hogs show right away how much room they take
-- Stamps, a short vibration and a counter for the space you free up; videos play with sound; undo at any time or "Continue later" right where you left off
-- Nothing is deleted until you confirm the list at the end
+## Highlight: sort out by swiping
+
+Swipe photo by photo like a card deck: **left** marks for deletion, **right** keeps, **up** makes a favorite, every direction can be set freely.
+
+- Stacks by newest, blurry photos, screenshots, videos, largest files, "On this day" or album, showing how much space you free
+- Undo and "Continue later" at any time; nothing is deleted until you confirm at the end
 
 <div align="center">
 
@@ -42,52 +46,47 @@ The fastest way to tidy up your gallery: swipe photo by photo, like a deck of ca
 
 ## Features
 
-| Area | Content |
+| Area | What it does |
 | :--- | :--- |
-| **Gallery** | Zoomable grid with "Today", "Yesterday" and a date that follows the scroll, a handle at the edge to jump through the whole library with a month label, top bar hides while scrolling, search with suggestions (also finds albums and folders), favorites, archive, trash with undo; full-screen view with a photo strip and slideshow, swipe down to close; "On this day" widget |
-| **Albums** | Custom albums and device folders with one large cover (the newest photo or one you pick); their own sort order by newest, name, count or custom order; quick access with tiles you can show, hide, reorder and pin your own albums to; every section collapsible |
-| **Sort out** | Card deck with swipes left, right and up; stacks by newest, blurry photos, screenshots, videos, largest files, "On this day", oldest, shuffle or album; videos with sound (can be turned off); undo, "Continue later", summary at the end; controls left and right in landscape |
-| **Photo editor** | Light, color, tone curves, HSL, masks, details, crop with perspective, text, brush, shapes and arrows, pixelate and cover, clone and repair brush, content-aware repair, layers, filters; batch editing; export as JPEG or PNG up to 16384 px, with or without camera and location data |
-| **Video editor** | Trimming, multiple clips with crossfades, fade in and out, speed, volume and music, text and overlays, crop, rotate and flip, color; export up to 4K |
-| **Tidy up and storage** | Duplicates (identical files and similar photos, optionally keeping the sharpest), storage overview with used space, file tools to copy, move and rename folders; collages, memories, color moods |
-| **Security** | Encrypted vault with device lock, also straight from other apps via "Share"; share photos without location; safe overwrite that declines lossy cases (HDR, motion photos, wide gamut); project backups, ZIP archive with locations, optional cloud or folder backup |
-| **Appearance** | Light, dark or pure black for OLED, accent or system colors, compact, standard or airy thumbnails, text size, bottom bar labels, video length and date headers on or off; tablet and landscape with a side rail, nothing hidden by the notch or system bars; settings with search |
-| **Gestures** | Your choice: swiping up and down and double tapping in the viewer, swiping up while sorting out; pinching the columns and drag-select can each be turned off |
-| **Android** | Works as the default gallery for "Open with", "Share to", photo picking and "Use as" (wallpaper, contact photo); background tasks with progress and notifications; all permissions asked once on first start, delete and overwrite without asking from Android 12 |
-| **Updates** | Checks for new versions on request and installs them without asking from Android 12; "What's new" for the current version in the settings; the update file is deleted afterwards (or kept in Downloads/Gimbo if you like) |
-| **Languages** | German and English, selectable in the app under Settings → Language; other system languages show English |
+| **Gallery** | Zoomable grid with dates and a scroll handle, search, favorites, archive, trash, slideshow, "On this day" widget |
+| **Albums** | Custom albums and device folders, own sort order and covers, quick access |
+| **Photo editor** | Light, color, curves, masks, crop with perspective, text, brush, retouch, layers, filters |
+| **Video editor** | Trimming, multiple clips, speed, music, text, color |
+| **Tidy up** | Duplicates, storage overview, copy, move and rename folders, collages |
+| **Security** | Encrypted vault, share without location, ZIP and cloud backup |
+| **Handling** | Configurable gestures, light, dark or black, accent color, text size, tablet and landscape, searchable settings |
+| **Android** | Default gallery for "Open with", "Share", photo picking and "Use as"; German and English |
 
-Completely free: no ads, no purchases, no accounts, no telemetry. The app only asks GitHub for updates, which can be turned off under Settings → Updates; "What's new" lives there too.
+## What works, what doesn't
 
-## Build
+- **Android 10 or newer**, phone and tablet.
+- Photos as JPEG or PNG up to 16384 px, videos up to 4K.
+- Overwriting refuses photos that would lose data (HDR, motion photos, wide color gamut); save as a copy instead.
+- A custom order exists for albums, not for the photo overview.
+- No cloud service of its own: backups go to a folder Android offers, such as Google Drive or an SD card.
 
-Requirements: JDK 17 to 24 (Gradle 8.13 does not run on newer versions), Android SDK 36 with Build Tools 36.0.0, SDK path in `local.properties`.
+## You can rely on it
+
+- Nothing is deleted without confirmation, and deleted items go to the trash first.
+- Overwriting backs up the original first and restores it after an error.
+- Export, backup and vault continue where they stopped after an interruption or restart.
+- Updates are signed with the Gimbo key, and Android checks the signature before installing. More than 450 automated tests run on every change.
+- No account, no ads, no telemetry. The app only connects to GitHub (updates), which you can turn off under Settings → Updates.
+
+<p align="center"><img src="docs/banner.png" width="760" alt="Gimbo Gallery"></p>
+
+## License
+
+[MIT](LICENSE), without warranty. Includes AndroidX, Jetpack Compose, Media3, Coil and other libraries (Apache-2.0) and the Inter typeface (OFL-1.1), whose terms apply; list in [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt). Use only with your own media or with permission. [Privacy](PRIVACY.en.md). Android is a trademark of Google LLC.
+
+## Building
+
+JDK 17 to 24, Android SDK 36 with Build Tools 36.0.0, SDK path in `local.properties`:
 
 ```sh
-./gradlew assembleDebug
-./gradlew testDebugUnitTest lintDebug
-python3 scripts/package_release.py
+./gradlew assembleDebug testDebugUnitTest lintDebug
+python3 scripts/check_translations.py
 ```
-
-| Variant | Command |
-| :--- | :--- |
-| Debug APK | `./gradlew assembleDebug` |
-| Release bundle | `./gradlew bundleRelease` |
-| Check translations | `python3 scripts/check_translations.py` |
-
-## Project
-
-- App ID: `dev.hiarni.gimbo.gallery`
-- Kotlin, Jetpack Compose, Material 3, Room, WorkManager, Media3
-
-<p align="center"><img src="docs/banner.png" width="760" alt="Gimbo Galerie"></p>
-
-## License and legal
-
-- **License:** [MIT](LICENSE) © 2026 Hiarni
-- **Third parties:** [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt), license texts in [LICENSES](LICENSES); in the app under Settings → Open-source licenses
-- **Privacy:** [PRIVACY.en.md](PRIVACY.en.md)
-- Android is a trademark of Google LLC.
 
 <div align="center">
 

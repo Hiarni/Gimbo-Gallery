@@ -31,7 +31,6 @@ internal val shortcutInfo:Map<String,Triple<Int,ImageVector,Long>> get()=mapOf(
     "duplicates" to Triple(R.string.duplicates_short,LumaIcons.Duplicates,0xFFE0853A),
 )
 
-// Gemeinsame Kachel: getöntes Feld mit Icon oder Albumcover, darunter der Name
 @Composable
 internal fun ShortcutTile(label:String,icon:ImageVector?,hue:Long?,cover:GalleryMedia?,count:Int?,modifier:Modifier=Modifier,progress:Float?=null,revision:Long=0) {
     Column(modifier,horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(6.dp)) {

@@ -254,7 +254,6 @@ fun AlbumsScreen(albums: List<VirtualAlbum>, library: List<GalleryMedia>, loadin
         dismissButton = { TextButton(onClick = { deletingId = null }) { Text(strings.getString(R.string.cancel)) } }) }
 }
 
-// Kachel eines Albums oder Ordners: Titelbild, darunter Name, Anzahl und Aktionsmenü
 @Composable
 private fun AlbumCardTile(key:String,title:String,subtitle:String,cover:GalleryMedia?,revision:Long,selected:Boolean,selecting:Boolean,compact:Boolean,
     onOpen:()->Unit,onToggle:()->Unit,menu:(@Composable ColumnScope.(close:()->Unit)->Unit)?,enabled:Boolean=true) {
@@ -343,7 +342,6 @@ fun AlbumPickerDialog(albums: List<VirtualAlbum>, count: Int, loading: Boolean, 
     }, dismissButton = { TextButton(onClick = onDismiss) { Text(strings.getString(R.string.cancel)) } })
 }
 
-// Überschrift eines Bereichs: Antippen klappt auf und zu, rechts optional Knöpfe
 @Composable
 private fun SectionHeader(title:String,open:Boolean,onToggle:()->Unit,count:Int?=null,actions:@Composable RowScope.()->Unit) {
     val strings=appStrings()

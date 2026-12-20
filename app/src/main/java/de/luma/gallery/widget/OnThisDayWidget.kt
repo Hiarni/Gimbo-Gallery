@@ -27,7 +27,6 @@ import java.util.Calendar
 import java.util.Date
 import kotlin.math.abs
 
-// Widget „An diesem Tag“: ein Foto aus früheren Jahren rund um das heutige Datum
 class OnThisDayWidget : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
         val pending = goAsync()

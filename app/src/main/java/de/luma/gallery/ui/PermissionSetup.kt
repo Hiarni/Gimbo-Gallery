@@ -24,7 +24,6 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import de.luma.gallery.R
 
-/** Alle Berechtigungen der App an einer Stelle, einmal beim ersten Start abgefragt. */
 object PermissionSetup {
     private fun prefs(ctx: Context) = ctx.getSharedPreferences("setup", Context.MODE_PRIVATE)
     fun done(ctx: Context) = prefs(ctx).getBoolean("permissions", false)

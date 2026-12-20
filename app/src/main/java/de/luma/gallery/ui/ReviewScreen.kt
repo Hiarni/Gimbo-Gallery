@@ -378,7 +378,6 @@ private fun ReviewStamp(action:ReviewAction,title:String,hint:String?,progress:(
     }
 }
 
-// Knopfleiste wie bei Dating-Apps: Rückgängig, linke Seite, Favorit, rechte Seite, Überspringen
 @Composable
 private fun ReviewActionBar(left:ReviewAction,right:ReviewAction,enabled:Boolean,canUndo:Boolean,hasItem:Boolean,onUndo:()->Unit,onChoose:(ReviewAction)->Unit,vertical:Boolean=false,labels:Boolean=true) {
     val strings=appStrings()

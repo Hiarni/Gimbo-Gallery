@@ -13,7 +13,6 @@ import java.util.UUID
 // Eingang für "In den Tresor teilen": private Kopien, die der Tresor danach verschlüsselt übernimmt
 object VaultInbox {
     private const val LIMIT=4L*1024*1024*1024
-    /** Unverschlüsselte Kopie entfernen, sobald sie im Tresor liegt. */
     fun discard(context:Context,uri:Uri) {file(context,uri)?.delete()}
     internal fun file(context:Context,uri:Uri):File?=if(uri.authority=="${context.packageName}.project-sources" && uri.pathSegments.firstOrNull()=="vault_inbox")
         uri.lastPathSegment?.let {File(folder(context),File(it).name)} else null

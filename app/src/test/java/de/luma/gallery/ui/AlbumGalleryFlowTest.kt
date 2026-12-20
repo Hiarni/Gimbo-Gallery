@@ -160,7 +160,7 @@ class AlbumGalleryFlowTest {
             draft.save(ReviewSession(media.take(2).map {it.id},listOf(ReviewAction.KEEP)))
             compose.runOnIdle {vm.favorite(media.last().id)}
             compose.setContent {GalleryApp(vm)}
-            // Favoriten und Aussortieren liegen jetzt im Schnellzugriff der Alben
+            // Favoriten und Aussortieren liegen im Schnellzugriff der Alben
             compose.onNodeWithContentDescription("Alben").performClick()
             compose.onNodeWithText("Favoriten").performClick()
             compose.onNodeWithContentDescription(media.last().name).assertIsDisplayed()

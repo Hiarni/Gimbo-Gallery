@@ -30,7 +30,6 @@ import de.luma.gallery.localization.AppLanguage
 import java.text.Normalizer
 import java.util.Locale
 
-// Eine Option mit den Texten, nach denen die Suche sie findet
 private class SettingItem(val labels: List<Int>, val content: @Composable () -> Unit)
 private class SettingSection(val key: String, val title: Int, val summary: Int, val icon: ImageVector, val items: List<SettingItem>)
 
@@ -41,10 +40,7 @@ internal class SearchableSection(val key: String, val head: String, val items: L
 internal fun normalizeSearch(text: String): String =
     Normalizer.normalize(text.lowercase(Locale.ROOT), Normalizer.Form.NFD).replace(Regex("\\p{Mn}+"), "").replace("ß", "ss").replace("ae", "a").replace("oe", "o").replace("ue", "u")
 
-/**
- * Passende Bereiche zur Suche: jedes Wort muss irgendwo im Bereich vorkommen.
- * Wert null = ganzer Bereich (Treffer im Kopf), sonst die Optionen, die mindestens ein Wort enthalten.
- */
+/** Jedes Wort muss im Bereich vorkommen; null = ganzer Bereich (Treffer im Kopf), sonst die Optionen mit mindestens einem Wort. */
 internal fun searchSettings(query: String, sections: List<SearchableSection>): Map<String, Set<Int>?> {
     val words = normalizeSearch(query).split(' ').filter { it.isNotBlank() }
     if (words.isEmpty()) return sections.associate { it.key to null }
@@ -289,7 +285,6 @@ private fun buildSections(state: GalleryState, onSettings: (AppSettings) -> Unit
     )
 }
 
-// Titel und Auswahl-Chips, die bei wenig Platz umbrechen
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun <T> ChoiceChips(title: String, options: List<T>, selected: T, enabled: Boolean, label: (T) -> String, onSelect: (T) -> Unit) {
@@ -301,7 +296,6 @@ private fun <T> ChoiceChips(title: String, options: List<T>, selected: T, enable
     }
 }
 
-// Eine Geste mit Richtungssymbol und aufklappbarer Auswahl der Aktion
 @Composable
 private fun GestureChoice(title: String, icon: ImageVector, options: List<ViewerGesture>, selected: ViewerGesture, enabled: Boolean, onSelect: (ViewerGesture) -> Unit) {
     val strings = appStrings()
@@ -323,7 +317,6 @@ private fun GestureChoice(title: String, icon: ImageVector, options: List<Viewer
     }
 }
 
-// Schalterzeile mit optionaler Beschreibung; die ganze Zeile ist antippbar
 @Composable
 internal fun SettingSwitch(title: String, hint: String?, checked: Boolean, enabled: Boolean, onChange: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).toggleable(checked, enabled, Role.Switch, onChange).padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {

@@ -169,8 +169,7 @@ fun GalleryApp(vm: GalleryViewModel) {
     var undoTrash by remember { mutableStateOf<List<GalleryMedia>?>(null) }
     val uiScope = rememberCoroutineScope()
     var archivedOpen by rememberSaveable { mutableStateOf(false) }
-    // Kopfzeile schiebt sich mit dem Finger weg und kommt beim Zurückscrollen wieder (wie Material „enterAlways“).
-    // Sie verbraucht dabei den Scrollweg selbst, darum springt das Raster nicht, wenn sie verschwindet.
+    // Kopfzeile wie Material „enterAlways“; sie verbraucht den Scrollweg selbst, darum springt das Raster nicht
     var headerOffset by rememberSaveable { mutableFloatStateOf(0f) }
     val headerMax = remember { IntArray(1) }
     var headerLocked by remember { mutableStateOf(false) }
@@ -231,8 +230,7 @@ fun GalleryApp(vm: GalleryViewModel) {
         selectMedia(albumLibrary,selectFilter,state.favorites,if(page==4 && !duplicatesOpen) query else "",if(duplicatesOpen) null else album,state.settings.newestFirst,locale,state.settings.sort,searchKeys)
     }
     val scrollStates=rememberSaveableStateHolder()
-    // Jede neue Sortierung beginnt oben, auch beim Zurückwechseln auf eine frühere: eigener Zähler statt des Sortierschlüssels,
-    // sonst konnte ein gleicher Schlüssel die alte Scrollstelle wiederherstellen
+    // Jede neue Sortierung beginnt oben: eigener Zähler, ein gleicher Schlüssel stellte sonst die alte Scrollstelle wieder her
     val sortSignature="${state.settings.sort.name}:${state.settings.newestFirst}:${state.settings.groupByDay}"
     var sortEpoch by rememberSaveable {mutableIntStateOf(0)}
     var seenSort by rememberSaveable {mutableStateOf<String?>(null)}
@@ -450,7 +448,7 @@ fun GalleryApp(vm: GalleryViewModel) {
             creativeIds!=null -> {navigate(backPage);creativeOpen=true}
             (filter==MediaFilter.SCREENSHOTS || filter==MediaFilter.FAVORITES) -> navigate(backPage)
             album!=null || virtualAlbumId!=null || importsOpen -> { album = null; virtualAlbumId = null;importsOpen=false }
-            // 9: von einem anderen Reiter erst zu den Fotos, dann beendet Zurück die App
+            // Von einem anderen Reiter erst zu den Fotos, von dort beendet Zurück die App
             else -> navigate(0)
         }
     }
@@ -905,7 +903,6 @@ private fun AppHeader(title: String?, onTrash:()->Unit, onSettings: () -> Unit, 
 internal fun MediaGrid(media: List<GalleryMedia>, columns: Int, favorites: Set<String>, selection: Set<String>,
     onOpen: (GalleryMedia) -> Unit, onSelect: (GalleryMedia) -> Unit, onColumns: (Int) -> Unit, onSelection: (Set<String>) -> Unit, animate: Boolean = true, revision: Long = 0, groupByDay: Boolean = true, gridState:androidx.compose.foundation.lazy.grid.LazyGridState?=null, tiles: TileStyle = TileStyle.STANDARD, videoLength: Boolean = true, pinch: Boolean = true, dragSelect: Boolean = true) {
     val strings = appStrings()
-    // Breite Bildschirme (Tablet, quer) bekommen zusätzliche Spalten; gespeichert bleibt die Handy-Zahl
     val extra = (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp - 360).coerceAtLeast(0) / 240
     val shown = columns + extra
     // Gespeichert wird die Handy-Zahl (2–8); die Extra-Spalten breiter Bildschirme kommen nur in der Anzeige dazu

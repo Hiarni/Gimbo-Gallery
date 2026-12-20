@@ -23,7 +23,6 @@ import androidx.core.view.WindowCompat
 import de.luma.gallery.model.AppSettings
 import de.luma.gallery.model.ThemeMode
 
-// Inter für Überschriften, wie in den anderen Gimbo-Apps
 val Inter = androidx.compose.ui.text.font.FontFamily(
     androidx.compose.ui.text.font.Font(de.luma.gallery.R.font.inter_regular, FontWeight.Normal),
     androidx.compose.ui.text.font.Font(de.luma.gallery.R.font.inter_medium, FontWeight.Medium),

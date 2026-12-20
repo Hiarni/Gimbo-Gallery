@@ -1,4 +1,3 @@
-// Plugin-Repositories
 pluginManagement {
     repositories {
         google()
@@ -6,7 +5,6 @@ pluginManagement {
         gradlePluginPortal()
     }
 }
-// Abhängigkeits-Repositories
 dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
@@ -14,6 +12,5 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-// Projekt
 rootProject.name = "Gimbo-Galerie"
 include(":app")
