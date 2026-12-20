@@ -12,6 +12,38 @@
 
 </div>
 
+## 2.27.0
+- Settings with search: everything collapsed as an overview, a search field finds every option; "What's new" shows only the current version, all changes are on GitHub
+- Calmer scrolling: the top bar hides when scrolling down and returns right away when swiping up, the date handle drags comfortably through the whole library
+- Albums your way: their own sort order (newest, name, count or custom), separate from the photo overview, and a cover picture of your choice; search now also finds albums and folders
+- Editor rearranged: fixed header with undo, compare and export, tools at the bottom within thumb reach, larger preview, side panel in landscape
+- Sort out with sound: videos play with sound (can be turned off, also right in the stack), in landscape with controls left and right
+- Calmer look: uniform icons in the accent tone instead of colorful tiles; more display options with text size, bottom bar labels; landscape and notched devices without covered controls everywhere
+- Less battery: no library reload when returning if nothing changed; sharp zoom version only when needed; the update file is deleted after installing (keep it if you like)
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Gallery@main/docs/badges/fix-en-13.svg" alt="13 bug fixes – Show list"></picture></summary>
+
+<br>
+
+| Area | What is better now |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Gallery-14B8A6?style=flat-square" alt="Gallery"></picture> | The photo overview jumped back and forth while scrolling and the top bar popped up at random |
+| <picture><img src="https://img.shields.io/badge/Gallery-14B8A6?style=flat-square" alt="Gallery"></picture> | After switching back to the previous sort order, pictures spilled out of their tiles |
+| <picture><img src="https://img.shields.io/badge/Gallery-14B8A6?style=flat-square" alt="Gallery"></picture> | The date handle at the edge was hard to grab and jumped when touched |
+| <picture><img src="https://img.shields.io/badge/Navigation-3B82F6?style=flat-square" alt="Navigation"></picture> | The system navigation bar covered controls on several pages |
+| <picture><img src="https://img.shields.io/badge/Navigation-3B82F6?style=flat-square" alt="Navigation"></picture> | In landscape, the side rail sat under the camera cutout (notch) |
+| <picture><img src="https://img.shields.io/badge/Albums-10B981?style=flat-square" alt="Albums"></picture> | Move up/down only worked in custom order |
+| <picture><img src="https://img.shields.io/badge/Albums-10B981?style=flat-square" alt="Albums"></picture> | After editing or overwriting, albums showed outdated cover pictures |
+| <picture><img src="https://img.shields.io/badge/Albums-10B981?style=flat-square" alt="Albums"></picture> | Search did not find albums and folders |
+| <picture><img src="https://img.shields.io/badge/Sort_out-F97316?style=flat-square" alt="Sort out"></picture> | Videos always played muted while sorting out |
+| <picture><img src="https://img.shields.io/badge/Viewer-0EA5E9?style=flat-square" alt="Viewer"></picture> | Delete, edit and share only appeared after tapping the picture |
+| <picture><img src="https://img.shields.io/badge/Viewer-0EA5E9?style=flat-square" alt="Viewer"></picture> | Zoomed-in photos turned blurry because only a screen-sized version was loaded |
+| <picture><img src="https://img.shields.io/badge/Settings-64748B?style=flat-square" alt="Settings"></picture> | Settings opened with long expanded sections instead of an overview |
+| <picture><img src="https://img.shields.io/badge/Update-EC4899?style=flat-square" alt="Update"></picture> | Downloaded update files stayed in storage after installing |
+
+</details>
+
 ## 2.26.0
 - Permissions at a glance: on first start the app asks once for everything it needs (photos and videos, photo locations, notifications, media management, updates), with "Allow all"; never again after that. Reopen it under Settings → Privacy
 - Manage media without asking: from Android 12, delete, trash and overwrite work without an Android confirmation every time, if you allow it

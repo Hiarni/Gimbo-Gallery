@@ -34,6 +34,8 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
             it[SHORTCUTS] = org.json.JSONArray(value.shortcuts.distinct().take(64)).toString()
             it[HIDDEN_SECTIONS] = value.hiddenSections; it[COLLAPSED_SECTIONS] = value.collapsedSections; it[SHARE_NO_LOCATION] = value.shareWithoutLocation
             it[TILE_STYLE] = value.tileStyle.name; it[VIDEO_LENGTH] = value.showVideoLength; it[PURE_BLACK] = value.pureBlack
+            it[REVIEW_SOUND] = value.reviewSound; it[ALBUM_SORT] = value.albumSort.name; it[TEXT_SIZE] = value.textSize.name; it[NAV_LABELS] = value.navLabels
+            it[ALBUM_COVERS] = org.json.JSONObject(value.albumCovers.entries.take(5000).associate { e -> e.key to e.value }).toString()
         }
     }
     suspend fun saveExport(value: PhotoExportOptions) { store.edit {
@@ -65,7 +67,12 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
             collapsedSections = (raw[COLLAPSED_SECTIONS] as? Set<*>)?.filterIsInstance<String>()?.toSet() ?: emptySet(),
             shareWithoutLocation = raw[SHARE_NO_LOCATION] as? Boolean ?: true,
             tileStyle = (raw[TILE_STYLE] as? String)?.let { runCatching { TileStyle.valueOf(it) }.getOrNull() } ?: TileStyle.STANDARD,
-            showVideoLength = raw[VIDEO_LENGTH] as? Boolean ?: true, pureBlack = raw[PURE_BLACK] as? Boolean ?: false), PhotoExportOptions(format, size, quality, metadata))
+            showVideoLength = raw[VIDEO_LENGTH] as? Boolean ?: true, pureBlack = raw[PURE_BLACK] as? Boolean ?: false,
+            reviewSound = raw[REVIEW_SOUND] as? Boolean ?: true,
+            albumSort = (raw[ALBUM_SORT] as? String)?.let { runCatching { AlbumSort.valueOf(it) }.getOrNull() } ?: AlbumSort.NEWEST,
+            albumCovers = (raw[ALBUM_COVERS] as? String)?.let { runCatching { val o = org.json.JSONObject(it); o.keys().asSequence().take(5000).associateWith { k -> o.getString(k) } }.getOrNull() }.orEmpty(),
+            textSize = (raw[TEXT_SIZE] as? String)?.let { runCatching { TextSize.valueOf(it) }.getOrNull() } ?: TextSize.NORMAL,
+            navLabels = raw[NAV_LABELS] as? Boolean ?: true), PhotoExportOptions(format, size, quality, metadata))
     }
     private companion object {
         val SORT=stringPreferencesKey("mediaSort"); val GROUP=booleanPreferencesKey("groupByDay"); val ALBUM_ORDER=stringPreferencesKey("albumOrder")
@@ -76,6 +83,8 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
         val REVIEW_PLAYFUL=booleanPreferencesKey("reviewPlayful"); val SYSTEM_COLORS=booleanPreferencesKey("systemColors"); val SHORTCUTS=stringPreferencesKey("shortcuts"); val HIDDEN_SECTIONS=stringSetPreferencesKey("hiddenSections"); val COLLAPSED_SECTIONS=stringSetPreferencesKey("collapsedSections"); val SHARE_NO_LOCATION=booleanPreferencesKey("shareWithoutLocation")
         val AUTO_PLAY = booleanPreferencesKey("autoPlayVideos")
         val TILE_STYLE = stringPreferencesKey("tileStyle"); val VIDEO_LENGTH = booleanPreferencesKey("showVideoLength"); val PURE_BLACK = booleanPreferencesKey("pureBlack")
+        val REVIEW_SOUND = booleanPreferencesKey("reviewSound"); val ALBUM_SORT = stringPreferencesKey("albumSort"); val ALBUM_COVERS = stringPreferencesKey("albumCovers")
+        val TEXT_SIZE = stringPreferencesKey("textSize"); val NAV_LABELS = booleanPreferencesKey("navLabels")
         val ALBUM_COLUMNS = intPreferencesKey("albumColumns")
         val COLUMNS = intPreferencesKey("columns"); val NEWEST = booleanPreferencesKey("newestFirst")
         val METADATA = stringPreferencesKey("exportMetadata")

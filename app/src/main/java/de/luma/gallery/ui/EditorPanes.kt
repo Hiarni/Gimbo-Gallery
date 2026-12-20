@@ -7,8 +7,7 @@ import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
+import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -16,46 +15,85 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.*
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import de.luma.gallery.R
 
 @Composable
 fun EditorPanes(modifier: Modifier, preview: @Composable (Modifier) -> Unit, controls: @Composable (Modifier) -> Unit) {
     val strings = appStrings()
-    var fraction by rememberSaveable { mutableFloatStateOf(.52f) }
+    var fraction by rememberSaveable { mutableFloatStateOf(.44f) }
     val density = LocalDensity.current
     BoxWithConstraints(modifier.fillMaxWidth()) {
         val windowWidth = maxWidth
         val windowHeight = maxHeight
         val wide = maxWidth >= 840.dp || maxWidth > maxHeight * 1.5f
-        if (wide) Row(Modifier.fillMaxSize().padding(horizontal=12.dp,vertical=8.dp),horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+        // Querformat: Vorschau links, Bedienfeld rechts auf der Daumenseite
+        if (wide) Row(Modifier.fillMaxSize().padding(start=4.dp,end=8.dp,bottom=8.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
             preview(Modifier.weight(1f).fillMaxHeight())
-            Surface(Modifier.width((windowWidth*.43f).coerceAtMost(400.dp)).fillMaxHeight().testTag("editor_controls"),
-                shape=RoundedCornerShape(24.dp),color=MaterialTheme.colorScheme.surfaceContainer) {
+            Surface(Modifier.width((windowWidth*.4f).coerceIn(minOf(300.dp,windowWidth*.5f),420.dp)).fillMaxHeight().testTag("editor_controls"),
+                shape=RoundedCornerShape(20.dp),color=MaterialTheme.colorScheme.surfaceContainer) {
                 controls(Modifier.fillMaxSize())
             }
         } else Column(Modifier.fillMaxSize()) {
             val heightPx = with(density) { windowHeight.toPx() }.coerceAtLeast(1f)
-            val minimum = minOf(164.dp, (windowHeight-80.dp).coerceAtLeast(0.dp))
+            val minimum = minOf(150.dp, (windowHeight-80.dp).coerceAtLeast(0.dp))
             val panelHeight = (windowHeight*fraction).coerceIn(minimum,windowHeight)
             preview(Modifier.weight(1f).fillMaxWidth())
-            Surface(Modifier.fillMaxWidth().padding(horizontal=12.dp).padding(bottom=12.dp).height(panelHeight).testTag("editor_controls"),
-                shape=RoundedCornerShape(24.dp),color=MaterialTheme.colorScheme.surfaceContainer) {
+            Surface(Modifier.fillMaxWidth().padding(horizontal=8.dp).padding(bottom=8.dp).height(panelHeight).testTag("editor_controls"),
+                shape=RoundedCornerShape(20.dp),color=MaterialTheme.colorScheme.surfaceContainer) {
                 Column {
-                    Box(Modifier.fillMaxWidth().height(28.dp)
+                    Box(Modifier.fillMaxWidth().height(20.dp)
                         .semantics {
                             contentDescription=strings.getString(R.string.editor_panel)
                             customActions=listOf(
                                 CustomAccessibilityAction(strings.getString(R.string.expand_tools)) {fraction=.78f;true},
-                                CustomAccessibilityAction(strings.getString(R.string.collapse_tools)) {fraction=.34f;true})
+                                CustomAccessibilityAction(strings.getString(R.string.collapse_tools)) {fraction=.3f;true})
                         }
-                        .draggable(rememberDraggableState {delta->fraction=(fraction-delta/heightPx).coerceIn(.28f,.8f)},Orientation.Vertical)
-                        .clickable {fraction=if(fraction<.65f) .78f else .34f},contentAlignment=Alignment.Center) {
-                        Box(Modifier.width(40.dp).height(4.dp).background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha=.45f),RoundedCornerShape(50)))
+                        .draggable(rememberDraggableState {delta->fraction=(fraction-delta/heightPx).coerceIn(.26f,.8f)},Orientation.Vertical)
+                        .clickable {fraction=if(fraction<.6f) .78f else .44f},contentAlignment=Alignment.Center) {
+                        Box(Modifier.width(36.dp).height(4.dp).background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha=.4f),RoundedCornerShape(50)))
                     }
                     controls(Modifier.weight(1f).fillMaxWidth())
                 }
             }
+        }
+    }
+}
+
+// Gemeinsame Kopfzeile von Foto- und Videoeditor: Verlauf, Vergleich und Sichern stehen immer an derselben Stelle
+@Composable
+internal fun EditorTopBar(title: String, subtitle: String, onBack: () -> Unit,
+    canUndo: Boolean, canRedo: Boolean, onUndo: () -> Unit, onRedo: () -> Unit,
+    compare: Boolean? = null, onCompare: () -> Unit = {},
+    projectLinked: Boolean, projectEnabled: Boolean, onProject: () -> Unit,
+    exportEnabled: Boolean, onExport: () -> Unit) {
+    val strings = appStrings()
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        // Auf schmalen Handys hat der Titel neben den Knöpfen keinen Platz; die Ansicht nennt ihn dann nur der Bildschirmleser
+        val showTitle = maxWidth >= 480.dp
+        Row(Modifier.fillMaxWidth().heightIn(min=56.dp).padding(horizontal=2.dp).semantics { paneTitle = title },
+            verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBack) { Icon(LumaIcons.ArrowBack, strings.getString(R.string.back)) }
+            if (showTitle) Column(Modifier.weight(1f).padding(horizontal=4.dp)) {
+                Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(subtitle, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            } else Spacer(Modifier.weight(1f))
+            IconButton(onClick = onUndo, enabled = canUndo) { Icon(LumaIcons.Undo, strings.getString(R.string.undo)) }
+            IconButton(onClick = onRedo, enabled = canRedo) { Icon(LumaIcons.Redo, strings.getString(R.string.redo)) }
+            if (compare != null) IconToggleButton(compare, { onCompare() },
+                colors = IconButtonDefaults.iconToggleButtonColors(checkedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+                    checkedContentColor = MaterialTheme.colorScheme.onSecondaryContainer)) {
+                Icon(LumaIcons.Compare, strings.getString(R.string.compare))
+            }
+            IconButton(onClick = onProject, enabled = projectEnabled, modifier = Modifier.semantics { if (projectLinked) stateDescription = subtitle }) {
+                Icon(LumaIcons.Projects, strings.getString(R.string.save_project),
+                    tint = if (projectLinked && projectEnabled) MaterialTheme.colorScheme.primary else LocalContentColor.current)
+            }
+            FilledTonalButton(onClick = onExport, enabled = exportEnabled, contentPadding = PaddingValues(horizontal = 14.dp),
+                modifier = Modifier.padding(start = 2.dp, end = 4.dp)) { Text(strings.getString(R.string.export), maxLines = 1) }
         }
     }
 }

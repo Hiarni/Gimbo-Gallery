@@ -8,7 +8,7 @@
 
 **Galerie. Editor. Deine Ideen.**
 
-![Version](https://img.shields.io/badge/Version-2.26.0-5b6cff)
+![Version](https://img.shields.io/badge/Version-2.27.0-5b6cff)
 ![Android](https://img.shields.io/badge/Android-10%2B-3ddc84?logo=android&logoColor=white)
 ![Kotlin](https://img.shields.io/badge/Kotlin-Jetpack_Compose-7f52ff?logo=kotlin&logoColor=white)
 ![Lizenz](https://img.shields.io/badge/Lizenz-MIT-f5a623)
@@ -29,7 +29,7 @@ Die schnellste Art, Ordnung in die Galerie zu bringen: Foto für Foto wischen, w
 
 - **Links** zum Löschen vormerken, **rechts** behalten, **nach oben** als Favorit; was links und rechts passiert, ist einstellbar
 - Eigene Startseite mit Stapeln: Neueste, unscharfe Fotos, Screenshots, alte Screenshots, Videos, größte Dateien, „An diesem Tag“, Älteste, Zufall oder ein Album; Speicherfresser zeigen gleich, wie viel Platz sie belegen
-- Stempel, kurzes Vibrieren und Zähler, wie viel Speicher frei wird; jederzeit Rückgängig oder „Später fortsetzen“ an derselben Stelle
+- Stempel, kurzes Vibrieren und Zähler, wie viel Speicher frei wird; Videos spielen mit Ton; jederzeit Rückgängig oder „Später fortsetzen“ an derselben Stelle
 - Nichts wird gelöscht, bis du am Ende die Liste bestätigst
 
 <div align="center">
@@ -44,16 +44,16 @@ Die schnellste Art, Ordnung in die Galerie zu bringen: Foto für Foto wischen, w
 
 | Bereich | Inhalt |
 | :--- | :--- |
-| **Galerie** | Zoombares Raster mit „Heute“, „Gestern“ und mitlaufendem Datum, Ziehgriff zum schnellen Springen, Suche mit Vorschlägen, Favoriten, Archiv, Papierkorb mit Rückgängig; Vollansicht mit Fotoleiste und Diashow, Schließen per Wischen nach unten; Widget „An diesem Tag“ |
-| **Alben** | Eigene Alben und Geräteordner mit großem Titelbild (immer das neueste Foto); Schnellzugriff mit Kacheln zum Ein- und Ausblenden, Sortieren und Anheften eigener Alben; alle Bereiche auf- und zuklappbar |
-| **Aussortieren** | Kartenstapel mit Wischgesten nach links, rechts und oben; Stapel nach Neueste, unscharfen Fotos, Screenshots, Videos, größten Dateien, „An diesem Tag“, Älteste, Zufall oder Album; Rückgängig, „Später fortsetzen“, Bilanz am Ende |
+| **Galerie** | Zoombares Raster mit „Heute“, „Gestern“ und mitlaufendem Datum, Ziehgriff am Rand, um mit Monatsanzeige durch die ganze Bibliothek zu springen, Leiste oben verschwindet beim Scrollen, Suche mit Vorschlägen (findet auch Alben und Ordner), Favoriten, Archiv, Papierkorb mit Rückgängig; Vollansicht mit Fotoleiste und Diashow, Schließen per Wischen nach unten; Widget „An diesem Tag“ |
+| **Alben** | Eigene Alben und Geräteordner mit großem Titelbild (das neueste Foto oder selbst gewählt); eigene Sortierung nach Neueste, Name, Anzahl oder Wunschreihenfolge; Schnellzugriff mit Kacheln zum Ein- und Ausblenden, Sortieren und Anheften eigener Alben; alle Bereiche auf- und zuklappbar |
+| **Aussortieren** | Kartenstapel mit Wischgesten nach links, rechts und oben; Stapel nach Neueste, unscharfen Fotos, Screenshots, Videos, größten Dateien, „An diesem Tag“, Älteste, Zufall oder Album; Videos mit Ton (abschaltbar); Rückgängig, „Später fortsetzen“, Bilanz am Ende; im Querformat Bedienung links und rechts |
 | **Fotoeditor** | Licht, Farbe, Tonwertkurven, HSL, Masken, Details, Zuschnitt mit Perspektive, Text, Pinsel, Formen und Pfeile, Verpixeln und Abdecken, Klon- und Reparaturpinsel, inhaltsbasierte Reparatur, Ebenen, Filter; Stapelbearbeitung; Export als JPEG oder PNG bis 16384 px, wahlweise mit Kamera- und Ortsdaten |
 | **Videoeditor** | Schnitt, mehrere Clips mit Überblendungen, Ein- und Ausblenden, Tempo, Lautstärke und Musik, Text und Overlays, Zuschnitt, Drehen und Spiegeln, Farbe; Export bis 4K |
 | **Ordnung und Speicher** | Duplikate (gleiche Dateien und ähnliche Fotos, auf Wunsch bleibt das schärfste), Speicherübersicht mit belegtem Platz, Dateiwerkzeuge zum Kopieren, Verschieben und Umbenennen von Ordnern; Collagen, Erinnerungen, Farbstimmungen |
 | **Sicherheit** | Verschlüsselter Tresor mit Gerätesperre, auch direkt über „Teilen“ aus anderen Apps; Fotos ohne Standort teilen; sicheres Überschreiben, das verlustbehaftete Fälle (HDR, Motion Photos, Breitfarbraum) ablehnt; Projekt-Sicherungen, ZIP-Archiv mit Standorten, optionale Cloud- oder Ordnersicherung |
-| **Darstellung** | Hell, dunkel oder Tiefschwarz für OLED, Akzentfarbe oder Systemfarben, Vorschaubilder kompakt, standard oder luftig, Videolänge und Datumsüberschriften ein- und ausblendbar; Tablet und Querformat mit Seitenleiste |
+| **Darstellung** | Hell, dunkel oder Tiefschwarz für OLED, Akzentfarbe oder Systemfarben, Vorschaubilder kompakt, standard oder luftig, Schriftgröße, Beschriftung der unteren Leiste, Videolänge und Datumsüberschriften ein- und ausblendbar; Tablet und Querformat mit Seitenleiste, Notch und Systemleisten verdecken nichts; Einstellungen mit Suche |
 | **Android** | Als Standard-Galerie für „Öffnen mit“, „Teilen an“, Fotoauswahl und „Verwenden als“ (Hintergrund, Kontaktbild); Hintergrundaufgaben mit Fortschritt und Benachrichtigung; alle Berechtigungen einmal beim ersten Start, Löschen und Überschreiben ab Android 12 ohne Rückfrage |
-| **Updates** | Sucht auf Wunsch selbst nach neuen Versionen und installiert sie ab Android 12 ohne Rückfrage; „Was ist neu“ mit allen Änderungen in den Einstellungen |
+| **Updates** | Sucht auf Wunsch selbst nach neuen Versionen und installiert sie ab Android 12 ohne Rückfrage; „Was ist neu“ zur aktuellen Version in den Einstellungen; die Update-Datei wird danach gelöscht (auf Wunsch behalten) |
 | **Sprachen** | Deutsch und Englisch, in der App unter Einstellungen → Sprache wählbar; andere Systemsprachen zeigen Englisch |
 
 Komplett kostenlos: keine Werbung, keine Käufe, keine Konten, keine Telemetrie. Nach Updates fragt die App nur GitHub, abschaltbar unter Einstellungen → Updates; dort steht auch „Was ist neu“.

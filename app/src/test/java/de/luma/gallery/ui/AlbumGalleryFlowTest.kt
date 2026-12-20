@@ -84,10 +84,7 @@ class AlbumGalleryFlowTest {
             compose.onNodeWithContentDescription(source.name).performScrollTo().performClick()
             compose.onNodeWithContentDescription("Vorheriges Medium").assertDoesNotExist()
             compose.onNodeWithContentDescription("Nächstes Medium").assertDoesNotExist()
-            compose.onNodeWithContentDescription("Zurück").assertDoesNotExist()
-            compose.onNodeWithContentDescription(source.name).performTouchInput {click()}
-            compose.mainClock.advanceTimeBy(400)
-            compose.waitForIdle()
+            // Die Vollansicht öffnet mit sichtbarer Leiste
             compose.onNodeWithContentDescription("Zurück").performClick()
             compose.onNodeWithContentDescription(source.name).performScrollTo().performTouchInput { longClick() }
             compose.onNodeWithContentDescription("Auswahlaktionen").performScrollToNode(hasText("Aus Album entfernen"))

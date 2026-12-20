@@ -86,13 +86,13 @@ fun CollageEditor(initial:List<GalleryMedia>,library:List<GalleryMedia>,backgrou
         Button(onClick={discarding=false;onBack()}) {Text(strings.getString(R.string.collage_discard))}
     }) {}
     Column(Modifier.fillMaxSize().safeDrawingPadding()) {
-        Row(Modifier.fillMaxWidth().padding(horizontal=8.dp),verticalAlignment=Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().heightIn(min=56.dp).padding(horizontal=2.dp),verticalAlignment=Alignment.CenterVertically) {
             IconButton(onClick=::back) {Icon(LumaIcons.ArrowBack,strings.getString(R.string.back))}
-            Text(strings.getString(R.string.collage_title),Modifier.weight(1f),style=MaterialTheme.typography.titleLarge)
-            Button(onClick={exporting=true},enabled=!busy && preview!=null && photos.size==ids.size) {Text(strings.getString(R.string.save))}
+            Text(strings.getString(R.string.collage_title),Modifier.weight(1f).padding(horizontal=4.dp),style=MaterialTheme.typography.titleMedium,maxLines=1,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            FilledTonalButton(onClick={exporting=true},enabled=!busy && preview!=null && photos.size==ids.size,contentPadding=PaddingValues(horizontal=14.dp),modifier=Modifier.padding(end=4.dp)) {Text(strings.getString(R.string.save))}
         }
         EditorPanes(Modifier.weight(1f),preview={modifier->
-            BoxWithConstraints(modifier.padding(16.dp),contentAlignment=Alignment.Center) {
+            BoxWithConstraints(modifier.padding(8.dp),contentAlignment=Alignment.Center) {
                 val width=minOf(maxWidth,maxHeight*spec.ratio);val height=width/spec.ratio
                 Box(Modifier.width(width).height(height).background(Color(spec.background))) {
                     preview?.let {Image(it.asImageBitmap(),strings.getString(R.string.collage_preview),Modifier.fillMaxSize())}

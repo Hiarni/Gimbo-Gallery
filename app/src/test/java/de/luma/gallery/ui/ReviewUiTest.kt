@@ -33,6 +33,7 @@ class ReviewUiTest {
     @Test fun swipingDoesNotApplyAnythingUntilTheSummaryIsConfirmedAndUndoWorks() {
         var applied:ReviewSession?=null
         compose.setContent {LumaTheme(AppSettings()) {ReviewScreen(photos.map {it.id},photos,AppSettings(),{}, onApply={applied=it})}}
+        compose.onNodeWithTag("review_sound").assertDoesNotExist()
         compose.onNodeWithTag("review_card").performTouchInput {swipeLeft()}
         compose.onNodeWithText("1 von 2").assertExists();assertNull(applied)
         compose.onNodeWithContentDescription("Rückgängig").performClick()

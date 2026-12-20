@@ -1,5 +1,6 @@
 package de.luma.gallery.ui
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -18,20 +19,25 @@ import de.luma.gallery.R
 import de.luma.gallery.model.AppSettings
 import java.util.Locale
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun AccentPicker(settings: AppSettings, enabled: Boolean, systemOption: Boolean = false, onChange: (AppSettings) -> Unit) {
     val strings=appStrings()
     var custom by remember { mutableStateOf(false) }
     val colors=listOf(0xFFB9A7FFL,0xFF8D78F0L,0xFFFF7AB6L,0xFFFF7070L,0xFFF0BD91L,0xFFFFA447L,
         0xFFFFD66AL,0xFFC8DF70L,0xFFA5D6BEL,0xFF51CAA4L,0xFF54D2D5L,0xFF9DCBEAL,0xFF69A1FFL,0xFFAEABFEL,0xFFD5C6B8L,0xFFBAC1CAL)
-    Column(verticalArrangement=Arrangement.spacedBy(12.dp)) {
+    // Fließende Reihe: auf dem Handy wenige Zeilen, im Querformat eine; „+“ stellt eine eigene Farbe zusammen
+    Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
         if(systemOption && android.os.Build.VERSION.SDK_INT>=31) FilterChip(settings.systemColors,{onChange(settings.copy(systemColors=!settings.systemColors))},label={Text(strings.getString(R.string.system_colors))},enabled=enabled,leadingIcon={if(settings.systemColors) Icon(LumaIcons.Check,null,Modifier.size(18.dp))})
-        colors.chunked(4).forEach { row -> Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
-            row.forEach { color -> Surface(Modifier.size(48.dp).semantics {contentDescription = strings.getString(R.string.accent_color) + " #" + "%06X".format(Locale.ROOT,color and 0xFFFFFF)}.clickable(enabled=enabled) {onChange(settings.copy(accent=color,systemColors=false))},color=Color(color),shape=CircleShape) {
+        FlowRow(horizontalArrangement=Arrangement.spacedBy(10.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
+            colors.forEach { color -> Surface(Modifier.size(42.dp).semantics {contentDescription = strings.getString(R.string.accent_color) + " #" + "%06X".format(Locale.ROOT,color and 0xFFFFFF)}.clickable(enabled=enabled) {onChange(settings.copy(accent=color,systemColors=false))},color=Color(color),shape=CircleShape) {
                 if(color==settings.accent && !(systemOption && settings.systemColors)) Box(contentAlignment=Alignment.Center) { Icon(LumaIcons.Check,strings.getString(R.string.accent_color),tint=Color(textOnAccent(color.toInt())),modifier=Modifier.size(20.dp)) }
             } }
-        } }
-        OutlinedButton(onClick={custom=true},enabled=enabled,modifier=Modifier.fillMaxWidth()) { Text(strings.getString(R.string.create_color)) }
+            Surface(Modifier.size(42.dp).semantics {contentDescription=strings.getString(R.string.create_color)}.clickable(enabled=enabled) {custom=true},color=MaterialTheme.colorScheme.surfaceContainerHighest,shape=CircleShape,
+                border=BorderStroke(1.dp,MaterialTheme.colorScheme.outlineVariant)) {
+                Box(contentAlignment=Alignment.Center) { Icon(LumaIcons.Add,null,Modifier.size(20.dp)) }
+            }
+        }
     }
     if(custom) {
         val hsv=remember(settings.accent) { FloatArray(3).also { android.graphics.Color.colorToHSV(settings.accent.toInt(),it) } }

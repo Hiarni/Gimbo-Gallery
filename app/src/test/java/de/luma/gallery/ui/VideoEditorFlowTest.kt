@@ -37,7 +37,7 @@ class VideoEditorFlowTest {
 
     @Test fun completeEditorOpensWithTimelinePreviewAndCanClose() {
         withEditor { vm, _, _ ->
-            compose.onNodeWithText("Video bearbeiten").assertExists()
+            editorTitle().assertExists()
             compose.onNodeWithContentDescription("Projekt speichern").assertExists()
             compose.onNodeWithText("Clip-Vorschau").performClick()
             compose.onAllNodes(hasText("Zeitleiste abspielen") and hasClickAction()).onFirst().performClick()
@@ -55,7 +55,7 @@ class VideoEditorFlowTest {
             Assert.assertEquals(source.durationMs, vm.state.value.editor!!.video!!.endMs)
             File("src/androidTest/assets/fixture.mp4").copyTo(file, overwrite = true)
             compose.onNodeWithText("Vorschau erneut laden").performClick()
-            compose.onNodeWithText("Video bearbeiten").assertExists()
+            editorTitle().assertExists()
             compose.onNodeWithContentDescription("Zurück").performClick()
             compose.runOnIdle { Assert.assertNull(vm.state.value.editor) }
         }
@@ -63,12 +63,15 @@ class VideoEditorFlowTest {
 
     @Test fun unknownDurationDoesNotSeekAnUnconfiguredPlayerOrEnableExport() {
         withEditor(duration = 0) { vm, _, _ ->
-            compose.onNodeWithText("Video bearbeiten").assertExists()
+            editorTitle().assertExists()
             compose.onNode(hasText("Export") and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button)).assertIsNotEnabled()
             compose.onNodeWithContentDescription("Zurück").performClick()
             compose.runOnIdle { Assert.assertNull(vm.state.value.editor) }
         }
     }
+
+    // Auf schmalen Bildschirmen steht der Titel nur als Seitentitel für Bildschirmleser bereit
+    private fun editorTitle() = compose.onNode(SemanticsMatcher.expectValue(SemanticsProperties.PaneTitle, "Video bearbeiten"))
 
     private fun withEditor(missing: Boolean = false, duration: Long = 3000,
         action: (GalleryViewModel, GalleryMedia, File) -> Unit) {

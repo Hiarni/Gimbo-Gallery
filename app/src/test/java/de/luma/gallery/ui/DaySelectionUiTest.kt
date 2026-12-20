@@ -45,7 +45,7 @@ class DaySelectionUiTest {
     )
     @Test fun partialDaySelectionAddsTheRestAndClearingPreservesOtherDays() {
         var selection by mutableStateOf(setOf("1","3"))
-        compose.setContent {LumaTheme(AppSettings()) {Surface(modifier=androidx.compose.ui.Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.background) {MediaGrid(photos,3,emptySet(),selection,{}, {}, {}, {}, {selection=it})}}}
+        compose.setContent {LumaTheme(AppSettings()) {Surface(modifier=androidx.compose.ui.Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.background) {MediaGrid(photos,3,emptySet(),selection,{}, {}, {}, {selection=it})}}}
         val day=compose.onNodeWithTag("day_selection:2026-10-12")
         day.assert(SemanticsMatcher.expectValue(SemanticsProperties.ToggleableState,ToggleableState.Indeterminate))
         val output=File("build/design84","day-selection.png");output.parentFile!!.mkdirs()
@@ -65,7 +65,7 @@ class DaySelectionUiTest {
     @Test fun daySelectionUsesOnlyTheVisibleFilteredFiles() {
         var selection by mutableStateOf(setOf("3"))
         val visible=photos.take(1)+photos[2]
-        compose.setContent {LumaTheme(AppSettings()) {MediaGrid(visible,3,emptySet(),selection,{}, {}, {}, {}, {selection=it})}}
+        compose.setContent {LumaTheme(AppSettings()) {MediaGrid(visible,3,emptySet(),selection,{}, {}, {}, {selection=it})}}
         compose.onNodeWithTag("day_selection:2026-10-12").performClick()
         compose.runOnIdle {assertEquals(setOf("1","3"),selection)}
         compose.onNodeWithContentDescription("Zwei.jpg").assertDoesNotExist()
@@ -73,7 +73,7 @@ class DaySelectionUiTest {
     @Test fun unknownDatesAreSeparateFromActualEpochDayPhotos() {
         var selection by mutableStateOf(setOf("3"))
         val media=photos.take(2).mapIndexed {i,item->item.copy(timestamp=i.toLong())}+photos[2]
-        compose.setContent {LumaTheme(AppSettings()) {Surface(modifier=androidx.compose.ui.Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.background) {MediaGrid(media,3,emptySet(),selection,{}, {}, {}, {}, {selection=it})}}}
+        compose.setContent {LumaTheme(AppSettings()) {Surface(modifier=androidx.compose.ui.Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.background) {MediaGrid(media,3,emptySet(),selection,{}, {}, {}, {selection=it})}}}
         compose.onNodeWithText("Datum unbekannt").assertExists()
         compose.onNodeWithTag("day_selection:unknown").performClick()
         compose.runOnIdle {assertEquals(setOf("1","3"),selection)}
@@ -81,13 +81,13 @@ class DaySelectionUiTest {
     }
     @Test fun tappingADateHeadingOutsideSelectionModeSelectsNothing() {
         var selection by mutableStateOf(emptySet<String>())
-        compose.setContent {LumaTheme(AppSettings()) {MediaGrid(photos,3,emptySet(),selection,{}, {}, {}, {}, {selection=it})}}
+        compose.setContent {LumaTheme(AppSettings()) {MediaGrid(photos,3,emptySet(),selection,{}, {}, {}, {selection=it})}}
         compose.onNodeWithTag("day_selection:2026-10-12").performClick()
         compose.runOnIdle {assertTrue(selection.isEmpty())}
     }
     @Test fun pinchingOverADateHeadingChangesTheGridWithoutSelectingItsDay() {
         var selection by mutableStateOf(emptySet<String>());var columns by mutableIntStateOf(3)
-        compose.setContent {LumaTheme(AppSettings()) {MediaGrid(photos,columns,emptySet(),selection,{}, {}, {}, {columns=it}, {selection=it})}}
+        compose.setContent {LumaTheme(AppSettings()) {MediaGrid(photos,columns,emptySet(),selection,{}, {}, {columns=it}, {selection=it})}}
         compose.onNodeWithTag("day_selection:2026-10-12").performTouchInput {
             down(0,center+androidx.compose.ui.geometry.Offset(-30f,0f));down(1,center+androidx.compose.ui.geometry.Offset(30f,0f))
             for(i in 1..5) {updatePointerTo(0,center+androidx.compose.ui.geometry.Offset(-30f-i*12,0f));updatePointerTo(1,center+androidx.compose.ui.geometry.Offset(30f+i*12,0f));move();advanceEventTime(20)}

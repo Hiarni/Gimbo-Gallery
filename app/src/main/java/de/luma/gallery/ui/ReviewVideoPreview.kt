@@ -37,16 +37,16 @@ internal val LocalReviewVideoPlayerFactory = staticCompositionLocalOf<(Context) 
 }
 
 @Composable
-internal fun ReviewVideoPreview(item: GalleryMedia, autoPlay: Boolean, enabled: Boolean, muted: Boolean, onMuted: (Boolean) -> Unit) {
+internal fun ReviewVideoPreview(item: GalleryMedia, autoPlay: Boolean, enabled: Boolean, muted: Boolean) {
     VideoPreview(item.uri, {}) { onFailure ->
-        ReviewVideoSession(item, autoPlay, enabled, muted, onMuted, onFailure)
+        ReviewVideoSession(item, autoPlay, enabled, muted, onFailure)
     }
 }
 
 @androidx.annotation.OptIn(UnstableApi::class)
 @Composable
 private fun ReviewVideoSession(item: GalleryMedia, autoPlay: Boolean, enabled: Boolean, muted: Boolean,
-    onMuted: (Boolean) -> Unit, onFailure: (Exception) -> Unit) {
+    onFailure: (Exception) -> Unit) {
     val strings = appStrings()
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current
@@ -110,8 +110,9 @@ private fun ReviewVideoSession(item: GalleryMedia, autoPlay: Boolean, enabled: B
             player.volume = if (muted) 0f else 1f
         }
     }
-    LaunchedEffect(player, active) {
-        if (active) while (isActive) {
+    // Fortschritt nur abfragen, solange das Video wirklich läuft
+    LaunchedEffect(player, active, requestedPlaying) {
+        if (active && requestedPlaying) while (isActive) {
             if (!videoPreviewOperation(currentFailure) {
                 position = player.currentPosition.coerceAtLeast(0)
                 player.duration.takeIf { it > 0 }?.let { duration = it }
@@ -124,7 +125,7 @@ private fun ReviewVideoSession(item: GalleryMedia, autoPlay: Boolean, enabled: B
         if (buffering && requestedPlaying && active) CircularProgressIndicator(Modifier.align(Alignment.Center).size(32.dp), color = Color.White)
         Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(96.dp)
             .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = .7f)))))
-        Surface(Modifier.align(Alignment.BottomCenter).padding(12.dp).widthIn(max = 340.dp).fillMaxWidth(),
+        Surface(Modifier.align(Alignment.BottomCenter).padding(12.dp).widthIn(max = 300.dp).fillMaxWidth(),
             shape = CircleShape, color = Color.Black.copy(alpha = .68f), contentColor = Color.White) {
             Column(Modifier.padding(horizontal = 6.dp, vertical = 2.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -133,13 +134,9 @@ private fun ReviewVideoSession(item: GalleryMedia, autoPlay: Boolean, enabled: B
                         Icon(if (requestedPlaying) LumaIcons.Stop else LumaIcons.PlayArrow,
                             strings.getString(if (requestedPlaying) R.string.video_pause else R.string.video_play))
                     }
-                    Text("${durationLabel(position)} / ${durationLabel(duration)}", Modifier.weight(1f).padding(horizontal = 4.dp),
+                    Text("${durationLabel(position)} / ${durationLabel(duration)}", Modifier.weight(1f).padding(start = 4.dp, end = 14.dp),
                         style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    IconButton(onClick = { onMuted(!muted) }, enabled = enabled,
-                        modifier = Modifier.testTag("review_video_sound")) {
-                        Icon(if (muted) LumaIcons.VolumeOff else LumaIcons.Audio,
-                            strings.getString(if (muted) R.string.video_sound_on else R.string.video_sound_off))
-                    }
+                    if (muted) Icon(LumaIcons.VolumeOff, null, Modifier.padding(end = 12.dp).size(18.dp), tint = Color.White.copy(alpha = .7f))
                 }
                 LinearProgressIndicator(progress = { if (duration > 0) (position.toFloat() / duration).coerceIn(0f, 1f) else 0f },
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp).height(2.dp).clearAndSetSemantics {},

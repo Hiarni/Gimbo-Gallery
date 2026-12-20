@@ -28,32 +28,46 @@ import java.util.Calendar
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 
-private class ReviewSource(val title:Int,val icon:ImageVector,val items:List<GalleryMedia>,val storage:Boolean=false)
+private class ReviewSource(val title:Int,val icon:ImageVector,val items:List<GalleryMedia>,val storage:Boolean=false) {
+    // Speicherbedarf nur bei Quellen, die zum Platzschaffen gedacht sind
+    val bytes=if(storage) items.sumOf {it.size.coerceAtLeast(0)} else 0L
+}
+private class ReviewPools(val pool:List<GalleryMedia>,val sources:List<ReviewSource>,val albums:List<List<GalleryMedia>>)
+
+private fun reviewPools(media:List<GalleryMedia>):ReviewPools {
+    val pool=media.filter(::canManageMedia).sortedByDescending {it.timestamp}
+    val today=Calendar.getInstance()
+    val day=Calendar.getInstance()
+    // ±3 Tage über Monats- und Jahresgrenzen hinweg, nur aus früheren Jahren
+    fun sameDay(item:GalleryMedia):Boolean {
+        if(item.timestamp<=0 || today.timeInMillis-item.timestamp<=300L*86_400_000) return false
+        day.timeInMillis=item.timestamp
+        val gap=abs(day.get(Calendar.DAY_OF_YEAR)-today.get(Calendar.DAY_OF_YEAR))
+        return day.get(Calendar.YEAR)<today.get(Calendar.YEAR) && minOf(gap,365-gap)<=3
+    }
+    val sources=listOf(
+        ReviewSource(R.string.review_source_newest,LumaIcons.PhotoLibrary,pool),
+        ReviewSource(R.string.review_source_screenshots,LumaIcons.Screenshot,pool.filter {it.isScreenshot},true),
+        // Screenshots älter als 30 Tage sind meist erledigt
+        ReviewSource(R.string.review_source_old_screenshots,LumaIcons.Screenshot,pool.filter {it.isScreenshot && it.timestamp>0 && it.timestamp<System.currentTimeMillis()-30L*86_400_000}.sortedByDescending {it.size},true),
+        ReviewSource(R.string.review_source_videos,LumaIcons.PlayArrow,pool.filter {it.isVideo}.sortedByDescending {it.size},true),
+        ReviewSource(R.string.review_source_large,LumaIcons.Storage,pool.sortedByDescending {it.size}.take(200),true),
+        ReviewSource(R.string.review_source_on_this_day,LumaIcons.History,pool.filter(::sameDay)),
+        ReviewSource(R.string.review_source_oldest,LumaIcons.Schedule,pool.reversed()),
+        ReviewSource(R.string.review_source_random,LumaIcons.Shuffle,pool.shuffled()),
+    ).filter {it.items.isNotEmpty()}
+    return ReviewPools(pool,sources,pool.groupBy {it.folder}.values.sortedByDescending {it.size}.take(12))
+}
 
 // Startseite fürs Aussortieren: Fortsetzen, Quellen mit Anzahl, Alben
 @Composable
 fun ReviewHome(media:List<GalleryMedia>,settings:AppSettings,resume:ReviewSession?,onResume:()->Unit,onStart:(List<GalleryMedia>)->Unit,onSettings:()->Unit) {
     val strings=appStrings()
-    val pool=remember(media) {media.filter(::canManageMedia).sortedByDescending {it.timestamp}}
-    val sources=remember(pool) {
-        val today=Calendar.getInstance()
-        // ±3 Tage über Monats- und Jahresgrenzen hinweg, nur aus früheren Jahren
-        fun sameDay(item:GalleryMedia)=Calendar.getInstance().apply {timeInMillis=item.timestamp}.let {
-            val gap=abs(it.get(Calendar.DAY_OF_YEAR)-today.get(Calendar.DAY_OF_YEAR))
-            item.timestamp>0 && it.get(Calendar.YEAR)<today.get(Calendar.YEAR) && minOf(gap,365-gap)<=3 && today.timeInMillis-item.timestamp>300L*86_400_000}
-        listOf(
-            ReviewSource(R.string.review_source_newest,LumaIcons.PhotoLibrary,pool),
-            ReviewSource(R.string.review_source_screenshots,LumaIcons.Screenshot,pool.filter {it.isScreenshot},true),
-            // Screenshots älter als 30 Tage sind meist erledigt
-            ReviewSource(R.string.review_source_old_screenshots,LumaIcons.Screenshot,pool.filter {it.isScreenshot && it.timestamp>0 && it.timestamp<System.currentTimeMillis()-30L*86_400_000}.sortedByDescending {it.size},true),
-            ReviewSource(R.string.review_source_videos,LumaIcons.PlayArrow,pool.filter {it.isVideo}.sortedByDescending {it.size},true),
-            ReviewSource(R.string.review_source_large,LumaIcons.Storage,pool.sortedByDescending {it.size}.take(200),true),
-            ReviewSource(R.string.review_source_on_this_day,LumaIcons.History,pool.filter(::sameDay)),
-            ReviewSource(R.string.review_source_oldest,LumaIcons.Schedule,pool.reversed()),
-            ReviewSource(R.string.review_source_random,LumaIcons.Shuffle,pool.shuffled()),
-        ).filter {it.items.isNotEmpty()}
-    }
-    val albums=remember(pool) {pool.groupBy {it.folder}.values.sortedByDescending {it.size}.take(12)}
+    // Sortieren und Gruppieren der ganzen Bibliothek läuft im Hintergrund, nicht beim Zeichnen
+    val pools by produceState<ReviewPools?>(null,media) {value=kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {reviewPools(media)}}
+    val pool=pools?.pool.orEmpty()
+    val sources=pools?.sources.orEmpty()
+    val albums=pools?.albums.orEmpty()
     val context=androidx.compose.ui.platform.LocalContext.current
     val scope=rememberCoroutineScope()
     // shortcut: Schärfe wird nur für die neuesten 500 Fotos und nur solange diese Seite offen ist gemessen; bei Bedarf als Hintergrundaufgabe wie die Duplikatsuche
@@ -66,17 +80,19 @@ fun ReviewHome(media:List<GalleryMedia>,settings:AppSettings,resume:ReviewSessio
         blurProgress=null
         if(blurry.isEmpty()) blurNone=true else onStart(blurry.sortedBy {it.second}.map {it.first})
     }}
-    LazyVerticalGrid(GridCells.Adaptive(160.dp),Modifier.fillMaxSize().testTag("review_home"),contentPadding=PaddingValues(16.dp),
+    Box(Modifier.fillMaxSize(),contentAlignment=Alignment.TopCenter) {
+    LazyVerticalGrid(GridCells.Adaptive(160.dp),Modifier.widthIn(max=1480.dp).fillMaxSize().testTag("review_home"),contentPadding=PaddingValues(16.dp),
         horizontalArrangement=Arrangement.spacedBy(12.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-        item(span={GridItemSpan(maxLineSpan)}) {ReviewHero(settings,resume,pool.firstOrNull(),onResume) {onStart(pool)}}
+        item(span={GridItemSpan(maxLineSpan)}) {ReviewHero(settings,resume,pool.firstOrNull(),onResume) {if(pool.isNotEmpty()) onStart(pool)}}
         item(span={GridItemSpan(maxLineSpan)}) {
             Column(Modifier.padding(top=8.dp,start=4.dp)) {
                 Text(strings.getString(R.string.review_home_sources),style=MaterialTheme.typography.titleMedium)
                 Text(strings.getString(R.string.review_home_batch,de.luma.gallery.model.MEDIA_ACTION_LIMIT),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        item(key="blurry") {
-            Surface(onClick={if(blurProgress==null) findBlurry()},shape=RoundedCornerShape(24.dp),color=MaterialTheme.colorScheme.surfaceContainer,modifier=Modifier.testTag("review_source_blurry")) {
+        // Zwei Spalten wie Mauerwerk: jede Kachel kommt in die kürzere Spalte, so bleibt neben umbrechenden Texten keine Lücke
+        item(key="sources",span={GridItemSpan(maxLineSpan)}) {MasonryCells(sources.size+1) {index,cell->
+            if(index==0) Surface(onClick={if(blurProgress==null) findBlurry()},shape=RoundedCornerShape(24.dp),color=MaterialTheme.colorScheme.surfaceContainer,modifier=cell.testTag("review_source_blurry")) {
                 Row(Modifier.padding(14.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
                     Surface(shape=CircleShape,color=MaterialTheme.colorScheme.secondaryContainer) {
                         Box(contentAlignment=Alignment.Center) {
@@ -91,23 +107,20 @@ fun ReviewHome(media:List<GalleryMedia>,settings:AppSettings,resume:ReviewSessio
                     }
                 }
             }
-        }
-        items(sources,key={it.title}) {source->
-            Surface(onClick={onStart(source.items)},shape=RoundedCornerShape(24.dp),color=MaterialTheme.colorScheme.surfaceContainer,modifier=Modifier.testTag("review_source")) {
+            else {val source=sources[index-1]
+            Surface(onClick={onStart(source.items)},shape=RoundedCornerShape(24.dp),color=MaterialTheme.colorScheme.surfaceContainer,modifier=cell.testTag("review_source")) {
                 Row(Modifier.padding(14.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
                     Surface(shape=CircleShape,color=MaterialTheme.colorScheme.secondaryContainer) {
                         Icon(source.icon,null,Modifier.padding(10.dp).size(22.dp),tint=MaterialTheme.colorScheme.onSecondaryContainer)
                     }
                     Column(Modifier.weight(1f)) {
                         Text(strings.getString(source.title),style=MaterialTheme.typography.titleSmall,maxLines=2,overflow=TextOverflow.Ellipsis)
-                        // Speicherbedarf nur bei Quellen, die zum Platzschaffen gedacht sind
-                        val bytes=remember(source.items) {if(source.storage) source.items.sumOf {it.size.coerceAtLeast(0)} else 0L}
-                        Text(strings.getQuantityString(R.plurals.media_count,source.items.size,source.items.size)+(if(bytes>0) " · "+android.text.format.Formatter.formatShortFileSize(context,bytes) else ""),
+                        Text(strings.getQuantityString(R.plurals.media_count,source.items.size,source.items.size)+(if(source.bytes>0) " · "+android.text.format.Formatter.formatShortFileSize(context,source.bytes) else ""),
                             style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
-            }
-        }
+            }}
+        }}
         if(albums.size>1) {
             item(span={GridItemSpan(maxLineSpan)}) {
                 Text(strings.getString(R.string.review_home_albums),Modifier.padding(top=8.dp,start=4.dp),style=MaterialTheme.typography.titleMedium)
@@ -127,6 +140,7 @@ fun ReviewHome(media:List<GalleryMedia>,settings:AppSettings,resume:ReviewSessio
         item(span={GridItemSpan(maxLineSpan)}) {
             TextButton(onClick=onSettings,Modifier.fillMaxWidth()) {Icon(LumaIcons.Tune,null,Modifier.size(18.dp));Spacer(Modifier.width(8.dp));Text(strings.getString(R.string.review_home_directions))}
         }
+    }
     }
 }
 
@@ -158,3 +172,20 @@ private fun ReviewHero(settings:AppSettings,resume:ReviewSession?,cover:GalleryM
     }
 }
 
+// Mauerwerk: Spaltenzahl wie im Raster (mindestens 160 dp je Spalte), jede Kachel in die gerade kürzeste Spalte
+@Composable
+private fun MasonryCells(count:Int,minWidth:androidx.compose.ui.unit.Dp=160.dp,gap:androidx.compose.ui.unit.Dp=12.dp,cell:@Composable (Int,Modifier)->Unit) {
+    androidx.compose.ui.layout.Layout({repeat(count) {cell(it,Modifier)}}) {measurables,constraints->
+        val space=gap.roundToPx()
+        val columns=((constraints.maxWidth+space)/(minWidth.roundToPx()+space)).coerceAtLeast(1)
+        val width=(constraints.maxWidth-space*(columns-1))/columns
+        val heights=IntArray(columns)
+        val placed=measurables.map {m->
+            val p=m.measure(androidx.compose.ui.unit.Constraints.fixedWidth(width))
+            val column=heights.indices.minBy {heights[it]}
+            val y=heights[column];heights[column]+=p.height+space
+            Triple(p,column*(width+space),y)
+        }
+        layout(constraints.maxWidth,(heights.max()-space).coerceAtLeast(0)) {placed.forEach {(p,x,y)->p.place(x,y)}}
+    }
+}

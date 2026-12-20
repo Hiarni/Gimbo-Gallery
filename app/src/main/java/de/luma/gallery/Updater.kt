@@ -41,6 +41,15 @@ object Updater {
     fun automatic(ctx: Context) = prefs(ctx).getBoolean("automatic", true)
     fun lastChecked(ctx: Context) = prefs(ctx).getLong("checked", 0)
     fun automatic(ctx: Context, on: Boolean) = prefs(ctx).edit().putBoolean("automatic", on).apply()
+    fun keepFile(ctx: Context) = prefs(ctx).getBoolean("keepFile", false)
+    fun keepFile(ctx: Context, on: Boolean) = prefs(ctx).edit().putBoolean("keepFile", on).apply()
+    private fun folder(ctx: Context) = File(ctx.applicationContext.cacheDir, "update")
+
+    /** Beim App-Start: übrig gebliebene Update-Dateien löschen, außer sie sollen bleiben oder eine Installation läuft. */
+    fun cleanup(ctx: Context) {
+        if (keepFile(ctx) || state is UpdateState.Downloading || state is UpdateState.Installing) return
+        folder(ctx).listFiles()?.forEach { it.delete() }
+    }
 
     fun infoOf(s: UpdateState): UpdateInfo? = when (s) {
         is UpdateState.Available -> s.info
@@ -90,7 +99,7 @@ object Updater {
         val info = infoOf(state) ?: return
         if (state is UpdateState.Downloading || state is UpdateState.Installing) return
         val app = ctx.applicationContext
-        val file = File(File(app.cacheDir, "update").apply { mkdirs(); listFiles()?.forEach { it.delete() } }, "Gimbo-Gallery.apk")
+        val file = File(folder(app).apply { mkdirs(); listFiles()?.forEach { it.delete() } }, "Gimbo-Gallery.apk")
         state = UpdateState.Downloading(info, 0f)
         if (runCatching { download(info, file) }.isFailure) {
             state = UpdateState.Failed(R.string.update_download_failed, info)
@@ -107,8 +116,9 @@ object Updater {
             return
         }
         state = UpdateState.Installing(info)
-        runCatching { commit(app, file) }.onFailure { state = UpdateState.Failed(R.string.update_install_failed, info) }
-        file.delete()
+        val committed = runCatching { commit(app, file) }.onFailure { state = UpdateState.Failed(R.string.update_install_failed, info) }.isSuccess
+        // Der Installer hat seine eigene Kopie; die Datei bleibt nur auf Wunsch liegen
+        if (!committed || !keepFile(app)) file.delete()
     }
 
     private fun open(url: String) = (URL(url).openConnection() as HttpURLConnection).apply {

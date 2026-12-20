@@ -29,4 +29,9 @@ class UpdaterTest {
         assertEquals(listOf("Fehler eins"), log[0].fixes)
         assertTrue(log[1].fixes.isEmpty())
     }
+
+    @Test fun linksChangelogInAppLanguage() {
+        assertEquals("https://github.com/Hiarni/Gimbo-Gallery/blob/main/CHANGELOG.md", de.luma.gallery.ui.changelogUrl(german = true))
+        assertEquals("https://github.com/Hiarni/Gimbo-Gallery/blob/main/CHANGELOG.en.md", de.luma.gallery.ui.changelogUrl(german = false))
+    }
 }

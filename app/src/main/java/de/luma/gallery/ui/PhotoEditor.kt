@@ -22,9 +22,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.luma.gallery.GalleryViewModel
 import de.luma.gallery.data.PhotoEngine
@@ -58,6 +56,7 @@ internal class HistoryStore<T> {
 
 internal val PhotoHistoryStore = HistoryStore<PhotoRecipe>()
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun PhotoEditor(item: GalleryMedia, vm: GalleryViewModel, session: EditorSession, onBack: () -> Unit) {
     val strings = appStrings()
@@ -129,8 +128,8 @@ fun PhotoEditor(item: GalleryMedia, vm: GalleryViewModel, session: EditorSession
     val bounds = draft.boundsFor(imageAspect)
     val commitCrop: (PhotoRecipe) -> Unit = { commit(it.recroppedFrom(history.present, imageAspect)) }
     val previewContent: @Composable (Modifier) -> Unit = { modifier ->
-        Box(modifier.padding(16.dp).clip(RoundedCornerShape(16.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
+        Box(modifier.padding(8.dp).clip(RoundedCornerShape(16.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainerLowest), contentAlignment = Alignment.Center) {
             val preview = if (original) source else edited
             if (preview != null && tab == PhotoToolPage.CROP && !original && !appState.exporting) CropPreview(preview, bounds, draft.cropRatio != null,
                 onChange = { draft = draft.copy(cropBounds = it) }, onFinish = { commitCrop(draft) })
@@ -147,27 +146,12 @@ fun PhotoEditor(item: GalleryMedia, vm: GalleryViewModel, session: EditorSession
             error?.let { Text(it, Modifier.padding(24.dp)) }
         }
     }
+    val tools = remember(appState.settings.toolOrder) { appState.settings.toolOrder.mapNotNull { name -> PhotoToolPage.entries.find { it.name == name } } }
     val controlsContent: @Composable (Modifier) -> Unit = { modifier ->
-        Surface(modifier,color=MaterialTheme.colorScheme.surfaceContainer) { Column {
-        LazyRow(contentPadding=PaddingValues(horizontal=12.dp),verticalAlignment=Alignment.CenterVertically) {
-            item {Row {
-            IconButton(onClick = { accept(history.undo()) }, enabled = history.past.isNotEmpty() && !appState.exporting) { Icon(LumaIcons.Undo, strings.getString(R.string.undo)) }
-            IconButton(onClick = { accept(history.redo()) }, enabled = history.future.isNotEmpty() && !appState.exporting) { Icon(LumaIcons.Redo, strings.getString(R.string.redo)) }
-            LabeledIconButton(LumaIcons.Rotate90DegreesCw,strings.getString(R.string.rotate_90),{commit(draft.rotatedClockwise())},!appState.exporting)
-            LabeledIconButton(LumaIcons.Flip,strings.getString(R.string.mirror),{commit(draft.mirrored())},!appState.exporting)
-            }}
-            item {FilterChip(original, { original = !original }, { Text(if (original) strings.getString(R.string.original) else strings.getString(R.string.compare)) },
-                leadingIcon = { Icon(LumaIcons.Compare, null, Modifier.size(16.dp)) })}
-        }
+        Column(modifier) {
         if (appState.exporting) ExportStatus(onCancel = vm::cancelExport, snapshot = appState.exportSnapshot)
         else {
-            val toolRow = androidx.compose.foundation.lazy.rememberLazyListState()
-            LazyRow(Modifier.fadingEdges(toolRow.canScrollBackward, toolRow.canScrollForward).semantics { contentDescription = strings.getString(R.string.photo_tools) }, state = toolRow, contentPadding = PaddingValues(horizontal = 24.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(appState.settings.toolOrder.mapNotNull { name -> PhotoToolPage.entries.find { it.name == name } }) { option ->
-                    EditorToolChip(option, tab == option) { tab = option }
-                }
-            }
-            Column(Modifier.weight(1f, fill = false).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 8.dp)) {
+            key(tab) { Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp)) {
                 when (tab) {
                     PhotoToolPage.LIGHT, PhotoToolPage.COLOR, PhotoToolPage.DETAILS ->
                         PhotoAdjustmentControls(tab, draft, { draft = it }, { commit(draft) }, commit)
@@ -186,15 +170,7 @@ fun PhotoEditor(item: GalleryMedia, vm: GalleryViewModel, session: EditorSession
                             createMarkup(mark); selectedMarkupId = mark.id },
                         { draft = draft.withMarkup(it) }, { commit(draft) }, { commit(draft.copy(markups = it)) })
                     PhotoToolPage.CROP -> {
-                        EditorSlider(strings.getString(R.string.perspective_horizontal), draft.perspectiveX, -.4f.. .4f, { draft = draft.copy(perspectiveX = it) }, { commit(draft) })
-                        EditorSlider(strings.getString(R.string.perspective_vertical), draft.perspectiveY, -.4f.. .4f, { draft = draft.copy(perspectiveY = it) }, { commit(draft) })
-                        Text(strings.getString(R.string.perspective_hint), style = MaterialTheme.typography.bodySmall)
-
-                        Text(strings.getString(R.string.crop_drag_hint), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        if (draft.markups.isNotEmpty() || draft.masks.isNotEmpty()) Text(strings.getString(R.string.crop_overlays_hint), style = MaterialTheme.typography.bodySmall)
-                        else if (draft.texts.isNotEmpty()) Text(strings.getString(R.string.crop_text_hint), style = MaterialTheme.typography.bodySmall)
-                        if ((draft.markups.isNotEmpty() || draft.masks.isNotEmpty() || draft.texts.isNotEmpty()) && (draft.perspectiveX != 0f || draft.perspectiveY != 0f))
-                            Text(strings.getString(R.string.perspective_overlays_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                        // Seitenverhältnis und Drehen zuerst: das braucht man beim Zuschneiden am häufigsten
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             items(listOf(strings.getString(R.string.free_crop) to null, "1:1" to 1f, "4:3" to 4f/3, "3:4" to 3f/4, "16:9" to 16f/9, "9:16" to 9f/16)) { (label, ratio) ->
                                 FilterChip(draft.cropRatio == ratio, { commitCrop(draft.copy(cropRatio = ratio,
@@ -205,7 +181,18 @@ fun PhotoEditor(item: GalleryMedia, vm: GalleryViewModel, session: EditorSession
                             ActionButton(LumaIcons.Rotate90DegreesCw, strings.getString(R.string.rotate_90), { commit(draft.rotatedClockwise()) })
                             ActionButton(LumaIcons.Flip, strings.getString(R.string.mirror), { commit(draft.mirrored()) })
                         }
-                        TextButton(onClick = { preciseCrop = !preciseCrop }) { Text(if (preciseCrop) strings.getString(R.string.hide_sliders) else strings.getString(R.string.precise_adjustment)) }
+                        Text(strings.getString(R.string.crop_drag_hint), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (draft.markups.isNotEmpty() || draft.masks.isNotEmpty()) Text(strings.getString(R.string.crop_overlays_hint), style = MaterialTheme.typography.bodySmall)
+                        else if (draft.texts.isNotEmpty()) Text(strings.getString(R.string.crop_text_hint), style = MaterialTheme.typography.bodySmall)
+                        EditorSlider(strings.getString(R.string.perspective_horizontal), draft.perspectiveX, -.4f.. .4f, { draft = draft.copy(perspectiveX = it) }, { commit(draft) })
+                        EditorSlider(strings.getString(R.string.perspective_vertical), draft.perspectiveY, -.4f.. .4f, { draft = draft.copy(perspectiveY = it) }, { commit(draft) })
+                        Text(strings.getString(R.string.perspective_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        if ((draft.markups.isNotEmpty() || draft.masks.isNotEmpty() || draft.texts.isNotEmpty()) && (draft.perspectiveX != 0f || draft.perspectiveY != 0f))
+                            Text(strings.getString(R.string.perspective_overlays_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                        FlowRow {
+                            TextButton(onClick = { preciseCrop = !preciseCrop }) { Text(if (preciseCrop) strings.getString(R.string.hide_sliders) else strings.getString(R.string.precise_adjustment)) }
+                            TextButton(onClick = { commitCrop(draft.copy(cropBounds = CropBounds.centered(imageAspect, draft.cropRatio))) }) { Text(strings.getString(R.string.reset_crop)) }
+                        }
                         if (preciseCrop) {
                             val maximum = CropBounds.centered(imageAspect, draft.cropRatio)
                             EditorSlider(if (draft.cropRatio == null) strings.getString(R.string.width) else strings.getString(R.string.size), (bounds.width / maximum.width).coerceIn(.05f, 1f), .05f..1f,
@@ -218,27 +205,26 @@ fun PhotoEditor(item: GalleryMedia, vm: GalleryViewModel, session: EditorSession
                             EditorSlider(strings.getString(R.string.vertical_position), if (bounds.height >= 1) 0f else bounds.top / (1 - bounds.height), 0f..1f,
                                 onChange = { draft = draft.copy(cropBounds = bounds.move(0f, it * (1 - bounds.height) - bounds.top)) }, onFinish = { commitCrop(draft) })
                         }
-                        TextButton(onClick = { commitCrop(draft.copy(cropBounds = CropBounds.centered(imageAspect, draft.cropRatio))) }) { Text(strings.getString(R.string.reset_crop)) }
                     }
                     PhotoToolPage.FILTERS -> PhotoFilters(source,draft,{draft=it},{commit(draft)},commit)
                 }
-                TextButton(onClick = { commit(PhotoRecipe()) }) { Text(strings.getString(R.string.reset_all)) }
-            }
-        }        } }
+                TextButton(onClick = { commit(PhotoRecipe()) }, enabled = draft != PhotoRecipe()) { Text(strings.getString(R.string.reset_all)) }
+            } }
+            EditorToolStrip(tools, tab, strings.getString(R.string.photo_tools), ::photoToolIcon, { strings.getString(it.labelRes) }) { tab = it }
+        }
+        }
     }
     Column(Modifier.fillMaxSize().safeDrawingPadding()) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) { Icon(LumaIcons.ArrowBack, strings.getString(R.string.back)) }
-            Column(Modifier.weight(1f)) {
-                Text(strings.getString(R.string.edit_photo), fontWeight = FontWeight.Medium,maxLines=1,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                Text(project?.name?.let { strings.getString(R.string.autosave_project, it) } ?: strings.getString(R.string.original_preserved), fontSize = 11.sp,
-                    maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            IconButton(onClick = { commit(draft); projectDialog = true }, enabled = source != null && !appState.exporting && !appState.savingProject) { Icon(LumaIcons.Projects, strings.getString(R.string.save_project)) }
-            FilledTonalButton(onClick = { exportDialog = true }, enabled = source != null && edited != null && appState.settingsReady && !appState.exporting) { Text(strings.getString(R.string.export)) }
-        }
-        appState.settingsError?.let { message -> Column(Modifier.padding(horizontal = 24.dp)) {
-            Text(message, style = MaterialTheme.typography.bodySmall)
+        EditorTopBar(strings.getString(R.string.edit_photo),
+            project?.name?.let { strings.getString(R.string.autosave_project, it) } ?: strings.getString(R.string.original_preserved), onBack,
+            canUndo = history.past.isNotEmpty() && !appState.exporting, canRedo = history.future.isNotEmpty() && !appState.exporting,
+            onUndo = { accept(history.undo()) }, onRedo = { accept(history.redo()) },
+            compare = original, onCompare = { original = !original },
+            projectLinked = project != null, projectEnabled = source != null && !appState.exporting && !appState.savingProject,
+            onProject = { commit(draft); projectDialog = true },
+            exportEnabled = source != null && edited != null && appState.settingsReady && !appState.exporting, onExport = { exportDialog = true })
+        appState.settingsError?.let { message -> Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(message, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
             TextButton(onClick = vm::reloadSettings) { Text(strings.getString(R.string.retry_settings)) }
         } }
         EditorPanes(Modifier.weight(1f), previewContent, controlsContent)

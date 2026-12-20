@@ -20,29 +20,30 @@ import de.luma.gallery.R
 import de.luma.gallery.model.*
 
 // Eingebaute Kacheln: Text, Icon und eigene Farbe, damit man sie auf einen Blick unterscheidet
-internal val shortcutInfo:Map<String,Triple<Int,ImageVector,Long>> get()=mapOf(
-    "favorites" to Triple(R.string.favorites,LumaIcons.Favorite,0xFFE85D8A),
-    "review" to Triple(R.string.review_tab,LumaIcons.Review,0xFF7C6CF0),
-    "vault" to Triple(R.string.vault_title,LumaIcons.Lock,0xFF4F86D9),
-    "trash" to Triple(R.string.trash,LumaIcons.DeleteOutline,0xFFE0625A),
-    "archive" to Triple(R.string.library_archive,LumaIcons.Archive,0xFFCF9A2E),
-    "screenshots" to Triple(R.string.screenshots,LumaIcons.Screenshot,0xFF2FA39B),
-    "creative" to Triple(R.string.creative_short,LumaIcons.Collage,0xFF9B6BD8),
-    "duplicates" to Triple(R.string.duplicates_short,LumaIcons.Duplicates,0xFFE0853A),
+internal val shortcutInfo:Map<String,Pair<Int,ImageVector>> get()=mapOf(
+    "favorites" to Pair(R.string.favorites,LumaIcons.Favorite),
+    "review" to Pair(R.string.review_tab,LumaIcons.Review),
+    "vault" to Pair(R.string.vault_title,LumaIcons.Lock),
+    "trash" to Pair(R.string.trash,LumaIcons.DeleteOutline),
+    "archive" to Pair(R.string.library_archive,LumaIcons.Archive),
+    "screenshots" to Pair(R.string.screenshots,LumaIcons.Screenshot),
+    "creative" to Pair(R.string.creative_short,LumaIcons.Collage),
+    "duplicates" to Pair(R.string.duplicates_short,LumaIcons.Duplicates),
 )
 
 // Gemeinsame Kachel: getöntes Feld mit Icon oder Albumcover, darunter der Name
 @Composable
-internal fun ShortcutTile(label:String,icon:ImageVector?,hue:Long?,cover:GalleryMedia?,count:Int?,modifier:Modifier=Modifier,progress:Float?=null) {
+internal fun ShortcutTile(label:String,icon:ImageVector?,cover:GalleryMedia?,count:Int?,modifier:Modifier=Modifier,progress:Float?=null,revision:Long=0) {
     Column(modifier,horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(6.dp)) {
         BadgedBox(badge={if(count!=null && count>0) Badge(containerColor=MaterialTheme.colorScheme.surfaceContainerHighest,contentColor=MaterialTheme.colorScheme.onSurface) {Text(if(count>999) "999+" else count.toString())}}) {
-            val tint=hue?.let {Color(readableAccent(it.toInt(),MaterialTheme.colorScheme.surface.toArgb()))} ?: MaterialTheme.colorScheme.primary
+            // Alle Kacheln im selben ruhigen Ton der Akzentfarbe statt je eigener Farbe
+            val tint=MaterialTheme.colorScheme.onSecondaryContainer
             // Laufende Hintergrundaufgabe (z. B. Duplikatsuche) als Ring um die Kachel
             Box(contentAlignment=Alignment.Center) {
             if(progress!=null) CircularProgressIndicator(progress={progress},Modifier.size(68.dp),color=tint,strokeWidth=3.dp,trackColor=tint.copy(alpha=.15f))
-            Surface(shape=RoundedCornerShape(20.dp),color=hue?.let {Color(it).copy(alpha=.16f)} ?: MaterialTheme.colorScheme.surfaceContainerHigh) {
+            Surface(shape=RoundedCornerShape(20.dp),color=MaterialTheme.colorScheme.secondaryContainer) {
                 Box(Modifier.size(58.dp),contentAlignment=Alignment.Center) {
-                    if(cover!=null) AsyncImage(cover.uri,null,Modifier.fillMaxSize().clip(RoundedCornerShape(20.dp)),contentScale=ContentScale.Crop)
+                    if(cover!=null) AsyncImage(albumThumbnailRequest(cover,revision),null,Modifier.fillMaxSize().clip(RoundedCornerShape(20.dp)),contentScale=ContentScale.Crop)
                     else if(icon!=null) Icon(icon,null,Modifier.size(26.dp),tint=tint)
                 }
             }
@@ -67,8 +68,8 @@ fun ShortcutEditor(keys:List<String>,albums:List<VirtualAlbum>,onChange:(List<St
             if(info==null && album==null) return@forEach
             val visible=key in shown;val index=shown.indexOf(key)
             Row(Modifier.fillMaxWidth().heightIn(min=52.dp),verticalAlignment=Alignment.CenterVertically) {
-                Surface(shape=RoundedCornerShape(12.dp),color=info?.let {Color(it.third).copy(alpha=.16f)} ?: MaterialTheme.colorScheme.secondaryContainer) {
-                    Icon(info?.second ?: LumaIcons.FolderOpen,null,Modifier.padding(8.dp).size(20.dp),tint=info?.let {Color(it.third)} ?: MaterialTheme.colorScheme.onSecondaryContainer)
+                Surface(shape=RoundedCornerShape(12.dp),color=MaterialTheme.colorScheme.secondaryContainer) {
+                    Icon(info?.second ?: LumaIcons.FolderOpen,null,Modifier.padding(8.dp).size(20.dp),tint=MaterialTheme.colorScheme.onSecondaryContainer)
                 }
                 val name=info?.let {strings.getString(it.first)} ?: album!!.name
                 Text(name,Modifier.weight(1f).padding(horizontal=12.dp),maxLines=1,overflow=TextOverflow.Ellipsis)

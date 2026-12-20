@@ -49,7 +49,8 @@ class ViewerDesignTest {
             ImmersiveMedia(true)
             MediaViewer(media,GalleryState(),{},{},{},{},{deleted++},{album++},false,false)
         }}
-        compose.onNodeWithTag("viewer_actions").assertDoesNotExist()
+        // Wichtige Aktionen sind sofort da, ohne erst aufs Bild zu tippen
+        compose.onNodeWithTag("viewer_actions").assertExists()
         compose.waitForIdle()
         Thread.sleep(250)
         compose.mainClock.advanceTimeBy(400)
@@ -81,9 +82,8 @@ class ViewerDesignTest {
         capture("viewer-large-text")
     }
 
+    // Die Vollansicht öffnet mit sichtbarer Leiste
     private fun showControls() {
-        compose.onNodeWithContentDescription(media.name).performTouchInput {click()}
-        compose.mainClock.advanceTimeBy(400)
         compose.waitForIdle()
     }
 

@@ -2,32 +2,61 @@ package de.luma.gallery.ui
 
 import de.luma.gallery.R
 import de.luma.gallery.BuildConfig
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import de.luma.gallery.GalleryState
-import de.luma.gallery.model.AppSettings
-import de.luma.gallery.model.ThemeMode
-import de.luma.gallery.model.TileStyle
+import de.luma.gallery.Updater
+import de.luma.gallery.model.*
 import de.luma.gallery.localization.AppLanguage
+import java.text.Normalizer
+import java.util.Locale
+
+// Eine Option mit den Texten, nach denen die Suche sie findet
+private class SettingItem(val labels: List<Int>, val content: @Composable () -> Unit)
+private class SettingSection(val key: String, val title: Int, val summary: Int, val icon: ImageVector, val items: List<SettingItem>)
+
+/** Angezeigte Texte eines Bereichs: Kopf (Titel und Beschreibung) und je Option ihre Texte. */
+internal class SearchableSection(val key: String, val head: String, val items: List<String>)
+
+/** Klein, ohne Akzente und ß, damit „grosse“ auch „Größe“ findet. */
+internal fun normalizeSearch(text: String): String =
+    Normalizer.normalize(text.lowercase(Locale.ROOT), Normalizer.Form.NFD).replace(Regex("\\p{Mn}+"), "").replace("ß", "ss")
+
+/**
+ * Passende Bereiche zur Suche: jedes Wort muss irgendwo im Bereich vorkommen.
+ * Wert null = ganzer Bereich (Treffer im Kopf), sonst die Optionen, die mindestens ein Wort enthalten.
+ */
+internal fun searchSettings(query: String, sections: List<SearchableSection>): Map<String, Set<Int>?> {
+    val words = normalizeSearch(query).split(' ').filter { it.isNotBlank() }
+    if (words.isEmpty()) return sections.associate { it.key to null }
+    val out = LinkedHashMap<String, Set<Int>?>()
+    sections.forEach { section ->
+        val head = normalizeSearch(section.head)
+        val items = section.items.map(::normalizeSearch)
+        if (!words.all { word -> word in head || items.any { word in it } }) return@forEach
+        out[section.key] = if (words.all { it in head }) null else items.indices.filter { i -> words.any { it in items[i] } }.toSet()
+    }
+    return out
+}
 
 @Composable
 fun SettingsScreen(state: GalleryState, onBack: () -> Unit, onSettings: (AppSettings) -> Unit,
@@ -35,91 +64,185 @@ fun SettingsScreen(state: GalleryState, onBack: () -> Unit, onSettings: (AppSett
     language: AppLanguage = AppLanguage.current(), onLanguage: (AppLanguage) -> Unit = { it.select() }, onRetrySettings: () -> Unit = {}, onFiles: () -> Unit = {}, onSaveBackup: () -> Unit = {}, onReadBackup: () -> Unit = {},
     onSaveArchive: () -> Unit = {}, onReadArchive: () -> Unit = {}, onCancelBackup: () -> Unit = {}, onPermissions: () -> Unit = {}) {
     val strings = appStrings()
-    var sorting by remember {mutableStateOf(false)}
-    val updateFirst = remember { de.luma.gallery.Updater.infoOf(de.luma.gallery.Updater.state) != null }
-    if(sorting) MediaSortDialog(state.settings,{sorting=false},onSettings)
-    Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) { Icon(LumaIcons.ArrowBack, strings.getString(R.string.back)) }
-            Text(strings.getString(R.string.settings), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+    var sorting by remember { mutableStateOf(false) }
+    var query by rememberSaveable { mutableStateOf("") }
+    // Beim Öffnen alles zugeklappt; während der Suche sind Treffer offen, bis man sie selbst zuklappt
+    var opened by rememberSaveable { mutableStateOf(listOf<String>()) }
+    var closedInSearch by remember(query) { mutableStateOf(setOf<String>()) }
+    val updateWaiting = Updater.infoOf(Updater.state) != null
+    // Reihenfolge nur beim Öffnen festlegen, damit nichts springt, während man im Update-Bereich ist
+    val updateFirst = remember { updateWaiting }
+    if (sorting) MediaSortDialog(state.settings, { sorting = false }, onSettings)
+
+    val sections = buildSections(state, onSettings, language, onLanguage, onImport, onTrash, onFiles, onSaveBackup, onReadBackup, onSaveArchive, onReadArchive, onCancelBackup, onPermissions) { sorting = true }
+        .let { list -> if (updateFirst) list.sortedByDescending { it.key == "update" } else list }
+    val locale = strings.configuration.locales[0]
+    val searchable = remember(locale, updateFirst) {
+        sections.map { section -> SearchableSection(section.key, strings.getString(section.title) + " " + strings.getString(section.summary),
+            section.items.map { item -> item.labels.joinToString(" ") { strings.getString(it) } }) }
+    }
+    val matches = remember(query, searchable) { if (query.isBlank()) null else searchSettings(query, searchable) }
+    val wide = LocalConfiguration.current.screenWidthDp >= 600
+
+    Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))) {
+        // Kopf mit Suche: im Querformat in einer Zeile, sonst darunter
+        Column(Modifier.fillMaxWidth().wrapContentWidth().widthIn(max = 1000.dp).padding(horizontal = 8.dp)) {
+            Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onBack) { Icon(LumaIcons.ArrowBack, strings.getString(R.string.back)) }
+                Text(strings.getString(R.string.settings), Modifier.padding(start = 4.dp, end = 16.dp), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+                if (wide) SettingsSearchField(query, { query = it }, Modifier.weight(1f))
+            }
+            if (!wide) SettingsSearchField(query, { query = it }, Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, bottom = 6.dp))
         }
-        // Schmale Spalte, auf breiten Bildschirmen mittig
-        LazyColumn(modifier=Modifier.fillMaxWidth().semantics {contentDescription=strings.getString(R.string.settings)},contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            val column = Modifier.widthIn(max = 720.dp).fillMaxWidth()
-            // Wartet ein Update, steht der Bereich ganz oben (der Update-Knopf führt hierher)
-            if (updateFirst) item { Box(column) { SettingsCategory(strings.getString(R.string.update_title), initiallyOpen = de.luma.gallery.Updater.infoOf(de.luma.gallery.Updater.state) != null, icon = LumaIcons.Download, hue = 0xFF7C6CF0, summary = strings.getString(R.string.settings_update_summary)) { UpdateControls() } } }
-            item { Box(column) { SettingsCategory(strings.getString(R.string.appearance_title), initiallyOpen = !updateFirst, icon = LumaIcons.Palette, hue = 0xFFE85D8A, summary = strings.getString(R.string.settings_appearance_summary)) {
-                if (state.settingsLoading) LinearProgressIndicator(Modifier.fillMaxWidth())
-                state.settingsError?.let { error ->
-                    Text(error, color = MaterialTheme.colorScheme.error)
-                    TextButton(onClick = onRetrySettings) { Text(strings.getString(R.string.retry_settings)) }
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    ThemeMode.entries.forEach { mode -> FilterChip(selected = state.settings.theme == mode,
-                        onClick = { onSettings(state.settings.copy(theme = mode)) }, label = { Text(strings.getString(mode.labelRes)) }, enabled = state.settingsReady) }
-                }
-                SettingSwitch(strings.getString(R.string.pure_black), strings.getString(R.string.pure_black_hint), state.settings.pureBlack, state.settingsReady) { onSettings(state.settings.copy(pureBlack = it)) }
-                Text(strings.getString(R.string.language_title), style = MaterialTheme.typography.titleSmall)
-                LanguageControls(language, onLanguage)
-                Text(strings.getString(R.string.accent_color), style = MaterialTheme.typography.titleSmall)
-                AccentPicker(state.settings, state.settingsReady, systemOption = true, onChange = onSettings)
-            } } }
-            item { Box(column) { SettingsCategory(strings.getString(R.string.category_gallery), icon = LumaIcons.PhotoLibrary, hue = 0xFF4F86D9, summary = strings.getString(R.string.settings_gallery_summary)) {
-                Text(strings.getString(R.string.gallery_grid), style = MaterialTheme.typography.titleSmall)
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    (2..8).forEach { count -> item { FilterChip(state.settings.columns == count,
-                        { onSettings(state.settings.copy(columns = count)) }, { Text("$count") }, enabled = state.settingsReady) } }
-                }
-                Text(strings.getString(R.string.pinch_grid_hint),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(strings.getString(R.string.tile_style), style = MaterialTheme.typography.titleSmall)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TileStyle.entries.forEach { style -> FilterChip(state.settings.tileStyle == style, { onSettings(state.settings.copy(tileStyle = style)) },
-                        { Text(strings.getString(style.labelRes)) }, enabled = state.settingsReady) }
-                }
-                SettingSwitch(strings.getString(R.string.date_headers), strings.getString(R.string.date_headers_hint), state.settings.groupByDay, state.settingsReady) { onSettings(state.settings.copy(groupByDay = it)) }
-                SettingSwitch(strings.getString(R.string.show_video_length), null, state.settings.showVideoLength, state.settingsReady) { onSettings(state.settings.copy(showVideoLength = it)) }
-                SettingSwitch(strings.getString(R.string.remember_grid),null,state.settings.rememberGrid,state.settingsReady) {onSettings(state.settings.copy(rememberGrid=it))}
-                SettingSwitch(strings.getString(R.string.auto_play_videos),strings.getString(R.string.auto_play_videos_hint),state.settings.autoPlayVideos,state.settingsReady) {onSettings(state.settings.copy(autoPlayVideos=it))}
-                FilledTonalButton(onClick={sorting=true},enabled=state.settingsReady,modifier=Modifier.fillMaxWidth()) {
-                    Icon(LumaIcons.Sort,null,Modifier.size(18.dp));Spacer(Modifier.width(8.dp))
-                    Text(strings.getString(R.string.sort_media)+": "+strings.getString(state.settings.sort.labelRes))
-                }
-            } } }
-            item { Box(column) { SettingsCategory(strings.getString(R.string.settings_albums_page), icon = LumaIcons.Grid, hue = 0xFF7C6CF0, summary = strings.getString(R.string.settings_shortcuts_summary)) {
-                listOf("shortcuts" to R.string.settings_show_shortcuts, "albums" to R.string.settings_show_albums).forEach { (section, label) ->
-                    SettingSwitch(strings.getString(label), null, section !in state.settings.hiddenSections, state.settingsReady) {
-                        onSettings(state.settings.copy(hiddenSections = if (it) state.settings.hiddenSections - section else state.settings.hiddenSections + section))
+        LazyColumn(Modifier.fillMaxWidth().weight(1f).semantics { contentDescription = strings.getString(R.string.settings) },
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            val column = Modifier.widthIn(max = 1000.dp).fillMaxWidth()
+            if (state.settingsLoading) item(key = "loading") { LinearProgressIndicator(column) }
+            state.settingsError?.let { error -> item(key = "error") {
+                Surface(column, shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.errorContainer) {
+                    Row(Modifier.padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(error, Modifier.weight(1f), color = MaterialTheme.colorScheme.onErrorContainer, style = MaterialTheme.typography.bodyMedium)
+                        TextButton(onClick = onRetrySettings) { Text(strings.getString(R.string.retry_settings)) }
                     }
                 }
-                Text(strings.getString(R.string.album_columns), style = MaterialTheme.typography.titleSmall)
+            } }
+            val visible = if (matches == null) sections else sections.filter { it.key in matches }
+            if (matches != null && visible.isEmpty()) item(key = "empty") {
+                Column(column.padding(vertical = 32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Icon(LumaIcons.Search, null, Modifier.size(32.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(strings.getString(R.string.settings2_search_empty, query.trim()), Modifier.padding(top = 8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            items(visible, key = { it.key }) { section ->
+                val shown = matches?.get(section.key)
+                val open = if (matches != null) section.key !in closedInSearch else section.key in opened
+                SettingsCategory(strings.getString(section.title), open, onToggle = {
+                    if (matches != null) closedInSearch = if (open) closedInSearch + section.key else closedInSearch - section.key
+                    else opened = if (open) opened - section.key else opened + section.key
+                }, icon = section.icon, summary = strings.getString(section.summary),
+                    badge = if (section.key == "update" && updateWaiting) strings.getString(R.string.settings2_update_badge) else null) {
+                    section.items.forEachIndexed { i, item -> if (shown == null || i in shown) item.content() }
+                }
+            }
+            item(key = "version") { Text("${strings.getString(R.string.app_name)} · ${BuildConfig.VERSION_NAME}", Modifier.padding(vertical = 8.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            // Abstand zur Navigationsleiste nur, wenn ihn nicht schon ein äußerer Rahmen abzieht
+            item(key = "insets") { Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.safeDrawing)) }
+        }
+    }
+}
+
+@Composable
+private fun SettingsSearchField(query: String, onQuery: (String) -> Unit, modifier: Modifier) {
+    val strings = appStrings()
+    TextField(query, onQuery, modifier.heightIn(min = 52.dp), singleLine = true,
+        placeholder = { Text(strings.getString(R.string.settings2_search_hint)) }, leadingIcon = { Icon(LumaIcons.Search, null) },
+        trailingIcon = { if (query.isNotEmpty()) IconButton(onClick = { onQuery("") }) { Icon(LumaIcons.Close, strings.getString(R.string.clear_search)) } },
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), shape = RoundedCornerShape(26.dp),
+        colors = TextFieldDefaults.colors(focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh, unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+            focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent, disabledIndicatorColor = Color.Transparent))
+}
+
+@Composable
+private fun buildSections(state: GalleryState, onSettings: (AppSettings) -> Unit, language: AppLanguage, onLanguage: (AppLanguage) -> Unit,
+    onImport: () -> Unit, onTrash: () -> Unit, onFiles: () -> Unit, onSaveBackup: () -> Unit, onReadBackup: () -> Unit,
+    onSaveArchive: () -> Unit, onReadArchive: () -> Unit, onCancelBackup: () -> Unit, onPermissions: () -> Unit, onSort: () -> Unit): List<SettingSection> {
+    val strings = appStrings()
+    val s = state.settings
+    val ready = state.settingsReady
+    fun item(vararg labels: Int, content: @Composable () -> Unit) = SettingItem(labels.toList(), content)
+    @Composable fun toggle(title: Int, hint: Int?, checked: Boolean, change: (Boolean) -> AppSettings) =
+        SettingSwitch(strings.getString(title), hint?.let { strings.getString(it) }, checked, ready) { onSettings(change(it)) }
+    return listOf(
+        SettingSection("appearance", R.string.appearance_title, R.string.settings2_appearance_summary, LumaIcons.Palette, listOf(
+            item(R.string.settings2_theme, *ThemeMode.entries.map { it.labelRes }.toIntArray()) {
+                ChoiceChips(strings.getString(R.string.settings2_theme), ThemeMode.entries, s.theme, ready, { strings.getString(it.labelRes) }) { onSettings(s.copy(theme = it)) }
+            },
+            item(R.string.pure_black, R.string.pure_black_hint) { toggle(R.string.pure_black, R.string.pure_black_hint, s.pureBlack) { s.copy(pureBlack = it) } },
+            item(R.string.accent_color, R.string.system_colors, R.string.create_color) {
+                Text(strings.getString(R.string.accent_color), style = MaterialTheme.typography.titleSmall)
+                AccentPicker(s, ready, systemOption = true, onChange = onSettings)
+            },
+            item(R.string.settings2_text_size, *TextSize.entries.map { it.labelRes }.toIntArray()) {
+                ChoiceChips(strings.getString(R.string.settings2_text_size), TextSize.entries, s.textSize, ready, { strings.getString(it.labelRes) }) { onSettings(s.copy(textSize = it)) }
+            },
+            item(R.string.settings2_nav_labels, R.string.settings2_nav_labels_hint) { toggle(R.string.settings2_nav_labels, R.string.settings2_nav_labels_hint, s.navLabels) { s.copy(navLabels = it) } },
+            item(R.string.thumbnail_animation) { toggle(R.string.thumbnail_animation, null, s.thumbnailAnimations) { s.copy(thumbnailAnimations = it) } },
+            item(R.string.language_title, R.string.choose_language, R.string.language_hint) {
+                Text(strings.getString(R.string.language_title), style = MaterialTheme.typography.titleSmall)
+                LanguageControls(language, onLanguage)
+            },
+        )),
+        SettingSection("gallery", R.string.category_gallery, R.string.settings_gallery_summary, LumaIcons.PhotoLibrary, listOf(
+            item(R.string.gallery_grid, R.string.pinch_grid_hint) {
+                ChoiceChips(strings.getString(R.string.gallery_grid), (2..8).toList(), s.columns, ready, { "$it" }) { onSettings(s.copy(columns = it)) }
+                Text(strings.getString(R.string.pinch_grid_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            },
+            item(R.string.tile_style, *TileStyle.entries.map { it.labelRes }.toIntArray()) {
+                ChoiceChips(strings.getString(R.string.tile_style), TileStyle.entries, s.tileStyle, ready, { strings.getString(it.labelRes) }) { onSettings(s.copy(tileStyle = it)) }
+            },
+            item(R.string.sort_media, R.string.sort_descending, *MediaSort.entries.map { it.labelRes }.toIntArray()) {
+                FilledTonalButton(onClick = onSort, enabled = ready, modifier = Modifier.fillMaxWidth()) {
+                    Icon(LumaIcons.Sort, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp))
+                    Text(strings.getString(R.string.sort_media) + ": " + strings.getString(s.sort.labelRes))
+                }
+            },
+            item(R.string.date_headers, R.string.date_headers_hint) { toggle(R.string.date_headers, R.string.date_headers_hint, s.groupByDay) { s.copy(groupByDay = it) } },
+            item(R.string.show_video_length) { toggle(R.string.show_video_length, null, s.showVideoLength) { s.copy(showVideoLength = it) } },
+            item(R.string.auto_play_videos, R.string.auto_play_videos_hint) { toggle(R.string.auto_play_videos, R.string.auto_play_videos_hint, s.autoPlayVideos) { s.copy(autoPlayVideos = it) } },
+            item(R.string.remember_grid) { toggle(R.string.remember_grid, null, s.rememberGrid) { s.copy(rememberGrid = it) } },
+        )),
+        SettingSection("albums", R.string.settings_albums_page, R.string.settings2_albums_summary, LumaIcons.Grid, listOf(
+            item(R.string.settings2_album_sort, *AlbumSort.entries.map { it.labelRes }.toIntArray()) {
+                ChoiceChips(strings.getString(R.string.settings2_album_sort), AlbumSort.entries, s.albumSort, ready, { strings.getString(it.labelRes) }) { onSettings(s.copy(albumSort = it)) }
+            },
+            item(R.string.album_columns) {
+                ChoiceChips(strings.getString(R.string.album_columns), (2..4).toList(), s.albumColumns, ready, { "$it" }) { onSettings(s.copy(albumColumns = it)) }
+            },
+            item(R.string.settings_show_albums) {
+                toggle(R.string.settings_show_albums, null, "albums" !in s.hiddenSections) { s.copy(hiddenSections = if (it) s.hiddenSections - "albums" else s.hiddenSections + "albums") }
+            },
+            item(R.string.settings_show_shortcuts, R.string.shortcuts_reset) {
+                toggle(R.string.settings_show_shortcuts, null, "shortcuts" !in s.hiddenSections) { s.copy(hiddenSections = if (it) s.hiddenSections - "shortcuts" else s.hiddenSections + "shortcuts") }
+                if ("shortcuts" !in s.hiddenSections) ShortcutEditor(s.shortcuts, state.albums) { onSettings(s.copy(shortcuts = it)) }
+            },
+        )),
+        SettingSection("review", R.string.review_title, R.string.settings2_review_summary, LumaIcons.Review, listOf(
+            item(R.string.settings2_review_sound, R.string.settings2_review_sound_hint) { toggle(R.string.settings2_review_sound, R.string.settings2_review_sound_hint, s.reviewSound) { s.copy(reviewSound = it) } },
+            item(R.string.review_gestures, R.string.review_settings_hint, R.string.review_swipe_enabled, R.string.review_playful, R.string.review_playful_hint,
+                R.string.review_left, R.string.review_right, *ReviewAction.entries.map { it.labelRes }.toIntArray()) { ReviewGestureSettings(s, ready, onSettings) },
+        )),
+        SettingSection("editor", R.string.category_editor, R.string.settings_editor_summary, LumaIcons.Tune, listOf(
+            item(R.string.tool_order, *PhotoToolPage.entries.map { it.labelRes }.toIntArray()) { ToolOrderControls(s, ready, onSettings) },
+        )),
+        SettingSection("export", R.string.category_export, R.string.settings2_export_summary, LumaIcons.Save, listOf(
+            item(R.string.export_notifications_enable, R.string.export_notifications_hint, R.string.notification_settings) { ExportNotificationControls() },
+        )),
+        SettingSection("trash", R.string.trash_retention, R.string.settings_trash_summary, LumaIcons.DeleteOutline, listOf(
+            item(R.string.retention_days, R.string.retention_hint, R.string.delete_immediately_hint, R.string.retention_system_limit) {
+                EditorSlider(strings.getString(R.string.retention_days), s.trashDays.toFloat(), 0f..30f, { onSettings(s.copy(trashDays = it.toInt())) }, {})
+                Text(strings.getString(if (s.trashDays == 0) R.string.delete_immediately_hint else R.string.retention_hint), style = MaterialTheme.typography.bodySmall)
+                Text(strings.getString(R.string.retention_system_limit), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            },
+            item(R.string.open_trash, R.string.trash_settings_hint) {
+                OutlinedButton(onClick = onTrash, modifier = Modifier.fillMaxWidth()) { Icon(LumaIcons.DeleteOutline, null); Spacer(Modifier.width(8.dp)); Text(strings.getString(R.string.open_trash)) }
+                Text(strings.getString(R.string.trash_settings_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            },
+        )),
+        SettingSection("storage", R.string.category_storage, R.string.settings_storage_summary, LumaIcons.Storage, listOf(
+            item(R.string.file_tools, R.string.open_storage) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    (2..4).forEach { count -> FilterChip(state.settings.albumColumns == count, { onSettings(state.settings.copy(albumColumns = count)) }, { Text("$count") }, enabled = state.settingsReady) }
+                    OutlinedButton(onClick = onFiles, modifier = Modifier.weight(1f)) { Icon(LumaIcons.FolderOpen, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(strings.getString(R.string.file_tools)) }
+                    OutlinedButton(onClick = onImport, modifier = Modifier.weight(1f)) { Text(strings.getString(R.string.open_storage)) }
                 }
-                if ("shortcuts" !in state.settings.hiddenSections) ShortcutEditor(state.settings.shortcuts, state.albums) { onSettings(state.settings.copy(shortcuts = it)) }
-            } } }
-            item { Box(column) { SettingsCategory(strings.getString(R.string.review_title), icon = LumaIcons.Review, hue = 0xFFE0853A, summary = strings.getString(R.string.settings_review_summary)) {
-                ReviewGestureSettings(state.settings,state.settingsReady,onSettings)
-            } } }
-            item { Box(column) { SettingsCategory(strings.getString(R.string.category_editor), icon = LumaIcons.Tune, hue = 0xFF2FA39B, summary = strings.getString(R.string.settings_editor_summary)) {AppearanceControls(state.settings,state.settingsReady,onSettings)} } }
-            item { Box(column) { SettingsCategory(strings.getString(R.string.category_export), icon = LumaIcons.Save, hue = 0xFF5B8DEF, summary = strings.getString(R.string.settings_export_summary)) {ExportNotificationControls()} } }
-            item { Box(column) { SettingsCategory(strings.getString(R.string.trash_retention), icon = LumaIcons.DeleteOutline, hue = 0xFFE0625A, summary = strings.getString(R.string.settings_trash_summary)) {
-                EditorSlider(strings.getString(R.string.retention_days),state.settings.trashDays.toFloat(),0f..30f,
-                    {onSettings(state.settings.copy(trashDays=it.toInt()))},{})
-                Text(strings.getString(if(state.settings.trashDays==0) R.string.delete_immediately_hint else R.string.retention_hint),style=MaterialTheme.typography.bodySmall)
-                Text(strings.getString(R.string.retention_system_limit),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
-                OutlinedButton(onClick = onTrash, modifier = Modifier.fillMaxWidth()) {
-                    Icon(LumaIcons.DeleteOutline, null); Spacer(Modifier.width(8.dp)); Text(strings.getString(R.string.open_trash))
-                }
-            } } }
-            item { Box(column) { SettingsCategory(strings.getString(R.string.cloud_title), icon = LumaIcons.Cloud, hue = 0xFF3D9BE9, summary = strings.getString(R.string.settings_cloud_summary)) {CloudBackupControls()} } }
-            item { Box(column) { SettingsCategory(strings.getString(R.string.category_storage), icon = LumaIcons.Storage, hue = 0xFFCF9A2E, summary = strings.getString(R.string.settings_storage_summary)) {
-                OutlinedButton(onClick = onFiles, modifier = Modifier.fillMaxWidth()) { Icon(LumaIcons.FolderOpen, null); Spacer(Modifier.width(8.dp)); Text(strings.getString(R.string.file_tools)) }
+            },
+            item(R.string.backup_hint, R.string.backup_save, R.string.backup_open) {
                 Text(strings.getString(R.string.backup_hint), style = MaterialTheme.typography.bodySmall)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = onSaveBackup, enabled = !state.backupBusy, modifier = Modifier.weight(1f)) { Text(strings.getString(R.string.backup_save)) }
                     OutlinedButton(onClick = onReadBackup, enabled = !state.backupBusy, modifier = Modifier.weight(1f)) { Text(strings.getString(R.string.backup_open)) }
                 }
+            },
+            item(R.string.archive_hint, R.string.archive_save, R.string.archive_open) {
                 Text(strings.getString(R.string.archive_hint), style = MaterialTheme.typography.bodySmall)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = onSaveArchive, enabled = !state.backupBusy, modifier = Modifier.weight(1f)) { Text(strings.getString(R.string.archive_save)) }
@@ -129,21 +252,38 @@ fun SettingsScreen(state: GalleryState, onBack: () -> Unit, onSettings: (AppSett
                     LinearProgressIndicator(Modifier.fillMaxWidth())
                     TextButton(onClick = onCancelBackup) { Text(strings.getString(R.string.cancel)) }
                 }
-                Text(strings.getString(R.string.trash_settings_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            } } }
-            item { Box(column) { SettingsCategory(strings.getString(R.string.settings_privacy_title), icon = LumaIcons.PrivacyTip, hue = 0xFF3FA66B, summary = strings.getString(R.string.settings_privacy_summary)) {
-                SettingSwitch(strings.getString(R.string.share_no_location), strings.getString(R.string.share_no_location_hint), state.settings.shareWithoutLocation, state.settingsReady) {
-                    onSettings(state.settings.copy(shareWithoutLocation = it))
-                }
-                OutlinedButton(onClick = onPermissions, modifier = Modifier.fillMaxWidth()) { Icon(LumaIcons.PrivacyTip, null); Spacer(Modifier.width(8.dp)); Text(strings.getString(R.string.permissions_title)) }
+            },
+        )),
+        SettingSection("cloud", R.string.cloud_title, R.string.settings_cloud_summary, LumaIcons.Cloud, listOf(
+            item(R.string.cloud_automatic, R.string.cloud_wifi, R.string.cloud_charging, R.string.cloud_mirror, R.string.cloud_interval, R.string.cloud_choose_folder,
+                R.string.cloud_sync_now, R.string.cloud_provider_hint, R.string.cloud_restore_hint, R.string.photos, R.string.videos) { CloudBackupControls() },
+        )),
+        SettingSection("privacy", R.string.settings2_privacy_title, R.string.settings2_privacy_summary, LumaIcons.PrivacyTip, listOf(
+            item(R.string.permissions_title) {
+                FilledTonalButton(onClick = onPermissions, modifier = Modifier.fillMaxWidth()) { Icon(LumaIcons.PrivacyTip, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text(strings.getString(R.string.permissions_title)) }
+            },
+            item(R.string.share_no_location, R.string.share_no_location_hint) { toggle(R.string.share_no_location, R.string.share_no_location_hint, s.shareWithoutLocation) { s.copy(shareWithoutLocation = it) } },
+            item(R.string.privacy_title, R.string.privacy_hint, R.string.privacy_details) {
                 Text(strings.getString(R.string.privacy_title), fontWeight = FontWeight.Medium)
                 PrivacyControls()
-                OpenSourceLicenses()
                 Text(strings.getString(R.string.privacy_hint), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-                OutlinedButton(onClick = onImport) { Text(strings.getString(R.string.open_storage)) }
-            } } }
-            if (!updateFirst) item { Box(column) { SettingsCategory(strings.getString(R.string.update_title), initiallyOpen = de.luma.gallery.Updater.infoOf(de.luma.gallery.Updater.state) != null, icon = LumaIcons.Download, hue = 0xFF7C6CF0, summary = strings.getString(R.string.settings_update_summary)) { UpdateControls() } } }
-            item { Text("${strings.getString(R.string.app_name)} · ${BuildConfig.VERSION_NAME}", Modifier.padding(vertical = 12.dp), style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant) }
+            },
+            item(R.string.open_source_licenses, R.string.open_source_licenses_hint) { OpenSourceLicenses() },
+        )),
+        SettingSection("update", R.string.update_title, R.string.settings_update_summary, LumaIcons.Download, listOf(
+            item(R.string.update_check, R.string.update_automatic, R.string.settings2_keep_file, R.string.settings2_keep_file_hint, R.string.whats_new, R.string.settings2_changelog_all, R.string.update_privacy) { UpdateControls() },
+        )),
+    )
+}
+
+// Titel und Auswahl-Chips, die bei wenig Platz umbrechen
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun <T> ChoiceChips(title: String, options: List<T>, selected: T, enabled: Boolean, label: (T) -> String, onSelect: (T) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(title, style = MaterialTheme.typography.titleSmall)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            options.forEach { option -> FilterChip(option == selected, { onSelect(option) }, { Text(label(option)) }, enabled = enabled) }
         }
     }
 }
@@ -151,7 +291,7 @@ fun SettingsScreen(state: GalleryState, onBack: () -> Unit, onSettings: (AppSett
 // Schalterzeile mit optionaler Beschreibung; die ganze Zeile ist antippbar
 @Composable
 internal fun SettingSwitch(title: String, hint: String?, checked: Boolean, enabled: Boolean, onChange: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).toggleable(checked, enabled, Role.Switch, onChange).padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).toggleable(checked, enabled, Role.Switch, onChange).padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f).padding(end = 12.dp)) {
             Text(title)
             if (hint != null) Text(hint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

@@ -32,17 +32,18 @@ class ReviewVideoUiTest {
     @get:Rule val compose = createAndroidComposeRule<androidx.activity.ComponentActivity>()
     private lateinit var file: File
     private val players = mutableListOf<ReviewTestPlayer>()
+    private val saved = mutableListOf<Boolean>()
     private val video get() = GalleryMedia("video", Uri.fromFile(file), "Video.mp4", "Camera", 0, true, 3000)
     @Before fun source() {
         file = File.createTempFile("review-video-", ".mp4", RuntimeEnvironment.getApplication().cacheDir)
         File("src/androidTest/assets/fixture.mp4").copyTo(file, overwrite = true)
     }
     @After fun cleanup() { file.delete() }
-    private fun open(items: List<GalleryMedia> = listOf(video, video.copy(id = "next")), autoPlay: Boolean = false) {
-        val settings = AppSettings(autoPlayVideos = autoPlay, reviewPlayful = false, thumbnailAnimations = false)
+    private fun open(items: List<GalleryMedia> = listOf(video, video.copy(id = "next")), autoPlay: Boolean = false, sound: Boolean = false) {
+        val settings = AppSettings(autoPlayVideos = autoPlay, reviewPlayful = false, thumbnailAnimations = false, reviewSound = sound)
         val factory: (android.content.Context) -> Player = { ReviewTestPlayer().also { players += it } }
         compose.setContent { CompositionLocalProvider(LocalReviewVideoPlayerFactory provides factory) {
-            LumaTheme(settings) { ReviewScreen(items.map { it.id }, items, settings, {}, onApply={}) }
+            LumaTheme(settings) { ReviewScreen(items.map { it.id }, items, settings, {}, onReviewSound = { saved += it }, onApply={}) }
         } }
     }
     @Test fun videoCanPlayPauseAndEnableSoundWithoutMakingASortingChoice() {
@@ -57,13 +58,27 @@ class ReviewVideoUiTest {
         compose.onNodeWithContentDescription("Video pausieren").performClick()
         compose.runOnIdle { assertFalse(players.single().playWhenReady) }
         compose.onNodeWithContentDescription("Ton einschalten").performClick()
-        compose.runOnIdle { assertEquals(1f, players.single().volume, 0f); assertTrue(players.single().audioFocus) }
+        compose.runOnIdle { assertEquals(1f, players.single().volume, 0f); assertTrue(players.single().audioFocus); assertEquals(listOf(true), saved) }
         compose.onNodeWithText("0 von 2").assertExists()
         compose.runOnIdle {
             fun playerView(view: View): PlayerView? = if (view is PlayerView) view
                 else if (view is ViewGroup) (0 until view.childCount).firstNotNullOfOrNull { playerView(view.getChildAt(it)) } else null
             assertTrue(playerView(compose.activity.window.decorView)!!.videoSurfaceView is TextureView)
         }
+    }
+    @Test fun soundIsOnByDefaultAndTheHeaderToggleSavesTheChoice() {
+        val settings = AppSettings(reviewPlayful = false, thumbnailAnimations = false)
+        assertTrue(settings.reviewSound)
+        val factory: (android.content.Context) -> Player = { ReviewTestPlayer().also { players += it } }
+        compose.setContent { CompositionLocalProvider(LocalReviewVideoPlayerFactory provides factory) {
+            LumaTheme(settings) { ReviewScreen(listOf(video.id), listOf(video), settings, {}, onReviewSound = { saved += it }, onApply = {}) }
+        } }
+        compose.runOnIdle { assertEquals(1f, players.single().volume, 0f); assertTrue(players.single().audioFocus) }
+        compose.onNodeWithTag("review_sound").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Ton ausschalten").performClick()
+        compose.runOnIdle { assertEquals(listOf(false), saved); assertEquals(0f, players.single().volume, 0f); assertFalse(players.single().audioFocus) }
+        compose.onNodeWithContentDescription("Ton einschalten").performClick()
+        compose.runOnIdle { assertEquals(listOf(false, true), saved); assertEquals(1f, players.single().volume, 0f) }
     }
     @Test fun swipingPausesAndReleasesVideoAndUndoCreatesAFreshPlayableCard() {
         open(autoPlay = true)

@@ -26,7 +26,7 @@ class MainActivity : AppCompatActivity() {
         val lost=!model.requestHandled && intent?.component?.className?.endsWith(".VaultShare")!=true &&
             intent?.action in listOf(Intent.ACTION_VIEW,Intent.ACTION_EDIT,Intent.ACTION_SEND,Intent.ACTION_GET_CONTENT,Intent.ACTION_PICK)
         if(savedInstanceState==null || lost) launchRequest(intent)
-        kotlin.concurrent.thread {Updater.checkIfDue(applicationContext)}
+        kotlin.concurrent.thread {Updater.cleanup(applicationContext);Updater.checkIfDue(applicationContext)}
         // Widget sofort neu zeichnen, etwa nachdem die Medienfreigabe erteilt wurde (sonst erst beim täglichen Lauf)
         android.appwidget.AppWidgetManager.getInstance(this).getAppWidgetIds(android.content.ComponentName(this,de.luma.gallery.widget.OnThisDayWidget::class.java))
             .takeIf {it.isNotEmpty()}?.let {ids->sendBroadcast(Intent(android.appwidget.AppWidgetManager.ACTION_APPWIDGET_UPDATE).setClass(this,de.luma.gallery.widget.OnThisDayWidget::class.java)

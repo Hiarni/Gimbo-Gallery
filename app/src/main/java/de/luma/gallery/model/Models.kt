@@ -28,6 +28,15 @@ enum class MediaSort(val labelRes: Int) {
     DATE(R.string.sort_date), NAME(R.string.sort_name), SIZE(R.string.sort_size), DURATION(R.string.sort_duration), TYPE(R.string.sort_type), ALBUM(R.string.album)
 }
 
+// Reihenfolge der Alben und Ordner auf der Alben-Seite, getrennt von der Sortierung der Fotos
+enum class AlbumSort(val labelRes: Int) {
+    NEWEST(R.string.album_sort_newest), NAME(R.string.album_sort_name), COUNT(R.string.album_sort_count), MANUAL(R.string.album_sort_manual)
+}
+
+enum class TextSize(val labelRes: Int, val scale: Float) {
+    SMALL(R.string.text_size_small, .9f), NORMAL(R.string.text_size_normal, 1f), LARGE(R.string.text_size_large, 1.12f)
+}
+
 enum class ThemeMode(val labelRes: Int) {
     SYSTEM(R.string.system_theme), DARK(R.string.dark_theme), LIGHT(R.string.light_theme)
 }
@@ -69,6 +78,14 @@ data class AppSettings(
     val showVideoLength:Boolean = true,
     // Dunkles Design mit echtem Schwarz (spart Strom auf OLED)
     val pureBlack:Boolean = false,
+    // Ton von Videos beim Aussortieren
+    val reviewSound:Boolean = true,
+    val albumSort:AlbumSort = AlbumSort.NEWEST,
+    // Selbst gewählte Titelbilder: Album- bzw. Ordnerschlüssel -> Medien-ID
+    val albumCovers:Map<String,String> = emptyMap(),
+    val textSize:TextSize = TextSize.NORMAL,
+    // Beschriftung unter den Symbolen der unteren Leiste
+    val navLabels:Boolean = true,
 )
 
 val DEFAULT_SHORTCUTS = listOf("favorites","review","vault","trash","archive","screenshots","creative","duplicates")

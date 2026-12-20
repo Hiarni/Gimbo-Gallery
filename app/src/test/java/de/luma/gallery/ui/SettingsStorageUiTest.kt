@@ -26,9 +26,11 @@ class SettingsStorageUiTest {
         } }
         compose.onNodeWithContentDescription("Einstellungen").performScrollToNode(hasText("Ladefehler"))
         compose.onNodeWithText("Ladefehler").assertExists()
+        compose.onNodeWithText("Hell").assertDoesNotExist()
+        compose.onNodeWithText("Darstellung").performClick()
         compose.onNodeWithText("Hell").assertIsNotEnabled()
         compose.onNodeWithContentDescription("Einstellungen").performScrollToNode(hasContentDescription("Sprache auswählen"))
-        compose.onNodeWithContentDescription("Sprache auswählen").performClick()
+        compose.onNodeWithContentDescription("Sprache auswählen").performScrollTo().performClick()
         compose.onNodeWithText("English").performScrollTo().performClick()
         compose.onNodeWithContentDescription("Einstellungen").performScrollToNode(hasText("Einstellungen erneut laden"))
         compose.onNodeWithText("Einstellungen erneut laden").performClick()

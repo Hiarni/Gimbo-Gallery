@@ -114,9 +114,10 @@ class PhotoEditorFlowTest {
             compose.runOnIdle { assertEquals(PhotoCurves(), vm.state.value.editor!!.photo!!.curves) }
             compose.onNodeWithContentDescription("Wiederholen").performClick()
             compose.runOnIdle { assertEquals(curves, vm.state.value.editor!!.photo!!.curves) }
-            compose.onNodeWithText("Vergleichen").performClick()
+            compose.onNodeWithContentDescription("Vergleichen").assertIsOff().performClick()
             compose.onNodeWithContentDescription("Original").assertExists()
-            compose.onNodeWithText("Original").performClick()
+            compose.onNodeWithContentDescription("Vergleichen").assertIsOn().performClick()
+            compose.onNodeWithContentDescription("Original").assertDoesNotExist()
             compose.onNodeWithContentDescription("Fotowerkzeuge").performScrollToNode(hasText("Text"))
             compose.onNodeWithContentDescription("Fotowerkzeuge").performScrollToNode(hasText("Text"))
             compose.onNodeWithText("Text").performClick()

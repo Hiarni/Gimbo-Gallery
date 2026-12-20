@@ -31,9 +31,10 @@ class EnglishUiTest {
         compose.setContent { MaterialTheme {
             SettingsScreen(GalleryState(), {}, { settings = it }, {}, {}, language.value, { language.value = it })
         } }
+        compose.onNodeWithText("Appearance").performClick()
         fun choose(name:String) {
             compose.onNodeWithContentDescription("Settings").performScrollToNode(hasContentDescription("Choose language"))
-            compose.onNodeWithContentDescription("Choose language").performClick()
+            compose.onNodeWithContentDescription("Choose language").performScrollTo().performClick()
             compose.onNodeWithText(name).performScrollTo().performClick()
         }
         choose("Deutsch")

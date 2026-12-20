@@ -20,13 +20,13 @@ import de.luma.gallery.model.VideoClip
 @Composable
 fun VideoClipCard(clip:VideoClip,index:Int,selected:Boolean,onClick:()->Unit) {
     val strings=appStrings()
-    Surface(Modifier.width(132.dp).selectable(selected,onClick=onClick,role=Role.Tab),shape=RoundedCornerShape(16.dp),
+    Surface(Modifier.width(120.dp).selectable(selected,onClick=onClick,role=Role.Tab),shape=RoundedCornerShape(16.dp),
         color=MaterialTheme.colorScheme.surfaceContainerHighest,border=if(selected) BorderStroke(2.dp,MaterialTheme.colorScheme.primary) else null) {
         Column {
             AsyncImage(ImageRequest.Builder(LocalContext.current).data(clip.source.uri).videoFrameMillis(clip.startMs+minOf(500,(clip.endMs-clip.startMs)/2)).build(),null,
-                Modifier.fillMaxWidth().height(74.dp),contentScale=ContentScale.Crop)
-            Text("${index+1} · ${clip.source.name}",Modifier.padding(horizontal=8.dp,vertical=4.dp),maxLines=1,style=MaterialTheme.typography.labelMedium)
-            Text("${durationLabel(clip.outputDurationMs)} · ${"%.2f".format(strings.appLocale,clip.speed)}×",Modifier.padding(horizontal=8.dp,vertical=4.dp),style=MaterialTheme.typography.labelSmall)
+                Modifier.fillMaxWidth().height(64.dp),contentScale=ContentScale.Crop)
+            Text("${index+1} · ${clip.source.name}",Modifier.padding(start=8.dp,end=8.dp,top=4.dp),maxLines=1,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis,style=MaterialTheme.typography.labelMedium)
+            Text("${durationLabel(clip.outputDurationMs)} · ${"%.2f".format(strings.appLocale,clip.speed)}×",Modifier.padding(start=8.dp,end=8.dp,bottom=6.dp),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

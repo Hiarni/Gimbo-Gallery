@@ -397,6 +397,14 @@ class GalleryViewModel @JvmOverloads constructor(application: Application,
     }
 
     fun refresh() = reloadLibrary()
+    private var resumeKey = ""
+    // Beim Zurückkehren nur neu laden, wenn sich die Mediathek oder der Zugriff geändert hat (spart Akku bei großen Bibliotheken)
+    fun refreshIfChanged(access: Boolean) {
+        val generation = if (android.os.Build.VERSION.SDK_INT >= 30) runCatching { android.provider.MediaStore.getGeneration(getApplication(), android.provider.MediaStore.VOLUME_EXTERNAL) }.getOrNull() else null
+        val key = "$generation:$access"
+        if (generation != null && key == resumeKey) return
+        resumeKey = key; reloadLibrary()
+    }
     fun libraryVisible(visible: Boolean) { libraryVisible = visible }
 
     private var reloadQueued = false

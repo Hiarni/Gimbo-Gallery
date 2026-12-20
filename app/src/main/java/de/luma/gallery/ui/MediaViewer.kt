@@ -14,6 +14,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import kotlinx.coroutines.launch
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -41,7 +43,7 @@ internal fun MediaViewer(item: GalleryMedia, state: GalleryState, onBack: () -> 
     val strings = appStrings()
     val context = LocalContext.current
     var info by remember { mutableStateOf(false) }
-    var controls by remember { mutableStateOf(false) }
+    var controls by remember { mutableStateOf(true) }
     var dockHeight by remember {mutableIntStateOf(0)}
     val density=LocalDensity.current
     val playerInset=dockHeight+with(density) {24.dp.roundToPx()}+WindowInsets.safeDrawing.getBottom(density)
@@ -49,6 +51,11 @@ internal fun MediaViewer(item: GalleryMedia, state: GalleryState, onBack: () -> 
     var videoError by remember(item.id) { mutableStateOf<String?>(null) }
     var zoom by remember(item.id) { mutableFloatStateOf(1f) }
     var offset by remember(item.id) { mutableStateOf(Offset.Zero) }
+    // Gezoomt kommt eine schärfere Fassung über das bildschirmgroße Foto; zurück auf 1x wird sie wieder freigegeben
+    val detailed by remember(item.id) { derivedStateOf { zoom > 1.15f } }
+    val detailSize = remember { if ((context.getSystemService(android.content.Context.ACTIVITY_SERVICE) as android.app.ActivityManager).isLowRamDevice) 2048 else 4096 }
+    val scope = rememberCoroutineScope()
+    val short = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp < 480
     val leave by rememberUpdatedState(onBack)
     val move by rememberUpdatedState(onMove)
     val previous by rememberUpdatedState(canPrevious)
@@ -69,10 +76,10 @@ internal fun MediaViewer(item: GalleryMedia, state: GalleryState, onBack: () -> 
     LaunchedEffect(slideshow,item.id) {if(slideshow) {kotlinx.coroutines.delay(if(item.isVideo) 300 else 4000);if(next) move(1) else slideshow=false}}
     val view=androidx.compose.ui.platform.LocalView.current
     DisposableEffect(slideshow) {view.keepScreenOn=slideshow;onDispose {view.keepScreenOn=false}}
-    // HDR-Fotos (Ultra HDR) in voller Helligkeit, nur solange die Vollansicht offen ist
+    // HDR-Fotos (Ultra HDR) in voller Helligkeit, nur solange ein Foto offen ist; Videos regeln HDR selbst, das spart Strom
     val window=androidx.activity.compose.LocalActivity.current?.window
-    DisposableEffect(window) {
-        if(android.os.Build.VERSION.SDK_INT>=34) window?.colorMode=android.content.pm.ActivityInfo.COLOR_MODE_HDR
+    DisposableEffect(window,item.isVideo) {
+        if(android.os.Build.VERSION.SDK_INT>=34 && !item.isVideo) window?.colorMode=android.content.pm.ActivityInfo.COLOR_MODE_HDR
         onDispose {if(android.os.Build.VERSION.SDK_INT>=34) window?.colorMode=android.content.pm.ActivityInfo.COLOR_MODE_DEFAULT}
     }
     Box(Modifier.fillMaxSize().graphicsLayer {
@@ -85,7 +92,7 @@ internal fun MediaViewer(item: GalleryMedia, state: GalleryState, onBack: () -> 
         } else {scaleX=.94f+.06f*p;scaleY=.94f+.06f*p}
         val b=1f-.12f*back;scaleX*=b;scaleY*=b
         if(back>0f) {shape=RoundedCornerShape(28.dp);clip=true}
-    }.background(Color.Black.copy(alpha=1f-(pull/1200f).coerceIn(0f,.7f)))) {
+    }.drawBehind {drawRect(Color.Black.copy(alpha=1f-(pull/1200f).coerceIn(0f,.7f)))}) {
         Box(Modifier.fillMaxSize().semantics {
             onClick(label=strings.getString(R.string.viewer_toggle_controls)) {controls=!controls;true}
             customActions=listOf(
@@ -105,12 +112,17 @@ internal fun MediaViewer(item: GalleryMedia, state: GalleryState, onBack: () -> 
                     if(nativeControls) continue
                     if (!item.isVideo && (event.changes.count { it.pressed } > 1 || zoom > 1.01f)) {
                         transformed = true; pull = 0f
-                        val scaled = zoom * factor
+                        val before = zoom
+                        val scaled = before * factor
                         exiting = scaled < .72f
                         zoom = scaled.coerceIn(.65f,6f)
+                        // Der Punkt zwischen den Fingern bleibt unter den Fingern stehen
+                        val centroid = event.calculateCentroid(useCurrent = false)
+                        val focus = if (centroid == Offset.Unspecified) Offset.Zero else centroid - Offset(size.width / 2f, size.height / 2f)
+                        val moved = focus - (focus - offset) * (zoom / before) + pan
                         offset = if (zoom <= 1.01f) Offset.Zero else Offset(
-                            (offset.x + pan.x).coerceIn(-size.width * (zoom-1)/2, size.width * (zoom-1)/2),
-                            (offset.y + pan.y).coerceIn(-size.height * (zoom-1)/2, size.height * (zoom-1)/2))
+                            moved.x.coerceIn(-size.width * (zoom-1)/2, size.width * (zoom-1)/2),
+                            moved.y.coerceIn(-size.height * (zoom-1)/2, size.height * (zoom-1)/2))
                         event.changes.forEach { if (it.positionChanged()) it.consume() }
                     } else {
                         drag += pan
@@ -128,8 +140,21 @@ internal fun MediaViewer(item: GalleryMedia, state: GalleryState, onBack: () -> 
                     if (drag.x < 0 && next) move(1) else if (drag.x > 0 && previous) move(-1)
                 }
             }
-        }.pointerInput(item.id) { detectTapGestures(onTap = { controls = !controls }, onDoubleTap = {
-            if(!item.isVideo) {zoom = if (zoom > 1.01f) 1f else 2.5f; offset = Offset.Zero}
+        }.pointerInput(item.id) { detectTapGestures(onTap = { controls = !controls }, onDoubleTap = { tap ->
+            // Doppeltipp zoomt auf die angetippte Stelle und wieder zurück
+            if(!item.isVideo) {
+                val fromZoom = zoom; val fromOffset = offset
+                val toZoom = if (zoom > 1.01f) 1f else 2.5f
+                val focus = tap - Offset(size.width / 2f, size.height / 2f)
+                val toOffset = if (toZoom == 1f) Offset.Zero else Offset(
+                    (-focus.x * (toZoom - 1)).coerceIn(-size.width * (toZoom-1)/2, size.width * (toZoom-1)/2),
+                    (-focus.y * (toZoom - 1)).coerceIn(-size.height * (toZoom-1)/2, size.height * (toZoom-1)/2))
+                if (state.settings.thumbnailAnimations) scope.launch {
+                    androidx.compose.animation.core.animate(0f, 1f, animationSpec = androidx.compose.animation.core.tween(220, easing = androidx.compose.animation.core.FastOutSlowInEasing)) { t, _ ->
+                        zoom = fromZoom + (toZoom - fromZoom) * t; offset = fromOffset + (toOffset - fromOffset) * t
+                    }
+                } else { zoom = toZoom; offset = toOffset }
+            }
         }) }.graphicsLayer {val f=(pull/size.height).coerceIn(0f,1f);translationY=pull;scaleX=1f-.25f*f;scaleY=1f-.25f*f}, contentAlignment = Alignment.Center) {
             // Weicher, abgedunkelter Hintergrund aus dem Foto selbst statt reinem Schwarz (Unschärfe erst ab Android 12)
             if (!item.isVideo && android.os.Build.VERSION.SDK_INT >= 31) AsyncImage(coil.request.ImageRequest.Builder(context).data(item.uri).size(160).build(), null,
@@ -137,9 +162,16 @@ internal fun MediaViewer(item: GalleryMedia, state: GalleryState, onBack: () -> 
             if (item.isVideo) {
                 if (videoError == null) key(item.id) { VideoPlayer(item,onError={videoError=it},autoPlay=state.settingsReady && state.settings.autoPlayVideos,showControls=controls,onSurfaceTap={controls=!controls},controlInsetPx=if(controls) playerInset else 0) }
                 else Text(videoError!!, Modifier.padding(24.dp), color = Color.White)
-            } else AsyncImage(coil.request.ImageRequest.Builder(context).data(item.uri).memoryCacheKey("${item.uri}:viewer:${state.thumbnailRevision}:${item.dateModified}:${item.size}").build(), item.name, Modifier.fillMaxSize().graphicsLayer {
+            } else Box(Modifier.fillMaxSize().graphicsLayer {
                 scaleX = zoom; scaleY = zoom; translationX = offset.x; translationY = offset.y
-            }, contentScale = ContentScale.Fit)
+            }) {
+                AsyncImage(coil.request.ImageRequest.Builder(context).data(item.uri).memoryCacheKey("${item.uri}:viewer:${state.thumbnailRevision}:${item.dateModified}:${item.size}").build(), item.name,
+                    Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+                // Nie größer als das Original, nicht im Speicher-Cache, damit die Vorschaubilder dort bleiben
+                if (detailed) AsyncImage(coil.request.ImageRequest.Builder(context).data(item.uri).size(detailSize)
+                    .precision(coil.size.Precision.INEXACT).memoryCachePolicy(coil.request.CachePolicy.DISABLED).build(), null,
+                    Modifier.fillMaxSize().clearAndSetSemantics {}, contentScale = ContentScale.Fit)
+            }
         }
         if (controls) {
             Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().height(136.dp)
@@ -165,7 +197,7 @@ internal fun MediaViewer(item: GalleryMedia, state: GalleryState, onBack: () -> 
                 val dockColor=Color(0xFF202027)
                 Column(Modifier.widthIn(max=600.dp).fillMaxWidth().onSizeChanged {dockHeight=it.height},verticalArrangement=Arrangement.spacedBy(8.dp)) {
                 val index=strip.indexOfFirst {it.id==item.id}
-                if(strip.size>1 && index>=0) {
+                if(strip.size>1 && index>=0 && !short) {
                     val row=androidx.compose.foundation.lazy.rememberLazyListState((index-3).coerceAtLeast(0))
                     LaunchedEffect(index) {row.animateScrollToItem((index-3).coerceAtLeast(0))}
                     androidx.compose.foundation.lazy.LazyRow(Modifier.fillMaxWidth().testTag("viewer_strip"),state=row,horizontalArrangement=Arrangement.spacedBy(4.dp),verticalAlignment=Alignment.CenterVertically) {
@@ -183,8 +215,10 @@ internal fun MediaViewer(item: GalleryMedia, state: GalleryState, onBack: () -> 
                 Surface(Modifier.fillMaxWidth().testTag("viewer_actions"),shape=RoundedCornerShape(32.dp),
                     color=dockColor,contentColor=Color.White) {
                     BoxWithConstraints {
-                    val horizontal=LocalDensity.current.fontScale>1.35f && maxWidth<400.dp
-                    FlowRow(Modifier.fillMaxWidth().padding(horizontal=4.dp,vertical=6.dp),maxItemsInEachRow=if(horizontal) 2 else 4,
+                    // Quer auf niedrigen Bildschirmen Symbol und Text nebeneinander, das spart Höhe
+                    val largeText=LocalDensity.current.fontScale>1.35f && maxWidth<400.dp
+                    val horizontal=largeText || short && maxWidth>=480.dp
+                    FlowRow(Modifier.fillMaxWidth().padding(horizontal=4.dp,vertical=if(short) 2.dp else 6.dp),maxItemsInEachRow=if(largeText) 2 else 4,
                         horizontalArrangement=Arrangement.spacedBy(4.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
                         val referenceOnly=onRemoveImport!=null && !de.luma.gallery.model.canManageMedia(item)
                         ViewerAction(if(referenceOnly) LumaIcons.Close else LumaIcons.DeleteOutline,

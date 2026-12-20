@@ -30,7 +30,7 @@ class AlbumsUiTest {
             order=order,onOrder={order=it},onDeleteAlbums={removed=it})}}
         compose.onNodeWithContentDescription("Albumaktionen für Eigen").performClick()
         compose.onNodeWithText("Nach unten").performClick()
-        compose.runOnIdle {assertEquals(listOf("virtual:second","virtual:album-id"),order)}
+        compose.runOnIdle {assertEquals(listOf("virtual:second","virtual:album-id","folder:Kamera"),order)}
         compose.onNodeWithContentDescription("Albumvorschau Eigen").performTouchInput {longClick()}
         compose.onNodeWithText("1 ausgewählt").assertExists()
         compose.onNodeWithText("Album entfernen").performClick()

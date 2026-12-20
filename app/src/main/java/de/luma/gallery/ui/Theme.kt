@@ -11,7 +11,11 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.activity.compose.LocalActivity
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
@@ -36,9 +40,10 @@ fun LumaTheme(settings: AppSettings, content: @Composable () -> Unit) {
     }
     val activity = LocalActivity.current
     val context = androidx.compose.ui.platform.LocalContext.current
-    val scheme = (if (settings.systemColors && android.os.Build.VERSION.SDK_INT >= 31) {
+    // Nur neu berechnen, wenn sich Farbe oder Modus ändern, nicht bei jeder anderen Einstellung
+    val scheme = remember(dark, settings.systemColors, settings.accent, settings.pureBlack) { (if (settings.systemColors && android.os.Build.VERSION.SDK_INT >= 31) {
         if (dark) androidx.compose.material3.dynamicDarkColorScheme(context) else androidx.compose.material3.dynamicLightColorScheme(context)
-    } else lumaColorScheme(settings, dark)).let { if (dark && settings.pureBlack) it.copy(background = Color.Black, surface = Color.Black, surfaceContainerLowest = Color.Black) else it }
+    } else lumaColorScheme(settings, dark)).let { if (dark && settings.pureBlack) it.copy(background = Color.Black, surface = Color.Black, surfaceContainerLowest = Color.Black) else it } }
     SideEffect {
         activity?.let {
             WindowCompat.getInsetsController(it.window, it.window.decorView).apply {
@@ -47,12 +52,18 @@ fun LumaTheme(settings: AppSettings, content: @Composable () -> Unit) {
             }
         }
     }
-    val type=Typography()
-    MaterialTheme(colorScheme=scheme,shapes=Shapes(extraSmall=RoundedCornerShape(8.dp),small=RoundedCornerShape(14.dp),medium=RoundedCornerShape(22.dp),large=RoundedCornerShape(28.dp),extraLarge=RoundedCornerShape(32.dp)),
-        typography=type.copy(headlineLarge=type.headlineLarge.copy(fontFamily=Inter),headlineMedium=type.headlineMedium.copy(fontFamily=Inter),
-            headlineSmall=type.headlineSmall.copy(fontFamily=Inter,fontWeight=FontWeight.SemiBold,letterSpacing=(-.4).sp),titleLarge=type.titleLarge.copy(fontFamily=Inter,fontWeight=FontWeight.SemiBold,letterSpacing=(-.3).sp),
-            titleMedium=type.titleMedium.copy(fontFamily=Inter,letterSpacing=(-.2).sp),titleSmall=type.titleSmall.copy(fontFamily=Inter),labelLarge=type.labelLarge.copy(letterSpacing=.1.sp)),content=content)
+    val typography=remember {Typography().let {type->type.copy(headlineLarge=type.headlineLarge.copy(fontFamily=Inter),headlineMedium=type.headlineMedium.copy(fontFamily=Inter),
+        headlineSmall=type.headlineSmall.copy(fontFamily=Inter,fontWeight=FontWeight.SemiBold,letterSpacing=(-.4).sp),titleLarge=type.titleLarge.copy(fontFamily=Inter,fontWeight=FontWeight.SemiBold,letterSpacing=(-.3).sp),
+        titleMedium=type.titleMedium.copy(fontFamily=Inter,letterSpacing=(-.2).sp),titleSmall=type.titleSmall.copy(fontFamily=Inter),labelLarge=type.labelLarge.copy(letterSpacing=.1.sp))}}
+    // Eigene Schriftgröße zusätzlich zur Systemeinstellung, wirkt auf alle sp-Angaben; „Normal“ behält Androids eigene (nichtlineare) Skalierung
+    val system=LocalDensity.current
+    val density=remember(system,settings.textSize) {if(settings.textSize.scale==1f) system else Density(system.density,system.fontScale*settings.textSize.scale)}
+    CompositionLocalProvider(LocalDensity provides density) {
+        MaterialTheme(colorScheme=scheme,shapes=LumaShapes,typography=typography,content=content)
+    }
 }
+
+private val LumaShapes=Shapes(extraSmall=RoundedCornerShape(8.dp),small=RoundedCornerShape(14.dp),medium=RoundedCornerShape(22.dp),large=RoundedCornerShape(28.dp),extraLarge=RoundedCornerShape(32.dp))
 
 // Farbton drehen und Sättigung anpassen (HSL), für die Nachbartöne der Akzentfarbe
 private fun shifted(color: Int, degrees: Float, saturation: Float): Int {

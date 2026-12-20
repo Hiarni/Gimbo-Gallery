@@ -12,6 +12,38 @@
 
 </div>
 
+## 2.27.0
+- Einstellungen mit Suche: alles zugeklappt als Übersicht, ein Suchfeld findet jede Option; „Was ist neu“ zeigt nur die aktuelle Version, alle Änderungen gibt es auf GitHub
+- Ruhigeres Scrollen: die obere Leiste verschwindet beim Hinunterscrollen und kommt beim Hochwischen sofort zurück, der Datums-Ziehgriff lässt sich bequem durch die ganze Bibliothek ziehen
+- Alben nach Wunsch: eigene Sortierung (Neueste, Name, Anzahl oder eigene Reihenfolge), getrennt von der Fotoübersicht, und Titelbild selbst wählen; die Suche findet jetzt auch Alben und Ordner
+- Editor neu angeordnet: feste Kopfzeile mit Rückgängig, Vergleichen und Export, Werkzeuge unten in Daumennähe, größere Vorschau, im Querformat als Seitenleiste
+- Aussortieren mit Ton: Videos spielen mit Ton (abschaltbar, auch direkt im Stapel), im Querformat mit Bedienung links und rechts
+- Ruhigere Optik: einheitliche Symbole im Ton der Akzentfarbe statt bunter Kacheln; mehr Darstellung mit Schriftgröße, Beschriftung der unteren Leiste; Querformat und Geräte mit Notch überall ohne verdeckte Bedienelemente
+- Weniger Akku: kein Neuladen der Bibliothek beim Zurückkehren, wenn sich nichts geändert hat; scharfe Zoomfassung nur bei Bedarf; Update-Datei wird nach dem Installieren gelöscht (auf Wunsch behalten)
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Gallery@main/docs/badges/fix-de-13.svg" alt="13 Fehlerbehebungen – Liste anzeigen"></picture></summary>
+
+<br>
+
+| Bereich | Was jetzt besser ist |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Galerie-14B8A6?style=flat-square" alt="Galerie"></picture> | Beim Scrollen sprang die Fotoübersicht hin und her und die obere Leiste tauchte willkürlich auf |
+| <picture><img src="https://img.shields.io/badge/Galerie-14B8A6?style=flat-square" alt="Galerie"></picture> | Nach dem Wechsel zurück zur vorherigen Sortierung ragten Bilder über ihre Kacheln hinaus |
+| <picture><img src="https://img.shields.io/badge/Galerie-14B8A6?style=flat-square" alt="Galerie"></picture> | Der Datums-Ziehgriff am Rand ließ sich kaum greifen und sprang beim Ansetzen |
+| <picture><img src="https://img.shields.io/badge/Navigation-3B82F6?style=flat-square" alt="Navigation"></picture> | Die Navigationsleiste des Systems verdeckte auf mehreren Seiten Bedienelemente |
+| <picture><img src="https://img.shields.io/badge/Navigation-3B82F6?style=flat-square" alt="Navigation"></picture> | Im Querformat lag die Seitenleiste unter der Kameraaussparung (Notch) |
+| <picture><img src="https://img.shields.io/badge/Alben-10B981?style=flat-square" alt="Alben"></picture> | Nach oben/unten verschieben funktionierte nur in der eigenen Reihenfolge |
+| <picture><img src="https://img.shields.io/badge/Alben-10B981?style=flat-square" alt="Alben"></picture> | Nach Bearbeiten oder Überschreiben zeigten Alben veraltete Titelbilder |
+| <picture><img src="https://img.shields.io/badge/Alben-10B981?style=flat-square" alt="Alben"></picture> | Die Suche fand keine Alben und Ordner |
+| <picture><img src="https://img.shields.io/badge/Aussortieren-F97316?style=flat-square" alt="Aussortieren"></picture> | Videos liefen beim Aussortieren immer stumm |
+| <picture><img src="https://img.shields.io/badge/Vollansicht-0EA5E9?style=flat-square" alt="Vollansicht"></picture> | Löschen, Bearbeiten und Teilen waren erst nach einem Tipp aufs Bild sichtbar |
+| <picture><img src="https://img.shields.io/badge/Vollansicht-0EA5E9?style=flat-square" alt="Vollansicht"></picture> | Beim Hineinzoomen wurden Fotos unscharf, weil nur eine Bildschirmfassung geladen war |
+| <picture><img src="https://img.shields.io/badge/Einstellungen-64748B?style=flat-square" alt="Einstellungen"></picture> | Die Einstellungen öffneten mit langen aufgeklappten Bereichen statt einer Übersicht |
+| <picture><img src="https://img.shields.io/badge/Update-EC4899?style=flat-square" alt="Update"></picture> | Heruntergeladene Update-Dateien blieben nach dem Installieren im Speicher liegen |
+
+</details>
+
 ## 2.26.0
 - Berechtigungen auf einen Blick: beim ersten Start fragt die App einmal alles ab, was sie braucht (Fotos und Videos, Aufnahmeorte, Benachrichtigungen, Medien verwalten, Updates), mit „Alle erlauben“; danach nicht mehr. Wieder aufrufbar unter Einstellungen → Datenschutz
 - Medien ohne Rückfrage verwalten: ab Android 12 gehen Löschen, Papierkorb und Überschreiben ohne die Android-Bestätigung bei jedem Mal, wenn du es erlaubst

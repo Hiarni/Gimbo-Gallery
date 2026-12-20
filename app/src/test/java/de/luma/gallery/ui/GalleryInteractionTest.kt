@@ -44,8 +44,6 @@ class GalleryInteractionTest {
     @Test fun slideshowAdvancesHidesChromeAndStopsOnTouch() {
         var index by mutableIntStateOf(1)
         compose.setContent {MaterialTheme {MediaViewer(media(index),GalleryState(),{}, {}, {}, {index+=it}, {}, {},true,true)}}
-        compose.onNodeWithContentDescription("Photo-1.png").performClick()
-        compose.mainClock.advanceTimeBy(400)
         compose.onNodeWithContentDescription("Diashow").performClick()
         compose.onNodeWithContentDescription("Diashow").assertDoesNotExist()
         compose.mainClock.autoAdvance=false
@@ -61,7 +59,7 @@ class GalleryInteractionTest {
         var columns by mutableIntStateOf(3);var selection by mutableStateOf(emptySet<String>())
         val media=(1..9).map(::media)
         compose.setContent {MaterialTheme {MediaGrid(media,columns,emptySet(),selection,onOpen={},onSelect={selection=selection+it.id},
-            onAtTop={},onColumns={columns=it},onSelection={selection=it})}}
+            onColumns={columns=it},onSelection={selection=it})}}
         compose.onNodeWithContentDescription("Photo-1.png").performTouchInput {longClick()}
         compose.runOnIdle {assertEquals(setOf("photo-1"),selection)}
         compose.onRoot().performTouchInput {
@@ -75,7 +73,7 @@ class GalleryInteractionTest {
         var selection by mutableStateOf(emptySet<String>())
         val media=(1..12).map(::media)
         compose.setContent {MaterialTheme {MediaGrid(media,3,emptySet(),selection,onOpen={},onSelect={selection=selection+it.id},
-            onAtTop={},onColumns={},onSelection={selection=it})}}
+            onColumns={},onSelection={selection=it})}}
         val grid=compose.onNodeWithContentDescription("Medienraster").fetchSemanticsNode().boundsInRoot
         val start=compose.onNodeWithContentDescription("Photo-1.png").fetchSemanticsNode().boundsInRoot.center-grid.topLeft
         val end=compose.onNodeWithContentDescription("Photo-3.png").fetchSemanticsNode().boundsInRoot.center-grid.topLeft

@@ -24,20 +24,20 @@ import de.luma.gallery.R
 private val navDestinations get()=listOf(Triple(0,R.string.photos,LumaIcons.PhotoLibrary),Triple(3,R.string.albums,LumaIcons.FolderOpen),Triple(5,R.string.review_tab,LumaIcons.Review),Triple(4,R.string.search,LumaIcons.Search))
 
 @Composable
-internal fun GalleryNavigation(page:Int,onNavigate:(Int)->Unit) {
+internal fun GalleryNavigation(page:Int,labels:Boolean=true,onNavigate:(Int)->Unit) {
     val strings=appStrings()
     val enlarged=LocalDensity.current.fontScale>1.35f
-    Surface(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal=12.dp,vertical=8.dp),shape=RoundedCornerShape(28.dp),color=MaterialTheme.colorScheme.surfaceContainer) {
+    Surface(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal=12.dp,vertical=6.dp),shape=RoundedCornerShape(26.dp),color=MaterialTheme.colorScheme.surfaceContainer) {
         Row(Modifier.fillMaxWidth().selectableGroup(),verticalAlignment=Alignment.CenterVertically) {
             navDestinations.forEach {(index,resource,icon)->
                 val label=strings.getString(resource)
                 val selected=page==index || index==0 && page==1
-                Column(Modifier.weight(1f).heightIn(min=68.dp).clip(RoundedCornerShape(24.dp)).selectable(selected=selected,role=Role.Tab,onClick={onNavigate(index)}).semantics {contentDescription=label}.padding(horizontal=2.dp,vertical=10.dp),
-                    horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(4.dp)) {
+                Column(Modifier.weight(1f).heightIn(min=if(labels) 60.dp else 52.dp).clip(RoundedCornerShape(24.dp)).selectable(selected=selected,role=Role.Tab,onClick={onNavigate(index)}).semantics {contentDescription=label}.padding(horizontal=2.dp,vertical=if(labels) 7.dp else 10.dp),
+                    horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(2.dp,Alignment.CenterVertically)) {
                     Surface(shape=RoundedCornerShape(50),color=if(selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent) {
                         Box(Modifier.size(width=56.dp,height=30.dp),contentAlignment=Alignment.Center) {Icon(icon,null,Modifier.size(23.dp),tint=if(selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)}
                     }
-                    if(!enlarged || selected) Text(label,Modifier.fillMaxWidth(),style=MaterialTheme.typography.labelMedium,maxLines=1,overflow=TextOverflow.Ellipsis,textAlign=TextAlign.Center,color=if(selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
+                    if(labels && (!enlarged || selected)) Text(label,Modifier.fillMaxWidth(),style=MaterialTheme.typography.labelMedium,maxLines=1,overflow=TextOverflow.Ellipsis,textAlign=TextAlign.Center,color=if(selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
@@ -48,7 +48,7 @@ internal fun GalleryNavigation(page:Int,onNavigate:(Int)->Unit) {
 @Composable
 internal fun GalleryRail(page:Int,onNavigate:(Int)->Unit) {
     val strings=appStrings()
-    NavigationRail(Modifier.fillMaxHeight().statusBarsPadding(),containerColor=MaterialTheme.colorScheme.surfaceContainer) {
+    NavigationRail(Modifier.fillMaxHeight(),containerColor=MaterialTheme.colorScheme.surfaceContainer,windowInsets=WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical+WindowInsetsSides.Start)) {
         Spacer(Modifier.weight(1f))
         navDestinations.forEach {(index,resource,icon)->
             NavigationRailItem(selected=page==index || index==0 && page==1,onClick={onNavigate(index)},icon={Icon(icon,null)},label={Text(strings.getString(resource))},
