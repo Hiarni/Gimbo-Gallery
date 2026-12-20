@@ -15,11 +15,30 @@ enum class ReviewAction(val labelRes:Int) {
     KEEP(R.string.review_keep), REMOVE(R.string.review_remove), ARCHIVE(R.string.library_archive), FAVORITE(R.string.favorite), SKIP(R.string.review_skip)
 }
 
-data class ReviewSession(val ids:List<String>,val decisions:List<ReviewAction> = emptyList()) {
-    init {require(ids.distinct().size==ids.size && ids.size<=MEDIA_ACTION_LIMIT && decisions.size<=ids.size)}
+// groups: Größe jeder Karte in Reihenfolge (Serien); leer heißt jede Datei ist eine eigene Karte
+data class ReviewSession(val ids:List<String>,val decisions:List<ReviewAction> = emptyList(),val groups:List<Int> = emptyList()) {
+    // Anfang jeder Karte in ids, zuletzt ids.size; nur bei Serien gebraucht
+    private val starts:IntArray? = if(groups.isEmpty()) null else IntArray(groups.size+1).also {s->groups.forEachIndexed {i,size->s[i+1]=s[i]+size}}
+    init {
+        require(ids.distinct().size==ids.size && ids.size<=MEDIA_ACTION_LIMIT && decisions.size<=ids.size)
+        // Entscheidungen enden immer an einer Kartengrenze, sonst wäre eine Serie halb entschieden
+        require(starts==null || groups.all {it>0} && starts.last()==ids.size && starts.binarySearch(decisions.size)>=0)
+    }
+    val steps get()=groups.takeIf {it.isNotEmpty()}?.size ?: ids.size
+    val step get()=starts?.binarySearch(decisions.size) ?: decisions.size
     val currentId get()=ids.getOrNull(decisions.size)
     val finished get()=decisions.size==ids.size
-    fun choose(action:ReviewAction)=if(finished) this else copy(decisions=decisions+action)
-    fun undo()=copy(decisions=decisions.dropLast(1))
+    fun card(index:Int):List<String> = if(index !in 0 until steps) emptyList() else starts?.let {ids.subList(it[index],it[index+1])} ?: listOf(ids[index])
+    val currentCard get()=card(step)
+    val nextId get()=card(step+1).firstOrNull()
+    // keep: welches Foto einer Serie bleibt; bei Einzelkarten ohne Bedeutung
+    fun choose(action:ReviewAction,keep:Int=0)=if(finished) this else copy(decisions=decisions+seriesDecisions(action,currentCard.size,keep))
+    fun undo()=if(decisions.isEmpty()) this else copy(decisions=decisions.take(starts?.get(step-1) ?: (decisions.size-1)))
     fun selected(action:ReviewAction)=ids.zip(decisions).filter {it.second==action}.map {it.first}.toSet()
+    // Ohne die Dateien, die es nicht mehr gibt; leer gewordene Karten fallen weg
+    fun retain(existing:Set<String>):ReviewSession {
+        if(starts==null) return ReviewSession(ids.filter {it in existing})
+        val cards=(0 until steps).map {card(it).filter {id->id in existing}}.filter {it.isNotEmpty()}
+        return ReviewSession(cards.flatten(),groups=cards.map {it.size})
+    }
 }

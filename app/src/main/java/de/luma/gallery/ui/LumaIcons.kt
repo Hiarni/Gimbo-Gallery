@@ -64,6 +64,9 @@ object LumaIcons {
     val Storage get() = Icons.Rounded.Storage
     val BlurOn get() = Icons.Rounded.BlurOn
     val Schedule get() = Icons.Rounded.Schedule
+    val Burst get() = Icons.Rounded.BurstMode
+    val CalendarMonth get() = Icons.Rounded.CalendarMonth
+    val CleanUp get() = Icons.Rounded.CleaningServices
     val Shuffle get() = Icons.Rounded.Shuffle
     val Visibility get() = Icons.Rounded.Visibility
     val VisibilityOff get() = Icons.Rounded.VisibilityOff

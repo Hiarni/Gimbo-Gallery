@@ -46,6 +46,28 @@ class ReviewUiTest {
         compose.onNodeWithText("Entscheidungen übernehmen").performClick()
         assertEquals(setOf("1"),applied!!.selected(ReviewAction.KEEP));assertEquals(setOf("2"),applied!!.selected(ReviewAction.REMOVE))
     }
+    @Test fun aSeriesIsOneCardThatKeepsThePickedPhotoAndUndoRestoresThePick() {
+        val items=(1..4).map {GalleryMedia("$it",Uri.fromFile(image),"$it.jpg","Camera",0)}
+        val draft=de.luma.gallery.data.ReviewDraft(compose.activity)
+        val start=seriesSession(listOf(listOf("1","2","3"),listOf("4")));draft.save(start)
+        var applied:ReviewSession?=null
+        compose.setContent {LumaTheme(AppSettings()) {CompositionLocalProvider(LocalReviewDraft provides draft) {ReviewScreen(start.ids,items,AppSettings(),{}, onApply={applied=it})}}}
+        compose.onNodeWithText("0 von 2").assertExists()
+        compose.onNodeWithContentDescription("Rest löschen").assertExists()
+        compose.onNodeWithContentDescription("Foto 3 von 3",substring=true).performClick()
+        compose.onNodeWithTag("review_card").performTouchInput {swipeLeft()}
+        compose.onNodeWithText("1 von 2").assertExists()
+        compose.onNodeWithContentDescription("Rückgängig").performClick()
+        compose.onNodeWithText("0 von 2").assertExists()
+        compose.onNodeWithContentDescription("Foto 3 von 3",substring=true).assertIsSelected()
+        compose.onNodeWithTag("review_card").performTouchInput {swipeLeft()}
+        compose.onNodeWithTag("review_card").performTouchInput {swipeRight()}
+        compose.onNodeWithText("Alles durchgesehen").assertExists()
+        compose.onNodeWithText("Entscheidungen prüfen").performClick()
+        compose.onNodeWithText("Entscheidungen übernehmen").performClick()
+        assertEquals(setOf("1","2"),applied!!.selected(ReviewAction.REMOVE));assertEquals(setOf("3","4"),applied!!.selected(ReviewAction.KEEP))
+        draft.clear()
+    }
     @Test fun swipingUpMarksAFavoriteAndTheStarButtonDoesToo() {
         var applied:ReviewSession?=null
         compose.setContent {LumaTheme(AppSettings()) {ReviewScreen(photos.map {it.id},photos,AppSettings(),{}, onApply={applied=it})}}

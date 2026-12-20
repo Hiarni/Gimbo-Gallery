@@ -1164,4 +1164,34 @@
         <item quantity="one">%1$d Foto oder Video wurde in diesem Lauf nicht gesichert, weil die Obergrenze der Sicherung erreicht ist.</item>
         <item quantity="other">%1$d Fotos und Videos wurden in diesem Lauf nicht gesichert, weil die Obergrenze der Sicherung erreicht ist.</item>
     </plurals>
+    <string name="review_source_series">Serien</string>
+    <string name="review_source_months">Nach Monat</string>
+    <string name="review_series_hint">Tippe auf das Foto, das bleiben soll</string>
+    <string name="review_series_checking">Suche das schärfste Foto …</string>
+    <string name="review_series_suggested">Schärfstes</string>
+    <string name="review_series_chosen">Bleibt</string>
+    <string name="review_series_keep_all">Alle behalten</string>
+    <string name="review_series_remove_rest">Rest löschen</string>
+    <string name="review_series_archive_rest">Rest archivieren</string>
+    <string name="review_series_favorite_rest">Favorit, Rest löschen</string>
+    <plurals name="review_series_count">
+        <item quantity="one">%1$d Serie</item>
+        <item quantity="other">%1$d Serien</item>
+    </plurals>
+    <plurals name="review_series_photos">
+        <item quantity="one">Serie · %1$d Foto</item>
+        <item quantity="other">Serie · %1$d Fotos</item>
+    </plurals>
+    <plurals name="review_months_count">
+        <item quantity="one">%1$d Monat</item>
+        <item quantity="other">%1$d Monate</item>
+    </plurals>
+    <plurals name="review_stats_month">
+        <item quantity="one">Diesen Monat %1$s frei · %2$d aussortiert</item>
+        <item quantity="other">Diesen Monat %1$s frei · %2$d aussortiert</item>
+    </plurals>
+    <plurals name="review_stats_total">
+        <item quantity="one">Insgesamt %1$s frei · %2$d aussortiert</item>
+        <item quantity="other">Insgesamt %1$s frei · %2$d aussortiert</item>
+    </plurals>
 </resources>

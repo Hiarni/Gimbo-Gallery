@@ -10,6 +10,9 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.drawBehind
@@ -70,12 +73,33 @@ fun ReviewScreen(ids:List<String>,media:List<GalleryMedia>,settings:AppSettings,
     val strings=appStrings()
     val haptic=LocalHapticFeedback.current
     val draft=LocalReviewDraft.current
-    var decisions by rememberSaveable(ids) {mutableStateOf(draft?.read()?.takeIf {it.ids==ids}?.decisions?.map {it.name}.orEmpty())}
-    val session=ReviewSession(ids,decisions.map {ReviewAction.valueOf(it)})
+    // Kartengrößen (Serien) stehen im Entwurf, der vor dem Öffnen immer gespeichert wird
+    val saved=remember(ids) {draft?.read()?.takeIf {it.ids==ids}}
+    val groups=saved?.groups.orEmpty()
+    var decisions by rememberSaveable(ids) {mutableStateOf(saved?.decisions?.map {it.name}.orEmpty())}
+    val session=ReviewSession(ids,decisions.map {ReviewAction.valueOf(it)},groups)
     // Nachschlagen über eine Tabelle statt die ganze Bibliothek bei jeder Entscheidung zu durchsuchen
     val byId=remember(media) {media.associateBy {it.id}}
-    val item=session.currentId?.let {byId[it]}
-    val next=ids.getOrNull(decisions.size+1)?.let {byId[it]}
+    val card=session.currentCard
+    val isSeries=card.size>1
+    val series=remember(card,byId) {if(isSeries) card.mapNotNull {byId[it]} else emptyList()}
+    // Gewähltes Foto je Serie (Schlüssel: erstes Foto); bleibt nach Rückgängig erhalten
+    var picks by rememberSaveable(ids) {mutableStateOf(mapOf<String,String>())}
+    val picked=card.firstOrNull()?.let {picks[it]}
+    val context=androidx.compose.ui.platform.LocalContext.current
+    // Schärfe der Serie im Hintergrund; danach schon die nächste Serie vormessen, damit der Vorschlag gleich dasteht
+    val following=if(isSeries) session.card(session.step+1) else emptyList()
+    val scores by produceState(SeriesScores(),series) {
+        value=SeriesScores()
+        if(series.isEmpty()) return@produceState
+        series.forEach {photo->de.luma.gallery.data.Sharpness.cachedScore(context,photo)?.let {value=value.copy(values=value.values+(photo.id to it))}}
+        value=value.copy(done=true)
+        if(following.size>1) following.forEach {id->byId[id]?.let {de.luma.gallery.data.Sharpness.cachedScore(context,it)}}
+    }
+    val suggestedId=if(scores.done && scores.values.isNotEmpty()) series.maxByOrNull {scores.values[it.id] ?: -1.0}?.id else null
+    val chosenId=picked?.takeIf {it in card} ?: suggestedId ?: series.firstOrNull()?.id
+    val item=if(isSeries) chosenId?.let {byId[it]} else session.currentId?.let {byId[it]}
+    val next=session.nextId?.let {byId[it]}
     val hasVideo=remember(ids,byId) {ids.any {byId[it]?.isVideo==true}}
     var finish by remember {mutableStateOf(false)}
     var leaving by remember {mutableStateOf(false)}
@@ -90,9 +114,11 @@ fun ReviewScreen(ids:List<String>,media:List<GalleryMedia>,settings:AppSettings,
     var sound by rememberSaveable {mutableStateOf(settings.reviewSound)}
     LaunchedEffect(settings.reviewSound) {sound=settings.reviewSound}
     fun choose(action:ReviewAction) {
-        val current=ReviewSession(ids,decisions.map {ReviewAction.valueOf(it)})
+        val current=ReviewSession(ids,decisions.map {ReviewAction.valueOf(it)},groups)
         if(current.finished || current.currentId!=session.currentId || finish || leaving || busy) return
-        val updated=current.choose(action)
+        val keep=current.currentCard.indexOf(chosenId)
+        if(keep>=0 && current.currentCard.size>1) picks=picks+(current.currentCard.first() to current.currentCard[keep])
+        val updated=current.choose(action,keep.coerceAtLeast(0))
         draft?.save(updated)
         decisions=updated.decisions.map {it.name}
         feedback=action;feedbackKey++;undoFeedback=false;feedbackVisible=true
@@ -118,7 +144,7 @@ fun ReviewScreen(ids:List<String>,media:List<GalleryMedia>,settings:AppSettings,
         TextButton(onClick={finish=false}) {Text(strings.getString(R.string.back))}
         Button(onClick={finish=false;onApply(session)}) {Text(strings.getString(R.string.review_apply))}
     }) {
-        Text(strings.getString(R.string.review_progress,decisions.size,ids.size),style=MaterialTheme.typography.titleMedium)
+        Text(strings.getString(R.string.review_progress,session.step,session.steps),style=MaterialTheme.typography.titleMedium)
         ReviewAction.entries.forEach {action->
             val count=session.selected(action).size
             if(count>0) Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
@@ -134,8 +160,8 @@ fun ReviewScreen(ids:List<String>,media:List<GalleryMedia>,settings:AppSettings,
         // Quer: Navigation links, Entscheidungen rechts, die Karte bekommt die volle Höhe
         val side=maxWidth>maxHeight && maxWidth>=600.dp
         val railLabels=maxHeight>=460.dp
-        val progressText=strings.getString(R.string.review_progress,decisions.size,ids.size)
-        val progressValue={if(ids.isEmpty()) 1f else decisions.size.toFloat()/ids.size}
+        val progressText=strings.getString(R.string.review_progress,session.step,session.steps)
+        val progressValue={if(session.steps==0) 1f else session.step.toFloat()/session.steps}
         @Composable fun SoundToggle() {
             if(hasVideo) Box(Modifier.testTag("review_sound")) {
                 LabeledIconButton(if(sound) androidx.compose.material.icons.Icons.AutoMirrored.Rounded.VolumeUp else LumaIcons.VolumeOff,
@@ -147,7 +173,7 @@ fun ReviewScreen(ids:List<String>,media:List<GalleryMedia>,settings:AppSettings,
                 LabeledIconButton(LumaIcons.More,strings.getString(R.string.more_actions),{actionsOpen=true},enabled=!session.finished && !busy)
                 DropdownMenu(actionsOpen,{actionsOpen=false}) {
                     (if(item==null) listOf(ReviewAction.SKIP) else listOf(ReviewAction.REMOVE,ReviewAction.KEEP,ReviewAction.FAVORITE,ReviewAction.ARCHIVE,ReviewAction.SKIP)).forEach {action->
-                        DropdownMenuItem(text={Text(strings.getString(action.labelRes),color=if(action==ReviewAction.REMOVE) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)},leadingIcon={Icon(action.icon,null)},onClick={actionsOpen=false;choose(action)},enabled=!busy && !session.finished)
+                        DropdownMenuItem(text={Text(strings.getString(action.cardLabelRes(isSeries)),color=if(action==ReviewAction.REMOVE) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)},leadingIcon={Icon(action.icon,null)},onClick={actionsOpen=false;choose(action)},enabled=!busy && !session.finished)
                     }
                 }
             }
@@ -198,7 +224,7 @@ fun ReviewScreen(ids:List<String>,media:List<GalleryMedia>,settings:AppSettings,
                 } else key(session.currentId) {
                     Box(Modifier.widthIn(max=640.dp).fillMaxSize(),contentAlignment=Alignment.Center) {
                         ReviewPhotoDeck(item,next,settings,finish || leaving,busy,{busy=it},{action->busy=false;choose(action)},
-                            {feedbackVisible=false;undoFeedback=false},!sound)
+                            {feedbackVisible=false;undoFeedback=false},!sound,SeriesCard(series,chosenId,suggestedId,isSeries && !scores.done) {id->card.firstOrNull()?.let {picks=picks+(it to id)}}.takeIf {isSeries})
                     }
                 }
                 val visible=feedbackVisible && settings.reviewPlayful
@@ -218,7 +244,7 @@ fun ReviewScreen(ids:List<String>,media:List<GalleryMedia>,settings:AppSettings,
                 }
             }
         }
-        @Composable fun Bar(vertical:Boolean) {key(session.currentId) {ReviewActionBar(settings.reviewLeft,settings.reviewRight,!busy && !finish && !leaving && !session.finished,decisions.isNotEmpty() && !busy,item!=null,::undo,::choose,vertical,!vertical || railLabels)}}
+        @Composable fun Bar(vertical:Boolean) {key(session.currentId) {ReviewActionBar(settings.reviewLeft,settings.reviewRight,!busy && !finish && !leaving && !session.finished,decisions.isNotEmpty() && !busy,item!=null,::undo,::choose,vertical,!vertical || railLabels,isSeries)}}
         Column(Modifier.fillMaxSize()) {
             if(!side) Header()
             // Karte bleibt an derselben Stelle im Baum, sonst ginge ein Wischen beim Drehen verloren
@@ -233,7 +259,7 @@ fun ReviewScreen(ids:List<String>,media:List<GalleryMedia>,settings:AppSettings,
 }
 
 @Composable
-private fun ReviewPhotoDeck(item:GalleryMedia?,next:GalleryMedia?,settings:AppSettings,blocked:Boolean,busy:Boolean,onBusy:(Boolean)->Unit,onChoose:(ReviewAction)->Unit,onDragStart:()->Unit,videoMuted:Boolean) {
+private fun ReviewPhotoDeck(item:GalleryMedia?,next:GalleryMedia?,settings:AppSettings,blocked:Boolean,busy:Boolean,onBusy:(Boolean)->Unit,onChoose:(ReviewAction)->Unit,onDragStart:()->Unit,videoMuted:Boolean,series:SeriesCard?=null) {
     val strings=appStrings()
     val haptic=LocalHapticFeedback.current
     val scope=rememberCoroutineScope()
@@ -289,9 +315,9 @@ private fun ReviewPhotoDeck(item:GalleryMedia?,next:GalleryMedia?,settings:AppSe
             rotationZ=p.tilt()
         }.semantics(mergeDescendants=true) {
             stateDescription=strings.getString(if(settings.reviewGestures) R.string.review_swipe_instruction else R.string.review_menu_hint,
-                strings.getString(if(item==null) ReviewAction.SKIP.labelRes else settings.reviewLeft.labelRes),strings.getString(if(item==null) ReviewAction.SKIP.labelRes else settings.reviewRight.labelRes))
+                strings.getString(if(item==null) ReviewAction.SKIP.labelRes else settings.reviewLeft.cardLabelRes(series!=null)),strings.getString(if(item==null) ReviewAction.SKIP.labelRes else settings.reviewRight.cardLabelRes(series!=null)))
             customActions=(if(item==null) listOf(ReviewAction.SKIP) else ReviewAction.entries).map {choice->
-                CustomAccessibilityAction(strings.getString(choice.labelRes)) {if(updatedBusy || exiting) false else {exiting=true;updatedChoose(choice);true}}
+                CustomAccessibilityAction(strings.getString(choice.cardLabelRes(series!=null))) {if(updatedBusy || exiting) false else {exiting=true;updatedChoose(choice);true}}
             }
         }.pointerInput(settings.reviewGestures,settings.reviewLeft,settings.reviewRight,settings.reviewUp,width,height,item?.id) {
             if(settings.reviewGestures) detectDragGestures(onDragStart={
@@ -341,10 +367,14 @@ private fun ReviewPhotoDeck(item:GalleryMedia?,next:GalleryMedia?,settings:AppSe
                     Text(strings.getString(if(item==null) R.string.review_source_missing else R.string.preview_unavailable),textAlign=TextAlign.Center,color=MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 if(item!=null && !item.isVideo) Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().background(Brush.verticalGradient(listOf(Color.Transparent,Color.Black.copy(alpha=.6f))))
-                    .padding(start=20.dp,end=20.dp,top=36.dp,bottom=18.dp).clearAndSetSemantics {}) {
-                    Text(dateFormat.format(java.util.Date(item.timestamp)),color=Color.White,style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.SemiBold,maxLines=1,overflow=TextOverflow.Ellipsis)
-                    Text(listOfNotNull(item.album.takeIf {it.isNotBlank()},item.size.takeIf {it>0}?.let {android.text.format.Formatter.formatShortFileSize(context,it)}).joinToString(" · "),
-                        color=Color.White.copy(alpha=.8f),style=MaterialTheme.typography.bodySmall,maxLines=1,overflow=TextOverflow.Ellipsis)
+                    .padding(start=20.dp,end=20.dp,top=36.dp,bottom=18.dp)) {
+                    Column(Modifier.clearAndSetSemantics {}) {
+                        Text(dateFormat.format(java.util.Date(item.timestamp)),color=Color.White,style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.SemiBold,maxLines=1,overflow=TextOverflow.Ellipsis)
+                        Text(if(series!=null) strings.getQuantityString(R.plurals.review_series_photos,series.photos.size,series.photos.size)+" · "+strings.getString(if(series.checking) R.string.review_series_checking else R.string.review_series_hint)
+                            else listOfNotNull(item.album.takeIf {it.isNotBlank()},item.size.takeIf {it>0}?.let {android.text.format.Formatter.formatShortFileSize(context,it)}).joinToString(" · "),
+                            color=Color.White.copy(alpha=.8f),style=MaterialTheme.typography.bodySmall,maxLines=2,overflow=TextOverflow.Ellipsis)
+                    }
+                    if(series!=null) SeriesStrip(series)
                 }
                 val tint=reviewTint(action)
                 Box(Modifier.matchParentSize().drawBehind {val p=progress();if(p>0f) drawRect(tint.copy(alpha=.28f*p))})
@@ -355,7 +385,7 @@ private fun ReviewPhotoDeck(item:GalleryMedia?,next:GalleryMedia?,settings:AppSe
             val p=position();translationX=p.x;translationY=p.y;rotationZ=p.tilt()
         }) {
             ReviewStamp(action,strings.getString(if(settings.reviewPlayful) action.stampRes else action.labelRes),
-                    if(armed) strings.getString(R.string.review_release_short) else null,::progress,
+                    if(armed) strings.getString(R.string.review_release_short) else series?.let {strings.getString(action.cardLabelRes(true))},::progress,
                     Modifier.align(when {up->Alignment.Center;leftward->AbsoluteAlignment.TopRight;else->AbsoluteAlignment.TopLeft}).padding(24.dp).testTag("review_drag_stamp"),
                     if(up) 0f else if(leftward) 14f else -14f)
         }
@@ -379,7 +409,7 @@ private fun ReviewStamp(action:ReviewAction,title:String,hint:String?,progress:(
 }
 
 @Composable
-private fun ReviewActionBar(left:ReviewAction,right:ReviewAction,enabled:Boolean,canUndo:Boolean,hasItem:Boolean,onUndo:()->Unit,onChoose:(ReviewAction)->Unit,vertical:Boolean=false,labels:Boolean=true) {
+private fun ReviewActionBar(left:ReviewAction,right:ReviewAction,enabled:Boolean,canUndo:Boolean,hasItem:Boolean,onUndo:()->Unit,onChoose:(ReviewAction)->Unit,vertical:Boolean=false,labels:Boolean=true,series:Boolean=false) {
     val strings=appStrings()
     @Composable fun Round(icon:ImageVector,label:String,size:androidx.compose.ui.unit.Dp,action:ReviewAction?,active:Boolean,tag:String,showLabel:Boolean,modifier:Modifier,onClick:()->Unit) {
         Column(modifier.testTag(tag),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(6.dp)) {
@@ -396,9 +426,9 @@ private fun ReviewActionBar(left:ReviewAction,right:ReviewAction,enabled:Boolean
         @Composable fun Buttons(cell:Modifier) {
             Round(LumaIcons.Undo,strings.getString(R.string.undo),46.dp,null,canUndo,"review_undo",false,cell,onUndo)
             val first=if(hasItem) left else ReviewAction.SKIP;val second=if(hasItem) right else ReviewAction.SKIP
-            Round(first.icon,strings.getString(first.labelRes),66.dp,first,enabled,"review_direction_left",labels,cell) {onChoose(first)}
-            Round(LumaIcons.Star,strings.getString(R.string.favorite),52.dp,ReviewAction.FAVORITE,enabled && hasItem,"review_favorite",labels,cell) {onChoose(ReviewAction.FAVORITE)}
-            Round(second.icon,strings.getString(second.labelRes),66.dp,second,enabled,"review_direction_right",labels,cell) {onChoose(second)}
+            Round(first.icon,strings.getString(first.cardLabelRes(series)),66.dp,first,enabled,"review_direction_left",labels,cell) {onChoose(first)}
+            Round(LumaIcons.Star,strings.getString(if(series) ReviewAction.FAVORITE.cardLabelRes(true) else R.string.favorite),52.dp,ReviewAction.FAVORITE,enabled && hasItem,"review_favorite",labels,cell) {onChoose(ReviewAction.FAVORITE)}
+            Round(second.icon,strings.getString(second.cardLabelRes(series)),66.dp,second,enabled,"review_direction_right",labels,cell) {onChoose(second)}
             Round(LumaIcons.ArrowForward,strings.getString(R.string.review_skip),46.dp,null,enabled,"review_skip",false,cell) {onChoose(ReviewAction.SKIP)}
         }
         // Quer ohne Platz für Beschriftungen wird die Leiste schmaler, die Karte gewinnt die Breite
@@ -410,6 +440,38 @@ private fun ReviewActionBar(left:ReviewAction,right:ReviewAction,enabled:Boolean
 
 private val ReviewAction.icon:ImageVector get()=when(this) {
     ReviewAction.KEEP->LumaIcons.Check;ReviewAction.REMOVE->LumaIcons.DeleteOutline;ReviewAction.ARCHIVE->LumaIcons.Archive;ReviewAction.FAVORITE->LumaIcons.Favorite;ReviewAction.SKIP->LumaIcons.ArrowForward
+}
+
+// Bei Serien trifft die Aktion den Rest, das gewählte Foto bleibt
+private fun ReviewAction.cardLabelRes(series:Boolean):Int = if(!series) labelRes else when(this) {
+    ReviewAction.KEEP->R.string.review_series_keep_all;ReviewAction.REMOVE->R.string.review_series_remove_rest;ReviewAction.ARCHIVE->R.string.review_series_archive_rest
+    ReviewAction.FAVORITE->R.string.review_series_favorite_rest;ReviewAction.SKIP->R.string.review_skip
+}
+
+private data class SeriesScores(val values:Map<String,Double> = emptyMap(),val done:Boolean=false)
+private class SeriesCard(val photos:List<GalleryMedia>,val chosenId:String?,val suggestedId:String?,val checking:Boolean,val onPick:(String)->Unit)
+
+// Leiste aller Serienfotos; scrollt nur, wenn sie überläuft, sonst bleibt Wischen auf ihr möglich
+@Composable
+private fun SeriesStrip(series:SeriesCard) {
+    val strings=appStrings()
+    val context=androidx.compose.ui.platform.LocalContext.current
+    val scroll=rememberScrollState()
+    val shape=RoundedCornerShape(12.dp)
+    Row(Modifier.padding(top=10.dp).horizontalScroll(scroll,enabled=scroll.maxValue>0).testTag("review_series_strip"),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+        series.photos.forEachIndexed {index,photo->
+            val selected=photo.id==series.chosenId
+            val suggested=photo.id==series.suggestedId
+            val label=strings.getString(R.string.batch_preview_position,index+1,series.photos.size)+(if(suggested) ", "+strings.getString(R.string.review_series_suggested) else "")
+            Box(Modifier.size(56.dp).clip(shape).border(if(selected) 3.dp else 1.dp,if(selected) MaterialTheme.colorScheme.primary else Color.White.copy(alpha=.45f),shape)
+                .selectable(selected,role=androidx.compose.ui.semantics.Role.RadioButton) {series.onPick(photo.id)}
+                .semantics {contentDescription=label;if(selected) stateDescription=strings.getString(R.string.review_series_chosen)}) {
+                AsyncImage(remember(photo.uri) {coil.request.ImageRequest.Builder(context).data(photo.uri).size(160).build()},null,Modifier.fillMaxSize(),contentScale=ContentScale.Crop)
+                if(suggested) Icon(LumaIcons.AutoAwesome,null,Modifier.align(Alignment.TopEnd).padding(3.dp).background(Color.Black.copy(alpha=.55f),CircleShape).padding(2.dp).size(12.dp),tint=Color.White)
+                if(selected) Icon(LumaIcons.CheckCircle,null,Modifier.align(Alignment.BottomStart).padding(3.dp).background(MaterialTheme.colorScheme.primary,CircleShape).size(14.dp),tint=MaterialTheme.colorScheme.onPrimary)
+            }
+        }
+    }
 }
 
 private val ReviewAction.stampRes:Int get()=when(this) {

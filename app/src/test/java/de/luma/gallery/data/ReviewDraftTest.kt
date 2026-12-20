@@ -23,6 +23,12 @@ class ReviewDraftTest {
         assertEquals("b",ReviewDraft(context).read()!!.currentId)
         assertEquals(setOf("a"),ReviewDraft(context).read()!!.selected(ReviewAction.REMOVE))
     }
+    @Test fun seriesCardsSurviveRecreation() {
+        val session=seriesSession(listOf(listOf("a","b"),listOf("c","d","e"))).choose(ReviewAction.REMOVE,1)
+        ReviewDraft(context).save(session)
+        val restored=ReviewDraft(context).read()!!
+        assertEquals(session,restored);assertEquals(listOf("c","d","e"),restored.currentCard);assertEquals(0,restored.undo().decisions.size)
+    }
     @Test fun anExplicitDiscardClearsTheDraft() {
         val draft=ReviewDraft(context);draft.save(ReviewSession(listOf("a")));draft.clear();assertNull(ReviewDraft(context).read())
     }

@@ -542,6 +542,12 @@ class GalleryViewModel @JvmOverloads constructor(application: Application,
         val value = if(ids.all { it in state.value.favorites }) state.value.favorites - ids else state.value.favorites + ids
         repository.saveFavorites(value); mutableState.update { it.copy(favorites=value) }
     }
+    // Bilanz des Aussortierens; ein Schreibfehler darf das bestätigte Löschen nicht trüben
+    fun recordReview(bytes: Long, count: Int) {
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching { de.luma.gallery.data.ReviewStats(getApplication<Application>()).record(System.currentTimeMillis(), bytes, count) }
+        }
+    }
     val moveFinishing = MutableStateFlow(false)
     fun finishMove() {
         if (moveFinishing.value) return

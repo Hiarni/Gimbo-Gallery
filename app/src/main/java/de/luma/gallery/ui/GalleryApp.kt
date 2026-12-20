@@ -201,6 +201,8 @@ fun GalleryApp(vm: GalleryViewModel) {
     val moveFinishing by vm.moveFinishing.collectAsStateWithLifecycle()
     var runningOrigin by rememberSaveable { mutableStateOf(ActionOrigin.PLAIN) }
     var runningIds by rememberSaveable { mutableStateOf(emptyList<String>()) }
+    // Größe der laufenden Dateiaktion für die Aussortier-Bilanz; vorher erfassen, danach fehlen die Dateien in der Bibliothek
+    var runningBytes by rememberSaveable { mutableLongStateOf(0L) }
     var selection by remember { mutableStateOf(vm.gallerySelection) }
     SideEffect {vm.gallerySelection=selection}
     var batchItems by remember { mutableStateOf<List<GalleryMedia>?>(null) }
@@ -302,6 +304,7 @@ fun GalleryApp(vm: GalleryViewModel) {
     fun afterMediaAction(success:Boolean,restore:Boolean=false) {
         val origin=runningOrigin;runningOrigin=ActionOrigin.PLAIN
         val ids=runningIds.toSet();runningIds=emptyList()
+        val bytes=runningBytes;runningBytes=0L
         if(success && !restore) {
             selection=selection-ids
             if(openedId!=null && openedId in ids) {openedId=null;editing=false;vm.closeEditor()}
@@ -309,7 +312,7 @@ fun GalleryApp(vm: GalleryViewModel) {
             else if(origin==ActionOrigin.DUPLICATES || vm.state.value.duplicateReport!=null) vm.removeDuplicateMembers(ids)
             duplicateSelection=duplicateSelection-ids;duplicatePreviewIds=duplicatePreviewIds?.minus(ids)
         }
-        if(success && origin==ActionOrigin.REVIEW) {reviewDraft.read()?.let {applyReviewMarks(vm,it)};reviewDraft.clear();savedReview=null}
+        if(success && origin==ActionOrigin.REVIEW) {reviewDraft.read()?.let {applyReviewMarks(vm,it)};reviewDraft.clear();savedReview=null;vm.recordReview(bytes,ids.size)}
         if(origin==ActionOrigin.MOVE) vm.finishMove()
     }
     val trashLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
@@ -454,13 +457,14 @@ fun GalleryApp(vm: GalleryViewModel) {
             else -> navigate(0)
         }
     }
-    var reviewReplaceIds by remember {mutableStateOf<List<String>?>(null)}
-    fun startReview(items:List<GalleryMedia>,replace:Boolean=false) {
-        val ids=items.filter(::canManageMedia).take(MEDIA_ACTION_LIMIT).map {it.id}
-        if(ids.isEmpty()) uiScope.launch {snackbar.showSnackbar(strings.getString(R.string.review_no_files))}
-        else if(!replace && reviewDraft.read()?.decisions?.isNotEmpty()==true) reviewReplaceIds=ids
-        else {reviewDraft.save(ReviewSession(ids));savedReview=reviewDraft.read();reviewIds=ids;selection=emptySet()}
+    var reviewReplace by remember {mutableStateOf<ReviewSession?>(null)}
+    fun beginReview(fresh:ReviewSession,replace:Boolean) {
+        if(fresh.ids.isEmpty()) uiScope.launch {snackbar.showSnackbar(strings.getString(R.string.review_no_files))}
+        else if(!replace && reviewDraft.read()?.decisions?.isNotEmpty()==true) reviewReplace=fresh
+        else {reviewDraft.save(fresh);savedReview=reviewDraft.read();reviewIds=fresh.ids;selection=emptySet()}
     }
+    fun startReview(items:List<GalleryMedia>,replace:Boolean=false)=beginReview(ReviewSession(items.filter(::canManageMedia).take(MEDIA_ACTION_LIMIT).map {it.id}),replace)
+    fun startSeriesReview(series:List<List<GalleryMedia>>)=beginReview(seriesSession(series.map {card->card.filter(::canManageMedia).map {it.id}}),false)
     fun resumeReview() {reviewDraft.read()?.let {draft->savedReview=draft;reviewIds=draft.ids;selection=emptySet()}}
     fun openReview() {if(reviewDraft.read()!=null) resumeReview() else startReview(extrasLibrary)}
     val selectionSummary: @Composable () -> Unit = {
@@ -516,9 +520,9 @@ fun GalleryApp(vm: GalleryViewModel) {
             TextButton(onClick={backupReplace=null}) {Text(strings.getString(R.string.cancel))}
             Button(onClick={backupReplace=null;if(archive) vm.saveMediaArchive(uri) else vm.saveBackup(uri)}) {Text(strings.getString(R.string.backup_replace))}
         }) {Text(strings.getString(R.string.backup_replaces_existing))}}
-        reviewReplaceIds?.let {ids->CompactDialog(strings.getString(R.string.review_replace_title),{reviewReplaceIds=null},actions={
-            TextButton(onClick={reviewReplaceIds=null;resumeReview()}) {Text(strings.getString(R.string.review_resume))}
-            Button(onClick={reviewReplaceIds=null;state.media.associateBy {it.id}.let {byId->startReview(ids.mapNotNull {byId[it]},replace=true)}}) {Text(strings.getString(R.string.review_replace))}
+        reviewReplace?.let {fresh->CompactDialog(strings.getString(R.string.review_replace_title),{reviewReplace=null},actions={
+            TextButton(onClick={reviewReplace=null;resumeReview()}) {Text(strings.getString(R.string.review_resume))}
+            Button(onClick={reviewReplace=null;beginReview(fresh.retain(state.media.filter(::canManageMedia).mapTo(HashSet()) {it.id}),replace=true)}) {Text(strings.getString(R.string.review_replace))}
         }) {Text(strings.getString(R.string.review_replace_hint))}}
         batchItems?.let { items -> BatchPhotoDialog(items, state.projects, state.exportOptions, { batchItems = null },
             { recipe, options -> vm.exportPhotos(items, recipe, options); batchItems = null; selection = emptySet() }) }
@@ -746,7 +750,7 @@ fun GalleryApp(vm: GalleryViewModel) {
                                 state.error != null -> EmptyState(LumaIcons.Info, strings.getString(R.string.check_access), state.error!!, strings.getString(R.string.reload), vm::refresh)
                                 state.media.isEmpty() && virtualAlbumId == null -> Welcome(onAccess = requestAccess,
                                     onImport = { importLauncher.launch(arrayOf("image/*", "video/*")) })
-                                page == 5 -> ReviewHome(extrasLibrary, state.settings, savedReview ?: reviewDraft.read(), ::resumeReview, { startReview(it) }, { settingsOpen = true })
+                                page == 5 -> ReviewHome(extrasLibrary, state.settings, savedReview ?: reviewDraft.read(), ::resumeReview, { startReview(it) }, { settingsOpen = true }, ::startSeriesReview)
                                 else -> {
                                     val visible = visibleMedia
                                     if (visible.isEmpty()) EmptyState(LumaIcons.Search, strings.getString(R.string.empty_gallery_title),
@@ -820,7 +824,7 @@ fun GalleryApp(vm: GalleryViewModel) {
                         }
                         if(items!=null && items.isNotEmpty()) {
                             val busy=vm.state.value.exporting || vm.state.value.pendingMediaAction!=null
-                            runningOrigin=origin;runningIds=items.map {it.id}
+                            runningOrigin=origin;runningIds=items.map {it.id};runningBytes=items.sumOf {it.size.coerceAtLeast(0)}
                             val started=if(Build.VERSION.SDK_INT==29 && pending.action==MediaAction.DELETE) vm.startLegacyDelete(items)
                             else vm.prepareMediaAction(pending.action, items)?.let { sender ->
                                 try { trashLauncher.launch(IntentSenderRequest.Builder(sender).build()) }

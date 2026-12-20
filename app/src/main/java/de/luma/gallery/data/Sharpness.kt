@@ -7,6 +7,12 @@ import kotlinx.coroutines.*
 // Schärfe als Varianz des Laplace-Filters auf einer verkleinerten Graustufen-Version; höher = schärfer
 object Sharpness {
     const val BLURRY = 60.0
+    // Messwerte für diese Sitzung; Schlüssel mit Änderungszeit und Größe, damit ein bearbeitetes Foto neu gemessen wird
+    private val cache=android.util.LruCache<String,Double>(4096)
+    suspend fun cachedScore(context:Context,media:GalleryMedia):Double? {
+        val key="${media.id}:${media.dateModified}:${media.size}"
+        return cache.get(key) ?: score(context,media)?.also {cache.put(key,it)}
+    }
     suspend fun score(context:Context,media:GalleryMedia):Double? = withContext(Dispatchers.IO) {
         try {
             val image=PhotoEngine.decode(context,media.uri,512)

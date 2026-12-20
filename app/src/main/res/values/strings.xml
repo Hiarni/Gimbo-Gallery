@@ -1173,4 +1173,34 @@
         <item quantity="one">%1$d photo or video was not backed up in this run because the backup limit was reached.</item>
         <item quantity="other">%1$d photos and videos were not backed up in this run because the backup limit was reached.</item>
     </plurals>
+    <string name="review_source_series">Series and bursts</string>
+    <string name="review_source_months">By month</string>
+    <string name="review_series_hint">Tap the photo you want to keep</string>
+    <string name="review_series_checking">Finding the sharpest photo…</string>
+    <string name="review_series_suggested">Sharpest</string>
+    <string name="review_series_chosen">Stays</string>
+    <string name="review_series_keep_all">Keep all</string>
+    <string name="review_series_remove_rest">Delete the rest</string>
+    <string name="review_series_archive_rest">Archive the rest</string>
+    <string name="review_series_favorite_rest">Favorite, delete the rest</string>
+    <plurals name="review_series_count">
+        <item quantity="one">%1$d series</item>
+        <item quantity="other">%1$d series</item>
+    </plurals>
+    <plurals name="review_series_photos">
+        <item quantity="one">Series · %1$d photo</item>
+        <item quantity="other">Series · %1$d photos</item>
+    </plurals>
+    <plurals name="review_months_count">
+        <item quantity="one">%1$d month</item>
+        <item quantity="other">%1$d months</item>
+    </plurals>
+    <plurals name="review_stats_month">
+        <item quantity="one">This month %1$s freed · %2$d item sorted out</item>
+        <item quantity="other">This month %1$s freed · %2$d items sorted out</item>
+    </plurals>
+    <plurals name="review_stats_total">
+        <item quantity="one">In total %1$s freed · %2$d item sorted out</item>
+        <item quantity="other">In total %1$s freed · %2$d items sorted out</item>
+    </plurals>
 </resources>
