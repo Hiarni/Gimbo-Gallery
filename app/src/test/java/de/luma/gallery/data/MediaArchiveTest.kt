@@ -173,10 +173,18 @@ class MediaArchiveTest {
     @Test fun albumsThatWouldNotFitBesideTheExistingOnesAreRefusedBeforeCopying():Unit=runBlocking {
         AlbumRepository(database).create("Klein",setOf(source.id,"other"))
         val file=save();val review=archive.validate(file)
-        AlbumRepository(database).create("Groß",(0 until AlbumRepository.MAX_MEMBERS-3).mapTo(HashSet()) {"m$it"})
+        AlbumRepository(database).create("Groß",(0 until AlbumRepository.MAX_MEMBERS-2).mapTo(HashSet()) {"m$it"})
         val before=provider.records.keys.toSet()
         val failure=runCatching{archive.restore(review,tree)}.exceptionOrNull() as de.luma.gallery.localization.ResourceFailure
         assertEquals(de.luma.gallery.R.string.album_limit_members,failure.messageRes);assertEquals(before,provider.records.keys.toSet())
+    }
+    @Test fun albumEntriesForMediaMissingInTheArchiveDoNotCountAgainstTheLimit():Unit=runBlocking {
+        AlbumRepository(database).create("Klein",setOf(source.id,"other"))
+        val review=archive.validate(save())
+        AlbumRepository(database).create("Groß",(0 until AlbumRepository.MAX_MEMBERS-3).mapTo(HashSet()) {"m$it"})
+        // Nur das mitgesicherte Foto kommt ins Album: das passt genau noch
+        archive.restore(review,tree)
+        assertEquals(AlbumRepository.MAX_MEMBERS,database.albums().memberCount())
     }
     @Test fun repeatingARestoreDoesNotCountItsOwnImportsAgainstTheLimit():Unit=runBlocking {
         val bytes=provider.records.getValue("source").file!!.readBytes()
