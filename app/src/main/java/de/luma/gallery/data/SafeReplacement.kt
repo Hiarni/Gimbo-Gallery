@@ -150,8 +150,8 @@ internal class SafeReplacement(private val context:Context,private val clearDraf
             val srgb=(android.graphics.ColorSpace.get(android.graphics.ColorSpace.Named.SRGB) as android.graphics.ColorSpace.Rgb).primaries
             return space==null || (space as? android.graphics.ColorSpace.Rgb)?.primaries?.let {p->p.indices.all {kotlin.math.abs(p[it]-srgb[it])<1e-3f}}==true
         }
-        // MotionPhoto="0" heißt laut Spezifikation „kein Bewegtbild“; hdrgm steht nur in Ultra-HDR-Fotos
-        internal fun lossyXmp(xmp:String)="hdrgm:" in xmp || Regex("(MotionPhoto|MicroVideo)\\W{1,3}1").containsMatchIn(xmp)
+        // hdrgm steht nur in Ultra-HDR-Fotos
+        internal fun lossyXmp(xmp:String)="hdrgm:" in xmp || MotionPhoto.flagged(xmp)
         // Überschreiben behält Auflösung und Bitrate des Originals, so wie bei Fotos die volle Auflösung
         internal fun overwriteVideo(recipe:VideoRecipe,shortSide:Int,sourceBitrate:Int):VideoRecipe {
             val height=listOf(720,1080,1440,2160).firstOrNull {it>=shortSide} ?: throw de.luma.gallery.localization.MessageArgumentException(R.string.overwrite_full_quality_hint)

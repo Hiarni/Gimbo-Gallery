@@ -1083,6 +1083,13 @@
     <string name="share_failed">Fotos konnten nicht zum Teilen vorbereitet werden</string>
     <string name="share_no_location">Fotos ohne Standort teilen</string>
     <string name="share_no_location_hint">Geteilte Fotos gehen als Kopie ohne GPS-Angaben hinaus. Das Original bleibt unverändert. Videos werden unverändert geteilt.</string>
+    <string name="share_photo_size">Fotos beim Teilen</string>
+    <string name="share_photo_size_hint">Kleinere Kopien gehen schneller hinaus und sparen mobile Daten. Videos und Fotos, die schon kleiner sind, bleiben unverändert.</string>
+    <string name="share_size_original">Original</string>
+    <string name="share_size_large">Groß (2560 px)</string>
+    <string name="share_size_small">Klein (1280 px)</string>
+    <string name="motion_photo_badge">Live</string>
+    <string name="motion_photo_hint">Motion Photo: Foto gedrückt halten, um es abzuspielen</string>
     <string name="review_source_old_screenshots">Screenshots älter als 30 Tage</string>
     <string name="review_source_blurry">Unscharfe Fotos</string>
     <string name="review_blurry_hint">Prüft die neuesten 500 Fotos auf Schärfe</string>

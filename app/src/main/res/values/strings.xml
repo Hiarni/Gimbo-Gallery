@@ -1092,6 +1092,13 @@
     <string name="share_failed">Could not prepare the photos for sharing</string>
     <string name="share_no_location">Share photos without location</string>
     <string name="share_no_location_hint">Shared photos go out as a copy without GPS data. The original stays unchanged. Videos are shared as they are.</string>
+    <string name="share_photo_size">Photos when sharing</string>
+    <string name="share_photo_size_hint">Smaller copies go out faster and save mobile data. Videos and photos that are already smaller stay unchanged.</string>
+    <string name="share_size_original">Original</string>
+    <string name="share_size_large">Large (2560 px)</string>
+    <string name="share_size_small">Small (1280 px)</string>
+    <string name="motion_photo_badge">Live</string>
+    <string name="motion_photo_hint">Motion photo: press and hold the photo to play it</string>
     <string name="review_source_old_screenshots">Screenshots older than 30 days</string>
     <string name="review_source_blurry">Blurry photos</string>
     <string name="review_blurry_hint">Checks the newest 500 photos for sharpness</string>

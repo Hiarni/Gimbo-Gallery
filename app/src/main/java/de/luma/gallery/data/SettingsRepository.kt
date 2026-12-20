@@ -37,6 +37,7 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
             it[REVIEW_SOUND] = value.reviewSound; it[ALBUM_SORT] = value.albumSort.name; it[TEXT_SIZE] = value.textSize.name; it[NAV_LABELS] = value.navLabels
             it[SWIPE_UP] = value.swipeUp.name; it[SWIPE_DOWN] = value.swipeDown.name; it[DOUBLE_TAP] = value.doubleTap.name
             it[PINCH] = value.pinchColumns; it[DRAG_SELECT] = value.dragSelect; it[REVIEW_UP] = value.reviewUp.name
+            it[SHARE_SIZE] = value.shareSize.name
             it[ALBUM_COVERS] = org.json.JSONObject(value.albumCovers.entries.take(5000).associate { e -> e.key to e.value }).toString()
         }
     }
@@ -79,7 +80,8 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
             swipeDown = gesture(raw[SWIPE_DOWN], ViewerGesture.swipes) ?: ViewerGesture.CLOSE,
             doubleTap = gesture(raw[DOUBLE_TAP], ViewerGesture.taps) ?: ViewerGesture.ZOOM,
             pinchColumns = raw[PINCH] as? Boolean ?: true, dragSelect = raw[DRAG_SELECT] as? Boolean ?: true,
-            reviewUp = (raw[REVIEW_UP] as? String)?.let { runCatching { ReviewAction.valueOf(it) }.getOrNull() } ?: ReviewAction.FAVORITE), PhotoExportOptions(format, size, quality, metadata))
+            reviewUp = (raw[REVIEW_UP] as? String)?.let { runCatching { ReviewAction.valueOf(it) }.getOrNull() } ?: ReviewAction.FAVORITE,
+            shareSize = (raw[SHARE_SIZE] as? String)?.let { runCatching { ShareSize.valueOf(it) }.getOrNull() } ?: ShareSize.ORIGINAL), PhotoExportOptions(format, size, quality, metadata))
     }
     private companion object {
         val SORT=stringPreferencesKey("mediaSort"); val GROUP=booleanPreferencesKey("groupByDay"); val ALBUM_ORDER=stringPreferencesKey("albumOrder")
@@ -94,6 +96,7 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
         val TEXT_SIZE = stringPreferencesKey("textSize"); val NAV_LABELS = booleanPreferencesKey("navLabels")
         val SWIPE_UP = stringPreferencesKey("swipeUp"); val SWIPE_DOWN = stringPreferencesKey("swipeDown"); val DOUBLE_TAP = stringPreferencesKey("doubleTap")
         val PINCH = booleanPreferencesKey("pinchColumns"); val DRAG_SELECT = booleanPreferencesKey("dragSelect"); val REVIEW_UP = stringPreferencesKey("reviewUp")
+        val SHARE_SIZE = stringPreferencesKey("shareSize")
         // Nur Werte, die an dieser Stelle erlaubt sind (z. B. kein Zoomen beim Wischen)
         fun gesture(raw: Any?, allowed: List<ViewerGesture>) = allowed.firstOrNull { it.name == raw }
         val ALBUM_COLUMNS = intPreferencesKey("albumColumns")

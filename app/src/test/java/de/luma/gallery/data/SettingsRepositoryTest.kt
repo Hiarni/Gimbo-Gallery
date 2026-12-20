@@ -70,6 +70,12 @@ class SettingsRepositoryTest {
         repository.saveAppearance(expected.copy(swipeUp=ViewerGesture.ZOOM));job.cancelAndJoin();open()
         assertEquals(ViewerGesture.INFO,repository.values.first().appearance.swipeUp)
     }
+    @Test fun shareSizeSurvivesReopening()=runBlocking {
+        assertEquals(ShareSize.ORIGINAL,repository.values.first().appearance.shareSize)
+        val expected=AppSettings(shareSize=ShareSize.SMALL,shareWithoutLocation=false)
+        repository.saveAppearance(expected);job.cancelAndJoin();open()
+        assertEquals(expected,repository.values.first().appearance)
+    }
     @Test fun existingDataStoreValuesWinOverReintroducedLegacyValues() = runBlocking {
         val appearance = AppSettings(ThemeMode.LIGHT, columns = 4)
         repository.saveAppearance(appearance)

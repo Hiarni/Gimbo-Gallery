@@ -182,7 +182,7 @@ class GalleryViewModel @JvmOverloads constructor(application: Application,
                     lastEvent = snapshot.event; snapshot.message?.let(mutableMessages::tryEmit); refresh() }
             }
         }
-        viewModelScope.launch {state.collect {de.luma.gallery.data.SharePrivacy.stripLocation=it.settings.shareWithoutLocation}}
+        viewModelScope.launch {state.collect {de.luma.gallery.data.SharePrivacy.stripLocation=it.settings.shareWithoutLocation;de.luma.gallery.data.SharePrivacy.maxEdge=it.settings.shareSize.edge}}
         viewModelScope.launch {
             var wasRunning:Boolean?=null
             de.luma.gallery.data.AnalysisController.observe(application,de.luma.gallery.data.AnalysisKind.DUPLICATES).collect {snapshot->

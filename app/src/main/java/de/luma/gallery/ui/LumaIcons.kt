@@ -75,6 +75,7 @@ object LumaIcons {
     val Language get() = Icons.Rounded.Language
     val Grid get() = Icons.Rounded.GridView
     val Video get() = Icons.Rounded.Movie
+    val MotionPhoto get() = Icons.Rounded.MotionPhotosOn
     val Backup get() = Icons.Rounded.Backup
     val Star get() = Icons.Rounded.Star
     val Save get() = Icons.Rounded.Save

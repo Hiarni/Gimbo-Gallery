@@ -44,6 +44,8 @@ internal fun MediaViewer(item: GalleryMedia, state: GalleryState, onBack: () -> 
     val strings = appStrings()
     val context = LocalContext.current
     var info by remember { mutableStateOf(false) }
+    // Diashow: alle 4 s weiter, hält am letzten Element an; Zurück und jede Berührung beenden sie
+    var slideshow by remember {mutableStateOf(false)}
     var controls by remember { mutableStateOf(true) }
     var dockHeight by remember {mutableIntStateOf(0)}
     val density=LocalDensity.current
@@ -54,6 +56,14 @@ internal fun MediaViewer(item: GalleryMedia, state: GalleryState, onBack: () -> 
     var offset by remember(item.id) { mutableStateOf(Offset.Zero) }
     // Gezoomt kommt eine schärfere Fassung über das bildschirmgroße Foto; zurück auf 1x wird sie wieder freigegeben
     val detailed by remember(item.id) { derivedStateOf { zoom > 1.15f } }
+    // Motion Photo: Lage des eingebetteten Videos, erkannt im Hintergrund aus Dateianfang bzw. Samsung-Anhang
+    val motion by produceState<de.luma.gallery.data.MotionPhoto.Video?>(null, item.id, item.dateModified, item.size) {
+        if (!item.isVideo) value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            de.luma.gallery.data.MotionPhoto.detect(context, item.uri, "${item.dateModified}:${item.size}") }
+    }
+    var motionPlaying by remember(item.id) { mutableStateOf(false) }
+    var motionUsed by remember(item.id) { mutableStateOf(false) }
+    fun playMotion(play: Boolean) { if (play) { motionUsed = true; slideshow = false }; motionPlaying = play }
     val detailSize = remember { if ((context.getSystemService(android.content.Context.ACTIVITY_SERVICE) as android.app.ActivityManager).isLowRamDevice) 2048 else 4096 }
     val scope = rememberCoroutineScope()
     val short = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp < 480
@@ -88,8 +98,6 @@ internal fun MediaViewer(item: GalleryMedia, state: GalleryState, onBack: () -> 
     androidx.activity.compose.PredictiveBackHandler(!info) {progress->
         try {progress.collect {back=it.progress};leave()} catch(e:kotlinx.coroutines.CancellationException) {back=0f;throw e}
     }
-    // Diashow: alle 4 s weiter, hält am letzten Element an; Zurück und jede Berührung beenden sie
-    var slideshow by remember {mutableStateOf(false)}
     androidx.activity.compose.BackHandler(slideshow) {slideshow=false}
     LaunchedEffect(slideshow,item.id) {if(slideshow) {kotlinx.coroutines.delay(if(item.isVideo) 300 else 4000);if(next) move(1) else slideshow=false}}
     val view=androidx.compose.ui.platform.LocalView.current
@@ -161,7 +169,12 @@ internal fun MediaViewer(item: GalleryMedia, state: GalleryState, onBack: () -> 
                     if (drag.x < 0 && next) move(1) else if (drag.x > 0 && previous) move(-1)
                 }
             }
-        }.pointerInput(item.id, state.settings.doubleTap) { detectTapGestures(onTap = { controls = !controls }, onDoubleTap = if (state.settings.doubleTap == ViewerGesture.NONE) null else { tap ->
+        }.pointerInput(item.id, state.settings.doubleTap, motion != null) { detectTapGestures(onTap = { controls = !controls },
+            // Gedrückthalten spielt das Motion-Video, Loslassen (oder ein Tipp nach Antippen des Abzeichens) beendet es
+            onPress = { if (motion != null) { tryAwaitRelease(); playMotion(false) } },
+            onLongPress = if (motion == null) null else { _ ->
+                haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress); playMotion(true) },
+            onDoubleTap = if (state.settings.doubleTap == ViewerGesture.NONE) null else { tap ->
             // Doppeltipp zoomt auf die angetippte Stelle und wieder zurück, oder löst die eingestellte Aktion aus
             if (state.settings.doubleTap != ViewerGesture.ZOOM) gesture(state.settings.doubleTap)
             else if(!item.isVideo) {
@@ -197,6 +210,7 @@ internal fun MediaViewer(item: GalleryMedia, state: GalleryState, onBack: () -> 
                 if (detailed) AsyncImage(coil.request.ImageRequest.Builder(context).data(item.uri).size(detailSize)
                     .precision(coil.size.Precision.INEXACT).memoryCachePolicy(coil.request.CachePolicy.DISABLED).build(), null,
                     Modifier.fillMaxSize().clearAndSetSemantics {}, contentScale = ContentScale.Fit)
+                motion?.let { video -> if (motionUsed) MotionPhotoPlayer(item.uri, video, motionPlaying) }
             }
         }
         if (controls) {
@@ -209,6 +223,17 @@ internal fun MediaViewer(item: GalleryMedia, state: GalleryState, onBack: () -> 
                 Column(Modifier.weight(1f).padding(horizontal=8.dp)) {
                     Text(item.name,color=Color.White,style=MaterialTheme.typography.titleSmall,maxLines=1,overflow=TextOverflow.Ellipsis)
                     Text(item.album,color=Color.White.copy(alpha=.75f),style=MaterialTheme.typography.bodySmall,maxLines=1,overflow=TextOverflow.Ellipsis)
+                }
+                motion?.let {
+                    val hint=strings.getString(R.string.motion_photo_hint)
+                    Surface(onClick={playMotion(!motionPlaying)},shape=RoundedCornerShape(50),
+                        color=if(motionPlaying) Color.White else Color.White.copy(alpha=.16f),contentColor=if(motionPlaying) Color.Black else Color.White,
+                        modifier=Modifier.testTag("motion_photo_badge").semantics {contentDescription=hint;selected=motionPlaying}) {
+                        Row(Modifier.padding(horizontal=10.dp,vertical=5.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)) {
+                            Icon(LumaIcons.MotionPhoto,null,Modifier.size(16.dp))
+                            Text(strings.getString(R.string.motion_photo_badge),style=MaterialTheme.typography.labelMedium)
+                        }
+                    }
                 }
                 if(canNext) IconButton(onClick={controls=false;slideshow=true}) {Icon(LumaIcons.PlayArrow,strings.getString(R.string.slideshow),tint=Color.White)}
                 IconButton(onClick=onFavorite,modifier=Modifier.semantics {

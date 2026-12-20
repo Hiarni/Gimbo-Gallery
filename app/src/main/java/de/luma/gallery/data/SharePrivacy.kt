@@ -2,15 +2,19 @@ package de.luma.gallery.data
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.net.Uri
 import androidx.core.content.FileProvider
 import androidx.exifinterface.media.ExifInterface
 import de.luma.gallery.model.GalleryMedia
+import de.luma.gallery.model.fitWithin
 import java.io.File
 
-// Teilen ohne Standort: Fotos gehen als Kopie ohne GPS-Angaben hinaus, das Original bleibt unverändert
+// Teilen ohne Standort bzw. verkleinert: Fotos gehen als Kopie hinaus, das Original bleibt unverändert
 object SharePrivacy {
     @Volatile var stripLocation = true
+    // Längste Kante verkleinerter Kopien, 0 = Originalgröße
+    @Volatile var maxEdge = 0
     @Volatile var busy = false
     private val GPS = listOf(ExifInterface.TAG_GPS_VERSION_ID,ExifInterface.TAG_GPS_LATITUDE,ExifInterface.TAG_GPS_LATITUDE_REF,ExifInterface.TAG_GPS_LONGITUDE,
         ExifInterface.TAG_GPS_LONGITUDE_REF,ExifInterface.TAG_GPS_ALTITUDE,ExifInterface.TAG_GPS_ALTITUDE_REF,ExifInterface.TAG_GPS_TIMESTAMP,ExifInterface.TAG_GPS_DATESTAMP,
@@ -21,16 +25,24 @@ object SharePrivacy {
         ExifInterface.TAG_GPS_DEST_DISTANCE,ExifInterface.TAG_GPS_PROCESSING_METHOD,ExifInterface.TAG_GPS_AREA_INFORMATION,ExifInterface.TAG_GPS_DIFFERENTIAL,
         ExifInterface.TAG_GPS_H_POSITIONING_ERROR)
     private val WRITABLE = setOf("image/jpeg","image/png","image/webp")
+    // Aufnahmezeit bleibt erhalten, damit die empfangende App das Foto richtig einsortiert
+    private val KEPT = listOf(ExifInterface.TAG_DATETIME,ExifInterface.TAG_DATETIME_ORIGINAL,ExifInterface.TAG_DATETIME_DIGITIZED,
+        ExifInterface.TAG_OFFSET_TIME,ExifInterface.TAG_OFFSET_TIME_ORIGINAL,ExifInterface.TAG_OFFSET_TIME_DIGITIZED,
+        ExifInterface.TAG_SUBSEC_TIME,ExifInterface.TAG_SUBSEC_TIME_ORIGINAL,ExifInterface.TAG_SUBSEC_TIME_DIGITIZED,ExifInterface.TAG_MAKE,ExifInterface.TAG_MODEL)
 
     /** Liefert die Adressen zum Teilen; Videos und Fotos ohne Standort bleiben die Originale. Läuft auf einem Hintergrund-Thread. */
     fun prepare(context:Context,media:List<GalleryMedia>):List<Uri> {
-        if(!stripLocation) return media.map {it.uri}
+        val strip=stripLocation;val edge=maxEdge
+        if(!strip && edge<=0) return media.map {it.uri}
         val folder=File(context.cacheDir,"share").apply {mkdirs()}
         // Alte Kopien aufräumen; die empfangende App hatte einen Tag Zeit
         folder.listFiles()?.filter {System.currentTimeMillis()-it.lastModified()>86_400_000}?.forEach {it.delete()}
         return media.map {item->
             if(item.isVideo) return@map item.uri
             try {
+                val smaller=if(edge>0) shrink(context,item,folder,edge,strip) else null
+                if(smaller!=null) return@map FileProvider.getUriForFile(context,"${context.packageName}.project-sources",smaller)
+                if(!strip) return@map item.uri
                 // Immer kopieren: ohne ACCESS_MEDIA_LOCATION liefert MediaStore den Standort geschwärzt, die App könnte ihn also nicht sicher erkennen
                 val mime=context.contentResolver.getType(item.uri) ?: "image/jpeg"
                 val base=item.name.substringBeforeLast('.').ifBlank {"photo"}.replace(Regex("[^A-Za-z0-9._ -]"),"_")
@@ -45,6 +57,30 @@ object SharePrivacy {
                 FileProvider.getUriForFile(context,"${context.packageName}.project-sources",copy)
             } catch(e:Exception) {throw IllegalStateException("share copy failed",e)}
         }
+    }
+    /** Zielgröße der verkleinerten Kopie; null, wenn das Foto schon klein genug ist oder nicht verkleinert werden soll. */
+    internal fun scaledSize(width:Int,height:Int,edge:Int):Pair<Int,Int>? =
+        if(edge<=0 || width<=0 || height<=0 || maxOf(width,height)<=edge) null else fitWithin(width,height,edge)
+
+    /** Verkleinerte JPEG-Kopie mit aufrecht gedrehten Pixeln und Aufnahmezeit; null, wenn das Foto schon klein genug ist. */
+    internal fun shrink(context:Context,item:GalleryMedia,folder:File,edge:Int,stripLocation:Boolean):File? {
+        // Die längste Kante hängt nicht von der Drehung ab, daher reicht der Dateikopf ohne Dekodieren
+        val bounds=BitmapFactory.Options().apply {inJustDecodeBounds=true}
+        context.contentResolver.openInputStream(item.uri)?.use {BitmapFactory.decodeStream(it,null,bounds)}
+        if(bounds.outWidth>0 && scaledSize(bounds.outWidth,bounds.outHeight,edge)==null) return null
+        // Ohne ACCESS_MEDIA_LOCATION wäre der Standort geschwärzt; er bleibt nur, wenn er geteilt werden darf
+        val source=runCatching {OriginalStreams.open(context,item.uri).use {ExifInterface(it)}}.getOrNull()
+        // ImageDecoder dreht die Pixel nach der EXIF-Ausrichtung, die Kopie braucht daher keine Ausrichtungsangabe
+        val image=PhotoEngine.decode(context,item.uri,edge)
+        val base=item.name.substringBeforeLast('.').ifBlank {"photo"}.replace(Regex("[^A-Za-z0-9._ -]"),"_")
+        val file=File(folder,"${System.nanoTime()}-$base.jpg")
+        try {file.outputStream().use {image.compress(Bitmap.CompressFormat.JPEG,90,it)}} catch(e:Exception) {file.delete();throw e} finally {image.recycle()}
+        if(source!=null) runCatching {
+            val target=ExifInterface(file)
+            (if(stripLocation) KEPT else KEPT+GPS).forEach {tag->source.getAttribute(tag)?.let {target.setAttribute(tag,it)}}
+            target.saveAttributes()
+        }
+        return file
     }
     fun strip(file:File) {
         val exif=ExifInterface(file)

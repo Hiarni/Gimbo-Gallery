@@ -273,6 +273,10 @@ private fun buildSections(state: GalleryState, onSettings: (AppSettings) -> Unit
                 FilledTonalButton(onClick = onPermissions, modifier = Modifier.fillMaxWidth()) { Icon(LumaIcons.PrivacyTip, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text(strings.getString(R.string.permissions_title)) }
             },
             item(R.string.share_no_location, R.string.share_no_location_hint) { toggle(R.string.share_no_location, R.string.share_no_location_hint, s.shareWithoutLocation) { s.copy(shareWithoutLocation = it) } },
+            item(R.string.share_photo_size, R.string.share_photo_size_hint, *ShareSize.entries.map { it.labelRes }.toIntArray()) {
+                ChoiceChips(strings.getString(R.string.share_photo_size), ShareSize.entries, s.shareSize, ready, { strings.getString(it.labelRes) }) { onSettings(s.copy(shareSize = it)) }
+                Text(strings.getString(R.string.share_photo_size_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            },
             item(R.string.privacy_title, R.string.privacy_hint, R.string.privacy_details) {
                 Text(strings.getString(R.string.privacy_title), fontWeight = FontWeight.Medium)
                 PrivacyControls()

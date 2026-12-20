@@ -51,6 +51,11 @@ enum class ThemeMode(val labelRes: Int) {
     SYSTEM(R.string.system_theme), DARK(R.string.dark_theme), LIGHT(R.string.light_theme)
 }
 
+// Längste Kante der geteilten Fotokopie in Pixeln, 0 = Original unverändert
+enum class ShareSize(val labelRes: Int, val edge: Int) {
+    ORIGINAL(R.string.share_size_original, 0), LARGE(R.string.share_size_large, 2560), SMALL(R.string.share_size_small, 1280)
+}
+
 // Abstand und Eckenrundung der Vorschaubilder in dp
 enum class TileStyle(val labelRes: Int, val gap: Int, val corner: Int) {
     COMPACT(R.string.tile_compact, 0, 0), STANDARD(R.string.tile_standard, 2, 6), AIRY(R.string.tile_airy, 6, 16)
@@ -99,6 +104,7 @@ data class AppSettings(
     val pinchColumns:Boolean = true,
     val dragSelect:Boolean = true,
     val reviewUp:ReviewAction = ReviewAction.FAVORITE,
+    val shareSize:ShareSize = ShareSize.ORIGINAL,
 )
 
 val DEFAULT_SHORTCUTS = listOf("favorites","review","vault","trash","archive","screenshots","creative","duplicates")
