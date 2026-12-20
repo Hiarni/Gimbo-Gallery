@@ -182,6 +182,11 @@ class GalleryScrollUiTest {
     private fun settledPosition(label:String,expected:Float) {
         try {compose.waitUntil(10_000) {shadowOf(android.os.Looper.getMainLooper()).idle();compose.onAllNodesWithContentDescription(label).fetchSemanticsNodes().isNotEmpty() && position(label)==expected}}
         catch(_:androidx.compose.ui.test.ComposeTimeoutException) {}
+        if(kotlin.math.abs(position(label)-expected)>.000001f) {
+            val visible=compose.onNodeWithContentDescription(label).onChildren().fetchSemanticsNodes().map {(it.config.getOrNull(SemanticsProperties.ContentDescription)?.joinToString() ?: it.config.getOrNull(SemanticsProperties.Text)?.joinToString())+"@"+it.boundsInRoot.top.toInt()}
+            println("SCROLLDIAG expected=$expected actual=${position(label)} visible=$visible")
+            println("SCROLLDIAG tree="+compose.onRoot(useUnmergedTree=true).printToString())
+        }
         assertEquals(expected,position(label),.000001f)
     }
     private fun back() {compose.runOnIdle {compose.activity.onBackPressedDispatcher.onBackPressed()};compose.waitForIdle()}
