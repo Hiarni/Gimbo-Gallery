@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
     <string name="accent_color">Accent color</string>
-    <string name="accent_description">Accent color %1$s</string>
     <string name="action_canceled">Action canceled.</string>
     <string name="action_unavailable">Action unavailable.</string>
     <string name="add_media">Add media</string>
@@ -16,8 +15,6 @@
     <string name="album_duplicate">An album with this name already exists.</string>
     <string name="album_limit_albums">You can have at most 1,000 albums. Remove albums you no longer need.</string>
     <string name="album_limit_members">All albums together can hold at most 100,000 assignments. Remove assignments you no longer need.</string>
-    <string name="album_info">Album: %1$s</string>
-    <string name="album_intro">Collections for your selection. Files stay in their original location.</string>
     <string name="album_load_failed">Your albums could not be loaded. Please reopen the app.</string>
     <string name="album_local_hint">A local collection. Your files are not moved or copied.</string>
     <plurals name="album_media_added">
@@ -36,11 +33,8 @@
     <string name="all_albums">All albums</string>
     <string name="allow_media_access">Allow media access</string>
     <string name="android_confirmation_failed">Android could not open the confirmation. No further action was performed.</string>
-    <string name="android_confirmation_hint">Android may ask for an additional confirmation.</string>
     <string name="app_name" translatable="false">Gimbo Galerie</string>
-    <string name="appearance_heading">APPEARANCE</string>
     <string name="apply">Apply</string>
-    <string name="apricot">Apricot</string>
     <string name="assignment_removed">Assignment removed. Your files are preserved.</string>
     <string name="autosave_project">%1$s · automatic saving</string>
     <string name="back">Back</string>
@@ -51,9 +45,7 @@
     <string name="brightness">Brightness</string>
     <string name="cancel">Cancel</string>
     <string name="check_access">Check access</string>
-    <string name="choose_clip">Choose clip</string>
     <string name="choose_files">Choose files yourself</string>
-    <string name="choose_video_clip">Choose video clip</string>
     <string name="clear_search">Clear search</string>
     <string name="clear_selection">Clear selection</string>
     <string name="close">Close</string>
@@ -80,12 +72,7 @@
     <string name="delete_action_title">Delete permanently?</string>
     <string name="details">Details</string>
     <string name="device_folders">Folders on this device</string>
-    <plurals name="device_media_count">
-        <item quantity="one">%1$d item · on your device</item>
-        <item quantity="other">%1$d items · on your device</item>
-    </plurals>
     <string name="duplicate_media_selection">A file was selected more than once.</string>
-    <string name="duration_info">Duration: %1$s</string>
     <string name="edge_pixels">%1$d px</string>
     <string name="edit">Edit</string>
     <string name="edit_photo">Edit photo</string>
@@ -102,10 +89,8 @@
     <string name="export_failed">Export failed. Check free storage space and file format.</string>
 
     <string name="export_max_edge" tools:ignore="PluralsCandidate">Long edge: up to %1$d pixels</string>
-    <string name="export_photo_hint">Save a new copy, or explicitly replace a supported original. Your export settings are remembered.</string>
     <string name="export_photo_location">Copies are saved in Pictures/Gimbo Galerie. Metadata follows your selection.</string>
     <string name="export_quality">JPEG quality: %1$d %%</string>
-    <string name="export_resolution_hint">The source is limited to this size before cropping. Smaller images are not enlarged.</string>
     <string name="export_video_hint">The timeline is saved as a new MP4. Original files stay unchanged. Export continues when you leave the editor.</string>
     <string name="exposure">Exposure (EV)</string>
     <string name="favorite">Favorite</string>
@@ -146,7 +131,6 @@
     <string name="vault_key_invalidated">Android has permanently invalidated the vault key, for example because the screen lock was removed. The encrypted files can no longer be opened.</string>
     <string name="vault_reset">Reset vault</string>
     <string name="vault_reset_hint">Deletes all encrypted files in the vault and creates a new, empty vault. Originals in your gallery are not affected.</string>
-    <string name="vault_copy_damaged">The encrypted copy could not be verified. The original has been kept.</string>
     <plurals name="vault_items_failed">
         <item quantity="one">%1$d item could not be processed and was skipped.</item>
         <item quantity="other">%1$d items could not be processed and were skipped.</item>
@@ -180,10 +164,8 @@
     <string name="jpeg_quality">JPEG quality</string>
     <string name="language_english">English</string>
     <string name="language_german">Deutsch</string>
-    <string name="language_heading">LANGUAGE</string>
     <string name="language_hint">The app is available in German and English. With “System language” it follows the device and uses English for all other languages.</string>
     <string name="language_system">System language</string>
-    <string name="lavender">Lavender</string>
     <string name="light">Light</string>
     <string name="light_theme">Light</string>
     <string name="limited_access_hint">Media access is limited. Some items may be missing.</string>
@@ -199,7 +181,6 @@
         <item quantity="other">%1$d items</item>
     </plurals>
     <string name="media_load_failed">Media could not be loaded. Check access.</string>
-    <string name="media_management_heading">MEDIA MANAGEMENT</string>
     <string name="midtones">Midtones</string>
     <string name="mirror">Mirror</string>
     <string name="missing_album_sources_hint">Assignments stay saved. Open your media under Photos or check access.</string>
@@ -208,7 +189,6 @@
         <item quantity="other">%1$d assignments are currently hidden. Check media access or trash. Assignments are preserved.</item>
     </plurals>
 
-    <string name="more_items" tools:ignore="PluralsCandidate">\n… and %1$d more</string>
     <string name="move_to_trash">Move to trash</string>
     <string name="mute_audio">Remove audio</string>
     <string name="my_albums">My albums</string>
@@ -217,7 +197,6 @@
     <string name="new_album_for_selection">New album for selection</string>
     <string name="new_album_name">New album name</string>
     <string name="new_project">New project</string>
-    <string name="newest_first">Newest items first</string>
     <string name="next_media">Next item</string>
     <string name="no_custom_albums">No albums yet. Create one and add items from the gallery selection.</string>
     <string name="no_device_folders">No folders visible. Open your media under Photos or choose files.</string>
@@ -228,7 +207,6 @@
     <string name="original_preserved">Original is preserved</string>
     <string name="permanently_delete">Delete permanently</string>
     <string name="photo">Photo</string>
-    <string name="photo_copy_saved">Copy saved in Pictures/Gimbo Galerie</string>
     <string name="photo_tools">Photo tools</string>
     <string name="photos">Photos</string>
     <string name="pictures">Pictures</string>
@@ -288,9 +266,7 @@
     <string name="restore_project_source">The source is in trash. Restore it first. The project is preserved.</string>
     <string name="rgb">RGB</string>
     <string name="rotate_90">Rotate 90°</string>
-    <string name="sage">Sage</string>
     <string name="saturation">Saturation</string>
-    <string name="save_as_copy">Save as copy</string>
     <string name="save_copy">Save copy</string>
     <string name="save_new_project">Save as new project</string>
     <string name="save_project">Save project</string>
@@ -302,7 +278,6 @@
     <string name="search_hint">Name, album or month</string>
     <string name="select_all">Select all</string>
     <string name="select_media_first">Select media first.</string>
-    <string name="media_selected">Selected</string>
 
     <string name="selected_count" tools:ignore="PluralsCandidate">%1$d selected</string>
     <string name="selection_actions">Selection actions</string>
@@ -313,14 +288,11 @@
     <string name="settings">Settings</string>
     <string name="shadows">Shadows</string>
     <string name="share">Share</string>
-    <string name="share_selection">Share selection</string>
     <string name="sharpness">Sharpness</string>
     <string name="sharpness_hint">Enhances edges. High values may emphasize noise and bright halos.</string>
     <string name="size">Size</string>
-    <string name="sky_blue">Sky blue</string>
     <string name="source_in_trash">This source is in system trash.</string>
     <string name="storage_unavailable">Storage location unavailable.</string>
-    <string name="style_title">Make it yours.</string>
     <string name="system_action_completed">System action completed. Refreshing the view.</string>
     <string name="system_action_unavailable">System action unavailable. Check media access and try again.</string>
     <string name="system_confirmation_busy">Processing Android confirmation …</string>
@@ -339,7 +311,6 @@
     <string name="text_size" formatted="false">Font size (%)</string>
     <string name="text_vertical_position" formatted="false">Text vertical position (%)</string>
     <string name="tint">Tint (green / magenta)</string>
-    <string name="toggle_favorites">Toggle favorites</string>
     <string name="too_many_texts">Too many text objects.</string>
     <string name="trash">Trash</string>
     <string name="trash_action_hint">You can restore these items from Trash.</string>
@@ -360,8 +331,6 @@
     <string name="vertical_position">Vertical position</string>
     <string name="video">Video</string>
     <string name="video_clip_min_length">Choose a valid clip of at least 0.5 seconds.</string>
-    <string name="video_copy_saved">Copy saved in Movies/Gimbo Galerie</string>
-    <string name="video_length">Length: %1$.1f s</string>
     <string name="video_play_failed">This video cannot be played on this device.</string>
     <string name="videos">Videos</string>
     <string name="welcome_hint">Open photos and videos directly from your device. No account needed, with an editor for your ideas.</string>
@@ -449,7 +418,6 @@
     <string name="tool_order">Photo toolbar order</string>
     <string name="move_up">Up</string>
     <string name="move_down">Down</string>
-    <string name="dimensions_info">Dimensions: %1$d × %2$d px</string>
     <string name="layers">Layers</string>
     <string name="layer_hint">Control text and markup layers. Later layers cover earlier ones. Hidden or transparent coverings do not conceal the image underneath.</string>
     <string name="layer_opacity">Opacity</string>
@@ -496,7 +464,6 @@
     <string name="export_channel">Media exports</string>
     <string name="export_notification_title">Gimbo Galerie is saving media</string>
     <string name="export_count">%1$d of %2$d files saved</string>
-    <string name="export_completed">%1$d copies saved</string>
     <string name="export_canceled">Export canceled. Previously completed copies are kept.</string>
     <string name="export_interrupted">An export was interrupted. Resume the remaining files or discard the task. Completed copies are kept.</string>
     <string name="batch_photos">Batch edit</string>
@@ -525,7 +492,6 @@
     <string name="camera_exposure">Exposure time</string>
     <string name="camera_aperture">Aperture</string>
     <string name="camera_focal">Focal length</string>
-    <string name="metadata_value">%1$s: %2$s</string>
     <string name="preview_clip">Clip preview</string>
     <string name="preview_timeline">Play timeline</string>
     <string name="video_transition">Fade through black (seconds)</string>
@@ -618,7 +584,6 @@
     <string name="mask_brush_size" formatted="false">Brush size (%)</string>
     <string name="mask_point_add">Add point</string>
     <string name="mask_point_remove">Remove point</string>
-    <string name="backup_cancelled">Backup cancelled. Verified restore copies were kept. An unfinished archive cannot be restored.</string>
     <string name="delete">Delete</string>
     <string name="copy">Copy</string>
     <string name="move">Move</string>
@@ -721,7 +686,6 @@
     <string name="move_keep_originals_title">Keep the originals?</string>
     <string name="move_keep_originals_hint">The copies are already in the destination folder. If you keep the originals, the files exist twice.</string>
     <string name="move_keep_originals">Keep originals</string>
-    <string name="move_verified_hint">The destination copies have been verified. Remove the originals now? Cancelling keeps both copies and originals.</string>
     <string name="preview_unavailable">Preview unavailable</string>
     <string name="app_trash_deadline">Gimbo Galerie review due: %1$s (confirmation required)</string>
     <string name="sort_media">Sort media</string>
@@ -736,7 +700,6 @@
     <string name="expand_tools">Expand tools</string>
     <string name="collapse_tools">Collapse tools</string>
     <string name="select_album">Select album</string>
-    <string name="select_folder_media">Select folder contents</string>
     <string name="manage_folder">Rename, move or delete folder…</string>
     <string name="remove_selected_albums_hint">Remove selected collections? Photos and videos stay on your device.</string>
     <string name="overwrite_original">Overwrite original</string>
@@ -764,7 +727,6 @@
     <string name="album_grid">Album grid</string>
     <string name="info_technical">Camera and technical details</string>
     <string name="info_storage">Storage and file reference</string>
-    <string name="video_geometry">Crop and orientation</string>
     <string name="video_flip_horizontal">Mirror horizontally</string>
     <string name="video_flip_vertical">Mirror vertically</string>
     <string name="video_aspect">Aspect ratio</string>
@@ -794,7 +756,6 @@
     <string name="review_remove">Mark for deletion</string>
     <string name="review_skip">Skip</string>
     <string name="review_progress">%1$d of %2$d</string>
-    <string name="review_hint">Swipe or use the buttons. Nothing changes until you apply your choices.</string>
     <string name="review_confirm_hint">Deletion requires a separate confirmation and Android permission. Keeping and skipping change nothing. Imported references are managed separately.</string>
     <string name="review_done">All reviewed</string>
     <string name="review_finish">Finish</string>
@@ -880,29 +841,22 @@
     <string name="duplicates_mark_file">Mark %1$s for removal</string>
     <string name="duplicates_review_title">Review removal</string>
     <string name="duplicates_changed">Files or permissions changed. Scan again before removing files.</string>
-    <string name="duplicates_scan_failed">Duplicate scan could not be completed.</string>
     <string name="library_shortcuts">Quick access</string>
     <string name="review_stamp_keep">Keep it!</string>
     <string name="review_stamp_remove">Let it go</string>
     <string name="review_stamp_archive">To the archive</string>
     <string name="review_stamp_favorite">Love this!</string>
     <string name="review_stamp_skip">Next, please</string>
-    <string name="review_release">Release to mark</string>
-    <string name="review_drag_more">Keep swiping to choose</string>
-    <string name="review_pending">Nothing has changed yet. Apply your choices when ready.</string>
-    <string name="review_buttons_hint">Use the buttons. Nothing changes until you apply.</string>
     <string name="review_undo_feedback">Back for another look</string>
     <string name="review_playful">Animated swipe cards</string>
     <string name="review_playful_hint">Smooth cards and subtle pop-ups in your accent colors. Turn off for a quieter view.</string>
     <string name="review_remaining">%1$d not reviewed; these stay unchanged.</string>
-    <string name="review_remove_count">%1$d marked for deletion</string>
     <string name="review_complete_hint">Nice work! Review your choices before applying them.</string>
     <string name="select_day">Select all files from %1$s</string>
     <string name="clear_day_selection">Clear selection for %1$s</string>
     <string name="day_selection_state">%1$d of %2$d selected</string>
     <string name="date_unknown">Date unknown</string>
     <string name="review_release_short">Release</string>
-    <string name="review_drag_short">Keep swiping</string>
     <string name="section_expanded">Expanded</string>
     <string name="section_collapsed">Collapsed</string>
     <string name="slider_precision">Set a precise value for %1$s</string>
@@ -942,7 +896,6 @@
     <string name="vault_device_lock">Use device PIN or pattern</string>
     <string name="background_open">Open</string>
     <string name="background_pause">Pause</string>
-    <string name="vault_original_changed">The original has changed since it was secured. It will be kept.</string>
     <string name="vault_deleting">Clearing vault</string>
     <string name="vault_restoring">Restoring media</string>
     <string name="media_choice_hint">Choose %1$d–%2$d items (%3$d selected)</string>

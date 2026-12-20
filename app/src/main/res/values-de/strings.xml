@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="accent_color">Akzentfarbe</string>
-    <string name="accent_description">Akzentfarbe %1$s</string>
     <string name="action_canceled">Aktion abgebrochen.</string>
     <string name="action_unavailable">Aktion nicht verfügbar.</string>
     <string name="add_media">Medien hinzufügen</string>
@@ -15,8 +14,6 @@
     <string name="album_duplicate">Ein eigenes Album mit diesem Namen ist bereits vorhanden.</string>
     <string name="album_limit_albums">Es sind höchstens 1.000 Alben möglich. Entferne Alben, die du nicht mehr brauchst.</string>
     <string name="album_limit_members">Alle Alben zusammen fassen höchstens 100.000 Zuordnungen. Entferne Zuordnungen, die du nicht mehr brauchst.</string>
-    <string name="album_info">Album: %1$s</string>
-    <string name="album_intro">Sammlungen für deine Auswahl. Die Dateien bleiben an ihrem bisherigen Ort.</string>
     <string name="album_load_failed">Eigene Alben konnten nicht geladen werden. Bitte die App erneut öffnen.</string>
     <string name="album_local_hint">Eine lokale Sammlung. Deine Dateien werden nicht verschoben oder kopiert.</string>
     <plurals name="album_media_added">
@@ -35,10 +32,7 @@
     <string name="all_albums">Alle Alben</string>
     <string name="allow_media_access">Medienzugriff erlauben</string>
     <string name="android_confirmation_failed">Android konnte die Bestätigung nicht öffnen. Es wurde keine weitere Aktion ausgeführt.</string>
-    <string name="android_confirmation_hint">Android bestätigt die Aktion gegebenenfalls zusätzlich.</string>
-    <string name="appearance_heading">DARSTELLUNG</string>
     <string name="apply">Übernehmen</string>
-    <string name="apricot">Aprikose</string>
     <string name="assignment_removed">Zuordnung entfernt. Deine Dateien bleiben erhalten.</string>
     <string name="autosave_project">%1$s · automatische Sicherung</string>
     <string name="back">Zurück</string>
@@ -49,9 +43,7 @@
     <string name="brightness">Helligkeit</string>
     <string name="cancel">Abbrechen</string>
     <string name="check_access">Zugriff prüfen</string>
-    <string name="choose_clip">Ausschnitt wählen</string>
     <string name="choose_files">Dateien selbst auswählen</string>
-    <string name="choose_video_clip">Videoausschnitt wählen</string>
     <string name="clear_search">Suche leeren</string>
     <string name="clear_selection">Auswahl aufheben</string>
     <string name="close">Schließen</string>
@@ -78,12 +70,7 @@
     <string name="delete_action_title">Endgültig löschen?</string>
     <string name="details">Details</string>
     <string name="device_folders">Ordner auf dem Gerät</string>
-    <plurals name="device_media_count">
-        <item quantity="one">%1$d Medium · auf deinem Gerät</item>
-        <item quantity="other">%1$d Medien · auf deinem Gerät</item>
-    </plurals>
     <string name="duplicate_media_selection">Eine Datei wurde mehrfach ausgewählt.</string>
-    <string name="duration_info">Dauer: %1$s</string>
     <string name="edge_pixels">%1$d px</string>
     <string name="edit">Bearbeiten</string>
     <string name="edit_photo">Foto bearbeiten</string>
@@ -99,10 +86,8 @@
     <string name="export_action">Exportieren</string>
     <string name="export_failed">Export fehlgeschlagen. Freien Speicher und Dateiformat prüfen.</string>
     <string name="export_max_edge">Lange Seite: bis %1$d Pixel</string>
-    <string name="export_photo_hint">Speichere eine neue Kopie oder ersetze ausdrücklich ein unterstütztes Original. Deine Exporteinstellungen werden gespeichert.</string>
     <string name="export_photo_location">Kopien werden in Pictures/Gimbo Galerie gespeichert. Metadaten richten sich nach deiner Auswahl.</string>
     <string name="export_quality">JPEG-Qualität: %1$d %%</string>
-    <string name="export_resolution_hint">Die Quelldatei wird vor dem Zuschnitt auf diese Größe begrenzt. Kleinere Bilder werden nicht vergrößert.</string>
     <string name="export_video_hint">Die Zeitleiste wird als neue MP4 gespeichert. Originaldateien bleiben unverändert. Der Export läuft beim Verlassen des Editors weiter.</string>
     <string name="exposure">Belichtung (EV)</string>
     <string name="favorite">Favorit</string>
@@ -143,7 +128,6 @@
     <string name="vault_key_invalidated">Android hat den Tresorschlüssel dauerhaft ungültig gemacht, zum Beispiel weil die Displaysperre entfernt wurde. Die verschlüsselten Dateien lassen sich nicht mehr öffnen.</string>
     <string name="vault_reset">Tresor zurücksetzen</string>
     <string name="vault_reset_hint">Löscht alle verschlüsselten Dateien im Tresor und legt einen neuen, leeren Tresor an. Originale in deiner Galerie bleiben unberührt.</string>
-    <string name="vault_copy_damaged">Die verschlüsselte Kopie konnte nicht geprüft werden. Das Original bleibt erhalten.</string>
     <plurals name="vault_items_failed">
         <item quantity="one">%1$d Element konnte nicht verarbeitet werden und wurde übersprungen.</item>
         <item quantity="other">%1$d Elemente konnten nicht verarbeitet werden und wurden übersprungen.</item>
@@ -176,10 +160,8 @@
     <string name="jpeg_quality">JPEG-Qualität</string>
     <string name="language_english">English</string>
     <string name="language_german">Deutsch</string>
-    <string name="language_heading">SPRACHE</string>
     <string name="language_hint">Die App gibt es auf Deutsch und Englisch. Mit „Systemsprache“ folgt sie dem Gerät und nutzt bei allen anderen Sprachen Englisch.</string>
     <string name="language_system">Systemsprache</string>
-    <string name="lavender">Lavendel</string>
     <string name="light">Licht</string>
     <string name="light_theme">Hell</string>
     <string name="limited_access_hint">Der Medienzugriff ist eingeschränkt. Einige Einträge können fehlen.</string>
@@ -194,7 +176,6 @@
         <item quantity="other">%1$d Medien</item>
     </plurals>
     <string name="media_load_failed">Medien konnten nicht geladen werden. Bitte Zugriff prüfen.</string>
-    <string name="media_management_heading">MEDIENVERWALTUNG</string>
     <string name="midtones">Mitte</string>
     <string name="mirror">Spiegeln</string>
     <string name="missing_album_sources_hint">Die Zuordnungen bleiben gespeichert. Öffne deine Medien unter Fotos oder prüfe den Zugriff.</string>
@@ -202,7 +183,6 @@
         <item quantity="one">%1$d Zuordnung ist derzeit nicht sichtbar. Prüfe Medienzugriff oder Papierkorb. Die Zuordnung bleibt erhalten.</item>
         <item quantity="other">%1$d Zuordnungen sind derzeit nicht sichtbar. Prüfe Medienzugriff oder Papierkorb. Die Zuordnungen bleiben erhalten.</item>
     </plurals>
-    <string name="more_items">\n… und %1$d weitere</string>
     <string name="move_to_trash">In den Papierkorb</string>
     <string name="mute_audio">Ton entfernen</string>
     <string name="my_albums">Eigene Alben</string>
@@ -211,7 +191,6 @@
     <string name="new_album_for_selection">Neues Album für Auswahl</string>
     <string name="new_album_name">Neuer Albumname</string>
     <string name="new_project">Neues Projekt</string>
-    <string name="newest_first">Neueste Medien zuerst</string>
     <string name="next_media">Nächstes Medium</string>
     <string name="no_custom_albums">Noch keine eigenen Alben. Lege eines an und füge Medien über die Galerieauswahl hinzu.</string>
     <string name="no_device_folders">Keine Ordner sichtbar. Öffne unter Fotos deine Medien oder wähle Dateien aus.</string>
@@ -222,7 +201,6 @@
     <string name="original_preserved">Original bleibt erhalten</string>
     <string name="permanently_delete">Endgültig löschen</string>
     <string name="photo">Foto</string>
-    <string name="photo_copy_saved">Kopie in Pictures/Gimbo Galerie gespeichert</string>
     <string name="photo_tools">Fotowerkzeuge</string>
     <string name="photos">Fotos</string>
     <string name="pictures">Bilder</string>
@@ -282,9 +260,7 @@
     <string name="restore_project_source">Die Quelle liegt im Papierkorb. Bitte zuerst wiederherstellen. Das Projekt bleibt erhalten.</string>
     <string name="rgb">RGB</string>
     <string name="rotate_90">90° drehen</string>
-    <string name="sage">Salbei</string>
     <string name="saturation">Sättigung</string>
-    <string name="save_as_copy">Als Kopie speichern</string>
     <string name="save_copy">Kopie speichern</string>
     <string name="save_new_project">Als neues Projekt speichern</string>
     <string name="save_project">Projekt speichern</string>
@@ -296,7 +272,6 @@
     <string name="search_hint">Name, Album oder Monat</string>
     <string name="select_all">Alle auswählen</string>
     <string name="select_media_first">Bitte zuerst Medien auswählen.</string>
-    <string name="media_selected">Ausgewählt</string>
     <string name="selected_count">%1$d ausgewählt</string>
     <string name="selection_actions">Auswahlaktionen</string>
     <plurals name="selection_location_hint">
@@ -306,14 +281,11 @@
     <string name="settings">Einstellungen</string>
     <string name="shadows">Schatten</string>
     <string name="share">Teilen</string>
-    <string name="share_selection">Auswahl teilen</string>
     <string name="sharpness">Schärfe</string>
     <string name="sharpness_hint">Verstärkt Konturen. Hohe Werte können Bildrauschen und helle Säume betonen.</string>
     <string name="size">Größe</string>
-    <string name="sky_blue">Himmelblau</string>
     <string name="source_in_trash">Diese Quelle befindet sich im Systempapierkorb.</string>
     <string name="storage_unavailable">Speicherort nicht verfügbar.</string>
-    <string name="style_title">Einstellungen</string>
     <string name="system_action_completed">Systemaktion abgeschlossen. Die Ansicht wird aktualisiert.</string>
     <string name="system_action_unavailable">Systemaktion nicht verfügbar. Medienzugriff prüfen und erneut versuchen.</string>
     <string name="system_confirmation_busy">Android-Bestätigung wird bearbeitet …</string>
@@ -331,7 +303,6 @@
     <string name="text_size" formatted="false">Schriftgröße (%)</string>
     <string name="text_vertical_position" formatted="false">Textposition vertikal (%)</string>
     <string name="tint">Farbton (grün / magenta)</string>
-    <string name="toggle_favorites">Favoriten umschalten</string>
     <string name="too_many_texts">Zu viele Textobjekte.</string>
     <string name="trash">Papierkorb</string>
     <string name="trash_action_hint">Im Papierkorb kannst du diese Medien wiederherstellen.</string>
@@ -351,8 +322,6 @@
     <string name="vertical_position">Position vertikal</string>
     <string name="video">Video</string>
     <string name="video_clip_min_length">Bitte einen gültigen Ausschnitt von mindestens 0,5 Sekunden wählen.</string>
-    <string name="video_copy_saved">Kopie in Movies/Gimbo Galerie gespeichert</string>
-    <string name="video_length">Länge: %1$.1f s</string>
     <string name="video_play_failed">Das Video kann auf diesem Gerät nicht wiedergegeben werden.</string>
     <string name="videos">Videos</string>
     <string name="welcome_hint">Öffne deine Fotos und Videos direkt vom Gerät. Ohne Konto, mit einem Editor für deine Ideen.</string>
@@ -440,7 +409,6 @@
     <string name="tool_order">Reihenfolge der Fotowerkzeuge</string>
     <string name="move_up">Nach oben</string>
     <string name="move_down">Nach unten</string>
-    <string name="dimensions_info">Abmessungen: %1$d × %2$d px</string>
     <string name="layers">Ebenen</string>
     <string name="layer_hint">Steuere Text- und Markierungsebenen. Spätere Ebenen überdecken frühere. Ausgeblendete oder transparente Abdeckungen verbergen das Bild darunter nicht.</string>
     <string name="layer_opacity">Deckkraft</string>
@@ -487,7 +455,6 @@
     <string name="export_channel">Medienexporte</string>
     <string name="export_notification_title">Gimbo Galerie speichert Medien</string>
     <string name="export_count">%1$d von %2$d Dateien gespeichert</string>
-    <string name="export_completed">%1$d Kopien gespeichert</string>
     <string name="export_canceled">Export abgebrochen. Bereits fertiggestellte Kopien bleiben erhalten.</string>
     <string name="export_interrupted">Ein Export wurde unterbrochen. Setze die übrigen Dateien fort oder verwirf den Auftrag. Fertige Kopien bleiben erhalten.</string>
     <string name="batch_photos">Stapelbearbeitung</string>
@@ -516,7 +483,6 @@
     <string name="camera_exposure">Belichtungszeit</string>
     <string name="camera_aperture">Blende</string>
     <string name="camera_focal">Brennweite</string>
-    <string name="metadata_value">%1$s: %2$s</string>
     <string name="preview_clip">Clip-Vorschau</string>
     <string name="preview_timeline">Zeitleiste abspielen</string>
     <string name="video_transition">Übergang über Schwarz (Sekunden)</string>
@@ -609,7 +575,6 @@
     <string name="mask_brush_size" formatted="false">Pinselgröße (%)</string>
     <string name="mask_point_add">Punkt hinzufügen</string>
     <string name="mask_point_remove">Punkt entfernen</string>
-    <string name="backup_cancelled">Sicherung abgebrochen. Geprüfte Wiederherstellungskopien bleiben erhalten. Ein unvollständiges Archiv lässt sich nicht wiederherstellen.</string>
     <string name="delete">Löschen</string>
     <string name="copy">Kopieren</string>
     <string name="move">Verschieben</string>
@@ -712,7 +677,6 @@
     <string name="move_keep_originals_title">Originale behalten?</string>
     <string name="move_keep_originals_hint">Die Kopien liegen bereits im Zielordner. Behältst du die Originale, gibt es die Dateien doppelt.</string>
     <string name="move_keep_originals">Originale behalten</string>
-    <string name="move_verified_hint">Die Kopien im Ziel sind geprüft. Jetzt die Originale entfernen? Bei Abbruch bleiben Kopien und Originale erhalten.</string>
     <string name="preview_unavailable">Vorschaubild nicht verfügbar</string>
     <string name="app_trash_deadline">Gimbo Galerie-Frist: %1$s (Bestätigung erforderlich)</string>
     <string name="sort_media">Medien sortieren</string>
@@ -727,7 +691,6 @@
     <string name="expand_tools">Werkzeuge vergrößern</string>
     <string name="collapse_tools">Werkzeuge verkleinern</string>
     <string name="select_album">Album auswählen</string>
-    <string name="select_folder_media">Ordnerinhalt auswählen</string>
     <string name="manage_folder">Ordner umbenennen, verschieben oder löschen…</string>
     <string name="remove_selected_albums_hint">Ausgewählte Sammlungen entfernen? Fotos und Videos bleiben auf deinem Gerät.</string>
     <string name="overwrite_original">Original überschreiben</string>
@@ -755,7 +718,6 @@
     <string name="album_grid">Albumraster</string>
     <string name="info_technical">Kamera und technische Daten</string>
     <string name="info_storage">Speicher und Dateiverweis</string>
-    <string name="video_geometry">Zuschnitt und Ausrichtung</string>
     <string name="video_flip_horizontal">Horizontal spiegeln</string>
     <string name="video_flip_vertical">Vertikal spiegeln</string>
     <string name="video_aspect">Seitenverhältnis</string>
@@ -785,7 +747,6 @@
     <string name="review_remove">Löschen vormerken</string>
     <string name="review_skip">Überspringen</string>
     <string name="review_progress">%1$d von %2$d</string>
-    <string name="review_hint">Wische oder nutze die Tasten. Erst beim Übernehmen werden Änderungen ausgeführt.</string>
     <string name="review_confirm_hint">Löschen erfordert eine gesonderte Bestätigung und die Android-Freigabe. Behalten und Überspringen ändern nichts. Importverweise werden separat verwaltet.</string>
     <string name="review_done">Alles durchgesehen</string>
     <string name="review_finish">Abschließen</string>
@@ -871,29 +832,22 @@
     <string name="duplicates_mark_file">%1$s zum Entfernen markieren</string>
     <string name="duplicates_review_title">Entfernen prüfen</string>
     <string name="duplicates_changed">Dateien oder Zugriffsrechte haben sich geändert. Vor dem Entfernen erneut prüfen.</string>
-    <string name="duplicates_scan_failed">Duplikatprüfung konnte nicht abgeschlossen werden.</string>
     <string name="library_shortcuts">Schnellzugriff</string>
     <string name="review_stamp_keep">Bleibt!</string>
     <string name="review_stamp_remove">Weg damit</string>
     <string name="review_stamp_archive">Ab ins Archiv</string>
     <string name="review_stamp_favorite">Voll meins!</string>
     <string name="review_stamp_skip">Nächstes, bitte</string>
-    <string name="review_release">Loslassen zum Vormerken</string>
-    <string name="review_drag_more">Weiterwischen zum Auswählen</string>
-    <string name="review_pending">Noch nichts geändert. Zum Schluss Entscheidungen übernehmen.</string>
-    <string name="review_buttons_hint">Wähle mit den Tasten. Änderungen erst beim Übernehmen.</string>
     <string name="review_undo_feedback">Zurück für einen zweiten Blick</string>
     <string name="review_playful">Lebendige Wischanimationen</string>
     <string name="review_playful_hint">Flüssige Kartenbewegungen und leichte Einblendungen in deinen Akzentfarben. Für eine ruhigere Ansicht abschalten.</string>
     <string name="review_remaining">%1$d noch nicht durchgesehen; diese bleiben unverändert.</string>
-    <string name="review_remove_count">%1$d zum Löschen vorgemerkt</string>
     <string name="review_complete_hint">Gut aussortiert! Prüfe deine Entscheidungen vor dem Übernehmen.</string>
     <string name="select_day">Alle Dateien vom %1$s auswählen</string>
     <string name="clear_day_selection">Tagesauswahl vom %1$s aufheben</string>
     <string name="day_selection_state">%1$d von %2$d ausgewählt</string>
     <string name="date_unknown">Datum unbekannt</string>
     <string name="review_release_short">Loslassen</string>
-    <string name="review_drag_short">Weiterwischen</string>
     <string name="section_expanded">Ausgeklappt</string>
     <string name="section_collapsed">Eingeklappt</string>
     <string name="slider_precision">Genauen Wert für %1$s einstellen</string>
@@ -933,7 +887,6 @@
     <string name="vault_device_lock">Geräte-PIN oder Muster verwenden</string>
     <string name="background_open">Öffnen</string>
     <string name="background_pause">Pause</string>
-    <string name="vault_original_changed">Das Original wurde seit dem Sichern verändert und bleibt erhalten.</string>
     <string name="vault_deleting">Tresor wird aufgeräumt</string>
     <string name="vault_restoring">Medien werden wiederhergestellt</string>
     <string name="media_choice_hint">Wähle %1$d–%2$d Medien (%3$d ausgewählt)</string>
