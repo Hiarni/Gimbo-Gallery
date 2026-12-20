@@ -16,11 +16,11 @@ class VaultService:Service() {
     private var job:Job?=null
     private var paused=false
     private var lastStart=0
+    private var shown=0L
     private val wake by lazy {TaskWakeLock(this,"vault")}
     private val strings get()=localizedResources(this)
+    override fun onCreate() {super.onCreate();getSystemService(NotificationManager::class.java).createNotificationChannel(NotificationChannel("gimbo-vault",strings.getString(R.string.vault_title),NotificationManager.IMPORTANCE_LOW))}
     private fun notice():Notification {
-        val manager=getSystemService(NotificationManager::class.java)
-        manager.createNotificationChannel(NotificationChannel("gimbo-vault",strings.getString(R.string.vault_title),NotificationManager.IMPORTANCE_LOW))
         val state=VaultController.state.value
         return NotificationCompat.Builder(this,"gimbo-vault").setSmallIcon(R.drawable.ic_notification).setColor(de.luma.gallery.Notices.accent(this)).setContentTitle(strings.getString(when(state.operation) {"DELETE"->R.string.vault_deleting;"EXPORT"->R.string.vault_restoring;else->R.string.vault_importing}))
             .setContentText(strings.getString(R.string.review_progress,state.done,state.total)).setProgress(state.total,state.done,state.total==0).setOngoing(true).setOnlyAlertOnce(true)
@@ -59,7 +59,9 @@ class VaultService:Service() {
                         // Höchstens alle 2 s sichern: Pause sichert den Stand ohnehin, nach einem Absturz sind Import, Löschen und Wiederherstellen wiederholbar
                         if(android.os.SystemClock.elapsedRealtime()-saved>=2000) {repository.seal(master,"pending",request);saved=android.os.SystemClock.elapsedRealtime()}
                         VaultController.update {it.copy(done=index+1,total=media.length(),running=true)}
-                        getSystemService(NotificationManager::class.java).notify(2016,notice())
+                        // Wie Sicherung und Übertragung höchstens alle 500 ms, sonst bremst die Benachrichtigung viele kleine Einträge aus
+                        val now=android.os.SystemClock.elapsedRealtime()
+                        if(now-shown>=500 || index+1>=media.length()) {shown=now;runCatching {getSystemService(NotificationManager::class.java).notify(2016,notice())}}
                     }
                     repository.clearPending();task=null;TaskRecovery.automatic(this@VaultService,"vault",false)
                     VaultController.update {it.copy(pending=false,error=if(failed>0) strings.getQuantityString(R.plurals.vault_items_failed,failed,failed) else null)};VaultController.refresh(this@VaultService)
