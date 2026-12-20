@@ -104,6 +104,46 @@ class SharePrivacyTest {
         assertFalse(SharePrivacy.plainGif(gif(header, ByteArray(5000)), limit = 1000))
     }
 
+    // Zwei Bilder (2×1) mit Endlosschleife und Transparenz, wahlweise mit XMP-Block wie aus Photoshop
+    private fun animatedGif(withXmp: Boolean): Pair<ByteArray, ByteArray> {
+        fun bytes(vararg values: Int) = ByteArray(values.size) { values[it].toByte() }
+        val ascii = { text: String -> text.toByteArray(Charsets.ISO_8859_1) }
+        val head = ascii("GIF89a") + bytes(2, 0, 1, 0, 0x80, 0, 0, 0xFF, 0, 0, 0, 0, 0xFF)
+        val loop = bytes(0x21, 0xFF, 11) + ascii("NETSCAPE2.0") + bytes(3, 1, 0, 0, 0)
+        // XMP-Rohdaten plus „magischer Anhang“ (0x01, 0xFF … 0x01, 0x00) und Abschluss 0x00
+        val xmp = bytes(0x21, 0xFF, 11) + ascii("XMP DataXMP") + ascii("<x:xmpmeta><rdf:Description exif:GPSLatitude=\"48,12N\"/></x:xmpmeta>") +
+            bytes(1) + ByteArray(256) { (255 - it).toByte() } + bytes(0)
+        fun frame(transparent: Int) = bytes(0x21, 0xF9, 4, 0x05, 10, 0, transparent, 0) + bytes(0x2C, 0, 0, 0, 0, 2, 0, 1, 0, 0) + bytes(2, 2, 0x44, 0x0A, 0)
+        val clean = head + loop + frame(0) + frame(1) + bytes(0x3B)
+        return (if (withXmp) head + loop + xmp + frame(0) + frame(1) + bytes(0x3B) else clean) to clean
+    }
+
+    @Test fun animatedGifWithXmpLosesOnlyTheXmpBlockAndCleanGifStaysUnchanged() {
+        val context = org.robolectric.RuntimeEnvironment.getApplication()
+        val output = folder.newFolder("share")
+        val (tagged, expected) = animatedGif(withXmp = true)
+        val source = folder.newFile("anim.gif").apply { writeBytes(tagged) }
+        assertFalse(SharePrivacy.plainGif(tagged.inputStream()))
+        val item = de.luma.gallery.model.GalleryMedia("anim", android.net.Uri.fromFile(source), "anim.gif", "Camera", 0, size = source.length())
+        val copy = SharePrivacy.strippedCopy(context, item, output, "image/gif", 0)
+        assertTrue(copy.name.endsWith("-anim.gif"))
+        // Gleiche Bytes ohne den Block: beide Bilder, Schleife und Transparenz bleiben
+        assertArrayEquals(expected, copy.readBytes())
+        assertFalse(String(copy.readBytes(), Charsets.ISO_8859_1).contains("XMP DataXMP"))
+        assertTrue(SharePrivacy.plainGif(copy.inputStream()))
+        val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        android.graphics.BitmapFactory.decodeFile(copy.path, bounds)
+        assertEquals(2 to 1, bounds.outWidth to bounds.outHeight)
+        // Sauberes GIF: Kopie wäre byte-gleich, prepare() teilt ohnehin das Original
+        val (clean, _) = animatedGif(withXmp = false)
+        assertTrue(SharePrivacy.plainGif(clean.inputStream()))
+        val sink = java.io.ByteArrayOutputStream()
+        assertTrue(SharePrivacy.copyGifWithoutXmp(clean.inputStream(), sink)); assertArrayEquals(clean, sink.toByteArray())
+        // Kein GIF-Inhalt oder abgeschnitten: nicht kopiert
+        assertFalse(SharePrivacy.copyGifWithoutXmp(java.io.ByteArrayInputStream(byteArrayOf(0xFF.toByte(), 0xD8.toByte()) + ByteArray(20)), java.io.ByteArrayOutputStream()))
+        assertFalse(SharePrivacy.copyGifWithoutXmp(java.io.ByteArrayInputStream(tagged.copyOf(60)), java.io.ByteArrayOutputStream()))
+    }
+
     @Test fun aJpegNamedGifIsReencodedWithoutLocation() {
         val context = org.robolectric.RuntimeEnvironment.getApplication()
         val disguised = photo("disguised.jpg", 300, 200)
@@ -122,7 +162,7 @@ class SharePrivacyTest {
         val strip = SharePrivacy.stripLocation; val edge = SharePrivacy.maxEdge
         try {
             SharePrivacy.stripLocation = true; SharePrivacy.maxEdge = 0
-            val gif = typed(provider, "anim.gif", "image/gif", folder.newFile("anim.gif").apply { writeBytes("GIF89a".toByteArray()) })
+            val gif = typed(provider, "anim.gif", "image/gif", folder.newFile("anim.gif").apply { writeBytes(animatedGif(withXmp = false).first) })
             assertEquals(listOf(gif.uri), SharePrivacy.prepare(context, listOf(gif)))
             // Als HEIC gemeldet, ExifInterface kann es nicht schreiben: neu kodiert, aber nicht auf 4096 px verkleinert
             val large = folder.newFile("large.png")

@@ -46,7 +46,7 @@ object SharePrivacy {
                 if(smaller!=null) return@map FileProvider.getUriForFile(context,"${context.packageName}.project-sources",smaller)
                 if(!strip) return@map item.uri
                 val mime=context.contentResolver.getType(item.uri) ?: "image/jpeg"
-                // GIF ohne XMP-Block trägt keinen Standort; neu kodiert wäre die Animation weg. Der Typ stammt aus der Dateiendung, daher Inhalt prüfen
+                // GIF ohne XMP-Block trägt keinen Standort und geht unverändert hinaus; der Typ stammt aus der Dateiendung, daher Inhalt prüfen
                 if(mime=="image/gif" && OriginalStreams.open(context,item.uri).use {plainGif(it)}) return@map item.uri
                 // Immer kopieren: ohne ACCESS_MEDIA_LOCATION liefert MediaStore den Standort geschwärzt, die App könnte ihn also nicht sicher erkennen
                 val copy=strippedCopy(context,item,folder,mime,edge)
@@ -68,6 +68,38 @@ object SharePrivacy {
             kept=minOf(marker.size-1,end); System.arraycopy(buffer,end-kept,buffer,0,kept)
         }
     }
+    /** Kopiert ein GIF Block für Block ohne XMP-Anwendungserweiterung; false, wenn der Inhalt kein lesbares GIF ist. */
+    internal fun copyGifWithoutXmp(source:java.io.InputStream,target:java.io.OutputStream):Boolean {
+        val input=java.io.DataInputStream(java.io.BufferedInputStream(source,65536)); val out=java.io.BufferedOutputStream(target,65536)
+        val block=ByteArray(256)
+        fun copy(count:Int) { var left=count; while(left>0) { val n=minOf(left,block.size); input.readFully(block,0,n); out.write(block,0,n); left-=n } }
+        fun colors(flags:Int) { if(flags and 0x80!=0) copy(3 shl ((flags and 7)+1)) }
+        // XMP nutzt den „magischen Anhang“: auch seine Rohdaten lassen sich als Unterblöcke bis zur 0 lesen
+        fun subBlocks(keep:Boolean) { while(true) { val n=input.readUnsignedByte(); if(keep) out.write(n); if(n==0) return; input.readFully(block,0,n); if(keep) out.write(block,0,n) } }
+        try {
+            val head=ByteArray(13); input.readFully(head)
+            if(String(head,0,4,Charsets.ISO_8859_1)!="GIF8") return false
+            out.write(head); colors(head[10].toInt() and 255)
+            blocks@ while(true) when(input.read()) {
+                -1,0x3B -> { out.write(0x3B); break@blocks }
+                0x00 -> continue@blocks
+                0x21 -> {
+                    val label=input.readUnsignedByte()
+                    if(label!=0xFF) { out.write(0x21); out.write(label); subBlocks(true); continue@blocks }
+                    val size=input.readUnsignedByte(); input.readFully(block,0,size)
+                    val xmp=size==11 && String(block,0,11,Charsets.ISO_8859_1)=="XMP DataXMP"
+                    if(!xmp) { out.write(0x21); out.write(label); out.write(size); out.write(block,0,size) }
+                    subBlocks(!xmp)
+                }
+                0x2C -> {
+                    input.readFully(block,0,9); out.write(0x2C); out.write(block,0,9); colors(block[8].toInt() and 255)
+                    out.write(input.readUnsignedByte()); subBlocks(true)
+                }
+                else -> return false
+            }
+            out.flush(); return true
+        } catch(_:java.io.EOFException) {return false}
+    }
     private fun java.io.InputStream.readNBytesCompat(target:ByteArray):Int {
         var read=0; while(read<target.size) { val n=read(target,read,target.size-read); if(n<0) break; read+=n }
         return read
@@ -82,6 +114,14 @@ object SharePrivacy {
         if(mime in WRITABLE) return File(folder,"${System.nanoTime()}-$base.${item.name.substringAfterLast('.',"jpg")}").also {file->
             OriginalStreams.open(context,item.uri).use {input->file.outputStream().use {input.copyTo(it)}}
             strip(file)
+        }
+        // GIF mit XMP-Block (Photoshop, After Effects): nur den Block entfernen, Animation und Transparenz bleiben
+        if(mime=="image/gif") {
+            val gif=File(folder,"${System.nanoTime()}-$base.gif")
+            val copied=try {OriginalStreams.open(context,item.uri).use {input->gif.outputStream().use {copyGifWithoutXmp(input,it)}}} catch(e:Exception) {gif.delete();throw e}
+            if(copied) return gif
+            // Kein GIF-Inhalt, nur die Endung: wie andere Formate neu kodieren
+            gif.delete()
         }
         // HEIC und andere Formate kann ExifInterface nicht schreiben: neu kodiert und damit ohne jede Metadaten
         val file=File(folder,"${System.nanoTime()}-$base.jpg")
