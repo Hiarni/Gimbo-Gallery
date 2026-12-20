@@ -35,7 +35,7 @@ class SafeReplacementTest {
         task=ExportRequest(items=listOf(GalleryMedia("original",Uri.parse("content://media/external/images/media/1"),"original.jpg","Camera",1000,size=provider.file.length())),
             photo=PhotoRecipe(quarterTurns=1),overwrite=true)
     }
-    @After fun cleanup() {provider.file.delete();SafeReplacement(app).cleanup(task.id)}
+    @After fun cleanup() {provider.file.delete();provider.created.values.forEach {it.delete()};SafeReplacement(app).cleanup(task.id)}
     @Test fun overwriteRotatesOriginalAndResumingCompletedCommitDoesNotRotateAgain()=runBlocking {
         val before=provider.file.readBytes()
         GalleryRepository(app).saveRecipe("original",task.photo!!)
@@ -106,20 +106,46 @@ class SafeReplacementTest {
         assertTrue(runCatching {replacement.replace(task)}.isFailure)
         assertArrayEquals(before,provider.file.readBytes());assertEquals(task.photo,GalleryRepository(app).loadRecipe("original"))
     }
+    @Test fun interruptedOverwriteOfAFileDeletedMeanwhileBringsTheOriginalBackAsNewFile()=runBlocking {
+        val before=provider.file.readBytes();provider.failWrites=2
+        // Schreiben und Zurückschreiben scheitern: wie ein Prozessende mitten im Ersetzen
+        assertTrue(runCatching {SafeReplacement(app).replace(task)}.isFailure)
+        assertTrue(SafeReplacement(app).needsRecovery(task.id))
+        provider.deleted=true
+        SafeReplacement(app).recover(task.id)
+        assertFalse(SafeReplacement(app).needsRecovery(task.id))
+        val values=provider.inserted.single()
+        assertEquals("Pictures/Gimbo Galerie",values.getAsString(android.provider.MediaStore.MediaColumns.RELATIVE_PATH))
+        assertTrue(values.getAsString(android.provider.MediaStore.MediaColumns.DISPLAY_NAME).startsWith("original-"))
+        assertArrayEquals(before,provider.created.values.single().readBytes())
+        // Ein zweiter Aufruf legt keine weitere Kopie an
+        SafeReplacement(app).recover(task.id);assertEquals(1,provider.inserted.size)
+    }
     class WritableProvider:ContentProvider() {
-        lateinit var file:File;var writes=0;var failNextWrite=false
+        lateinit var file:File;var writes=0;var failNextWrite=false;var failWrites=0;var deleted=false
+        val inserted=mutableListOf<ContentValues>();val created=linkedMapOf<String,File>()
         override fun onCreate()=true
         override fun getType(uri:Uri)="image/jpeg"
         override fun openFile(uri:Uri,mode:String):ParcelFileDescriptor {
+            created[uri.path]?.let {return ParcelFileDescriptor.open(it,if(mode.contains('w')) ParcelFileDescriptor.MODE_READ_WRITE or ParcelFileDescriptor.MODE_TRUNCATE else ParcelFileDescriptor.MODE_READ_ONLY)}
+            if(deleted) throw java.io.FileNotFoundException(uri.toString())
             if(mode.contains('w')) {
                 writes++
-                if(failNextWrite) {failNextWrite=false;file.writeBytes(byteArrayOf(0));throw java.io.IOException("Write interrupted")}
+                if(failNextWrite || failWrites>0) {failNextWrite=false;failWrites--;file.writeBytes(byteArrayOf(0));throw java.io.IOException("Write interrupted")}
             }
             return ParcelFileDescriptor.open(file,if(mode.contains('w')) ParcelFileDescriptor.MODE_READ_WRITE or ParcelFileDescriptor.MODE_TRUNCATE else ParcelFileDescriptor.MODE_READ_ONLY)
         }
-        override fun query(uri:Uri,projection:Array<out String>?,selection:String?,args:Array<out String>?,order:String?):Cursor?=null
-        override fun insert(uri:Uri,values:ContentValues?):Uri?=null
-        override fun update(uri:Uri,values:ContentValues?,selection:String?,args:Array<out String>?)=0
+        override fun query(uri:Uri,projection:Array<out String>?,selection:String?,args:Array<out String>?,order:String?):Cursor=
+            android.database.MatrixCursor(arrayOf("_id","is_pending")).apply {
+                if(uri.path=="/external/images/media/1" && !deleted) addRow(arrayOf<Any>(1,0))
+                // Nachschlagen nach Name: schon angelegte Kopien gelten als fertig
+                if(selection!=null) inserted.forEachIndexed {index,values->if(values.getAsString("_display_name")==args?.getOrNull(0) && values.getAsString("relative_path")+"/"==args.getOrNull(1)) addRow(arrayOf<Any>(100+index,0))}
+            }
+        override fun insert(uri:Uri,values:ContentValues?):Uri {
+            inserted+=ContentValues(values);val result=uri.buildUpon().appendPath((99+inserted.size).toString()).build()
+            created[result.path!!]=File.createTempFile("replacement-copy-",".jpg",RuntimeEnvironment.getApplication().cacheDir);return result
+        }
+        override fun update(uri:Uri,values:ContentValues?,selection:String?,args:Array<out String>?)=if(uri.path in created) 1 else 0
         override fun delete(uri:Uri,selection:String?,args:Array<out String>?)=0
     }
 }

@@ -265,6 +265,14 @@ class GalleryRepository(private val context: Context, private val projectDatabas
         }
     }
 
+    // Fester Name: ein zweiter Versuch nach einem Abbruch findet die fertige Kopie wieder, statt eine weitere anzulegen
+    internal suspend fun saveCopy(file: java.io.File, video: Boolean, mime: String, extension: String, outputName: String): Uri = withContext(Dispatchers.IO) {
+        exportExists(video, "$outputName.$extension") ?: writeMedia(video, mime, extension, outputName) { uri ->
+            resolver.openOutputStream(uri)?.use { output -> file.inputStream().use { it.copyTo(output) } }
+                ?: messageError(R.string.storage_unavailable)
+        }
+    }
+
     suspend fun exportExists(video: Boolean, name: String): Uri? = withContext(Dispatchers.IO) {
         val collection = if (video) MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY) else MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
         val selection = "${MediaStore.MediaColumns.DISPLAY_NAME} = ? AND ${MediaStore.MediaColumns.RELATIVE_PATH} = ? AND ${MediaStore.MediaColumns.OWNER_PACKAGE_NAME} = ?"

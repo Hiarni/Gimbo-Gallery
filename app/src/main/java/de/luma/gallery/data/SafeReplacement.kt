@@ -102,7 +102,7 @@ internal class SafeReplacement(private val context:Context,private val clearDraf
         currentCoroutineContext().ensureActive()
         requireMessage(hash(item.uri)==originalHash,R.string.copy_source_changed)
         val saved=JSONObject().put("uri",item.uri.toString()).put("original",old.name).put("originalHash",originalHash)
-            .put("editedHash",editedHash).put("phase","WRITING").put("draftId",item.id).put("draft",draftSnapshot(item.id))
+            .put("editedHash",editedHash).put("phase","WRITING").put("draftId",item.id).put("draft",draftSnapshot(item.id)).put("name",item.name)
         ProjectSourceProtection(context).protect(item,old,task.id)
         requireMessage(hash(item.uri)==originalHash,R.string.copy_source_changed)
         currentCoroutineContext().ensureActive()
@@ -138,11 +138,19 @@ internal class SafeReplacement(private val context:Context,private val clearDraf
         val name=saved.getString("original");require(name=="original.jpg"||name=="original.png"||name=="original.mp4")
         val original=File(dir,name);val uri=Uri.parse(saved.getString("uri"))
         requireMessage(hash(original)==saved.getString("originalHash"),R.string.copy_verify_failed)
-        copy(original,uri)
-        requireMessage(hash(uri)==saved.getString("originalHash"),R.string.copy_verify_failed)
+        val target=try {copy(original,uri);uri} catch(e:java.io.FileNotFoundException) {
+            // Die halb geschriebene Datei wurde inzwischen gelöscht: das Original als neue Datei zurückbringen, sonst bliebe die Aufgabe für immer offen
+            if(listed(uri)!=false) throw e
+            val video=name.endsWith(".mp4");val extension=name.substringAfterLast('.')
+            val base=saved.optString("name").substringBeforeLast('.').trim().ifEmpty {"Gimbo-Galerie"}.take(80)
+            GalleryRepository(context).saveCopy(original,video,if(video) "video/mp4" else if(extension=="png") "image/png" else "image/jpeg",extension,"$base-${id.take(8)}")
+        }
+        requireMessage(hash(target)==saved.getString("originalHash"),R.string.copy_verify_failed)
         restoreDraft(saved)
         write(journal,saved.put("phase","RESTORED"))
     }
+    // null: unbekannt, dann lieber den Fehler zeigen als eine zweite Datei anlegen
+    private fun listed(uri:Uri):Boolean?=resolver.query(uri,arrayOf(android.provider.MediaStore.MediaColumns._ID),null,null,null)?.use {it.count>0}
     fun cleanup(id:String) {directory(id).deleteRecursively()}
     companion object {
         // Nur der Farbumfang zählt: PNG mit gAMA meldet einen eigenen Farbraum mit sRGB-Primärfarben
