@@ -16,7 +16,7 @@ internal fun dayLabel(timestamp: Long, locale: Locale, now: Long = System.curren
     val then = day(timestamp); val today = day(now)
     val days = Math.round((today.timeInMillis - then.timeInMillis) / 86_400_000.0).toInt()
     // ICU-Formatierer: die Muster von getBestPattern nutzen z. B. „cccc“, das java.text nicht überall kennt
-    fun pattern(skeleton: String) = android.icu.text.SimpleDateFormat(DateTimePatternGenerator.getInstance(locale).getBestPattern(skeleton), locale)
+    fun pattern(skeleton: String) = android.icu.text.SimpleDateFormat(dayHeadingPattern(locale, skeleton), locale)
         .apply { timeZone = android.icu.util.TimeZone.getTimeZone(zone.id) }.format(Date(timestamp))
     val relative = RelativeDateTimeFormatter.getInstance(locale)
     return when {
@@ -29,6 +29,8 @@ internal fun dayLabel(timestamp: Long, locale: Locale, now: Long = System.curren
 }
 
 internal const val dayHeadingSkeleton = "EEEEdMMMMyyyy"
+
+internal fun dayHeadingPattern(locale: Locale, skeleton: String = dayHeadingSkeleton): String = DateTimePatternGenerator.getInstance(locale).getBestPattern(skeleton)
 
 /** Blendet die Ränder einer waagrechten Liste aus, solange dort noch mehr kommt. */
 internal fun androidx.compose.ui.Modifier.fadingEdges(start: Boolean, end: Boolean, width: androidx.compose.ui.unit.Dp = 28.dp) =

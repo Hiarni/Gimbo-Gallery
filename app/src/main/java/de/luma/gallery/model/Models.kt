@@ -20,7 +20,10 @@ data class GalleryMedia(
     val folder: String = album,
     // false, wenn die Zeit nur aus date_added stammt (sekundengenau beim Einlesen vergeben, keine echte Aufnahmezeit)
     val takenKnown: Boolean = true,
-)
+) {
+    // Einmal je Medium: Alben, Aussortieren und Filter fragen es für die ganze Bibliothek ab
+    val isScreenshot: Boolean by lazy(LazyThreadSafetyMode.PUBLICATION) { screenshotMatch(this) }
+}
 
 enum class MediaFilter(val labelRes: Int) {
     ALL(R.string.all), PHOTOS(R.string.photos), VIDEOS(R.string.videos), FAVORITES(R.string.favorites), SCREENSHOTS(R.string.screenshots)

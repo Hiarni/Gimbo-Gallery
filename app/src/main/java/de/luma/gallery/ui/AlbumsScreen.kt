@@ -71,7 +71,8 @@ fun AlbumsScreen(albums: List<VirtualAlbum>, library: List<GalleryMedia>, loadin
     val importedFiles=remember(library,importedReferences) {library.filter {it.id in importedReferences || it.isImported}}
     val deviceLibrary=remember(library) {library.filterNot {it.isImported}}
     val byId=remember(library) {library.associateBy {it.id}}
-    val screenshotCount=remember(library) {library.count {it.isScreenshot}}
+    // Erkennung prüft Namen per Regex: beim ersten Mal je Bibliothek im Hintergrund
+    val screenshotCount by produceState<Int?>(null,library) {value=kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {library.count {it.isScreenshot}}}
     val names=remember(locale) {java.text.Collator.getInstance(locale).apply {strength=java.text.Collator.PRIMARY}}
     val albumCards=remember(albums,byId) {albums.map {AlbumCard("virtual:${it.id}",it.id,it.name,it.mediaIds.mapNotNull {id->byId[id]},it.mediaIds.size)}}
     // Ordner nach Speicherort und Pfad getrennt; gleichnamige Ordner tragen den Speicherort im Namen

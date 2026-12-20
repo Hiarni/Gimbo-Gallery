@@ -134,6 +134,7 @@
     <string name="import_failed">Import failed. Open the file again using the file picker.</string>
     <string name="import_too_many">Too many files selected. Android keeps access to only a limited number of picked files (still free: %1$d). Select fewer files or remove imported references first.</string>
     <string name="transfer_sources_missing">Some selected files are no longer available. Nothing was copied or moved. Select the files again.</string>
+    <string name="vault_location_required">The vault needs access to location data in your photos, otherwise it would be lost when the originals are removed. Allow access to continue.</string>
     <string name="move_location_required">Moving needs access to location data in your photos, otherwise it would be lost. Allow access or copy the files instead.</string>
     <string name="media_action_wait_export">Please wait until the current export has finished.</string>
     <plurals name="import_partial">

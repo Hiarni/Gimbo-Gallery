@@ -227,8 +227,11 @@ fun GalleryApp(vm: GalleryViewModel) {
         if(duplicatesOpen && duplicatePreviewIds!=null) duplicatePreviewIds.orEmpty().toHashSet().let {ids->state.media.filter {it.id in ids}} else if(creativeIds!=null) creativeIds.orEmpty().toHashSet().let {ids->library.filter {it.id in ids}} else if(importsOpen) library.filter {it.id in state.importedReferences} else virtualAlbum?.let {albumMedia(it,library)} ?: if(virtualAlbumId==null) library else emptyList()
     }
     // Suchtexte nur auf der Suchseite und nur einmal je Bibliothek; Favoriten zählen nur für den Favoriten-Filter
-    val searching = page == 4 && query.isNotBlank()
-    val searchKeys = remember(state.media, locale, searching) { if (searching) mediaSearchKeys(state.media, locale) else null }
+    // Im Hintergrund, sobald die Suchseite offen ist: Tippen wartet dann nicht auf 100.000 Datumsformate
+    val searchKeys by produceState<Map<String, String>?>(null, state.media, locale, page == 4) {
+        value = null
+        if (page == 4) value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { mediaSearchKeys(state.media, locale) }
+    }
     val selectFilter = if(archivedOpen || duplicatesOpen) MediaFilter.ALL else filter
     val visibleMedia = remember(albumLibrary, selectFilter, archivedOpen, state.favorites.takeIf { selectFilter == MediaFilter.FAVORITES }, page, query, album, state.settings.newestFirst, state.settings.sort, locale,duplicatesOpen,searchKeys) {
         selectMedia(albumLibrary,selectFilter,state.favorites,if(page==4 && !duplicatesOpen) query else "",if(duplicatesOpen) null else album,state.settings.newestFirst,locale,state.settings.sort,searchKeys)
@@ -320,7 +323,7 @@ fun GalleryApp(vm: GalleryViewModel) {
         val confirmed = result.resultCode == Activity.RESULT_OK
         val origin = runningOrigin
         vm.completeMediaAction(confirmed)
-        val ok = confirmed && (vm.lastMediaActionSucceeded || pending == null && runningIds.isNotEmpty())
+        val ok = mediaActionSucceeded(confirmed, vm.lastMediaActionSucceeded, pending != null, runningIds.isNotEmpty())
         afterMediaAction(ok, pending?.action == MediaAction.RESTORE)
         if (ok && pending?.action == MediaAction.TRASH) uiScope.launch {
             if (origin != ActionOrigin.PLAIN) snackbar.showSnackbar(strings.getString(R.string.system_action_completed))
@@ -381,7 +384,9 @@ fun GalleryApp(vm: GalleryViewModel) {
         result.clipData = android.content.ClipData.newUri(context.contentResolver, items.first().name, items.first().uri).apply { items.drop(1).forEach { addItem(android.content.ClipData.Item(it.uri)) } }
         target.setResult(Activity.RESULT_OK, result); target.finish()
     }
-    val opened = state.editor?.source?.takeIf { it.id == openedId } ?: state.media.find { it.id == openedId } ?: external?.item?.takeIf { it.id == openedId }
+    // Tabelle je Bibliothek: geöffnetes Medium und Auswahl ohne Suche durch die ganze Liste
+    val mediaIndex=remember(state.media) {HashMap<String,IndexedValue<GalleryMedia>>(state.media.size*2).also {map->state.media.forEachIndexed {i,item->map[item.id]=IndexedValue(i,item)}}}
+    val opened = state.editor?.source?.takeIf { it.id == openedId } ?: openedId?.let { mediaIndex[it]?.value } ?: external?.item?.takeIf { it.id == openedId }
     LaunchedEffect(opened == null, state.loading) { if (openedId != null && opened == null && !state.loading) { openedId = null; editing = false } }
     LaunchedEffect(state.editor?.token) {
         state.editor?.let { openedId = it.source.id; editing = true; settingsOpen = false }
@@ -489,7 +494,8 @@ fun GalleryApp(vm: GalleryViewModel) {
             selection=if(all) emptySet() else selection+visibleMedia.map {it.id}
         }, all = all)
     }
-    val chosenMedia=remember(state.media,selection) {state.media.filter {it.id in selection}}
+    // Reihenfolge wie in der Bibliothek
+    val chosenMedia=remember(mediaIndex,selection) {selection.mapNotNull {mediaIndex[it]}.sortedBy {it.index}.map {it.value}}
     val selectionActions: @Composable () -> Unit = {
         if(selection.isNotEmpty()) {
             val chosen = chosenMedia
@@ -568,7 +574,7 @@ fun GalleryApp(vm: GalleryViewModel) {
                     // Ohne untere Navigation übernimmt die Leiste selbst den Abstand zu den Systemtasten
                     Column(if(wide) Modifier.navigationBarsPadding() else Modifier) {
                     if(!filesOpen && !vaultOpen && !duplicatesOpen && !creativeOpen && opened==null && reviewIds==null && collageIds==null) GalleryTasks(state,transfer,vm,
-                        onFiles={filesOpen=true},onDuplicates={duplicatesOpen=true},onMoods={creativeOpen=true},onVault={vaultSources=emptyList();vaultOpen=true},onCloud={settingsOpen=true})
+                        onFiles={filesOpen=true},onDuplicates={duplicatesOpen=true},onMoods={creativeOpen=true},onVault={vaultSources=emptyList();vaultOpen=true},onCloud={trashOpen=false;if(projectsOpen) {projectsOpen=false;vm.closeEditor()};settingsOpen=true})
                     if (navShown) Column {
                         if(picking!=null) Surface(Modifier.fillMaxWidth().padding(horizontal=12.dp),shape=RoundedCornerShape(24.dp),color=MaterialTheme.colorScheme.primaryContainer) {
                             Row(Modifier.padding(start=20.dp,end=8.dp,top=6.dp,bottom=6.dp),verticalAlignment=Alignment.CenterVertically) {
@@ -646,7 +652,7 @@ fun GalleryApp(vm: GalleryViewModel) {
                                 uiScope.launch {try {vm.verifyDuplicateRemoval(ids)?.let {items->requestMediaAction(PendingMediaAction(removalAction(),items),ActionOrigin.DUPLICATES)}} finally {duplicateChecking=false}}
                             })
                         creativeOpen -> CreativeScreen(extrasLibrary,{creativeOpen=false},::startCollage,state.moodAnalysis,{withNotifications {vm.scanMoods(extrasLibrary)}},vm::pauseMoods,vm::resumeMoods) {media,title->
-                            if(creativeIds==null && !archivedOpen) backPage=page;creativeIds=media.map {it.id};creativeTitle=title;creativeOpen=false;page=0;filter=MediaFilter.ALL;album=null;virtualAlbumId=null;importsOpen=false;archivedOpen=false;headerOffset=0f
+                            if(creativeIds==null && !archivedOpen) backPage=page;creativeIds=media.map {it.id};creativeTitle=title;creativeOpen=false;selection=emptySet();page=0;filter=MediaFilter.ALL;album=null;virtualAlbumId=null;importsOpen=false;archivedOpen=false;headerOffset=0f
                         }
                         trashOpen -> TrashScreen(state.trash, state.trashLoading, state.trashError,
                             state.trashAccessLimited || !hasFullAccess, Build.VERSION.SDK_INT >= 30,
@@ -719,10 +725,14 @@ fun GalleryApp(vm: GalleryViewModel) {
                             if (page == 4 && query.isNotBlank()) {
                                 val needle = query.trim()
                                 // Gleiche Regel wie bei den Fotos (ohne Akzente), gezählt ohne Archiviertes wie im geöffneten Ordner
-                                val hits = remember(needle, state.albums, extrasLibrary) {
+                                // Ordner einmal je Bibliothek; je Tastendruck werden nur noch die Ordnernamen verglichen
+                                val folders = remember(extrasLibrary) {
+                                    extrasLibrary.asSequence().filter { !it.isDemo }.groupBy { it.folder }.map { (folder, items) -> Triple(folder, items.first().album, items.size) to items.first().album.searchKey() }
+                                }
+                                val hits = remember(needle, state.albums, folders) {
                                     val key = needle.searchKey()
                                     state.albums.filter { key in it.name.searchKey() }.map { Triple(it.id, it.name, it.mediaIds.size) to true } +
-                                        extrasLibrary.asSequence().filter { !it.isDemo && key in it.album.searchKey() }.groupBy { it.folder }.entries.sortedByDescending { it.value.size }.take(20).map { Triple(it.key, it.value.first().album, it.value.size) to false }
+                                        folders.filter { key in it.second }.sortedByDescending { it.first.third }.take(20).map { it.first to false }
                                 }
                                 if (hits.isNotEmpty()) androidx.compose.foundation.lazy.LazyRow(Modifier.fillMaxWidth().testTag("search_albums"), contentPadding = PaddingValues(horizontal = 24.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     items(hits.size) { i -> val (hit, own) = hits[i]
@@ -753,7 +763,7 @@ fun GalleryApp(vm: GalleryViewModel) {
                                     onVault={vaultSources=emptyList();vaultOpen=true},onSecureMedia={items->vaultSources=items;vaultOpen=true},onScreenshots=::openScreenshots,onCreative={creativeOpen=true},onDuplicates={duplicatesOpen=true},
                                     onTrash={trashOpen=true},onArchive=::openArchive,
                                     onFavorites={if(filter!=MediaFilter.FAVORITES && !archivedOpen && creativeIds==null) backPage=page;page=2;filter=MediaFilter.FAVORITES;creativeIds=null;archivedOpen=false;importsOpen=false;headerOffset=0f;album=null;virtualAlbumId=null;selection=emptySet()},
-                                    favoriteCount=state.favorites.size,onReview=::openReview,reviewResume=savedReview!=null,
+                                    favoriteCount=remember(albumLibrary,state.favorites) {albumLibrary.count {it.id in state.favorites}},onReview=::openReview,reviewResume=savedReview!=null,
                                     shortcutKeys=state.settings.shortcuts,onShortcuts={vm.settings(state.settings.copy(shortcuts=it))},
                                     duplicateProgress=if(state.duplicateScanning) (if(state.duplicateTotal==0) 0f else state.duplicateDone.toFloat()/state.duplicateTotal) else null,
                                     hiddenSections=state.settings.hiddenSections,collapsedSections=state.settings.collapsedSections,onCollapsed={vm.settings(state.settings.copy(collapsedSections=it))},
@@ -780,7 +790,7 @@ fun GalleryApp(vm: GalleryViewModel) {
                                         LaunchedEffect(sortEpoch) {if(gridEpoch!=sortEpoch) {gridEpoch=sortEpoch;galleryGrid.scrollToItem(0)}}
                                         MediaGrid(visible, sessionColumns, state.favorites, selection,
                                         onColumns = { sessionColumns = it; vm.galleryColumns = it; if (state.settings.rememberGrid) vm.settings(state.settings.copy(columns = it)) },
-                                        onSelection = { selection = it }, animate = state.settings.thumbnailAnimations, revision = state.thumbnailRevision, gridState=galleryGrid, groupByDay = state.settings.groupByDay && state.settings.sort == MediaSort.DATE, tiles = state.settings.tileStyle, videoLength = state.settings.showVideoLength, pinch = state.settings.pinchColumns, scrubberAlways = state.settings.scrubberAlways, dragSelect = state.settings.dragSelect,
+                                        onSelection = { selection = it }, animate = state.settings.thumbnailAnimations, revision = state.thumbnailRevision, gridState=galleryGrid, groupByDay = state.settings.groupByDay && state.settings.sort == MediaSort.DATE, monthOverview = state.settings.sort == MediaSort.DATE, tiles = state.settings.tileStyle, videoLength = state.settings.showVideoLength, pinch = state.settings.pinchColumns, scrubberAlways = state.settings.scrubberAlways, dragSelect = state.settings.dragSelect,
                                         onOpen = { item -> when {
                                             picking != null && !picking.multiple -> if (!item.isDemo) deliver(listOf(item))
                                             picking != null || selection.isNotEmpty() -> selection = selection.toggle(item.id)
@@ -880,8 +890,6 @@ internal fun applyReviewMarks(vm:GalleryViewModel,session:ReviewSession) {
     val favorites=session.selected(ReviewAction.FAVORITE)-vm.state.value.favorites;if(favorites.isNotEmpty()) vm.favoriteAll(favorites)
 }
 
-internal fun dayHeadingPattern(locale:Locale):String = android.icu.text.DateTimePatternGenerator.getInstance(locale).getBestPattern(dayHeadingSkeleton)
-
 internal enum class ActionOrigin { PLAIN, MOVE, VAULT, DUPLICATES, REVIEW }
 
 @Composable
@@ -924,9 +932,14 @@ private fun AppHeader(title: String?, onTrash:()->Unit, onSettings: () -> Unit, 
 }
 
 @OptIn(ExperimentalFoundationApi::class)
+// Nach dem Systemdialog: nur dann gelten Folgeaktionen (Marken des Aussortierens, Bilanz, Entwurf löschen).
+// Nach Prozessende fehlt pending; dann zählt die bestätigte, noch laufende Aktion selbst
+internal fun mediaActionSucceeded(confirmed: Boolean, lastSucceeded: Boolean, pendingKnown: Boolean, running: Boolean) =
+    confirmed && (lastSucceeded || !pendingKnown && running)
+
 @Composable
 internal fun MediaGrid(media: List<GalleryMedia>, columns: Int, favorites: Set<String>, selection: Set<String>,
-    onOpen: (GalleryMedia) -> Unit, onSelect: (GalleryMedia) -> Unit, onColumns: (Int) -> Unit, onSelection: (Set<String>) -> Unit, animate: Boolean = true, revision: Long = 0, groupByDay: Boolean = true, gridState:androidx.compose.foundation.lazy.grid.LazyGridState?=null, tiles: TileStyle = TileStyle.STANDARD, videoLength: Boolean = true, pinch: Boolean = true, dragSelect: Boolean = true, scrubberAlways: Boolean = false) {
+    onOpen: (GalleryMedia) -> Unit, onSelect: (GalleryMedia) -> Unit, onColumns: (Int) -> Unit, onSelection: (Set<String>) -> Unit, animate: Boolean = true, revision: Long = 0, groupByDay: Boolean = true, monthOverview: Boolean = true, gridState:androidx.compose.foundation.lazy.grid.LazyGridState?=null, tiles: TileStyle = TileStyle.STANDARD, videoLength: Boolean = true, pinch: Boolean = true, dragSelect: Boolean = true, scrubberAlways: Boolean = false) {
     val strings = appStrings()
     val extra = (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp - 360).coerceAtLeast(0) / 240
     val shown = columns + extra
@@ -969,7 +982,7 @@ internal fun MediaGrid(media: List<GalleryMedia>, columns: Int, favorites: Set<S
         return
     }
     val gestures = selectableGridGestures(grid, remember(media) { media.map { it.id } }, shown, selection, resize, onSelection, scope, maximumColumns = 8 + extra, pinch = pinch, dragSelect = dragSelect,
-        onPinchBeyond = { monthEntry = stamps.getOrNull(grid.firstVisibleItemIndex)?.let { monthKey(java.util.Calendar.getInstance(timeZone), it) } ?: UNKNOWN_MONTH }).semantics {contentDescription=strings.getString(R.string.media_grid)}
+        onPinchBeyond = if (!monthOverview) null else { { monthEntry = stamps.getOrNull(grid.firstVisibleItemIndex)?.let { monthKey(java.util.Calendar.getInstance(timeZone), it) } ?: UNKNOWN_MONTH } }).semantics {contentDescription=strings.getString(R.string.media_grid)}
     val scrubberShown = stamps.size>shown*12
     // Dauerhaft eingeblendeter Ziehgriff liegt rechts über den Überschriften: Anzahl und Auswahlkreis davon freihalten
     val headerEnd = if(scrubberAlways && scrubberShown) (48 - tiles.gap).coerceAtLeast(0).dp else 0.dp

@@ -38,7 +38,9 @@ fun selectMedia(
             } && (words.isEmpty() || (searchKeys?.get(item.id) ?: mediaSearchKey(item, date)).let { key -> words.all { it in key } })
     }
     val collator=java.text.Collator.getInstance(locale).apply {strength=java.text.Collator.PRIMARY}
-    val alphabet=Comparator<String> {a,b->collator.compare(a,b)}
+    // Vergleichsschlüssel einmal je Text statt Collator-Vergleich bei jedem der n·log n Vergleiche
+    val collationKeys=HashMap<String,java.text.CollationKey>()
+    val alphabet=Comparator<String> {a,b->collationKeys.getOrPut(a) {collator.getCollationKey(a)}.compareTo(collationKeys.getOrPut(b) {collator.getCollationKey(b)})}
     val primary: Comparator<GalleryMedia> = when(sort) {
         MediaSort.DATE -> compareBy {it.timestamp}
         MediaSort.NAME -> compareBy(alphabet) {it.name}

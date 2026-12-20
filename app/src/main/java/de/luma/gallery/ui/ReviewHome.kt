@@ -117,7 +117,7 @@ fun ReviewHome(media:List<GalleryMedia>,settings:AppSettings,resume:ReviewSessio
     var blurProgress by remember {mutableStateOf<Pair<Int,Int>?>(null)}
     var blurNone by remember {mutableStateOf(false)}
     fun findBlurry() {blurProgress=0 to 0;scope.launch {
-        val photos=pool.filter {!it.isVideo && !it.isScreenshot}.take(500);blurNone=false
+        val photos=kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {pool.asSequence().filter {!it.isVideo && !it.isScreenshot}.take(500).toList()};blurNone=false
         val blurry=photos.mapIndexedNotNull {index,item->blurProgress=index to photos.size
             de.luma.gallery.data.Sharpness.cachedScore(context,item)?.takeIf {it<de.luma.gallery.data.Sharpness.BLURRY}?.let {item to it}}
         blurProgress=null

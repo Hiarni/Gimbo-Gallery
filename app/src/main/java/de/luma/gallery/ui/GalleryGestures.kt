@@ -30,8 +30,9 @@ fun ImmersiveMedia(enabled: Boolean) {
     }
 }
 
-fun rangeSelection(base: Set<String>, ids: List<String>, anchor: String, end: String, select: Boolean): Set<String> {
-    val a = ids.indexOf(anchor); val b = ids.indexOf(end)
+// index: Position je ID; beim Ziehen sonst je Bild zwei Suchen durch die ganze Bibliothek
+fun rangeSelection(base: Set<String>, ids: List<String>, anchor: String, end: String, select: Boolean, index: Map<String, Int>? = null): Set<String> {
+    val a = index?.get(anchor) ?: ids.indexOf(anchor); val b = index?.get(end) ?: ids.indexOf(end)
     if (a < 0 || b < 0) return base
     val range = ids.subList(minOf(a,b), maxOf(a,b)+1).toSet()
     return if (select) base + range else base - range
@@ -49,9 +50,9 @@ fun selectableGridGestures(grid: LazyGridState, ids: List<String>, columns: Int,
     val resize by rememberUpdatedState(onColumns)
     val setSelection by rememberUpdatedState(onSelection)
     val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
-    val idSet = remember(ids) {ids.toSet()}
+    val idIndex = remember(ids) {HashMap<String, Int>(ids.size * 2).also {map -> ids.forEachIndexed {i, id -> map[id] = i}}}
     fun at(point: Offset): String? = grid.layoutInfo.visibleItemsInfo.firstOrNull {
-        it.key is String && it.key in idSet && point.x >= it.offset.x && point.x < it.offset.x + it.size.width &&
+        it.key is String && it.key in idIndex && point.x >= it.offset.x && point.x < it.offset.x + it.size.width &&
             point.y >= it.offset.y && point.y < it.offset.y + it.size.height
     }?.key as? String
     var scroll by remember { mutableStateOf<Job?>(null) }
@@ -77,7 +78,7 @@ fun selectableGridGestures(grid: LazyGridState, ids: List<String>, columns: Int,
             }
             if (early == null && anchor != null) {
                 selecting = true; haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
-                setSelection(rangeSelection(base, ids, anchor, anchor, anchor !in base))
+                setSelection(rangeSelection(base, ids, anchor, anchor, anchor !in base, idIndex))
             }
             try {
                 while (!finished) {
@@ -98,7 +99,7 @@ fun selectableGridGestures(grid: LazyGridState, ids: List<String>, columns: Int,
                         event.changes.forEach {it.consume()}
                     } else if (selecting && anchor != null) {
                         point = event.changes.firstOrNull {it.id == down.id}?.position ?: point
-                        at(point)?.let {setSelection(rangeSelection(base,ids,anchor,it,anchor !in base))}
+                        at(point)?.let {setSelection(rangeSelection(base,ids,anchor,it,anchor !in base,idIndex))}
                         event.changes.forEach {it.consume()}
                         val height = grid.layoutInfo.viewportSize.height
                         val speed = when {point.y < 80 -> -18f;point.y > height-80 -> 18f;else -> 0f}
@@ -106,7 +107,7 @@ fun selectableGridGestures(grid: LazyGridState, ids: List<String>, columns: Int,
                         if (speed != 0f) scroll = scope.launch {
                             while (true) {
                                 grid.scrollBy(speed)
-                                at(point)?.let {setSelection(rangeSelection(base,ids,anchor,it,anchor !in base))}
+                                at(point)?.let {setSelection(rangeSelection(base,ids,anchor,it,anchor !in base,idIndex))}
                                 delay(16)
                             }
                         }

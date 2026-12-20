@@ -66,7 +66,8 @@ fun FileToolsScreen(onBack: () -> Unit, onChanged: () -> Unit,requestedFolder:St
     var destination by rememberSaveable(stateSaver = documentEntrySaver) { mutableStateOf<DocumentEntry?>(null) }
     var progress by remember { mutableStateOf<DocumentTransferProgress?>(null) }
     fun run(folderTransfer: Boolean = false, operation: suspend () -> Unit) {
-        if (busy) return
+        // Frisch lesen: nach dem Abbrechen in back() wäre der Wert aus der Komposition veraltet
+        if (localBusy || TransferController.state.value.running) return
         localBusy = true; error = null; status = null; progress = null
         job = scope.launch {
             try { operation() } catch (e: Exception) {

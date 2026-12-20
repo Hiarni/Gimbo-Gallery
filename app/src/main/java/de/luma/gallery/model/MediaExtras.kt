@@ -8,8 +8,7 @@ private val accents=Regex("\\p{M}+")
 // Klein, ohne Akzente, ß als ss: Suche und Bildschirmfoto-Erkennung vergleichen so
 internal fun String.searchKey()=Normalizer.normalize(lowercase(Locale.ROOT),Normalizer.Form.NFD).replace(accents,"").replace("ß","ss")
 private val screenshotNames=Regex("(?:^|[/ _.-])(?:screenshots?|screen[_ -]?shots?|screencaptures?|bildschirmfoto(?:s)?|bildschirmaufnahme(?:n)?|captur[ae][ _-]?(?:de[ _-]?)?(?:pantalla|ecran|tela))(?:$|[/ _.-]|\\d)")
-val GalleryMedia.isScreenshot:Boolean
-    get()=!isVideo && screenshotNames.containsMatchIn("$album/$name".searchKey())
+internal fun screenshotMatch(item:GalleryMedia)=!item.isVideo && screenshotNames.containsMatchIn("${item.album}/${item.name}".searchKey())
 
 enum class ReviewAction(val labelRes:Int) {
     KEEP(R.string.review_keep), REMOVE(R.string.review_remove), ARCHIVE(R.string.library_archive), FAVORITE(R.string.favorite), SKIP(R.string.review_skip)

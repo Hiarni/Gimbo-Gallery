@@ -70,7 +70,9 @@ fun VaultScreen(library:List<GalleryMedia>,initialSources:List<GalleryMedia>,onB
         if((activity as? androidx.lifecycle.LifecycleOwner)?.lifecycle?.currentState?.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)!=true) return
         opening=true;invalidated=false;operation {try {VaultController.unlock(context)} finally {opening=false}}}
     fun secure(sources:List<GalleryMedia>) {operation {VaultController.start(context,sources)}}
-    val location=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {_->val ids=locating;locating=emptyList();ids.mapNotNull {known[it]}.takeIf {it.isNotEmpty()}?.let(::secure)}
+    // Ohne Freigabe liefert Android die Fotos ohne Standort; danach würden die Originale mit Standort gelöscht
+    val location=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {granted->val ids=locating;locating=emptyList()
+        if(granted) ids.mapNotNull {known[it]}.takeIf {it.isNotEmpty()}?.let(::secure) else error=strings.getString(R.string.vault_location_required)}
     val credential=rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {result->if(result.resultCode==android.app.Activity.RESULT_OK) unlock()}
     val keyguard=context.getSystemService(KeyguardManager::class.java)
     DisposableEffect(Unit) {onDispose {authenticating?.cancel();if(activity?.isChangingConfigurations!=true) VaultController.lock(context)}}
@@ -87,7 +89,7 @@ fun VaultScreen(library:List<GalleryMedia>,initialSources:List<GalleryMedia>,onB
         TextButton(onClick={setImports(emptyList())}) {Text(strings.getString(R.string.cancel))}
         Button(onClick={val sources=imports;setImports(emptyList())
             if(Build.VERSION.SDK_INT>=29 && sources.any {it.uri.authority==android.provider.MediaStore.AUTHORITY} && androidx.core.content.ContextCompat.checkSelfPermission(context,android.Manifest.permission.ACCESS_MEDIA_LOCATION)!=android.content.pm.PackageManager.PERMISSION_GRANTED) {
-                locating=sources.map {it.id};try {location.launch(android.Manifest.permission.ACCESS_MEDIA_LOCATION)} catch(_:Exception) {locating=emptyList();secure(sources)}
+                locating=sources.map {it.id};try {location.launch(android.Manifest.permission.ACCESS_MEDIA_LOCATION)} catch(_:Exception) {locating=emptyList();error=strings.getString(R.string.vault_location_required)}
             } else secure(sources)
         },enabled=!state.running && !state.pending) {Text(strings.getString(R.string.vault_secure))}
     }) {
