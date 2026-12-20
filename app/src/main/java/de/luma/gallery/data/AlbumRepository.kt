@@ -17,10 +17,12 @@ class AlbumRepository(private val database: ProjectDatabase, private val now: ()
         val key = albumNameKey(clean)
         requireMessage(dao.idByName(key) == null, R.string.album_duplicate)
         validateIds(mediaIds)
+        requireMessage(dao.albumCount() < MAX_ALBUMS, R.string.album_limit_albums)
         val id = restoredId ?: UUID.randomUUID().toString()
         val time = now()
         dao.insert(AlbumEntity(id, clean, key, time, time))
         if (mediaIds.isNotEmpty()) dao.add(mediaIds.map { AlbumMemberEntity(id, it, time) })
+        checkMembers()
         id
     }
 
@@ -37,6 +39,7 @@ class AlbumRepository(private val database: ProjectDatabase, private val now: ()
         checkMessage(dao.find(id) != null, R.string.album_missing)
         val time = now()
         val count = dao.add(mediaIds.map { AlbumMemberEntity(id, it, time) }).count { it != -1L }
+        checkMembers()
         if (count > 0) dao.touch(id, time)
         count
     }
@@ -51,6 +54,20 @@ class AlbumRepository(private val database: ProjectDatabase, private val now: ()
     suspend fun deleteMany(ids:Set<String>) = database.withTransaction {ids.forEach {dao.delete(it)}}
     suspend fun delete(id: String) { dao.delete(id) }
 
+    // Zuordnungen gelöschter Medien entfernen, sonst wachsen sie ohne Ende bis über die Grenze der Sicherung.
+    // vanished bestätigt einzeln, was wirklich fort ist; hier fehlt es nur in der gerade geladenen Mediathek.
+    suspend fun forgetMissing(library: Collection<GalleryMedia>, vanished: suspend (Collection<String>) -> Set<String>): Int {
+        val known = HashSet<String>(library.size * 2).apply { library.forEach { add(it.id); add(it.uri.toString()) } }
+        val candidates = dao.memberIds().filter { it !in known }
+        if (candidates.isEmpty()) return 0
+        val gone = vanished(candidates)
+        if (gone.isEmpty()) return 0
+        return database.withTransaction { gone.chunked(500).sumOf { dao.removeMedia(it) } }
+    }
+
+    // Dieselben Grenzen wie in der Sicherung: was hier hineinpasst, lässt sich auch sichern und zurückholen
+    private suspend fun checkMembers() = requireMessage(dao.memberCount() <= MAX_MEMBERS, R.string.album_limit_members)
     private fun validateIds(ids: Set<String>) { requireMessage(ids.all { it.isNotBlank() }, R.string.invalid_media_reference) }
     private fun AlbumWithMembers.toAlbum() = VirtualAlbum(album.id, album.name, members.map { it.mediaId }.toSet(), album.createdAt, album.updatedAt)
+    companion object { const val MAX_ALBUMS = 1000; const val MAX_MEMBERS = 100_000 }
 }

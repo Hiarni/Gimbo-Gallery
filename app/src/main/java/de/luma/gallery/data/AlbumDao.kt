@@ -27,4 +27,8 @@ interface AlbumDao {
     @Query("UPDATE virtual_albums SET updatedAt = :time WHERE id = :id") suspend fun touch(id: String, time: Long): Int
     @Query("DELETE FROM album_members WHERE albumId = :albumId AND mediaId = :mediaId") suspend fun remove(albumId: String, mediaId: String): Int
     @Query("DELETE FROM virtual_albums WHERE id = :id") suspend fun delete(id: String): Int
+    @Query("SELECT COUNT(*) FROM virtual_albums") suspend fun albumCount(): Int
+    @Query("SELECT COUNT(*) FROM album_members") suspend fun memberCount(): Int
+    @Query("SELECT DISTINCT mediaId FROM album_members") suspend fun memberIds(): List<String>
+    @Query("DELETE FROM album_members WHERE mediaId IN (:ids)") suspend fun removeMedia(ids: List<String>): Int
 }

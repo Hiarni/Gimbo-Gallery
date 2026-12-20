@@ -13,6 +13,8 @@
     <string name="album_created">Album angelegt.</string>
     <string name="album_created_with_media">Album angelegt und Medien zugeordnet. Die Dateien bleiben an ihrem Ort.</string>
     <string name="album_duplicate">Ein eigenes Album mit diesem Namen ist bereits vorhanden.</string>
+    <string name="album_limit_albums">Es sind höchstens 1.000 Alben möglich. Entferne Alben, die du nicht mehr brauchst.</string>
+    <string name="album_limit_members">Alle Alben zusammen fassen höchstens 100.000 Zuordnungen. Entferne Zuordnungen, die du nicht mehr brauchst.</string>
     <string name="album_info">Album: %1$s</string>
     <string name="album_intro">Sammlungen für deine Auswahl. Die Dateien bleiben an ihrem bisherigen Ort.</string>
     <string name="album_load_failed">Eigene Alben konnten nicht geladen werden. Bitte die App erneut öffnen.</string>

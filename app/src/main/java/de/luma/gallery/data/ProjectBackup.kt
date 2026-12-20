@@ -84,7 +84,7 @@ class ProjectBackup(private val database: ProjectDatabase) {
             val json = JSONObject(value)
             requireMessage(json.getString("format") == "luma-projects" && json.getInt("version") == 1, R.string.backup_invalid)
             val projects = json.getJSONArray("projects"); val albums = json.getJSONArray("albums")
-            requireMessage(projects.length() <= 1000 && albums.length() <= 1000, R.string.backup_invalid)
+            requireMessage(projects.length() <= 1000 && albums.length() <= AlbumRepository.MAX_ALBUMS, R.string.backup_invalid)
             var totalMembers = 0
             return BackupReview((0 until projects.length()).map { index ->
                 val p = projects.getJSONObject(index); val s = p.getJSONObject("source")
@@ -101,7 +101,7 @@ class ProjectBackup(private val database: ProjectDatabase) {
             }, (0 until albums.length()).map { index ->
                 val a = albums.getJSONObject(index); val members = a.getJSONArray("members")
                 totalMembers += members.length()
-                requireMessage(totalMembers <= 100_000, R.string.backup_invalid)
+                requireMessage(totalMembers <= AlbumRepository.MAX_MEMBERS, R.string.backup_invalid)
                 val ids = (0 until members.length()).map { members.getString(it).also { id ->
                     requireMessage(id.isNotBlank() && id.length <= 4096, R.string.backup_invalid)
                 } }.toSet()

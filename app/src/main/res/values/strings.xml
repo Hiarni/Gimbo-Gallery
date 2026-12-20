@@ -14,6 +14,8 @@
     <string name="album_created">Album created.</string>
     <string name="album_created_with_media">Album created and items assigned. Files stay in their original location.</string>
     <string name="album_duplicate">An album with this name already exists.</string>
+    <string name="album_limit_albums">You can have at most 1,000 albums. Remove albums you no longer need.</string>
+    <string name="album_limit_members">All albums together can hold at most 100,000 assignments. Remove assignments you no longer need.</string>
     <string name="album_info">Album: %1$s</string>
     <string name="album_intro">Collections for your selection. Files stay in their original location.</string>
     <string name="album_load_failed">Your albums could not be loaded. Please reopen the app.</string>

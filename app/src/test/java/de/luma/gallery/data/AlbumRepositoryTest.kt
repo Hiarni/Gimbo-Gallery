@@ -104,4 +104,32 @@ class AlbumRepositoryTest {
         assertNotNull(runCatching { database.albums().add(listOf(AlbumMemberEntity(first, "orphan", 0))) }.exceptionOrNull())
         assertNull(repository.find(first))
     }
+
+    @Test fun albumsAndAssignmentsStayWithinWhatABackupCanHold() = runBlocking {
+        val big = repository.create("Groß", (0 until AlbumRepository.MAX_MEMBERS - 1).mapTo(HashSet()) { "m$it" })
+        assertEquals(1, repository.add(big, setOf("last")))
+        val full = runCatching { repository.add(big, setOf("one more")) }.exceptionOrNull() as de.luma.gallery.localization.ResourceFailure
+        assertEquals(de.luma.gallery.R.string.album_limit_members, full.messageRes)
+        val tooMany = runCatching { repository.create("Neu", setOf("one more")) }.exceptionOrNull() as de.luma.gallery.localization.ResourceFailure
+        assertEquals(de.luma.gallery.R.string.album_limit_members, tooMany.messageRes)
+        assertEquals(AlbumRepository.MAX_MEMBERS, database.albums().memberCount()); assertEquals(1, database.albums().albumCount())
+        repository.delete(big)
+        repeat(AlbumRepository.MAX_ALBUMS) { repository.create("Album $it") }
+        val albums = runCatching { repository.create("Eins zu viel") }.exceptionOrNull() as de.luma.gallery.localization.ResourceFailure
+        assertEquals(de.luma.gallery.R.string.album_limit_albums, albums.messageRes)
+        assertEquals(AlbumRepository.MAX_ALBUMS, database.albums().albumCount())
+    }
+
+    @Test fun assignmentsOfMediaConfirmedGoneAreForgottenOthersStay() = runBlocking {
+        val first = repository.create("A", setOf("shown", "gone", "hidden"))
+        val second = repository.create("B", setOf("gone", "content://media/external/images/media/7"))
+        val shown = GalleryMedia("shown", Uri.EMPTY, "Shown.jpg", "Ordner", 0)
+        val asked = mutableListOf<String>()
+        assertEquals(2, repository.forgetMissing(listOf(shown, GalleryMedia("x", Uri.parse("content://media/external/images/media/7"), "7.jpg", "", 0))) { ids -> asked += ids; setOf("gone") })
+        assertEquals(setOf("gone", "hidden"), asked.toSet())
+        assertEquals(setOf("shown", "hidden"), repository.find(first)!!.mediaIds)
+        assertEquals(setOf("content://media/external/images/media/7"), repository.find(second)!!.mediaIds)
+        // Fehlt nichts, wird auch nicht gefragt
+        assertEquals(0, repository.forgetMissing(listOf(shown, GalleryMedia("hidden", Uri.EMPTY, "", "", 0), GalleryMedia("content://media/external/images/media/7", Uri.EMPTY, "", "", 0))) { error("not asked") })
+    }
 }

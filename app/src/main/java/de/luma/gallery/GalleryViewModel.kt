@@ -418,12 +418,19 @@ class GalleryViewModel @JvmOverloads constructor(application: Application,
                     val library = repository.loadLibrary()
                     // Gleiche Liste behalten: sonst rechnen alle remember(state.media) bei jedem Neuladen neu
                     mutableState.update { val same = library == it.media; it.copy(media = if(same) it.media else library, importedReferences=repository.importedReferences(),loading = false, libraryRevision = it.libraryRevision + if(same) 0 else 1) }
+                    forgetMissingAssignments(library)
                 } catch (error: Exception) {
                     if (error is CancellationException) throw error
                     mutableState.update { it.copy(loading = false, error = strings.getString(R.string.media_load_failed)) }
                 }
             } while (reloadQueued)
         }
+    }
+
+    // Albumzuordnungen gelöschter Medien aufräumen; ein Fehler dabei stört das Laden nicht
+    private fun forgetMissingAssignments(library: List<GalleryMedia>) = viewModelScope.launch(kotlinx.coroutines.Dispatchers.Default) {
+        try { if (repository.canForgetMissing(library)) albumMutex.withLock { albumRepository.forgetMissing(library, repository::vanished) } }
+        catch (error: Exception) { if (error is CancellationException) throw error }
     }
 
     fun refreshTrash() {

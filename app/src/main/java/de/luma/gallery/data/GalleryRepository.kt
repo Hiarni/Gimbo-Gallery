@@ -125,6 +125,43 @@ class GalleryRepository(private val context: Context, private val projectDatabas
         items.sortedByDescending { it.timestamp }
     }
 
+    // Nur mit vollem Zugriff zählt "fehlt in der Mediathek" überhaupt. Ein ausgeworfener Speicher (SD-Karte) blendet
+    // seine Medien bloß aus: solange ein in den letzten 30 Tagen gesehener fehlt, gilt nichts als gelöscht.
+    internal fun canForgetMissing(library: List<GalleryMedia>, now: Long = System.currentTimeMillis()): Boolean {
+        val access = (if (Build.VERSION.SDK_INT >= 33) listOf(android.Manifest.permission.READ_MEDIA_IMAGES, android.Manifest.permission.READ_MEDIA_VIDEO)
+            else listOf(android.Manifest.permission.READ_EXTERNAL_STORAGE)).all { androidx.core.content.ContextCompat.checkSelfPermission(context, it) == android.content.pm.PackageManager.PERMISSION_GRANTED }
+        if (!access) return false
+        val present = library.mapNotNullTo(HashSet()) { item -> item.folder.substringBefore('/').takeIf { item.uri.authority == MediaStore.AUTHORITY && it.isNotEmpty() } }
+        if (present.isEmpty()) return false
+        val seen = runCatching { org.json.JSONObject(prefs.getString(MEDIA_VOLUMES, "{}")!!) }.getOrDefault(org.json.JSONObject())
+        val recent = seen.keys().asSequence().toList().filter { it !in present && now - seen.optLong(it) < VOLUME_GRACE_MS }
+        prefs.edit { putString(MEDIA_VOLUMES, org.json.JSONObject().apply { recent.forEach { put(it, seen.optLong(it)) }; present.forEach { put(it, now) } }.toString()) }
+        return recent.isEmpty()
+    }
+
+    // Was MediaStore auch im Papierkorb nicht mehr kennt; andere Verweise (Importe, Beispiele) bleiben unangetastet
+    internal suspend fun vanished(ids: Collection<String>): Set<String> = withContext(Dispatchers.IO) {
+        val gone = HashSet<String>()
+        for (video in listOf(false, true)) {
+            val collection = if (video) MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL) else MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL)
+            val wanted = HashMap<Long, MutableList<String>>()
+            ids.forEach { id -> val uri = id.toUri()
+                if (uri.authority == MediaStore.AUTHORITY && uri.pathSegments.getOrNull(1) == (if (video) "video" else "images"))
+                    uri.lastPathSegment?.toLongOrNull()?.let { wanted.getOrPut(it) { mutableListOf() } += id } }
+            for (chunk in wanted.keys.chunked(500)) {
+                currentCoroutineContext().ensureActive()
+                val args = Bundle().apply {
+                    putString(android.content.ContentResolver.QUERY_ARG_SQL_SELECTION, "${MediaStore.MediaColumns._ID} IN (${chunk.joinToString(",")})")
+                    if (Build.VERSION.SDK_INT >= 30) { putInt(MediaStore.QUERY_ARG_MATCH_TRASHED, MediaStore.MATCH_INCLUDE); putInt(MediaStore.QUERY_ARG_MATCH_PENDING, MediaStore.MATCH_INCLUDE) }
+                }
+                val found = resolver.query(collection, arrayOf(MediaStore.MediaColumns._ID), args, null)?.use { c -> HashSet<Long>().apply { while (c.moveToNext()) add(c.getLong(0)) } }
+                    ?: return@withContext emptySet()
+                chunk.filter { it !in found }.forEach { gone += wanted.getValue(it) }
+            }
+        }
+        gone
+    }
+
     private fun mediaKey(uri: Uri) = "${uri.pathSegments.getOrNull(1)}/${uri.lastPathSegment}"
     private fun mediaStoreCopy(uri: Uri): Uri? = if (uri.authority in listOf("com.android.externalstorage.documents", "com.android.providers.media.documents"))
         runCatching { MediaStore.getMediaUri(context, uri) }.getOrNull()?.takeIf { it.authority == "media" } else null
@@ -313,6 +350,8 @@ class GalleryRepository(private val context: Context, private val projectDatabas
         val importsMutex=Mutex()
         val describeScope=kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob()+Dispatchers.IO)
         const val IMPORT_META="importMeta:"
+        const val MEDIA_VOLUMES="mediaVolumes"
+        const val VOLUME_GRACE_MS=30L*24*60*60*1000
         // Größere Seiten sparen Abfragen bei großen Bibliotheken; ein Cursor-Fenster fasst sie noch ganz
         const val PAGE=2000
         const val IMPORT_DESCRIBE_TIMEOUT_MS=3000L
