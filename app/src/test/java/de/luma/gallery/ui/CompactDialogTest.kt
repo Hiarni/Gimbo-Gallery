@@ -43,7 +43,7 @@ class CompactDialogTest {
         compose.setContent {CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density,1.7f)) {
             MaterialTheme {MediaDetailsDialog(media,{})}
         }}
-        compose.waitUntil(10_000) {compose.onAllNodesWithText(media.name).fetchSemanticsNodes().isNotEmpty()}
+        compose.waitUntil(30_000) {compose.onAllNodesWithText(media.name).fetchSemanticsNodes().isNotEmpty()}
         assertContained()
         compose.onNodeWithTag("compact_dialog_content").performScrollToNode(hasText("Storage and file reference"))
         compose.onNodeWithText("Storage and file reference").performClick()

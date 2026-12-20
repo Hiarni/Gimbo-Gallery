@@ -33,14 +33,16 @@ Lokale Foto- und Videogalerie mit Editor. Alle Medien bleiben auf dem Gerät.
 
 Foto für Foto wischen wie bei einem Kartenstapel: **links** zum Löschen vormerken, **rechts** behalten, **nach oben** Favorit, jede Richtung frei belegbar.
 
-- Stapel nach Neueste, unscharfen Fotos, Screenshots, Videos, größten Dateien, „An diesem Tag“ oder Album, mit Anzeige, wie viel Platz frei wird
+- **Serienbilder als eine Karte:** das schärfste Foto ist schon gewählt, der Rest geht mit einem Wisch
+- Stapel nach Neueste, Monat, unscharfen Fotos, Screenshots, Videos, größten Dateien, „An diesem Tag“ oder Album, mit Anzeige, wie viel Platz frei wird
+- Bilanz, wie viel Platz du je Monat frei geräumt hast; per Schnelleinstellung direkt aus der Statusleiste starten
 - Rückgängig und „Später fortsetzen“ jederzeit; gelöscht wird erst, wenn du am Ende bestätigst
 
 <div align="center">
 
-| Aussortieren | Fotos | Alben | Editor |
-| :---: | :---: | :---: | :---: |
-| <img src=".github/screenshots/aussortieren.webp" width="200" alt="Aussortieren"> | <img src=".github/screenshots/fotos.webp" width="200" alt="Fotos"> | <img src=".github/screenshots/alben.webp" width="200" alt="Alben"> | <img src=".github/screenshots/editor.webp" width="200" alt="Editor"> |
+| Aussortieren | Serien | Fotos | Alben | Editor |
+| :---: | :---: | :---: | :---: | :---: |
+| <img src=".github/screenshots/aussortieren.webp" width="160" alt="Aussortieren"> | <img src=".github/screenshots/serien.webp" width="160" alt="Serien"> | <img src=".github/screenshots/fotos.webp" width="160" alt="Fotos"> | <img src=".github/screenshots/alben.webp" width="160" alt="Alben"> | <img src=".github/screenshots/editor.webp" width="160" alt="Editor"> |
 
 </div>
 
@@ -48,12 +50,12 @@ Foto für Foto wischen wie bei einem Kartenstapel: **links** zum Löschen vormer
 
 | Bereich | Was es tut |
 | :--- | :--- |
-| **Galerie** | Zoombares Raster mit Datum und Ziehgriff, Suche, Favoriten, Archiv, Papierkorb, Diashow, Widget „An diesem Tag“ |
+| **Galerie** | Zoombares Raster mit Datum und Ziehgriff, Monatsübersicht per Zusammenziehen, Motion Photos abspielen, Suche, Favoriten, Archiv, Papierkorb, Diashow, Widgets „An diesem Tag“ und „Zufallsfoto“ |
 | **Alben** | Eigene Alben und Geräteordner, eigene Sortierung und Titelbilder, Schnellzugriff |
 | **Fotoeditor** | Licht, Farbe, Kurven, Masken, Zuschnitt mit Perspektive, Text, Pinsel, Retusche, Ebenen, Filter |
 | **Videoeditor** | Schnitt, mehrere Clips, Tempo, Musik, Text, Farbe |
 | **Ordnung** | Duplikate, Speicherübersicht, Ordner kopieren, verschieben und umbenennen, Collagen |
-| **Sicherheit** | Verschlüsselter Tresor, Teilen ohne Standort, ZIP- und Cloud-Sicherung |
+| **Sicherheit** | Verschlüsselter Tresor, Teilen ohne Standort und verkleinert, ZIP- und Cloud-Sicherung |
 | **Bedienung** | Gesten frei belegbar, Hell, Dunkel oder Schwarz, Akzentfarbe, Schriftgröße, Tablet und Querformat, Einstellungen mit Suche |
 | **Android** | Standard-Galerie für „Öffnen mit“, „Teilen“, Fotoauswahl und „Verwenden als“; Deutsch und Englisch |
 
@@ -70,7 +72,7 @@ Foto für Foto wischen wie bei einem Kartenstapel: **links** zum Löschen vormer
 - Nichts wird ohne Bestätigung gelöscht, und Gelöschtes landet zuerst im Papierkorb.
 - Beim Überschreiben wird das Original vorher gesichert und nach einem Fehler wiederhergestellt.
 - Export, Sicherung und Tresor laufen nach einem Abbruch oder Neustart an derselben Stelle weiter.
-- Updates sind mit dem Gimbo-Schlüssel signiert, Android prüft die Signatur vor der Installation. Über 450 automatische Tests laufen bei jeder Änderung.
+- Updates sind mit dem Gimbo-Schlüssel signiert, Android prüft die Signatur vor der Installation. Fast 500 automatische Tests laufen bei jeder Änderung.
 - Kein Konto, keine Werbung, keine Telemetrie. Die App verbindet sich nur mit GitHub (Updates), abschaltbar unter Einstellungen → Updates.
 
 <p align="center"><img src="docs/banner.png" width="760" alt="Gimbo Galerie"></p>

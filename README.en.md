@@ -33,14 +33,16 @@ Local photo and video gallery with an editor. All media stay on the device.
 
 Swipe photo by photo like a card deck: **left** marks for deletion, **right** keeps, **up** makes a favorite, every direction can be set freely.
 
-- Stacks by newest, blurry photos, screenshots, videos, largest files, "On this day" or album, showing how much space you free
+- **Burst shots as one card:** the sharpest photo is already picked, the rest goes with one swipe
+- Stacks by newest, month, blurry photos, screenshots, videos, largest files, "On this day" or album, showing how much space you free
+- A tally of how much space you freed each month; start right from the status bar with the quick settings tile
 - Undo and "Continue later" at any time; nothing is deleted until you confirm at the end
 
 <div align="center">
 
-| Sort out | Photos | Albums | Editor |
-| :---: | :---: | :---: | :---: |
-| <img src=".github/screenshots/aussortieren.webp" width="200" alt="Sort out"> | <img src=".github/screenshots/fotos.webp" width="200" alt="Photos"> | <img src=".github/screenshots/alben.webp" width="200" alt="Albums"> | <img src=".github/screenshots/editor.webp" width="200" alt="Editor"> |
+| Sort out | Bursts | Photos | Albums | Editor |
+| :---: | :---: | :---: | :---: | :---: |
+| <img src=".github/screenshots/aussortieren.webp" width="160" alt="Sort out"> | <img src=".github/screenshots/serien.webp" width="160" alt="Bursts"> | <img src=".github/screenshots/fotos.webp" width="160" alt="Photos"> | <img src=".github/screenshots/alben.webp" width="160" alt="Albums"> | <img src=".github/screenshots/editor.webp" width="160" alt="Editor"> |
 
 </div>
 
@@ -48,12 +50,12 @@ Swipe photo by photo like a card deck: **left** marks for deletion, **right** ke
 
 | Area | What it does |
 | :--- | :--- |
-| **Gallery** | Zoomable grid with dates and a scroll handle, search, favorites, archive, trash, slideshow, "On this day" widget |
+| **Gallery** | Zoomable grid with dates and a scroll handle, month overview by pinching, Motion Photo playback, search, favorites, archive, trash, slideshow, "On this day" and "Random photo" widgets |
 | **Albums** | Custom albums and device folders, own sort order and covers, quick access |
 | **Photo editor** | Light, color, curves, masks, crop with perspective, text, brush, retouch, layers, filters |
 | **Video editor** | Trimming, multiple clips, speed, music, text, color |
 | **Tidy up** | Duplicates, storage overview, copy, move and rename folders, collages |
-| **Security** | Encrypted vault, share without location, ZIP and cloud backup |
+| **Security** | Encrypted vault, share without location and shrunk, ZIP and cloud backup |
 | **Handling** | Configurable gestures, light, dark or black, accent color, text size, tablet and landscape, searchable settings |
 | **Android** | Default gallery for "Open with", "Share", photo picking and "Use as"; German and English |
 
@@ -70,7 +72,7 @@ Swipe photo by photo like a card deck: **left** marks for deletion, **right** ke
 - Nothing is deleted without confirmation, and deleted items go to the trash first.
 - Overwriting backs up the original first and restores it after an error.
 - Export, backup and vault continue where they stopped after an interruption or restart.
-- Updates are signed with the Gimbo key, and Android checks the signature before installing. More than 450 automated tests run on every change.
+- Updates are signed with the Gimbo key, and Android checks the signature before installing. Almost 500 automated tests run on every change.
 - No account, no ads, no telemetry. The app only connects to GitHub (updates), which you can turn off under Settings → Updates.
 
 <p align="center"><img src="docs/banner.png" width="760" alt="Gimbo Gallery"></p>

@@ -12,6 +12,29 @@
 
 </div>
 
+## 2.30.0
+- Aussortieren: Serienbilder als eine Karte, das schärfste Foto ist schon gewählt
+- Aussortieren: Stapel nach Monat und Bilanz, wie viel Platz du je Monat frei geräumt hast
+- Monatsübersicht: über die kleinste Rasterstufe hinaus zusammenziehen
+- Motion Photos in der Vollansicht gedrückt halten, um sie abzuspielen
+- Fotos beim Teilen verkleinern (Original, Groß, Klein)
+- Widget „Zufallsfoto“ und Schnelleinstellung „Aussortieren“
+- Einstellungen im Stil von Gimbo Kalender
+- Schnellerer Start und flüssigeres Raster dank Startprofil und System-Miniaturen
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Gallery@main/docs/badges/fix-de-3.svg" alt="3 Fehlerbehebungen – Liste anzeigen"></picture></summary>
+
+<br>
+
+| Bereich | Was jetzt besser ist |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Galerie-8B5CF6?style=flat-square" alt="Galerie"></picture> | Bei dauerhaft sichtbarem Ziehgriff verdeckte er die Anzahl in der Datumszeile |
+| <picture><img src="https://img.shields.io/badge/Widget-0EA5E9?style=flat-square" alt="Widget"></picture> | Ein misslungenes Widget-Update konnte die ganze App beenden |
+| <picture><img src="https://img.shields.io/badge/Start-3B82F6?style=flat-square" alt="Start"></picture> | Aufräumen beim Start lief auf dem Haupt-Thread und verzögerte das erste Bild |
+
+</details>
+
 ## 2.29.0
 - Datums-Ziehgriff auf Wunsch immer sichtbar (Einstellungen → Galerie & Sortierung)
 

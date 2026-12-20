@@ -12,6 +12,29 @@
 
 </div>
 
+## 2.30.0
+- Sort out: burst shots as one card, with the sharpest photo already picked
+- Sort out: stacks by month and a tally of how much space you freed each month
+- Month overview: pinch beyond the smallest grid size
+- Press and hold Motion Photos in the viewer to play them
+- Shrink photos when sharing (original, large, small)
+- "Random photo" widget and "Sort out" quick settings tile
+- Settings in the style of Gimbo Calendar
+- Faster start and smoother grid thanks to a startup profile and system thumbnails
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Gallery@main/docs/badges/fix-en-3.svg" alt="3 bug fixes – Show list"></picture></summary>
+
+<br>
+
+| Area | What is better now |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Gallery-8B5CF6?style=flat-square" alt="Gallery"></picture> | With the date handle always shown, it covered the count in the date row |
+| <picture><img src="https://img.shields.io/badge/Widget-0EA5E9?style=flat-square" alt="Widget"></picture> | A failed widget update could close the whole app |
+| <picture><img src="https://img.shields.io/badge/Startup-3B82F6?style=flat-square" alt="Startup"></picture> | Cleanup at startup ran on the main thread and delayed the first frame |
+
+</details>
+
 ## 2.29.0
 - Date handle can stay visible permanently (Settings → Gallery & sorting)
 
