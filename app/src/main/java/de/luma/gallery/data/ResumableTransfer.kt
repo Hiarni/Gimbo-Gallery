@@ -142,6 +142,8 @@ internal class ResumableTransfer(private val context: Context, private val check
             else verifySource(node)
             ensureActive()
             withContext(NonCancellable) {
+                // Journale älterer Versionen haben die Absicht noch nicht vorgemerkt
+                if (!node.deleting) { node.deleting = true; save(task, true) }
                 requireMessage(DocumentsContract.deleteDocument(resolver, Uri.parse(node.source)), R.string.folder_delete_failed)
                 node.removed = true; save(task, false)
             }
