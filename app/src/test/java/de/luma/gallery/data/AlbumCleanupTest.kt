@@ -27,7 +27,7 @@ class AlbumCleanupTest {
     private val provider = MediaProvider()
     @Before fun setup() {
         ShadowContentResolver.registerProviderInternal("media", provider)
-        context.getSharedPreferences("luma", 0).edit().clear().commit()
+        context.getSharedPreferences("luma", 0).edit().clear().commit(); java.io.File(context.filesDir, "luma-missing-media.json").delete()
     }
     private fun item(id: Long, volume: String) = Uri.parse("content://media/external/images/media/$id").let { GalleryMedia(it.toString(), it, "$id.jpg", "Camera", 0, folder = "$volume/DCIM/") }
 
@@ -38,23 +38,43 @@ class AlbumCleanupTest {
         assertEquals(setOf("content://media/external/images/media/3", "content://media/external/video/media/5"), GalleryRepository(context).vanished(ids))
         // Antwortet MediaStore nicht, gilt nichts als gelöscht
         provider.unavailable = true
-        assertTrue(GalleryRepository(context).vanished(ids).isEmpty())
+        assertNull(GalleryRepository(context).vanished(ids))
     }
 
-    @Test fun cleanupNeedsFullAccessAndEveryRecentlySeenStorage() {
+    @Test fun cleanupNeedsFullAccessAndEveryKnownStorageAndNeverRunsOnTheFirstCheck() {
+        val repository = GalleryRepository(context)
+        val both = listOf(item(1, "external_primary"), item(2, "1234-abcd"))
+        assertFalse(repository.canForgetMissing(both))
+        shadowOf(context).grantPermissions(Manifest.permission.READ_EXTERNAL_STORAGE)
+        assertFalse(repository.canForgetMissing(emptyList()))
+        // Erster Lauf nach dem Update, Karte gerade ausgeworfen: nur merken, nichts vergessen
+        assertFalse(repository.canForgetMissing(both.take(1)))
+        assertTrue(repository.canForgetMissing(both.take(1)))
+        // Taucht ein weiterer Speicher auf, bleibt er bekannt; fehlt er später, wird nichts vergessen, auch nach Monaten
+        assertTrue(repository.canForgetMissing(both))
+        assertFalse(repository.canForgetMissing(both.take(1)))
+        assertFalse(repository.canForgetMissing(both.take(1)))
+    }
+
+    @Test fun onlyMediaMissingOnSeveralChecksOverThirtyDaysIsForgottenAndReappearingResets() = runBlocking {
         val repository = GalleryRepository(context)
         val day = 24L * 60 * 60 * 1000
-        val both = listOf(item(1, "external_primary"), item(2, "1234-abcd"))
-        assertFalse(repository.canForgetMissing(both, 0))
-        shadowOf(context).grantPermissions(Manifest.permission.READ_EXTERNAL_STORAGE)
-        assertFalse(repository.canForgetMissing(emptyList(), 0))
-        assertTrue(repository.canForgetMissing(both, 0))
-        // SD-Karte ausgeworfen: ihre Medien fehlen nur vorübergehend
-        assertFalse(repository.canForgetMissing(both.take(1), 10 * day))
-        assertTrue(repository.canForgetMissing(both, 11 * day))
-        assertFalse(repository.canForgetMissing(both.take(1), 40 * day))
-        // Nach 30 Tagen ohne die Karte wird wieder aufgeräumt
-        assertTrue(repository.canForgetMissing(both.take(1), 42 * day))
+        val gone = "content://media/external/images/media/3"; val back = "content://media/external/images/media/4"
+        assertTrue(repository.longMissing(listOf(gone, back), 0).isEmpty())
+        assertTrue(repository.longMissing(listOf(gone, back), 10 * day).isEmpty())
+        assertTrue(repository.longMissing(listOf(gone, back), 29 * day).isEmpty())
+        // ID 4 ist wieder da (z. B. .nomedia entfernt): ihre Wartezeit beginnt von vorn
+        provider.images += 4L
+        assertEquals(setOf(gone), repository.longMissing(listOf(gone, back), 30 * day))
+        provider.images -= 4L
+        assertTrue(repository.longMissing(listOf(back), 31 * day).isEmpty())
+        assertTrue(repository.longMissing(listOf(back), 45 * day).isEmpty())
+        assertTrue(repository.longMissing(listOf(back), 60 * day).isEmpty())
+        assertEquals(setOf(back), repository.longMissing(listOf(back), 61 * day))
+        // Zwei Prüfungen reichen nicht, auch wenn 30 Tage vergangen sind
+        val late = "content://media/external/images/media/9"
+        repository.longMissing(listOf(late), 100 * day)
+        assertTrue(repository.longMissing(listOf(late), 200 * day).isEmpty())
     }
 
     class MediaProvider : ContentProvider() {

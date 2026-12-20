@@ -129,7 +129,9 @@ class AlbumRepositoryTest {
         assertEquals(setOf("gone", "hidden"), asked.toSet())
         assertEquals(setOf("shown", "hidden"), repository.find(first)!!.mediaIds)
         assertEquals(setOf("content://media/external/images/media/7"), repository.find(second)!!.mediaIds)
-        // Fehlt nichts, wird auch nicht gefragt
-        assertEquals(0, repository.forgetMissing(listOf(shown, GalleryMedia("hidden", Uri.EMPTY, "", "", 0), GalleryMedia("content://media/external/images/media/7", Uri.EMPTY, "", "", 0))) { error("not asked") })
+        // Fehlt nichts, wird trotzdem gefragt (leer), damit die Wartezeit wieder aufgetauchte Einträge vergisst
+        asked.clear()
+        assertEquals(0, repository.forgetMissing(listOf(shown, GalleryMedia("hidden", Uri.EMPTY, "", "", 0), GalleryMedia("content://media/external/images/media/7", Uri.EMPTY, "", "", 0))) { ids -> asked += ids; emptySet() })
+        assertTrue(asked.isEmpty())
     }
 }

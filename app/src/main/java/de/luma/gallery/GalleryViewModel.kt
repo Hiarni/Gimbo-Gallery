@@ -429,7 +429,7 @@ class GalleryViewModel @JvmOverloads constructor(application: Application,
 
     // Albumzuordnungen gelöschter Medien aufräumen; ein Fehler dabei stört das Laden nicht
     private fun forgetMissingAssignments(library: List<GalleryMedia>) = viewModelScope.launch(kotlinx.coroutines.Dispatchers.Default) {
-        try { if (repository.canForgetMissing(library)) albumMutex.withLock { albumRepository.forgetMissing(library, repository::vanished) } }
+        try { if (repository.canForgetMissing(library)) albumMutex.withLock { albumRepository.forgetMissing(library) { repository.longMissing(it) } } }
         catch (error: Exception) { if (error is CancellationException) throw error }
     }
 

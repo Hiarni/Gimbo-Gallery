@@ -55,11 +55,11 @@ class AlbumRepository(private val database: ProjectDatabase, private val now: ()
     suspend fun delete(id: String) { dao.delete(id) }
 
     // Zuordnungen gelöschter Medien entfernen, sonst wachsen sie ohne Ende bis über die Grenze der Sicherung.
-    // vanished bestätigt einzeln, was wirklich fort ist; hier fehlt es nur in der gerade geladenen Mediathek.
+    // vanished bestätigt, was wirklich fort ist; hier fehlt es nur in der gerade geladenen Mediathek.
     suspend fun forgetMissing(library: Collection<GalleryMedia>, vanished: suspend (Collection<String>) -> Set<String>): Int {
         val known = HashSet<String>(library.size * 2).apply { library.forEach { add(it.id); add(it.uri.toString()) } }
         val candidates = dao.memberIds().filter { it !in known }
-        if (candidates.isEmpty()) return 0
+        // Auch ohne Kandidaten fragen: so vergisst die Wartezeit wieder aufgetauchte Einträge
         val gone = vanished(candidates)
         if (gone.isEmpty()) return 0
         return database.withTransaction { gone.chunked(500).sumOf { dao.removeMedia(it) } }

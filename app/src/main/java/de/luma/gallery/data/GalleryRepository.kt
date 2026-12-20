@@ -125,22 +125,38 @@ class GalleryRepository(private val context: Context, private val projectDatabas
         items.sortedByDescending { it.timestamp }
     }
 
-    // Nur mit vollem Zugriff zählt "fehlt in der Mediathek" überhaupt. Ein ausgeworfener Speicher (SD-Karte) blendet
-    // seine Medien bloß aus: solange ein in den letzten 30 Tagen gesehener fehlt, gilt nichts als gelöscht.
-    internal fun canForgetMissing(library: List<GalleryMedia>, now: Long = System.currentTimeMillis()): Boolean {
+    // Nur mit vollem Zugriff zählt "fehlt in der Mediathek" überhaupt. Ein ausgeworfener Speicher (SD-Karte, USB) blendet
+    // seine Medien bloß aus: fehlt einer der je gesehenen Speicher, gilt nichts als gelöscht. Beim ersten Lauf ist unbekannt,
+    // welche Speicher dazugehören: dann nur merken.
+    internal fun canForgetMissing(library: List<GalleryMedia>): Boolean {
         val access = (if (Build.VERSION.SDK_INT >= 33) listOf(android.Manifest.permission.READ_MEDIA_IMAGES, android.Manifest.permission.READ_MEDIA_VIDEO)
             else listOf(android.Manifest.permission.READ_EXTERNAL_STORAGE)).all { androidx.core.content.ContextCompat.checkSelfPermission(context, it) == android.content.pm.PackageManager.PERMISSION_GRANTED }
         if (!access) return false
         val present = library.mapNotNullTo(HashSet()) { item -> item.folder.substringBefore('/').takeIf { item.uri.authority == MediaStore.AUTHORITY && it.isNotEmpty() } }
         if (present.isEmpty()) return false
-        val seen = runCatching { org.json.JSONObject(prefs.getString(MEDIA_VOLUMES, "{}")!!) }.getOrDefault(org.json.JSONObject())
-        val recent = seen.keys().asSequence().toList().filter { it !in present && now - seen.optLong(it) < VOLUME_GRACE_MS }
-        prefs.edit { putString(MEDIA_VOLUMES, org.json.JSONObject().apply { recent.forEach { put(it, seen.optLong(it)) }; present.forEach { put(it, now) } }.toString()) }
-        return recent.isEmpty()
+        val known = prefs.getStringSet(MEDIA_VOLUMES, null)?.toSet()
+        if (known == null || !known.containsAll(present)) prefs.edit { putStringSet(MEDIA_VOLUMES, known.orEmpty() + present) }
+        return known != null && present.containsAll(known)
+    }
+
+    // MediaStore blendet etwa Ordner mit .nomedia aus und bringt dieselben IDs später zurück: erst was bei mehreren
+    // Prüfungen über mindestens 30 Tage fehlt, gilt als gelöscht. Wieder aufgetauchte Einträge fallen aus der Liste.
+    internal suspend fun longMissing(ids: Collection<String>, now: Long = System.currentTimeMillis()): Set<String> = withContext(Dispatchers.IO) {
+        val gone = vanished(ids) ?: return@withContext emptySet()
+        val file = android.util.AtomicFile(java.io.File(context.filesDir, "luma-missing-media.json"))
+        val previous = runCatching { org.json.JSONObject(file.readFully().toString(Charsets.UTF_8)) }.getOrDefault(org.json.JSONObject())
+        val next = org.json.JSONObject(); val due = HashSet<String>()
+        for (id in gone) {
+            val old = previous.optJSONArray(id); val first = old?.optLong(0) ?: now; val checks = (old?.optInt(1) ?: 0) + 1
+            if (now - first >= MISSING_GRACE_MS && checks >= MISSING_CHECKS) due += id else next.put(id, org.json.JSONArray().put(first).put(checks))
+        }
+        if (previous.length() > 0 || next.length() > 0) file.writeJson(next)
+        due
     }
 
     // Was MediaStore auch im Papierkorb nicht mehr kennt; andere Verweise (Importe, Beispiele) bleiben unangetastet
-    internal suspend fun vanished(ids: Collection<String>): Set<String> = withContext(Dispatchers.IO) {
+    // null: MediaStore antwortet nicht, dann ist nichts bekannt
+    internal suspend fun vanished(ids: Collection<String>): Set<String>? = withContext(Dispatchers.IO) {
         val gone = HashSet<String>()
         for (video in listOf(false, true)) {
             val collection = if (video) MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL) else MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL)
@@ -155,7 +171,7 @@ class GalleryRepository(private val context: Context, private val projectDatabas
                     if (Build.VERSION.SDK_INT >= 30) { putInt(MediaStore.QUERY_ARG_MATCH_TRASHED, MediaStore.MATCH_INCLUDE); putInt(MediaStore.QUERY_ARG_MATCH_PENDING, MediaStore.MATCH_INCLUDE) }
                 }
                 val found = resolver.query(collection, arrayOf(MediaStore.MediaColumns._ID), args, null)?.use { c -> HashSet<Long>().apply { while (c.moveToNext()) add(c.getLong(0)) } }
-                    ?: return@withContext emptySet()
+                    ?: return@withContext null
                 chunk.filter { it !in found }.forEach { gone += wanted.getValue(it) }
             }
         }
@@ -354,7 +370,8 @@ class GalleryRepository(private val context: Context, private val projectDatabas
         val describeScope=kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob()+Dispatchers.IO)
         const val IMPORT_META="importMeta:"
         const val MEDIA_VOLUMES="mediaVolumes"
-        const val VOLUME_GRACE_MS=30L*24*60*60*1000
+        const val MISSING_GRACE_MS=30L*24*60*60*1000
+        const val MISSING_CHECKS=3
         // Größere Seiten sparen Abfragen bei großen Bibliotheken; ein Cursor-Fenster fasst sie noch ganz
         const val PAGE=2000
         const val IMPORT_DESCRIBE_TIMEOUT_MS=3000L
