@@ -43,14 +43,19 @@ class MainActivity : AppCompatActivity() {
         val lost=!model.requestHandled && intent?.component?.className?.endsWith(".VaultShare")!=true &&
             intent?.action in listOf(Intent.ACTION_VIEW,Intent.ACTION_EDIT,Intent.ACTION_SEND,Intent.ACTION_GET_CONTENT,Intent.ACTION_PICK)
         if(savedInstanceState==null || lost) launchRequest(intent)
-        kotlin.concurrent.thread {runCatching {Notices.channels(applicationContext)};Updater.cleanup(applicationContext);Notices.schedule(applicationContext);Notices.settle(applicationContext);Updater.checkIfDue(applicationContext)}
-        // Widgets sofort neu zeichnen, etwa nachdem die Medienfreigabe erteilt wurde (sonst erst beim täglichen Lauf); das Zufallsfoto wechselt dabei nicht
-        listOf(de.luma.gallery.widget.OnThisDayWidget::class.java,de.luma.gallery.widget.RandomPhotoWidget::class.java).forEach {widget->
-            android.appwidget.AppWidgetManager.getInstance(this).getAppWidgetIds(android.content.ComponentName(this,widget))
-                .takeIf {it.isNotEmpty()}?.let {ids->sendBroadcast(Intent(android.appwidget.AppWidgetManager.ACTION_APPWIDGET_UPDATE).setClass(this,widget)
-                    .putExtra(android.appwidget.AppWidgetManager.EXTRA_APPWIDGET_IDS,ids))}
+        // Drehen baut die Activity neu auf: Startarbeit nur bei neuem Start, neuem Prozess (etwa nach einem Update) oder anderer Sprache (Kanal- und Widget-Texte)
+        val language=resources.configuration.locales.toLanguageTags()
+        if(savedInstanceState==null || startedLanguage!=language) {
+            startedLanguage=language
+            kotlin.concurrent.thread {runCatching {Notices.channels(applicationContext)};Updater.cleanup(applicationContext);Notices.schedule(applicationContext);Notices.settle(applicationContext);Updater.checkIfDue(applicationContext)}
+            // Widgets sofort neu zeichnen, etwa nachdem die Medienfreigabe erteilt wurde (sonst erst beim täglichen Lauf); das Zufallsfoto wechselt dabei nicht
+            listOf(de.luma.gallery.widget.OnThisDayWidget::class.java,de.luma.gallery.widget.RandomPhotoWidget::class.java).forEach {widget->
+                android.appwidget.AppWidgetManager.getInstance(this).getAppWidgetIds(android.content.ComponentName(this,widget))
+                    .takeIf {it.isNotEmpty()}?.let {ids->sendBroadcast(Intent(android.appwidget.AppWidgetManager.ACTION_APPWIDGET_UPDATE).setClass(this,widget)
+                        .putExtra(android.appwidget.AppWidgetManager.EXTRA_APPWIDGET_IDS,ids))}
+            }
+            de.luma.gallery.data.CloudScheduler.trash(this)
         }
-        de.luma.gallery.data.CloudScheduler.trash(this)
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 try {
@@ -65,6 +70,10 @@ class MainActivity : AppCompatActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         launchRequest(intent)
+    }
+    private companion object {
+        // Je Prozess; null nach Prozessende, damit die Startarbeit auch bei wiederhergestellter Activity läuft
+        var startedLanguage: String?=null
     }
     private fun launchRequest(intent: Intent?) {
         model.requestHandled=true
