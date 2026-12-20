@@ -134,7 +134,8 @@ internal class SafeReplacement(private val context:Context,private val clearDraf
         requireNotNull(resolver.openOutputStream(uri,"wt")).use {output->file.inputStream().use {it.copyTo(output)};output.flush()
             try {(output as? java.io.FileOutputStream)?.fd?.sync()} catch(_:java.io.SyncFailedException) {}}
     }
-    suspend fun recover(id:String)=withContext(Dispatchers.IO+NonCancellable) {
+    // force: ausdrückliches Verwerfen; dann auch bei fehlender Karte das Original als neue Datei sichern, statt es unsichtbar liegen zu lassen
+    suspend fun recover(id:String,force:Boolean=false)=withContext(Dispatchers.IO+NonCancellable) {
         val dir=directory(id);val journal=AtomicFile(File(dir,"journal.json"))
         if(!journal.baseFile.exists() && !File(journal.baseFile.path+".bak").exists()) return@withContext
         val saved=journal.openRead().use {JSONObject(it.readBytes().toString(Charsets.UTF_8))}
@@ -148,7 +149,7 @@ internal class SafeReplacement(private val context:Context,private val clearDraf
             // Liegt sie auf einer gerade nicht eingesteckten Karte, blendet MediaStore sie nur aus: dann warten statt doppelt anlegen.
             if(listed(uri)!=false) throw e
             val volume=saved.optString("volume").ifEmpty {null}
-            if(volume!=null && mountedVolumes()?.contains(volume)!=true) throw e
+            if(!force && volume!=null && mountedVolumes()?.contains(volume)!=true) throw e
             val video=name.endsWith(".mp4");val extension=name.substringAfterLast('.')
             val base=saved.optString("name").substringBeforeLast('.').trim().ifEmpty {"Gimbo-Galerie"}.take(80)
             GalleryRepository(context).saveCopy(original,video,if(video) "video/mp4" else if(extension=="png") "image/png" else "image/jpeg",extension,"$base-${id.take(8)}").also {restoredAs=it}

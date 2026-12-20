@@ -130,6 +130,9 @@ class SafeReplacementTest {
         provider.deleted=true
         assertTrue(runCatching {SafeReplacement(app,mountedVolumes={setOf("external_primary")}).recover(task.id)}.isFailure)
         assertTrue(SafeReplacement(app).needsRecovery(task.id));assertTrue(provider.inserted.isEmpty())
+        // Ausdrücklich verworfen (Karte kommt nie wieder): das Original nicht unsichtbar liegen lassen
+        SafeReplacement(app,mountedVolumes={setOf("external_primary")}).recover(task.id,force=true)
+        assertFalse(SafeReplacement(app).needsRecovery(task.id));assertEquals(1,provider.inserted.size)
     }
     class WritableProvider:ContentProvider() {
         lateinit var file:File;var writes=0;var failNextWrite=false;var failWrites=0;var deleted=false;var volume="external_primary"

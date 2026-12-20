@@ -64,7 +64,7 @@ object ExportController {
     suspend fun discard(context: Context) = mutex.withLock {
         requireMessage(!state.value.running, R.string.export_already_pending)
         val task = try { read(context) } catch (error: Exception) { if (error is kotlinx.coroutines.CancellationException) throw error; null }
-        if (task?.overwrite == true) { SafeReplacement(context).recover(task.id); SafeReplacement(context).cleanup(task.id) }
+        if (task?.overwrite == true) { SafeReplacement(context).recover(task.id, force = true); SafeReplacement(context).cleanup(task.id) }
         TaskRecovery.automatic(context,"export",false)
         remove(context); update(state.value.copy(interrupted = false, completed = 0, total = 0))
     }

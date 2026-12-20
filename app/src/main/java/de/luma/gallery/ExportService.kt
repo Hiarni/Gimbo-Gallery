@@ -50,6 +50,7 @@ class ExportService : Service() {
             var request: ExportRequest? = null
             var success = false
             var canceled = false
+            var restoredAsCopy = false
             var fileReplaced=false
             var message: String? = null
             try {
@@ -103,6 +104,7 @@ class ExportService : Service() {
                 TaskRecovery.automatic(this@ExportService,"export",false); message = error.userMessage(strings, R.string.export_failed)
                 // Verlustfreies Überschreiben unmöglich oder die Datei samt Original schon anders gesichert: endgültig beenden, sonst blockiert der Auftrag das empfohlene „als Kopie speichern“
                 if (request?.overwrite == true && (error as? de.luma.gallery.localization.ResourceFailure)?.messageRes in listOf(R.string.overwrite_full_quality_hint, R.string.overwrite_restored_as_copy)) canceled = true
+                restoredAsCopy = (error as? de.luma.gallery.localization.ResourceFailure)?.messageRes == R.string.overwrite_restored_as_copy
             }
             catch (error: VirtualMachineError) { TaskRecovery.automatic(this@ExportService,"export",false); message = strings.getString(R.string.image_memory_limit) }
             finally {
@@ -110,7 +112,8 @@ class ExportService : Service() {
                 val old = ExportController.state.value
                 ExportController.update(old.copy(running = false, percent = null, interrupted = !success && !canceled,
                     completed = request?.completed ?: old.completed, event = old.event + 1, message = message,fileReplaced=fileReplaced))
-                if(!canceled) de.luma.gallery.data.showDoneNotice(this@ExportService,CHANNEL,NOTICE+100,strings.getString(R.string.export_channel),message)
+                // Wer im Hintergrund ist, muss erfahren, dass das Original jetzt als neue Datei in „Gimbo Galerie“ liegt
+                if(!canceled || restoredAsCopy) de.luma.gallery.data.showDoneNotice(this@ExportService,CHANNEL,NOTICE+100,strings.getString(R.string.export_channel),message)
                 stopForeground(STOP_FOREGROUND_REMOVE); job = null; stopSelf()
             }
         }
