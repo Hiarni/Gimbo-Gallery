@@ -231,7 +231,7 @@ private fun ReviewStatsCard(stats:de.luma.gallery.data.ReviewStatsSummary) {
             Icon(LumaIcons.CleanUp,null,Modifier.size(22.dp),tint=MaterialTheme.colorScheme.primary)
             Column(Modifier.weight(1f).semantics(mergeDescendants=true) {}) {
                 Text(strings.getQuantityString(R.plurals.review_stats_month,stats.month.count,size(stats.month.bytes),stats.month.count),style=MaterialTheme.typography.titleSmall)
-                Text(strings.getQuantityString(R.plurals.review_stats_total,stats.total.count,size(stats.total.bytes),stats.total.count),
+                if(stats.total!=stats.month) Text(strings.getQuantityString(R.plurals.review_stats_total,stats.total.count,size(stats.total.bytes),stats.total.count),
                     style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }

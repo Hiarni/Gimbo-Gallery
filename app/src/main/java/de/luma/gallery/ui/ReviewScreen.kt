@@ -99,6 +99,8 @@ fun ReviewScreen(ids:List<String>,media:List<GalleryMedia>,settings:AppSettings,
     val suggestedId=if(scores.done && scores.values.isNotEmpty()) series.maxByOrNull {scores.values[it.id] ?: -1.0}?.id else null
     val chosenId=picked?.takeIf {it in card} ?: suggestedId ?: series.firstOrNull()?.id
     val item=if(isSeries) chosenId?.let {byId[it]} else session.currentId?.let {byId[it]}
+    // Die Wischkarte hält ihren Rückruf fest; ohne das bliebe die Wahl von vor der Schärfemessung hängen
+    val latestChosen by rememberUpdatedState(chosenId)
     val next=session.nextId?.let {byId[it]}
     val hasVideo=remember(ids,byId) {ids.any {byId[it]?.isVideo==true}}
     var finish by remember {mutableStateOf(false)}
@@ -116,7 +118,7 @@ fun ReviewScreen(ids:List<String>,media:List<GalleryMedia>,settings:AppSettings,
     fun choose(action:ReviewAction) {
         val current=ReviewSession(ids,decisions.map {ReviewAction.valueOf(it)},groups)
         if(current.finished || current.currentId!=session.currentId || finish || leaving || busy) return
-        val keep=current.currentCard.indexOf(chosenId)
+        val keep=current.currentCard.indexOf(latestChosen)
         if(keep>=0 && current.currentCard.size>1) picks=picks+(current.currentCard.first() to current.currentCard[keep])
         val updated=current.choose(action,keep.coerceAtLeast(0))
         draft?.save(updated)
