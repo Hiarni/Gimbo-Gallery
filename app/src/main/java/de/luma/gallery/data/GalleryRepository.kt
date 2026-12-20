@@ -74,7 +74,7 @@ class GalleryRepository(private val context: Context, private val projectDatabas
                         if (boundary != null) putStringArray(android.content.ContentResolver.QUERY_ARG_SQL_SELECTION_ARGS,
                             arrayOf(boundary.toString(), boundary.toString(), beforeId.toString()))
                         putString(android.content.ContentResolver.QUERY_ARG_SQL_SORT_ORDER, "date_added DESC, _id DESC")
-                        putInt(android.content.ContentResolver.QUERY_ARG_LIMIT, 500)
+                        putInt(android.content.ContentResolver.QUERY_ARG_LIMIT, PAGE)
                     }
                     var rows = 0
                     var added = 0
@@ -96,7 +96,7 @@ class GalleryRepository(private val context: Context, private val projectDatabas
                     }
 
 
-                    if (rows != 500 || added == 0) break
+                    if (rows != PAGE || added == 0) break
                     kotlinx.coroutines.yield()
                 }
             } catch (_: SecurityException) {   }
@@ -304,6 +304,8 @@ class GalleryRepository(private val context: Context, private val projectDatabas
         val importsMutex=Mutex()
         val describeScope=kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob()+Dispatchers.IO)
         const val IMPORT_META="importMeta:"
+        // Größere Seiten sparen Abfragen bei großen Bibliotheken; ein Cursor-Fenster fasst sie noch ganz
+        const val PAGE=2000
         const val IMPORT_DESCRIBE_TIMEOUT_MS=3000L
     }
 }

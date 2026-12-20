@@ -25,10 +25,10 @@ class LibraryPagingTest {
         val context = RuntimeEnvironment.getApplication()
         context.getSharedPreferences("luma", 0).edit().remove("imports").commit()
         val items = GalleryRepository(context).loadLibrary()
-        assertEquals(1003, items.size)
+        assertEquals(5003, items.size)
         assertEquals(items.size, items.map { it.id }.distinct().size)
         assertEquals(4, provider.calls)
-        assertTrue(provider.maxRows <= 500)
+        assertTrue(provider.maxRows <= 2000)
         assertTrue(provider.cursors.all { it.isClosed })
     }
     @Test fun providerIgnoringPageLimitDoesNotRepeatAnUnboundedQuery() = runBlocking {
@@ -36,7 +36,7 @@ class LibraryPagingTest {
         ShadowContentResolver.registerProviderInternal("media", provider)
         val context = RuntimeEnvironment.getApplication()
         context.getSharedPreferences("luma", 0).edit().remove("imports").commit()
-        assertEquals(1003, GalleryRepository(context).loadLibrary().size)
+        assertEquals(5003, GalleryRepository(context).loadLibrary().size)
         assertEquals(2, provider.calls)
     }
     class MediaProvider : ContentProvider() {
@@ -49,7 +49,7 @@ class LibraryPagingTest {
             calls++
             val video = uri.path.orEmpty().contains("video")
             val before = args?.getStringArray(android.content.ContentResolver.QUERY_ARG_SQL_SELECTION_ARGS)
-            val count = if (video) 3 else 1000
+            val count = if (video) 3 else 5000
             val ids = (count downTo 1).filter { id -> before == null || id / 5L < before[0].toLong() || id / 5L == before[0].toLong() && id < before[2].toLong() }
                 .let { if (ignoreLimit) it else it.take(requireNotNull(args).getInt(android.content.ContentResolver.QUERY_ARG_LIMIT)) }
             maxRows = maxOf(maxRows, ids.size)

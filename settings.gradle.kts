@@ -13,4 +13,4 @@ dependencyResolutionManagement {
     }
 }
 rootProject.name = "Gimbo-Galerie"
-include(":app")
+include(":app", ":baselineprofile")

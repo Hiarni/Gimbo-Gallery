@@ -1,0 +1,48 @@
+package de.luma.gallery.data
+
+import android.content.ContentResolver
+import android.content.Context
+import android.graphics.drawable.BitmapDrawable
+import android.net.Uri
+import android.provider.MediaStore
+import coil.ImageLoader
+import coil.decode.DataSource
+import coil.decode.ImageSource
+import coil.fetch.DrawableResult
+import coil.fetch.FetchResult
+import coil.fetch.Fetcher
+import coil.fetch.SourceResult
+import coil.request.Options
+import coil.size.Dimension
+import okio.buffer
+import okio.source
+
+/** Kleine Vorschaubilder aus dem Miniaturen-Speicher von Android statt das ganze Foto zu dekodieren. */
+class MediaThumbnailFetcher(private val context: Context, private val uri: Uri, private val width: Int, private val height: Int) : Fetcher {
+    override suspend fun fetch(): FetchResult {
+        val bitmap = runCatching { context.contentResolver.loadThumbnail(uri, android.util.Size(width, height), null) }.getOrNull()
+        if (bitmap != null) return DrawableResult(BitmapDrawable(context.resources, bitmap), isSampled = true, dataSource = DataSource.DISK)
+        // Ohne Miniatur (z. B. gerade erst gespeichert) wie gewohnt aus der Datei
+        val stream = checkNotNull(context.contentResolver.openInputStream(uri)) { "stream" }
+        return SourceResult(ImageSource(stream.source().buffer(), context), context.contentResolver.getType(uri), DataSource.DISK)
+    }
+
+    class Factory(private val context: Context) : Fetcher.Factory<Uri> {
+        override fun create(data: Uri, options: Options, imageLoader: ImageLoader): Fetcher? {
+            if (data.scheme != ContentResolver.SCHEME_CONTENT || data.authority != MediaStore.AUTHORITY) return null
+            val size = thumbnailSize(options.size.width, options.size.height) ?: return null
+            return MediaThumbnailFetcher(context, data, size.first, size.second)
+        }
+    }
+
+    companion object {
+        // Android hält Miniaturen bis etwa 512 px vor; größere Anfragen (Vollansicht, Zoom) dekodieren das Original
+        internal const val LIMIT = 640
+        internal fun thumbnailSize(width: Dimension, height: Dimension): Pair<Int, Int>? {
+            val w = (width as? Dimension.Pixels)?.px ?: return null
+            val h = (height as? Dimension.Pixels)?.px ?: return null
+            if (w <= 0 || h <= 0 || maxOf(w, h) > LIMIT) return null
+            return w to h
+        }
+    }
+}
