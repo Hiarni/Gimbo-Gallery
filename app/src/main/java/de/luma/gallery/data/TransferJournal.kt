@@ -12,7 +12,6 @@ internal data class TransferNode(val source: String, val parent: Int, val name: 
     val flags: Int, var target: String? = null, var targetName: String? = null,
     var size: Long = -1, var hash: String? = null, var deleting: Boolean = false, var removed: Boolean = false) {
     val directory get() = mime == android.provider.DocumentsContract.Document.MIME_TYPE_DIR
-    fun entry() = DocumentEntry(Uri.parse(source), name, mime, flags)
 }
 internal data class TransferTask(val source: String, val destination: String, val move: Boolean,
     val nodes: MutableList<TransferNode> = mutableListOf(), var verified: Boolean = false, var sourceParent: String? = null) {

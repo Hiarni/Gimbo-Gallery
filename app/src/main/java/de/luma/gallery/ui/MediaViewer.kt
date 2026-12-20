@@ -150,7 +150,7 @@ internal fun MediaViewer(item: GalleryMedia, state: GalleryState, onBack: () -> 
                         } else if (abs(drag.y) > viewConfiguration.touchSlop && abs(drag.y) > abs(drag.x) &&
                             (if (drag.y > 0) gestures.swipeDown else gestures.swipeUp) != ViewerGesture.NONE) {
                             pull = drag.y; event.changes.forEach { if (it.positionChanged()) it.consume() }
-                        }
+                        } else pull = 0f // zurückgezogen oder in eine Richtung ohne Aktion: beim Loslassen passiert nichts
                     }
                 } while (event.changes.any { it.pressed })
                 val swiped = when {pull > size.height * .18f -> gestures.swipeDown; pull < -size.height * .12f -> gestures.swipeUp; else -> null}

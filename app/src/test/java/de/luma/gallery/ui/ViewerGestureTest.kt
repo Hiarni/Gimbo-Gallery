@@ -1,0 +1,51 @@
+package de.luma.gallery.ui
+
+import android.net.Uri
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import de.luma.gallery.GalleryState
+import de.luma.gallery.model.*
+import org.junit.*
+import org.junit.Assert.*
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk=[29],qualifiers="en-w360dp-h740dp")
+class ViewerGestureTest {
+    @get:Rule val compose=createAndroidComposeRule<ComponentActivity>()
+    private val media=GalleryMedia("photo",Uri.EMPTY,"Sommerabend.jpg","Kamera",0)
+    private var closed=0;private var trashed=0
+
+    private fun show(settings:AppSettings) = compose.setContent {LumaTheme(settings) {
+        MediaViewer(media,GalleryState(settings=settings),{closed++},{},{},{},{trashed++},{},false,false)
+    }}
+    // In kleinen Schritten wischen, damit die Geste wie mit dem Finger über die Berührungsschwelle läuft
+    private fun swipe(vararg moves:Float) = compose.onRoot().performTouchInput {
+        down(center)
+        moves.forEach {dy-> repeat(10) {moveBy(Offset(0f,dy/10))}}
+        up()
+    }
+
+    @Test fun aSwipeDraggedBackDoesNothingAndACompleteSwipeTriggersItsAction() {
+        show(AppSettings(swipeUp=ViewerGesture.TRASH,swipeDown=ViewerGesture.NONE))
+        swipe(-300f,300f)
+        compose.runOnIdle {assertEquals(0,trashed);assertEquals(0,closed)}
+        // Hoch und dann über den Start hinaus nach unten (dort ist nichts eingestellt): ebenfalls nichts
+        swipe(-300f,500f)
+        compose.runOnIdle {assertEquals(0,trashed);assertEquals(0,closed)}
+        swipe(-300f)
+        compose.runOnIdle {assertEquals(1,trashed);assertEquals(0,closed)}
+    }
+
+    @Test fun pullingDownAndBackKeepsTheViewerOpen() {
+        show(AppSettings())
+        swipe(300f,-300f)
+        compose.runOnIdle {assertEquals(0,closed)}
+        swipe(300f)
+        compose.runOnIdle {assertEquals(1,closed)}
+    }
+}

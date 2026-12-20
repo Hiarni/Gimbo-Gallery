@@ -37,7 +37,7 @@ internal class TiledPhotoExporter(private val context: Context, private val regi
                 matrix.postRotate((recipe.quarterTurns.mod(4)*90).toFloat());if(recipe.flipHorizontal)matrix.postScale(-1f,1f)
                 val frame=normalize();val fw=frame.width().roundToInt().coerceAtLeast(1);val fh=frame.height().roundToInt().coerceAtLeast(1)
                 if(recipe.perspectiveX!=0f || recipe.perspectiveY!=0f)matrix.postConcat(PhotoPerspective.matrix(fw,fh,recipe.perspectiveX,recipe.perspectiveY))
-                val crop=recipe.boundsFor(fw.toFloat()/fh).pixels(fw,fh);matrix.postTranslate(-crop.x.toFloat(),-crop.y.toFloat())
+                val crop=recipe.cropPixels(fw,fh);matrix.postTranslate(-crop.x.toFloat(),-crop.y.toFloat())
                 requireMessage(context.cacheDir.usableSpace>spaceNeeded(crop.width,crop.height,options.format),R.string.storage_unavailable)
                 val detail=maxOf(fw,fh)/PhotoEngine.PREVIEW_EDGE;val pad=PhotoEngine.sharpenStep(detail)+1
                 val inverse=Matrix();check(matrix.invert(inverse))

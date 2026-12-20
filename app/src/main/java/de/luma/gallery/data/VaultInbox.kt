@@ -6,6 +6,7 @@ import android.provider.OpenableColumns
 import android.webkit.MimeTypeMap
 import androidx.core.content.FileProvider
 import de.luma.gallery.model.GalleryMedia
+import org.json.JSONObject
 import java.io.File
 import java.util.UUID
 
@@ -13,9 +14,18 @@ import java.util.UUID
 object VaultInbox {
     private const val LIMIT=4L*1024*1024*1024
     /** Unverschlüsselte Kopie entfernen, sobald sie im Tresor liegt. */
-    fun discard(context:Context,uri:Uri) {
-        if(uri.authority=="${context.packageName}.project-sources" && uri.pathSegments.firstOrNull()=="vault_inbox")
-            uri.lastPathSegment?.let {File(folder(context),File(it).name).delete()}
+    fun discard(context:Context,uri:Uri) {file(context,uri)?.delete()}
+    internal fun file(context:Context,uri:Uri):File?=if(uri.authority=="${context.packageName}.project-sources" && uri.pathSegments.firstOrNull()=="vault_inbox")
+        uri.lastPathSegment?.let {File(folder(context),File(it).name)} else null
+    internal fun pending(context:Context)=File(context.filesDir,"gimbo-vault").let {File(it,"pending").exists() || File(it,"pending.bak").exists()}
+    // Kopien, auf die der entschlüsselte Tresor-Auftrag als Quelle zeigt
+    internal fun referenced(context:Context,task:JSONObject?):Set<File> {
+        val media=task?.optJSONArray("media") ?: return emptySet()
+        return (0 until media.length()).mapNotNullTo(HashSet()) {i->media.optJSONObject(i)?.optJSONObject("source")?.let {runCatching {RecipeJson.readMedia(it)}.getOrNull()}?.let {file(context,it.uri)}}
+    }
+    // Reste älter als eine Woche löschen, außer denen des offenen Auftrags; jüngere Kopien kann die Tresor-Ansicht noch zeigen
+    internal fun prune(context:Context,keep:Set<File>) {
+        folder(context).listFiles()?.filter {it !in keep && System.currentTimeMillis()-it.lastModified()>7*86_400_000L}?.forEach {it.delete()}
     }
     // filesDir statt cacheDir: das System darf den Cache leeren, während ein pausierter Import die Kopien noch braucht
     internal fun folder(context:Context)=File(context.filesDir,"vault-inbox").also {dir->
@@ -24,10 +34,8 @@ object VaultInbox {
     }
     fun receive(context:Context,uris:List<Uri>,check:()->Unit={}):List<GalleryMedia> {
         val folder=folder(context).apply {mkdirs()}
-        // Reste älter als eine Woche aufräumen, aber nie, solange ein (auch gesperrter) Tresor-Auftrag auf sie zeigen kann
-        val vault=File(context.filesDir,"gimbo-vault")
-        if(!File(vault,"pending").exists() && !File(vault,"pending.bak").exists())
-            folder.listFiles()?.filter {System.currentTimeMillis()-it.lastModified()>7*86_400_000L}?.forEach {it.delete()}
+        // Ohne Schlüssel ist der Auftrag nicht lesbar: dann nur aufräumen, wenn keiner offen ist (mit Schlüssel erledigt das VaultController.unlock)
+        if(!pending(context)) prune(context,emptySet())
         val created=mutableListOf<File>()
         // Scheitert eine Datei oder bricht der Aufrufer ab, keine unverschlüsselten Reste liegen lassen
         try {return uris.mapNotNull {uri->

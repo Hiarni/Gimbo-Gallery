@@ -61,16 +61,31 @@ object Updater {
 
     // Bestätigung des Installers, falls Android den Start aus dem Hintergrund blockiert hat; MainActivity holt sie nach
     @Volatile internal var pendingConfirm: Intent? = null
+    // Der Installer hat nach Bestätigung gefragt und noch nicht geantwortet; onPause löscht das anders als pendingConfirm nicht
+    @Volatile internal var confirmRequested = false
+    // Die App war seit der Rückfrage gestoppt (Home); nach „Aktualisieren“ im durchsichtigen Dialog pausiert sie nur und installiert weiter
+    @Volatile internal var confirmLeft = false
 
     /** Aus onResume: blockierte Bestätigung zeigen und Installieren wieder freigeben, falls sie erneut verschwindet. */
     fun resumeConfirm(ctx: Context) {
-        val confirm = pendingConfirm ?: return
+        val confirm = pendingConfirm
+        if (confirm == null) {
+            // Bestätigung mit Home verlassen, ohne Antwort des Installers: sonst bliebe „Installieren“ für immer gesperrt; commit() verwirft die alte Sitzung
+            if (confirmRequested && confirmLeft && state is UpdateState.Installing) { confirmRequested = false; confirmLeft = false; infoOf(state)?.let { state = UpdateState.Available(it) } }
+            return
+        }
         pendingConfirm = null
         infoOf(state)?.let { state = UpdateState.Available(it) }
         runCatching { ctx.startActivity(confirm) }
     }
 
     private val busy get() = state is UpdateState.Checking || state is UpdateState.Downloading || state is UpdateState.Installing
+    // Doppeltes Tippen startet sonst zwei Läufe in dieselbe Datei; der zweite kehrt sofort zurück statt zu warten
+    private val running = java.util.concurrent.atomic.AtomicBoolean()
+    private inline fun exclusive(block: () -> Unit) {
+        if (!running.compareAndSet(false, true)) return
+        try { block() } finally { running.set(false) }
+    }
 
     /** Beim Start: nur wenn erlaubt, einmal je App-Start und sonst höchstens alle 3 Stunden (blockiert, im Thread aufrufen). */
     fun checkIfDue(ctx: Context) {
@@ -81,8 +96,8 @@ object Updater {
     }
 
     /** Blockiert; im Thread aufrufen. */
-    fun check(ctx: Context) {
-        if (busy) return
+    fun check(ctx: Context) = exclusive {
+        if (busy) return@exclusive
         val before = infoOf(state)
         state = UpdateState.Checking
         val info = runCatching { latest() }
@@ -95,15 +110,16 @@ object Updater {
     }
 
     /** Laden, prüfen, an Androids Installer geben (blockiert; im Thread aufrufen). */
-    fun install(ctx: Context) {
-        val info = infoOf(state) ?: return
-        if (state is UpdateState.Downloading || state is UpdateState.Installing) return
+    fun install(ctx: Context) = exclusive {
+        val info = infoOf(state) ?: return@exclusive
+        if (state is UpdateState.Downloading || state is UpdateState.Installing) return@exclusive
+        confirmRequested = false
         val app = ctx.applicationContext
         val file = File(folder(app).apply { mkdirs(); listFiles()?.forEach { it.delete() } }, "Gimbo-Gallery.apk")
         state = UpdateState.Downloading(info, 0f)
         if (runCatching { download(info, file) }.isFailure) {
             state = UpdateState.Failed(R.string.update_download_failed, info)
-            return
+            return@exclusive
         }
         // Nur eine neuere Gimbo Galerie; die Signatur prüft Android beim Installieren selbst
         val pm = app.packageManager
@@ -113,12 +129,12 @@ object Updater {
             PackageInfoCompat.getLongVersionCode(archive) <= PackageInfoCompat.getLongVersionCode(installed)) {
             file.delete()
             state = UpdateState.Failed(R.string.update_invalid, info)
-            return
+            return@exclusive
         }
         state = UpdateState.Installing(info)
-        val committed = runCatching { commit(app, file) }.onFailure { state = UpdateState.Failed(R.string.update_install_failed, info) }.isSuccess
-        // Der Installer hat seine eigene Kopie; auf Wunsch kommt die Datei nach Downloads/Gimbo, im Cache wäre sie unerreichbar
-        if (committed && keepFile(app)) runCatching { keepInDownloads(app, file, info.version) }
+        // Auf Wunsch nach Downloads/Gimbo (im Cache unerreichbar); vor commit(), denn das stille Update beendet die App womöglich mitten im Kopieren
+        if (keepFile(app)) runCatching { keepInDownloads(app, file, info.version) }
+        runCatching { commit(app, file) }.onFailure { state = UpdateState.Failed(R.string.update_install_failed, info) }
         file.delete()
     }
 
@@ -127,9 +143,14 @@ object Updater {
             put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, "Gimbo-Gallery-$version.apk")
             put(android.provider.MediaStore.MediaColumns.MIME_TYPE, "application/vnd.android.package-archive")
             put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, android.os.Environment.DIRECTORY_DOWNLOADS + "/Gimbo")
+            // Bis die Kopie vollständig ist unsichtbar, damit nie eine halbe APK in Downloads liegt
+            put(android.provider.MediaStore.MediaColumns.IS_PENDING, 1)
         }
         val uri = app.contentResolver.insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: return
-        val copied = runCatching { app.contentResolver.openOutputStream(uri)!!.use { out -> file.inputStream().use { it.copyTo(out) } } }.isSuccess
+        val copied = runCatching {
+            app.contentResolver.openOutputStream(uri)!!.use { out -> file.inputStream().use { it.copyTo(out) } }
+            app.contentResolver.update(uri, android.content.ContentValues().apply { put(android.provider.MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
+        }.isSuccess
         if (!copied) app.contentResolver.delete(uri, null, null)
     }
 
@@ -236,11 +257,19 @@ object Updater {
                     @Suppress("DEPRECATION")
                     val confirm = intent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT) ?: return
                     pendingConfirm = confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    confirmRequested = true; confirmLeft = false
                     runCatching { ctx.startActivity(confirm) }.onFailure { infoOf(state)?.let { state = UpdateState.Available(it) } }
                 }
-                PackageInstaller.STATUS_SUCCESS -> Unit
-                else -> { pendingConfirm = null; state = UpdateState.Failed(R.string.update_cancelled, infoOf(state)) }
+                PackageInstaller.STATUS_SUCCESS -> { pendingConfirm = null; confirmRequested = false }
+                // Nur Abbruch durch den Nutzer heißt „abgebrochen“; Platzmangel, Konflikt oder ungültige APK sind Fehler
+                PackageInstaller.STATUS_FAILURE_ABORTED -> fail(R.string.update_cancelled)
+                else -> fail(R.string.update_install_failed)
             }
+        }
+
+        private fun fail(messageRes: Int) {
+            pendingConfirm = null; confirmRequested = false
+            state = UpdateState.Failed(messageRes, infoOf(state))
         }
     }
 }

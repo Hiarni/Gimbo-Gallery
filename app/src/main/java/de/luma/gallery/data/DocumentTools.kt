@@ -91,21 +91,6 @@ class DocumentTools(context: Context) {
         requireMessage(source.deletable && children(parent).any {it.uri==source.uri && it.name==source.name && it.mime==source.mime},R.string.source_review_changed)
         requireMessage(DocumentsContract.deleteDocument(resolver,source.uri),R.string.file_action_failed)
     }
-    suspend fun transfer(source: DocumentEntry, target: Uri, move: Boolean,
-        progress: suspend (DocumentTransferProgress) -> Unit = {}): Uri = withContext(Dispatchers.IO) {
-        if (source.directory) return@withContext DocumentTreeTransfer(resolver, this@DocumentTools).transfer(source, target, move, progress)
-        requireMessage(!source.directory && (!move || source.deletable), R.string.provider_action_unsupported)
-        val copy = copyVerified(source, target)
-        if (move) {
-            requireMessage(fingerprint(source.uri) == copy.fingerprint, R.string.copy_source_changed)
-            currentCoroutineContext().ensureActive()
-            withContext(NonCancellable) {
-                val removed = runCatching { DocumentsContract.deleteDocument(resolver, source.uri) }.getOrDefault(false)
-                requireMessage(removed, R.string.copy_source_kept)
-            }
-        }
-        copy.uri
-    }
 
     internal data class VerifiedCopy(val uri: Uri, val fingerprint: Fingerprint)
     internal data class Fingerprint(val size: Long, val sha256: String)

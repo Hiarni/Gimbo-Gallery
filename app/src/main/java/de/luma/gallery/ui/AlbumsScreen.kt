@@ -41,7 +41,7 @@ fun AlbumsScreen(albums: List<VirtualAlbum>, library: List<GalleryMedia>, loadin
     onRename: (String, String) -> Unit, onDelete: (String) -> Unit,
     order:List<String> = emptyList(),onOrder:(List<String>)->Unit={},onDeleteAlbums:(Set<String>)->Unit={ids->ids.forEach(onDelete)},
     onManageFolder:(String)->Unit={},columns:Int=2,onColumns:(Int)->Unit={},
-    onFolderAction:(String,FolderAction)->Unit={name,_->onManageFolder(name)},onAtTop:(Boolean)->Unit={},importedReferences:Set<String> = emptySet(),onOpenImports:()->Unit={},onRemoveImports:(Set<String>)->Unit={},onScreenshots:(()->Unit)?=null,onCreative:(()->Unit)?=null,onDuplicates:(()->Unit)?=null,onTrash:(()->Unit)?=null,onArchive:(()->Unit)?=null,onVault:(()->Unit)?=null,onSecureMedia:((List<GalleryMedia>)->Unit)?=null,
+    onFolderAction:(String,FolderAction)->Unit={name,_->onManageFolder(name)},importedReferences:Set<String> = emptySet(),onOpenImports:()->Unit={},onRemoveImports:(Set<String>)->Unit={},onScreenshots:(()->Unit)?=null,onCreative:(()->Unit)?=null,onDuplicates:(()->Unit)?=null,onTrash:(()->Unit)?=null,onArchive:(()->Unit)?=null,onVault:(()->Unit)?=null,onSecureMedia:((List<GalleryMedia>)->Unit)?=null,
     onFavorites:(()->Unit)?=null,favoriteCount:Int=0,onReview:(()->Unit)?=null,reviewResume:Boolean=false,
     shortcutKeys:List<String> = DEFAULT_SHORTCUTS,onShortcuts:(List<String>)->Unit={},
     duplicateProgress:Float?=null,hiddenSections:Set<String> = emptySet(),collapsedSections:Set<String> = emptySet(),onCollapsed:(Set<String>)->Unit={},
@@ -67,8 +67,6 @@ fun AlbumsScreen(albums: List<VirtualAlbum>, library: List<GalleryMedia>, loadin
     var choosingFolder by remember {mutableStateOf(false)}
     val grid=rememberLazyGridState()
     val scope=rememberCoroutineScope()
-    val notifyAtTop by rememberUpdatedState(onAtTop)
-    LaunchedEffect(grid) {snapshotFlow {Pair(grid.firstVisibleItemIndex==0 && grid.firstVisibleItemScrollOffset==0,selection.isEmpty())}.collect {(atTop,canNotify)->if(canNotify) notifyAtTop(atTop)}}
     // Während eines Scans setzt sich der Bildschirm mehrmals je Sekunde neu zusammen: nur bei neuen Daten neu rechnen
     val importedFiles=remember(library,importedReferences) {library.filter {it.id in importedReferences || it.isImported}}
     val deviceLibrary=remember(library) {library.filterNot {it.isImported}}

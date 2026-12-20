@@ -90,7 +90,10 @@ fun selectableGridGestures(grid: LazyGridState, ids: List<String>, columns: Int,
                             scale = 1f
                         }
                         event.changes.forEach {it.consume()}
-                    } else if (selecting && dragEnabled && anchor != null) {
+                    } else if (selecting && !dragEnabled) {
+                        // Ohne Ziehen bleibt nur das gehaltene Foto gewählt; Ereignisse trotzdem verbrauchen, sonst hebt der Tipp beim Loslassen die Auswahl wieder auf
+                        event.changes.forEach {it.consume()}
+                    } else if (selecting && anchor != null) {
                         point = event.changes.firstOrNull {it.id == down.id}?.position ?: point
                         at(point)?.let {setSelection(rangeSelection(base,ids,anchor,it,anchor !in base))}
                         event.changes.forEach {it.consume()}

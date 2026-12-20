@@ -34,6 +34,8 @@ object VaultController {
         try {
             val (items,broken)=repository.scan(master);val read=runCatching {repository.pending(master)};val pending=read.getOrNull();val damagedTask=read.isFailure
             if(pending==null && !damagedTask && !state.value.running) runCatching {repository.removeOrphans()}
+            // Mit Schlüssel ist bekannt, welche Kopien der offene Auftrag braucht; alte unverschlüsselte Reste daneben dürfen weg
+            if(!damagedTask) runCatching {VaultInbox.prune(context,VaultInbox.referenced(context,pending))}
             ensureActive()
             val strings=de.luma.gallery.localization.localizedResources(context)
             val message=if(damagedTask) strings.getString(de.luma.gallery.R.string.vault_task_damaged) else if(broken>0) strings.getQuantityString(de.luma.gallery.R.plurals.vault_items_failed,broken,broken) else null
@@ -71,11 +73,21 @@ object VaultController {
         require(!state.value.running)
         val master=keyCopy()
         try {
-            val repository=VaultRepository(context);repository.clearPending();TaskRecovery.automatic(context,"vault",false);repository.removeOrphans()
+            val repository=VaultRepository(context)
+            // Kopien des verworfenen Auftrags; frisch geteilte, die die Tresor-Ansicht noch zeigt, bleiben
+            val used=runCatching {VaultInbox.referenced(context,repository.pending(master))}.getOrDefault(emptySet())
+            repository.clearPending();TaskRecovery.automatic(context,"vault",false);repository.removeOrphans()
+            used.forEach {it.delete()};VaultInbox.prune(context,emptySet())
             update {it.copy(pending=false,done=0,total=0,error=null)}
         } finally {master.fill(0)}
         refresh(context)
     }}
+    /** Geteilte Kopien verwerfen, die kein offener Auftrag mehr braucht; ist der Auftrag nicht lesbar (gesperrt, beschädigt), bleiben sie. */
+    fun discardInbox(context:Context,uris:List<android.net.Uri>) {
+        val keep=if(!VaultInbox.pending(context)) emptySet() else runCatching {val master=keyCopy()
+            try {VaultInbox.referenced(context,VaultRepository(context).pending(master))} finally {master.fill(0)}}.getOrNull() ?: return
+        uris.forEach {uri->VaultInbox.file(context,uri)?.takeIf {it !in keep}?.delete()}
+    }
     suspend fun start(context:Context,media:List<GalleryMedia>)=taskMutex.withLock {withContext(Dispatchers.IO) {
         require(media.isNotEmpty() && media.size<=5000 && !state.value.running && !state.value.pending)
         val master=keyCopy()

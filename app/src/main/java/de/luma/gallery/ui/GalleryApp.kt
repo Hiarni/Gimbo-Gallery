@@ -138,8 +138,8 @@ fun GalleryApp(vm: GalleryViewModel) {
         vm.vaultIncoming.compareAndSet(uris,emptyList())
         if(copies.isNotEmpty()) {openedId=null;editing=false;vaultSources=copies;vaultOpen=true}
     }}
-    // Geteilte Klartext-Kopien nicht liegen lassen, wenn der Tresor ohne Import geschlossen wird; ein wartender Auftrag braucht sie noch
-    fun discardInbox() {if(!java.io.File(context.filesDir,"gimbo-vault/pending").exists()) vaultSources.forEach {de.luma.gallery.data.VaultInbox.discard(context,it.uri)}}
+    // Geteilte Klartext-Kopien nicht liegen lassen, wenn der Tresor ohne Import geschlossen wird; nur die eines wartenden Auftrags bleiben (vor lock(), das braucht den Schlüssel)
+    fun discardInbox() {de.luma.gallery.data.VaultController.discardInbox(context,vaultSources.map {it.uri})}
     var vaultLocationPending by remember {mutableStateOf<List<de.luma.gallery.data.VaultItem>?>(null)}
     DisposableEffect(vaultOpen,activity) {
         if(vaultOpen) activity?.window?.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
@@ -203,8 +203,8 @@ fun GalleryApp(vm: GalleryViewModel) {
     var selection by remember { mutableStateOf(vm.gallerySelection) }
     SideEffect {vm.gallerySelection=selection}
     var batchItems by remember { mutableStateOf<List<GalleryMedia>?>(null) }
-    // HashSet ist Serializable: der Dialog „Zu Album hinzufügen“ übersteht das Drehen
-    var albumPickerIds by rememberSaveable { mutableStateOf<HashSet<String>?>(null) }
+    // Der Dialog „Zu Album hinzufügen“ übersteht das Drehen; sehr große Auswahlen werden nicht gespeichert (Grenze des Zustands-Bundles)
+    var albumPickerIds by rememberSaveable(stateSaver=boundedIdSet) { mutableStateOf<Set<String>?>(null) }
     var removeAlbumIds by remember { mutableStateOf<Set<String>?>(null) }
     fun startCollage(photos:List<GalleryMedia>,background:Long) {collageIds=photos.map {it.id};collageBackground=background;selection=emptySet()}
     fun openScreenshots() {if(filter!=MediaFilter.SCREENSHOTS && !archivedOpen && creativeIds==null) backPage=page;creativeOpen=false;creativeIds=null;page=0;filter=MediaFilter.SCREENSHOTS;album=null;virtualAlbumId=null;importsOpen=false;archivedOpen=false;selection=emptySet();headerOffset=0f}
@@ -223,8 +223,12 @@ fun GalleryApp(vm: GalleryViewModel) {
         val library=state.media.filter { (it.id in state.archived) == archivedOpen }
         if(duplicatesOpen && duplicatePreviewIds!=null) duplicatePreviewIds.orEmpty().toHashSet().let {ids->state.media.filter {it.id in ids}} else if(creativeIds!=null) creativeIds.orEmpty().toHashSet().let {ids->library.filter {it.id in ids}} else if(importsOpen) library.filter {it.id in state.importedReferences} else virtualAlbum?.let {albumMedia(it,library)} ?: if(virtualAlbumId==null) library else emptyList()
     }
-    val visibleMedia = remember(albumLibrary, filter, archivedOpen, state.favorites, page, query, album, state.settings.newestFirst, state.settings.sort, locale,duplicatesOpen) {
-        selectMedia(albumLibrary,if(archivedOpen || duplicatesOpen) MediaFilter.ALL else filter,state.favorites,if(page==4 && !duplicatesOpen) query else "",if(duplicatesOpen) null else album,state.settings.newestFirst,locale,state.settings.sort)
+    // Suchtexte nur auf der Suchseite und nur einmal je Bibliothek; Favoriten zählen nur für den Favoriten-Filter
+    val searching = page == 4 && query.isNotBlank()
+    val searchKeys = remember(state.media, locale, searching) { if (searching) mediaSearchKeys(state.media, locale) else null }
+    val selectFilter = if(archivedOpen || duplicatesOpen) MediaFilter.ALL else filter
+    val visibleMedia = remember(albumLibrary, selectFilter, archivedOpen, state.favorites.takeIf { selectFilter == MediaFilter.FAVORITES }, page, query, album, state.settings.newestFirst, state.settings.sort, locale,duplicatesOpen,searchKeys) {
+        selectMedia(albumLibrary,selectFilter,state.favorites,if(page==4 && !duplicatesOpen) query else "",if(duplicatesOpen) null else album,state.settings.newestFirst,locale,state.settings.sort,searchKeys)
     }
     val scrollStates=rememberSaveableStateHolder()
     // Jede neue Sortierung beginnt oben, auch beim Zurückwechseln auf eine frühere: eigener Zähler statt des Sortierschlüssels,
@@ -484,7 +488,7 @@ fun GalleryApp(vm: GalleryViewModel) {
                 item {ActionButton(LumaIcons.Review,strings.getString(R.string.review_title),{startReview(chosen)},chosen.any(::canManageMedia))}
                 item { ActionButton(LumaIcons.Move,strings.getString(R.string.move),{transferSelection(chosen,true)},transferAllowed && chosen.size<=MEDIA_ACTION_LIMIT && chosen.all(::canManageMedia)) }
                 item { ActionButton(LumaIcons.Copy,strings.getString(R.string.copy),{transferSelection(chosen,false)},transferAllowed) }
-                item { ActionButton(LumaIcons.FolderOpen,strings.getString(R.string.album),{albumPickerIds=HashSet(selection)},!state.savingAlbum) }
+                item { ActionButton(LumaIcons.FolderOpen,strings.getString(R.string.album),{albumPickerIds=selection.toSet()},!state.savingAlbum) }
                 item { ActionButton(LumaIcons.Archive,strings.getString(if(archivedOpen) R.string.unarchive else R.string.library_archive),{
                     archiveWithUndo(selection,!archivedOpen);selection=emptySet()
                 }) }
@@ -520,10 +524,10 @@ fun GalleryApp(vm: GalleryViewModel) {
             { recipe, options -> vm.exportPhotos(items, recipe, options); batchItems = null; selection = emptySet() }) }
 
         state.archiveReview?.let { review ->
-            AlertDialog(onDismissRequest = vm::dismissArchive, title = { Text(strings.getString(R.string.archive_title)) },
+            AlertDialog(onDismissRequest = vm::dismissBackup, title = { Text(strings.getString(R.string.archive_title)) },
                 text = { Text(strings.getString(R.string.archive_review, review.media.size, review.backup.projects.size, review.backup.albums.size)) },
                 confirmButton = { TextButton(onClick = { archiveTarget.launch(null) }, enabled = !state.backupBusy) { Text(strings.getString(R.string.archive_destination)) } },
-                dismissButton = { TextButton(onClick = vm::dismissArchive, enabled = !state.backupBusy) { Text(strings.getString(R.string.cancel)) } })
+                dismissButton = { TextButton(onClick = vm::dismissBackup, enabled = !state.backupBusy) { Text(strings.getString(R.string.cancel)) } })
         }
         state.backupReview?.let { review ->
             AlertDialog(onDismissRequest = vm::dismissBackup, title = { Text(strings.getString(R.string.backup_title)) },
@@ -595,7 +599,7 @@ fun GalleryApp(vm: GalleryViewModel) {
                                 if (current >= 0) visibleMedia.getOrNull(current + offset)?.let { openedId = it.id }
                             }, onTrash = { requestMediaAction(PendingMediaAction(removalAction(), listOf(opened))) },
                             onArchive = { archiveWithUndo(setOf(opened.id), opened.id !in state.archived); openedId=null },
-                            onAlbum = { albumPickerIds = hashSetOf(opened.id) },
+                            onAlbum = { albumPickerIds = setOf(opened.id) },
                             onRemoveImport=if(opened.id in state.importedReferences) ({importsToRemove=setOf(opened.id)}) else null,
                             canPrevious = visibleMedia.indexOfFirst { it.id == opened.id } > 0,
                             canNext = visibleMedia.indexOfFirst { it.id == opened.id }.let { it >= 0 && it < visibleMedia.lastIndex })
@@ -694,9 +698,11 @@ fun GalleryApp(vm: GalleryViewModel) {
                             // Die Suche findet auch Alben und Ordner; Antippen öffnet sie
                             if (page == 4 && query.isNotBlank()) {
                                 val needle = query.trim()
-                                val hits = remember(needle, state.albums, state.media) {
-                                    state.albums.filter { it.name.contains(needle, true) }.map { Triple(it.id, it.name, it.mediaIds.size) to true } +
-                                        state.media.asSequence().filter { !it.isDemo && it.album.contains(needle, true) }.groupBy { it.folder }.entries.sortedByDescending { it.value.size }.take(20).map { Triple(it.key, it.value.first().album, it.value.size) to false }
+                                // Gleiche Regel wie bei den Fotos (ohne Akzente), gezählt ohne Archiviertes wie im geöffneten Ordner
+                                val hits = remember(needle, state.albums, extrasLibrary) {
+                                    val key = needle.searchKey()
+                                    state.albums.filter { key in it.name.searchKey() }.map { Triple(it.id, it.name, it.mediaIds.size) to true } +
+                                        extrasLibrary.asSequence().filter { !it.isDemo && key in it.album.searchKey() }.groupBy { it.folder }.entries.sortedByDescending { it.value.size }.take(20).map { Triple(it.key, it.value.first().album, it.value.size) to false }
                                 }
                                 if (hits.isNotEmpty()) androidx.compose.foundation.lazy.LazyRow(Modifier.fillMaxWidth().testTag("search_albums"), contentPadding = PaddingValues(horizontal = 24.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     items(hits.size) { i -> val (hit, own) = hits[i]
@@ -842,8 +848,12 @@ private fun Set<String>.toggle(id: String) = if (id in this) this - id else this
 internal data class MediaRequest(val action:PendingMediaAction,val origin:ActionOrigin,val vault:List<de.luma.gallery.data.VaultItem> = emptyList())
 
 internal const val SAVED_ID_LIMIT = 1000
-private val boundedIds = androidx.compose.runtime.saveable.Saver<List<String>?,ArrayList<String>>(save={ids->ids?.takeIf {it.size<=SAVED_ID_LIMIT}?.let {ArrayList(it)}},restore={it})
-private val boundedTransferIds = androidx.compose.runtime.saveable.Saver<List<String>,ArrayList<String>>(save={ids->ids.takeIf {it.size<=SAVED_ID_LIMIT}?.let {ArrayList(it)}},restore={it})
+// ID-Listen im gespeicherten Zustand: über SAVED_ID_LIMIT nichts speichern, sonst sprengt das Bundle die Größengrenze und die App stürzt ab
+private fun <T:Collection<String>?> boundedSaver(restore:(ArrayList<String>)->T)=
+    androidx.compose.runtime.saveable.Saver<T,ArrayList<String>>(save={ids->ids?.takeIf {it.size<=SAVED_ID_LIMIT}?.let {ArrayList(it)}},restore=restore)
+private val boundedIds = boundedSaver<List<String>?> {it}
+private val boundedTransferIds = boundedSaver<List<String>> {it}
+private val boundedIdSet = boundedSaver<Set<String>?> {it.toSet()}
 
 internal fun applyReviewMarks(vm:GalleryViewModel,session:ReviewSession) {
     val archive=session.selected(ReviewAction.ARCHIVE);if(archive.isNotEmpty()) vm.archive(archive,true)
@@ -898,7 +908,8 @@ internal fun MediaGrid(media: List<GalleryMedia>, columns: Int, favorites: Set<S
     // Breite Bildschirme (Tablet, quer) bekommen zusätzliche Spalten; gespeichert bleibt die Handy-Zahl
     val extra = (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp - 360).coerceAtLeast(0) / 240
     val shown = columns + extra
-    val resize: (Int) -> Unit = { onColumns((it - extra).coerceAtLeast(1)) }
+    // Gespeichert wird die Handy-Zahl (2–8); die Extra-Spalten breiter Bildschirme kommen nur in der Anzeige dazu
+    val resize: (Int) -> Unit = { onColumns((it - extra).coerceIn(2, 8)) }
     val locale = strings.appLocale
     val timeZone=java.util.TimeZone.getDefault()
     val groups = remember(media, groupByDay,timeZone.id) {
@@ -908,7 +919,7 @@ internal fun MediaGrid(media: List<GalleryMedia>, columns: Int, favorites: Set<S
     val fallbackGrid=androidx.compose.foundation.lazy.grid.rememberLazyGridState()
     val grid=gridState ?: fallbackGrid
     val scope = rememberCoroutineScope()
-    val gestures = selectableGridGestures(grid, remember(media) { media.map { it.id } }, shown, selection, resize, onSelection, scope, pinch = pinch, dragSelect = dragSelect).semantics {contentDescription=strings.getString(R.string.media_grid)}
+    val gestures = selectableGridGestures(grid, remember(media) { media.map { it.id } }, shown, selection, resize, onSelection, scope, maximumColumns = 8 + extra, pinch = pinch, dragSelect = dragSelect).semantics {contentDescription=strings.getString(R.string.media_grid)}
     // Zeitstempel je Listeneintrag (Überschriften und Kacheln) für die Scrollleiste mit Datum
     val stamps = remember(groups) { groups.values.flatMap { group -> (if(groupByDay) listOf(group.first().timestamp) else emptyList()) + group.map { it.timestamp } } }
     Box {

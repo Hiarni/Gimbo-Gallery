@@ -118,16 +118,20 @@ class CloudBackup(private val context:Context) {
         val config=status();requireMessage(config.tree!=null,R.string.cloud_choose_folder)
         val tools=DocumentTools(context);val folder=root();var records=records()
         val media=GalleryRepository(context).loadLibrary().filter {if(it.isVideo) config.videos else config.photos}
-        requireMessage(media.size<=LIMIT,R.string.cloud_limit)
         val listing=tools.children(folder,MAX_LEDGER+LIMIT)
         val currentTargets=listing.associateBy {it.uri.toString()}
         val names=listing.mapTo(mutableSetOf()) {it.name.lowercase(java.util.Locale.ROOT)}
+        val byName=listing.filter {!it.directory && it.size>=0}.groupBy {it.name}
         val states=withContext(Dispatchers.IO) {local(media)};val keys=media.mapTo(HashSet()) {it.uri.toString()}
         var dirty=false
         if(!config.mirror && records.any {it.superseded}) {records=records.filter {!it.superseded};dirty=true}
+        // Einträge ohne Kopie und ohne lebende Quelle (z. B. Abbruch beim Löschen) fallen weg, bevor ein neuer gleichnamiger Ziel-Uri sie erben kann
+        records.filter {it.target !in currentTargets && (it.superseded || it.source !in keys)}.takeIf {it.isNotEmpty()}?.let {gone->records=records-gone.toSet();dirty=true}
         val active=records.filter {!it.superseded}.associateBy {it.source}.toMutableMap()
         val referenced=records.mapTo(mutableSetOf()) {it.target}
-        val ordered=media.sortedBy {m->val previous=active[m.uri.toString()];cloudPriority(previous,cloudUnchanged(previous,states[m.uri.toString()],m.name,previous?.let {currentTargets[it.target]}))}
+        val ranked=media.map {m->val previous=active[m.uri.toString()];m to cloudPriority(previous,cloudUnchanged(previous,states[m.uri.toString()],m.name,previous?.let {currentTargets[it.target]}))}.sortedBy {it.second}
+        // Über dem Limit Neues und Geändertes zuerst sichern; der Rest folgt im nächsten Lauf
+        val ordered=ranked.take(LIMIT).map {it.first};var skipped=ranked.drop(LIMIT).count {it.second<2};var failed=0
         var saved=android.os.SystemClock.elapsedRealtime()
         fun save(force:Boolean) {val now=android.os.SystemClock.elapsedRealtime();if(dirty && (force || now-saved>=2000)) {write(records);dirty=false;saved=now}}
         fun replace(old:CloudRecord,updated:CloudRecord) {records=records.map {if(it.id==old.id) updated else it};active[updated.source]=updated;dirty=true;save(false)}
@@ -135,34 +139,43 @@ class CloudBackup(private val context:Context) {
             ordered.forEachIndexed { i,m ->
                 currentCoroutineContext().ensureActive();progress(i,ordered.size,m.name)
                 val key=m.uri.toString();val state=states[key];val previous=active[key];val listed=previous?.let {currentTargets[it.target]}
-                if(cloudUnchanged(previous,state,m.name,listed)) {
-                    if(state?.volume!=null && previous!!.volume!=state.volume) replace(previous,previous.copy(volume=state.volume))
-                    return@forEachIndexed
+                try {
+                    if(cloudUnchanged(previous,state,m.name,listed)) {
+                        if(state?.volume!=null && previous!!.volume!=state.volume) replace(previous,previous.copy(volume=state.volume))
+                        return@forEachIndexed
+                    }
+                    val intact=previous!=null && listed!=null && listed.name==previous.cloudName && (listed.size<0 || listed.size==previous.size)
+                    val adoptable=byName[copyName(m.name)].orEmpty().filter {it.uri.toString() !in referenced}
+                    val hash=if(previous!=null || adoptable.isNotEmpty()) tools.fingerprint(m.uri) else null
+                    if(intact && hash!=null && previous!!.hash==hash.sha256 && previous.size==hash.size && previous.name==m.name) {
+                        replace(previous,previous.copy(modified=state?.takeIf {it.size==hash.size}?.modified,volume=state?.volume ?: previous.volume))
+                        return@forEachIndexed
+                    }
+                    if(records.size>=MAX_LEDGER && !config.mirror) records.firstOrNull {it.source !in keys}?.let {old->records=records-old;dirty=true}
+                    if(records.size>=MAX_LEDGER) {skipped++;return@forEachIndexed}
+                    val adopted=if(hash==null) null else adoptable.firstOrNull {it.size==hash.size && tools.fingerprint(it.uri)==hash}
+                    val created=if(adopted!=null) adopted.uri to hash!! else {
+                        val mime=context.contentResolver.getType(m.uri).orEmpty();requireMessage(mime.startsWith("image/")||mime.startsWith("video/"),R.string.not_media_file)
+                        val copy=tools.copyVerified(DocumentEntry(m.uri,m.name,mime,0),folder,names)
+                        requireMessage(hash==null || copy.fingerprint==hash,R.string.copy_source_changed)
+                        copy.uri to copy.fingerprint
+                    }
+                    val record=CloudRecord(UUID.randomUUID().toString(),key,created.first.toString(),m.name,created.second.sha256,created.second.size,cloudName=adopted?.name ?: tools.describe(created.first).name,
+                        modified=state?.takeIf {it.size==created.second.size}?.modified,volume=state?.volume)
+                    records=records.mapNotNull {if(it.id==previous?.id) it.takeIf {intact && config.mirror}?.copy(superseded=true) else it}+record
+                    active[key]=record;referenced+=record.target;dirty=true;save(false)
+                } catch(e:CancellationException) {throw e} catch(e:Exception) {
+                    // Eine unlesbare Quelle (veralteter MediaStore-Eintrag) überspringen; fehlender Zielordner und volles Verzeichnis bleiben endgültig
+                    if(e is de.luma.gallery.localization.ResourceFailure && e.messageRes in listOf(R.string.cloud_limit,R.string.storage_unavailable)) throw e
+                    requireMessage(tools.find(folder)?.directory==true,R.string.cloud_folder_changed)
+                    failed++
                 }
-                val intact=previous!=null && listed!=null && listed.name==previous.cloudName && (listed.size<0 || listed.size==previous.size)
-                val adoptable=listing.filter {!it.directory && it.uri.toString() !in referenced && it.size>=0 && it.name==copyName(m.name)}
-                val hash=if(previous!=null || adoptable.isNotEmpty()) tools.fingerprint(m.uri) else null
-                if(intact && hash!=null && previous!!.hash==hash.sha256 && previous.size==hash.size && previous.name==m.name) {
-                    replace(previous,previous.copy(modified=state?.takeIf {it.size==hash.size}?.modified,volume=state?.volume ?: previous.volume))
-                    return@forEachIndexed
-                }
-                if(records.size>=MAX_LEDGER && !config.mirror) records.firstOrNull {it.source !in keys}?.let {old->records=records-old;dirty=true}
-                requireMessage(records.size<MAX_LEDGER,R.string.cloud_limit)
-                val adopted=if(hash==null) null else adoptable.firstOrNull {it.size==hash.size && tools.fingerprint(it.uri)==hash}
-                val created=if(adopted!=null) adopted.uri to hash!! else {
-                    val mime=context.contentResolver.getType(m.uri).orEmpty();requireMessage(mime.startsWith("image/")||mime.startsWith("video/"),R.string.not_media_file)
-                    val copy=tools.copyVerified(DocumentEntry(m.uri,m.name,mime,0),folder,names)
-                    requireMessage(hash==null || copy.fingerprint==hash,R.string.copy_source_changed)
-                    copy.uri to copy.fingerprint
-                }
-                val record=CloudRecord(UUID.randomUUID().toString(),key,created.first.toString(),m.name,created.second.sha256,created.second.size,cloudName=adopted?.name ?: tools.describe(created.first).name,
-                    modified=state?.takeIf {it.size==created.second.size}?.modified,volume=state?.volume)
-                records=records.mapNotNull {if(it.id==previous?.id) it.takeIf {intact && config.mirror}?.copy(superseded=true) else it}+record
-                active[key]=record;referenced+=record.target;dirty=true;save(false)
             }
         } finally {withContext(NonCancellable) {runCatching {save(true)}}}
         val pending=if(config.mirror) candidates(records).size else 0
-        write(records,pending);prefs.edit {putLong("last",System.currentTimeMillis());remove("message")};progress(media.size,media.size,"")
+        val strings=de.luma.gallery.localization.localizedResources(context)
+        val notes=listOfNotNull(failed.takeIf {it>0}?.let {strings.getQuantityString(R.plurals.vault_items_failed,it,it)},skipped.takeIf {it>0}?.let {strings.getQuantityString(R.plurals.cloud_skipped,it,it)})
+        write(records,pending);prefs.edit {putLong("last",System.currentTimeMillis());if(notes.isEmpty()) remove("message") else putString("message",notes.joinToString(" "))};progress(ordered.size,ordered.size,"")
     }
     private fun fullAccess(video:Boolean):Boolean {
         val permission=if(Build.VERSION.SDK_INT>=33) {if(video) Manifest.permission.READ_MEDIA_VIDEO else Manifest.permission.READ_MEDIA_IMAGES} else Manifest.permission.READ_EXTERNAL_STORAGE
@@ -187,20 +200,26 @@ class CloudBackup(private val context:Context) {
     }
     suspend fun deletionReview():List<Pair<String,String>> = mutex.withLock {candidates(records()).map {it.id to it.name}}
     suspend fun deleteConfirmed(ids:Set<String>)=mutex.withLock {
-        val tools=DocumentTools(context);val folder=root();var records=records();val allowed=candidates(records).associateBy {it.id}
+        val tools=DocumentTools(context);val folder=root();val records=records();val allowed=candidates(records).associateBy {it.id}
         val children=tools.children(folder,MAX_LEDGER+LIMIT).associateBy {it.uri.toString()}
-        for(id in ids) {
-            currentCoroutineContext().ensureActive();val n=allowed[id]?:continue
-            if(children[n.target]==null) {records=records.filter {it.id!=id};continue}
-            requireMessage(children[n.target]?.name==n.cloudName,R.string.cloud_folder_changed)
-            val target=Uri.parse(n.target)
-            requireMessage(tools.fingerprint(target)==DocumentTools.Fingerprint(n.size,n.hash),R.string.cloud_conflict)
-            withContext(NonCancellable+Dispatchers.IO) {
-                requireMessage(DocumentsContract.deleteDocument(context.contentResolver,target),R.string.provider_action_unsupported)
-                records=records.filter {it.id!=id};write(records)
+        // Ledger höchstens alle 2 s schreiben; geht ein Stand verloren, fehlt nur das Ziel und synchronize verwirft den Eintrag vor dem nächsten Kopieren
+        val removed=HashSet<String>();var dirty=false;var saved=android.os.SystemClock.elapsedRealtime()
+        fun remaining()=records.filter {it.id !in removed}
+        try {
+            for(id in ids) {
+                currentCoroutineContext().ensureActive();val n=allowed[id]?:continue
+                if(children[n.target]==null) {removed+=id;dirty=true;continue}
+                requireMessage(children[n.target]?.name==n.cloudName,R.string.cloud_folder_changed)
+                val target=Uri.parse(n.target)
+                requireMessage(tools.fingerprint(target)==DocumentTools.Fingerprint(n.size,n.hash),R.string.cloud_conflict)
+                withContext(NonCancellable+Dispatchers.IO) {
+                    requireMessage(DocumentsContract.deleteDocument(context.contentResolver,target),R.string.provider_action_unsupported)
+                    removed+=id;dirty=true
+                    val now=android.os.SystemClock.elapsedRealtime();if(now-saved>=2000) {write(remaining());dirty=false;saved=now}
+                }
             }
-        }
-        write(records, candidates(records).size)
+        } catch(e:Throwable) {if(dirty) withContext(NonCancellable) {runCatching {write(remaining())}};throw e}
+        val left=remaining();write(left,candidates(left).size)
     }
     companion object {private val mutex=Mutex();const val LIMIT=20_000;const val MAX_LEDGER=30_000;private const val MAX_BYTES=24*1024*1024}
 }

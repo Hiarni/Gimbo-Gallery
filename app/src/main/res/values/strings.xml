@@ -436,7 +436,6 @@
     <string name="file_action_failed">The file action failed. Check the folder access and free space.</string>
     <string name="folder_too_large">The 5,000-entry folder limit has been reached. Choose a smaller folder.</string>
     <string name="copy_verification_failed">The copied file could not be verified. The original was kept.</string>
-    <string name="copy_source_kept">The copy was saved, but the original could not be removed. Both files were kept.</string>
     <string name="copy_review">Copy “%1$s” into “%2$s”? Existing files are kept; a free name is used.</string>
     <string name="move_review">Move “%1$s” into “%2$s”? The original is removed only after the copy has been read back and verified. Projects using the old file may need a new source link.</string>
     <string name="file_action_done">File action completed</string>
@@ -1156,6 +1155,7 @@
     <string name="gesture_info">Details</string>
     <string name="gesture_zoom">Zoom in</string>
     <string name="gesture_trash">Move to trash</string>
+    <string name="gesture_archive">Archive / restore</string>
     <string name="gestures_title">Gestures</string>
     <string name="gestures_summary">Swipes and taps in the viewer, the photo grid and sort-out</string>
     <string name="gestures_viewer">Full-screen view</string>
@@ -1167,4 +1167,8 @@
     <string name="gesture_drag_select">Hold and drag to select</string>
     <string name="gesture_drag_select_hint">Touch and hold a photo, then drag over more</string>
     <string name="review_up">Swipe up</string>
+    <plurals name="cloud_skipped">
+        <item quantity="one">%1$d photo or video was not backed up in this run because the backup limit was reached.</item>
+        <item quantity="other">%1$d photos and videos were not backed up in this run because the backup limit was reached.</item>
+    </plurals>
 </resources>

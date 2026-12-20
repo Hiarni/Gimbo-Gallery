@@ -32,7 +32,7 @@ enum class MediaSort(val labelRes: Int) {
 // Was eine Geste in der Vollansicht auslöst; ZOOM nur beim Doppeltipp
 enum class ViewerGesture(val labelRes: Int) {
     NONE(R.string.gesture_none), CLOSE(R.string.gesture_close), INFO(R.string.gesture_info), ZOOM(R.string.gesture_zoom),
-    FAVORITE(R.string.favorite), SHARE(R.string.share), EDIT(R.string.edit), ARCHIVE(R.string.library_archive), TRASH(R.string.gesture_trash);
+    FAVORITE(R.string.favorite), SHARE(R.string.share), EDIT(R.string.edit), ARCHIVE(R.string.gesture_archive), TRASH(R.string.gesture_trash);
     companion object {
         val swipes get() = listOf(CLOSE, INFO, FAVORITE, SHARE, EDIT, ARCHIVE, TRASH, NONE)
         val taps get() = listOf(ZOOM, FAVORITE, INFO, SHARE, EDIT, NONE)

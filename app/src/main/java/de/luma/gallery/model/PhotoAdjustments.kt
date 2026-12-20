@@ -19,6 +19,11 @@ data class PhotoMask(val id: String, val shape: MaskShape = MaskShape.ELLIPSE, v
     init { requireMessage(id.isNotBlank() && id.length <= 80 && listOf(x, y, width, height, feather, exposure, saturation).all { it.isFinite() } &&
         x in 0f..1f && y in 0f..1f && width in .01f..1f && height in .01f..1f && feather in 0f..1f && exposure in -2f..2f && saturation in 0f..2f, R.string.invalid_mask) }
     init { requireMessage(points.size <= 256 && rangeStart.isFinite() && rangeEnd.isFinite() && rangeStart in 0f..1f && rangeEnd in rangeStart..1f && brushSize.isFinite() && brushSize in .005f.. .25f, R.string.invalid_mask) }
+    // Rahmen um die Punkte (Pinsel um den halben Durchmesser größer): außerhalb ist das Gewicht ohne Abstandsrechnung 0
+    private val pointBounds by lazy(LazyThreadSafetyMode.PUBLICATION) {
+        val pad = if (shape == MaskShape.BRUSH) brushSize / 2 else 0f
+        floatArrayOf(points.minOf { it.x } - pad, points.minOf { it.y } - pad, points.maxOf { it.x } + pad, points.maxOf { it.y } + pad)
+    }
     fun weight(px: Float, py: Float, pixel: Int = 0): Float {
         if (shape == MaskShape.FREEHAND && points.size < 3 || shape == MaskShape.BRUSH && points.isEmpty()) return 0f
         val result = rawWeight(px, py, pixel)
@@ -39,6 +44,8 @@ data class PhotoMask(val id: String, val shape: MaskShape = MaskShape.ELLIPSE, v
         }
         if (shape == MaskShape.FREEHAND || shape == MaskShape.BRUSH) {
             val tx = (px - x) / width + .5f; val ty = (py - y) / height + .5f
+            val box = pointBounds
+            if (tx < box[0] || ty < box[1] || tx > box[2] || ty > box[3]) return 0f
             fun distance(a: MarkupPoint, b: MarkupPoint): Float {
                 val dx = b.x - a.x; val dy = b.y - a.y
                 val t = if (dx * dx + dy * dy == 0f) 0f else (((tx - a.x) * dx + (ty - a.y) * dy) / (dx * dx + dy * dy)).coerceIn(0f, 1f)

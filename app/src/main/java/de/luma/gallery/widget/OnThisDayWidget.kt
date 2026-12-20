@@ -5,6 +5,7 @@ import android.app.AlarmManager
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
+import android.content.ComponentName
 import android.content.ContentUris
 import android.content.Context
 import android.content.Intent
@@ -36,14 +37,16 @@ class OnThisDayWidget : AppWidgetProvider() {
                 ids.forEach { manager.updateAppWidget(it, views) }
             } finally { pending.finish() }
         }
-        nextMidnight(context, ids)
+        nextMidnight(context)
     }
 
     override fun onDisabled(context: Context) = context.getSystemService(AlarmManager::class.java).cancel(refresh(context, intArrayOf()))
 
     // Neuer Tag, neues Foto: ungenauer Alarm ohne Weckrecht, Android liefert ihn auch im Tiefschlaf beim nächsten Wachwerden
-    private fun nextMidnight(context: Context, ids: IntArray) {
+    // Alle Widgets statt nur der übergebenen: der Alarm ist einer für alle und FLAG_UPDATE_CURRENT ersetzt die IDs
+    private fun nextMidnight(context: Context) {
         val at = Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR, 1); set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 5) }
+        val ids = AppWidgetManager.getInstance(context).getAppWidgetIds(ComponentName(context, OnThisDayWidget::class.java))
         context.getSystemService(AlarmManager::class.java).set(AlarmManager.RTC, at.timeInMillis, refresh(context, ids))
     }
 

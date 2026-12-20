@@ -1,0 +1,38 @@
+package de.luma.gallery.data
+
+import android.net.Uri
+import de.luma.gallery.model.GalleryMedia
+import org.json.JSONArray
+import org.json.JSONObject
+import org.junit.After
+import org.junit.Assert.*
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+import java.io.File
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [29])
+class VaultInboxTest {
+    private val app get() = RuntimeEnvironment.getApplication()
+    private val week = 7 * 86_400_000L
+    private fun copy(name: String, age: Long) = File(VaultInbox.folder(app).apply { mkdirs() }, name).apply { writeBytes(byteArrayOf(1)); setLastModified(System.currentTimeMillis() - age) }
+    // Gleicher Aufbau wie FileProvider.getUriForFile, ohne dessen Pfadprüfung (scheitert unter Windows)
+    private fun uri(file: File) = Uri.parse("content://${app.packageName}.project-sources/vault_inbox/${file.name}")
+    @After fun cleanup() { VaultInbox.folder(app).deleteRecursively() }
+
+    @Test fun pruneKeepsCopiesOfThePendingTaskAndRecentSharesButRemovesOldLeftovers() {
+        val needed = copy("a.jpg", 2 * week); val stale = copy("b.jpg", 2 * week); val fresh = copy("c.jpg", 0)
+        val task = JSONObject().put("operation", "IMPORT").put("media", JSONArray()
+            .put(JSONObject().put("id", "x").put("source", RecipeJson.media(GalleryMedia("vault-inbox:a.jpg", uri(needed), "a.jpg", "", 0, isImported = true))))
+            .put(JSONObject().put("id", "y").put("source", RecipeJson.media(GalleryMedia("other", Uri.parse("content://media/external/images/media/1"), "o.jpg", "", 0)))))
+        val keep = VaultInbox.referenced(app, task)
+        assertEquals(setOf(needed), keep)
+        VaultInbox.prune(app, keep)
+        assertTrue(needed.exists()); assertFalse(stale.exists()); assertTrue(fresh.exists())
+        assertEquals(stale, VaultInbox.file(app, uri(stale)))
+        assertNull(VaultInbox.file(app, Uri.parse("content://media/external/images/media/1")))
+    }
+}

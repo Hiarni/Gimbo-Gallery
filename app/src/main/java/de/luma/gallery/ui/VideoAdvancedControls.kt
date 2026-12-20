@@ -1,6 +1,8 @@
 package de.luma.gallery.ui
 
+import android.content.Context
 import android.media.MediaMetadataRetriever
+import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
@@ -20,6 +22,14 @@ import de.luma.gallery.model.*
 import kotlinx.coroutines.*
 import java.util.UUID
 
+// Musik für Video und Tonspuren: nur Audio, Anzeigename (sonst fallbackName) und Länge auf dem IO-Thread lesen
+internal suspend fun importMusic(context: Context, uri: Uri, fallbackName: String): VideoMusic = withContext(Dispatchers.IO) {
+    require(context.contentResolver.getType(uri).orEmpty().startsWith("audio/"))
+    var name=fallbackName
+    context.contentResolver.query(uri,arrayOf("_display_name"),null,null,null)?.use { if(it.moveToFirst()) name=it.getString(0) ?: name }
+    val length=MediaMetadataRetriever().use { it.setDataSource(context,uri); it.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0 }
+    VideoMusic(uri.toString(),name,length)
+}
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -42,13 +52,7 @@ fun VideoAdvancedControls(source: GalleryMedia, recipe: VideoRecipe, onChange: (
         scope.launch {
             try {
                 VideoGrants.take(context,uri)
-                val music=withContext(Dispatchers.IO) {
-                    require(context.contentResolver.getType(uri).orEmpty().startsWith("audio/"))
-                    var name=strings.getString(R.string.music)
-                    context.contentResolver.query(uri,arrayOf("_display_name"),null,null,null)?.use { if(it.moveToFirst()) name=it.getString(0) ?: name }
-                    val length=MediaMetadataRetriever().use { it.setDataSource(context,uri); it.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0 }
-                    VideoMusic(uri.toString(),name,length)
-                }
+                val music=importMusic(context,uri,strings.getString(R.string.music))
                 val track=VideoAudioTrack(UUID.randomUUID().toString(),music,lengthMs=minOf(music.durationMs,current.outputDuration(source)).coerceAtLeast(1))
                 if(current.audioTracks.size<8) { trackId=track.id; commit(current.copy(audioTracks=current.audioTracks+track)) } else VideoGrants.releaseIfUnused(context,uri)
             } catch(e: Exception) { if(e is CancellationException) throw e; onError(e.userMessage(strings,R.string.video_import_failed)); VideoGrants.releaseIfUnused(context,uri) }

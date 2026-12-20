@@ -171,14 +171,16 @@ fun PhotoEditor(item: GalleryMedia, vm: GalleryViewModel, session: EditorSession
                         { draft = draft.withMarkup(it) }, { commit(draft) }, { commit(draft.copy(markups = it)) })
                     PhotoToolPage.CROP -> {
                         // Seitenverhältnis und Drehen zuerst: das braucht man beim Zuschneiden am häufigsten
+                        // Bis die Vorschau geladen ist, fehlt das echte Seitenverhältnis des Bildes (imageAspect wäre 1)
+                        val aspectKnown = source != null
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             items(listOf(strings.getString(R.string.free_crop) to null, "1:1" to 1f, "4:3" to 4f/3, "3:4" to 3f/4, "16:9" to 16f/9, "9:16" to 9f/16)) { (label, ratio) ->
                                 FilterChip(draft.cropRatio == ratio, { commitCrop(draft.copy(cropRatio = ratio,
-                                    cropBounds = if (ratio == null) bounds else CropBounds.centered(imageAspect, ratio))) }, { Text(label) })
+                                    cropBounds = if (ratio == null) bounds else CropBounds.centered(imageAspect, ratio))) }, { Text(label) }, enabled = aspectKnown)
                             }
                         }
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                            ActionButton(LumaIcons.Rotate90DegreesCw, strings.getString(R.string.rotate_90), { commit(draft.rotatedClockwise()) })
+                            ActionButton(LumaIcons.Rotate90DegreesCw, strings.getString(R.string.rotate_90), { commit(draft.rotatedClockwise()) }, enabled = aspectKnown)
                             ActionButton(LumaIcons.Flip, strings.getString(R.string.mirror), { commit(draft.mirrored()) })
                         }
                         Text(strings.getString(R.string.crop_drag_hint), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -191,9 +193,9 @@ fun PhotoEditor(item: GalleryMedia, vm: GalleryViewModel, session: EditorSession
                             Text(strings.getString(R.string.perspective_overlays_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                         FlowRow {
                             TextButton(onClick = { preciseCrop = !preciseCrop }) { Text(if (preciseCrop) strings.getString(R.string.hide_sliders) else strings.getString(R.string.precise_adjustment)) }
-                            TextButton(onClick = { commitCrop(draft.copy(cropBounds = CropBounds.centered(imageAspect, draft.cropRatio))) }) { Text(strings.getString(R.string.reset_crop)) }
+                            TextButton(onClick = { commitCrop(draft.copy(cropBounds = CropBounds.centered(imageAspect, draft.cropRatio))) }, enabled = aspectKnown) { Text(strings.getString(R.string.reset_crop)) }
                         }
-                        if (preciseCrop) {
+                        if (preciseCrop && aspectKnown) {
                             val maximum = CropBounds.centered(imageAspect, draft.cropRatio)
                             EditorSlider(if (draft.cropRatio == null) strings.getString(R.string.width) else strings.getString(R.string.size), (bounds.width / maximum.width).coerceIn(.05f, 1f), .05f..1f,
                                 onChange = { draft = draft.copy(cropBounds = bounds.withSize(maximum.width * it,

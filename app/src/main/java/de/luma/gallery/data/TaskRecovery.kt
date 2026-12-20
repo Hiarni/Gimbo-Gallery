@@ -8,12 +8,19 @@ import kotlinx.coroutines.sync.withLock
 object TaskRecovery {
     private val mutex=Mutex()
     private fun preferences(context:Context)=context.getSharedPreferences("gimbo-task-recovery",Context.MODE_PRIVATE)
-    internal fun automatic(context:Context,task:String,value:Boolean) {check(preferences(context).edit().putBoolean(task,value).commit())}
+    internal fun automatic(context:Context,task:String,value:Boolean) {check(preferences(context).edit().putBoolean(task,value).also {if(!value) it.remove("$task-attempts")}.commit())}
     internal fun eligible(context:Context,task:String)=preferences(context).getBoolean(task,false)
+    // Automatische Anläufe ohne Fortschritt: stürzt ein Element nativ ab, liefe die App sonst bei jedem Start erneut in den Absturz
+    internal fun attempt(context:Context,task:String):Boolean {
+        val count=preferences(context).getInt("$task-attempts",0)
+        if(count>=2) return false
+        check(preferences(context).edit().putInt("$task-attempts",count+1).commit()); return true
+    }
+    internal fun progressed(context:Context,task:String) {preferences(context).edit().remove("$task-attempts").commit()}
     suspend fun recover(context:Context)=mutex.withLock {
         runCatching {
             ExportController.inspect(context)
-            if(eligible(context,"export") && !ExportController.state.value.running && ExportController.read(context)!=null) ExportController.resume(context)
+            if(eligible(context,"export") && !ExportController.state.value.running && ExportController.read(context)!=null && attempt(context,"export")) ExportController.resume(context)
         }.onFailure {if(it is kotlinx.coroutines.CancellationException) throw it}
         runCatching {
             TransferController.inspect(context)

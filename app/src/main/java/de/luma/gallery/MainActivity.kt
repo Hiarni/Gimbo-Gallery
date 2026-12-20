@@ -35,7 +35,7 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {super.onResume();Updater.resumeConfirm(this)}
     // Lief die Bestätigung im Vordergrund an, pausiert sie diese Activity: dann nicht beim Zurückkehren erneut zeigen
     override fun onPause() {Updater.pendingConfirm=null;super.onPause()}
-    override fun onStop() {if(!isChangingConfigurations) de.luma.gallery.data.VaultController.lock(this);super.onStop()}
+    override fun onStop() {if(Updater.confirmRequested) Updater.confirmLeft=true;if(!isChangingConfigurations) de.luma.gallery.data.VaultController.lock(this);super.onStop()}
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()

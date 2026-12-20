@@ -66,7 +66,7 @@ internal fun GalleryTasks(state:GalleryState,transfer:TransferSnapshot,vm:Galler
             if(transferPending) TaskCard(strings.getString(R.string.transfer_channel),transfer.progress?.completed?:0,transfer.progress?.total?:0,transfer.running,
                 onOpen={expanded=false;onFiles()})
             if(backupPending) TaskCard(strings.getString(R.string.backup_title),state.backupSnapshot.done,state.backupSnapshot.total,state.backupBusy,
-                onPause=if(state.backupBusy) ({vm.cancelBackup();Unit}) else null,onResume=if(state.backupSnapshot.interrupted) ({vm.resumeBackup();Unit}) else null,onDiscard=if(state.backupSnapshot.interrupted) ({vm.discardBackup();Unit}) else null)
+                onPause=if(state.backupBusy) ({vm.cancelBackup();Unit}) else null,onResume=if(state.backupSnapshot.interrupted) ({vm.resumeBackup();Unit}) else null,onDiscard=if(state.backupSnapshot.interrupted) ({vm.dismissBackup();Unit}) else null)
             if(exportPending) TaskCard(strings.getString(R.string.export_notification_title),state.exportSnapshot.completed,state.exportSnapshot.total,state.exporting,
                 onPause=if(state.exporting) ({vm.cancelExport();Unit}) else null,onResume=if(state.exportSnapshot.interrupted) ({vm.resumeExport();Unit}) else null,onDiscard=if(state.exportSnapshot.interrupted) ({vm.discardExport();Unit}) else null,pauseLabel=R.string.cancel)
             if(cloud!=null) TaskCard(strings.getString(R.string.cloud_title),cloud.progress.getInt("done",0),cloud.progress.getInt("total",0),true,onOpen={expanded=false;onCloud()})

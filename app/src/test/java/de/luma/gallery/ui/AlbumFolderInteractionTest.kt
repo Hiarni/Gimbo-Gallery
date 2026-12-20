@@ -57,15 +57,21 @@ class AlbumFolderInteractionTest {
         compose.runOnIdle {assertEquals(0,opened)}
     }
 
-    @Test fun scrollingDuringFolderSelectionKeepsHeaderNotificationsStable() {
-        val events=mutableListOf<Boolean>()
-        val folders=(1..40).map {GalleryMedia("photo$it",Uri.EMPTY,"Photo$it.jpg","Folder%02d".format(it),0)}
-        compose.setContent {MaterialTheme {AlbumsScreen(emptyList(),folders,false,null,false,{},{},{},{_,_->},{},onAtTop={events+=it})}}
+    @Test fun holdingSelectsEvenWhenDragSelectIsOff() {
+        val folders=(1..4).map {GalleryMedia("photo$it",Uri.EMPTY,"Photo$it.jpg","Folder%02d".format(it),0)}
+        var opened=0
+        compose.setContent {MaterialTheme {AlbumsScreen(emptyList(),folders,false,null,false,{opened++},{opened++},{},{_,_->},{},dragSelect=false)}}
         compose.onNodeWithContentDescription("Albumvorschau Folder01").performTouchInput {longClick()}
-        compose.runOnIdle {events.clear()}
+        compose.onNodeWithText("1 ausgewählt").assertExists()
+        compose.runOnIdle {assertEquals(0,opened)}
+    }
+
+    @Test fun scrollingDuringFolderSelectionKeepsTheSelection() {
+        val folders=(1..40).map {GalleryMedia("photo$it",Uri.EMPTY,"Photo$it.jpg","Folder%02d".format(it),0)}
+        compose.setContent {MaterialTheme {AlbumsScreen(emptyList(),folders,false,null,false,{},{},{},{_,_->},{})}}
+        compose.onNodeWithContentDescription("Albumvorschau Folder01").performTouchInput {longClick()}
         compose.onNodeWithContentDescription("Albumraster").performScrollToNode(hasText("Folder35"))
         compose.onNodeWithText("1 ausgewählt").assertExists()
-        compose.runOnIdle {assertTrue(events.isEmpty())}
     }
 
     @Test fun importedCollectionIsSeparateFromDeviceFoldersAndCanRemoveItsReferences() {

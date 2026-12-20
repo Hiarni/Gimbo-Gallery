@@ -135,4 +135,19 @@ class PhotoGeometryTest {
         val ratio = before.copy(cropRatio = 1f).recroppedFrom(before, 2f)
         assertEquals(.7f, ratio.markups.single { it.id == "cover" }.left, .0001f); assertEquals(listOf("cover"), ratio.markups.map { it.id })
     }
+
+    @Test fun fixedRatioSnapsToExactPixelsOnTheFullImage() {
+        assertEquals(PixelCrop(0, 0, 2730, 2730), PixelCrop(0, 0, 2730, 2731).snapped(1f))
+        assertEquals(PixelCrop(11, 20, 300, 300), PixelCrop(10, 20, 302, 300).snapped(1f))
+        // Ränder aus der 1280er-Vorschau (Seitenverhältnis leicht anders) ergeben auf 6000×4000 trotzdem ein Quadrat
+        val fromPreview = PhotoRecipe(cropRatio = 1f, cropBounds = CropBounds.centered(1280f / 853, 1f)).cropPixels(6000, 4000)
+        assertEquals(fromPreview.width, fromPreview.height)
+        assertTrue(fromPreview.x >= 0 && fromPreview.x + fromPreview.width <= 6000)
+        // 1:1 angetippt, bevor die Vorschau geladen war (Seitenverhältnis 1): volle Fläche, jetzt mittig quadratisch
+        assertEquals(PixelCrop(1000, 0, 4000, 4000), PhotoRecipe(cropRatio = 1f, cropBounds = CropBounds()).cropPixels(6000, 4000))
+        val wide = PhotoRecipe(cropRatio = 16f / 9).cropPixels(6000, 4000)
+        assertEquals(6000 to 3375, wide.width to wide.height); assertTrue(wide.y in 312..313)
+        val free = PhotoRecipe(cropBounds = CropBounds(.1f, .2f, .5f, .9f))
+        assertEquals(free.boundsFor(1.5f).pixels(6000, 4000), free.cropPixels(6000, 4000))
+    }
 }

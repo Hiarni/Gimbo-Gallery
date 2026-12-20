@@ -81,6 +81,18 @@ enum class CropCorner(val left: Boolean, val top: Boolean) {
 data class PixelCrop(val x: Int, val y: Int, val width: Int, val height: Int)
 
 fun PhotoRecipe.boundsFor(imageAspect: Float) = cropBounds ?: CropBounds.centered(imageAspect, cropRatio)
+// Pixelausschnitt beim Rendern: festes Verhältnis exakt einhalten, auch wenn die Ränder aus der kleinen Vorschau stammen
+fun PhotoRecipe.cropPixels(width: Int, height: Int): PixelCrop {
+    val crop = boundsFor(width.toFloat() / height).pixels(width, height)
+    return cropRatio?.let { crop.snapped(it) } ?: crop
+}
+// Die zu lange Seite mittig auf round(andere Seite × Verhältnis) kürzen, nie über den Ausschnitt hinaus
+fun PixelCrop.snapped(ratio: Float): PixelCrop {
+    val w = (height * ratio).roundToInt().coerceIn(1, width)
+    if (w < width) return PixelCrop(x + (width - w) / 2, y, w, height)
+    val h = (width / ratio).roundToInt().coerceIn(1, height)
+    return PixelCrop(x, y + (height - h) / 2, width, h)
+}
 private fun PhotoRecipe.overlaysMapped(swap: Boolean, map: (MarkupPoint) -> MarkupPoint) = copy(
     markups = markups.map { it.copy(points = it.points.map(map), sample = map(it.sample)) },
     texts = texts.map { val p = map(MarkupPoint(it.x, it.y)); it.copy(x = p.x, y = p.y) },

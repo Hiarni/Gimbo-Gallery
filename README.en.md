@@ -8,7 +8,7 @@
 
 **Gallery. Editor. Your ideas.**
 
-![Version](https://img.shields.io/badge/Version-2.27.0-5b6cff)
+![Version](https://img.shields.io/badge/Version-2.28.0-5b6cff)
 ![Android](https://img.shields.io/badge/Android-10%2B-3ddc84?logo=android&logoColor=white)
 ![Kotlin](https://img.shields.io/badge/Kotlin-Jetpack_Compose-7f52ff?logo=kotlin&logoColor=white)
 ![License](https://img.shields.io/badge/License-MIT-f5a623)
@@ -52,6 +52,7 @@ The fastest way to tidy up your gallery: swipe photo by photo, like a deck of ca
 | **Tidy up and storage** | Duplicates (identical files and similar photos, optionally keeping the sharpest), storage overview with used space, file tools to copy, move and rename folders; collages, memories, color moods |
 | **Security** | Encrypted vault with device lock, also straight from other apps via "Share"; share photos without location; safe overwrite that declines lossy cases (HDR, motion photos, wide gamut); project backups, ZIP archive with locations, optional cloud or folder backup |
 | **Appearance** | Light, dark or pure black for OLED, accent or system colors, compact, standard or airy thumbnails, text size, bottom bar labels, video length and date headers on or off; tablet and landscape with a side rail, nothing hidden by the notch or system bars; settings with search |
+| **Gestures** | Your choice: swiping up and down and double tapping in the viewer, swiping up while sorting out; pinching the columns and drag-select can each be turned off |
 | **Android** | Works as the default gallery for "Open with", "Share to", photo picking and "Use as" (wallpaper, contact photo); background tasks with progress and notifications; all permissions asked once on first start, delete and overwrite without asking from Android 12 |
 | **Updates** | Checks for new versions on request and installs them without asking from Android 12; "What's new" for the current version in the settings; the update file is deleted afterwards (or kept in Downloads/Gimbo if you like) |
 | **Languages** | German and English, selectable in the app under Settings → Language; other system languages show English |

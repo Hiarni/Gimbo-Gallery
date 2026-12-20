@@ -323,7 +323,6 @@ class GalleryViewModel @JvmOverloads constructor(application: Application,
 
     fun saveMediaArchive(uri:Uri) = backupTask {de.luma.gallery.data.BackupController.start(getApplication(),de.luma.gallery.data.BackupOperation.ARCHIVE_WRITE,uri,state.value.media)}
     fun readMediaArchive(uri:Uri) = backupTask {de.luma.gallery.data.BackupController.start(getApplication(),de.luma.gallery.data.BackupOperation.ARCHIVE_READ,uri)}
-    fun dismissArchive() = backupTask {de.luma.gallery.data.BackupController.dismiss(getApplication())}
     fun restoreMediaArchive(tree:Uri) = backupTask {
         val review=state.value.archiveReview ?: return@backupTask
         de.luma.gallery.data.BackupController.start(getApplication(),de.luma.gallery.data.BackupOperation.ARCHIVE_RESTORE,tree,archive=review)
@@ -337,7 +336,6 @@ class GalleryViewModel @JvmOverloads constructor(application: Application,
     }
     fun cancelBackup() {de.luma.gallery.data.BackupController.pause(getApplication())}
     fun resumeBackup() = backupTask {de.luma.gallery.data.BackupController.resume(getApplication())}
-    fun discardBackup() = backupTask {de.luma.gallery.data.BackupController.dismiss(getApplication())}
     private fun backupTask(block:suspend ()->Unit)=viewModelScope.launch {
         try {block()} catch(error:Exception) {if(error is CancellationException) throw error;mutableMessages.emit(error.userMessage(strings,R.string.backup_failed))}
     }

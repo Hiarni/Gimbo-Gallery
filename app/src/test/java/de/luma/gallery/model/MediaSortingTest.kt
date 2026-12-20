@@ -24,6 +24,13 @@ class MediaSortingTest {
         assertEquals(listOf("a"),selectMedia(media,MediaFilter.FAVORITES,setOf("a"),sort=MediaSort.SIZE).map {it.id})
         assertEquals(listOf("b"),selectMedia(media,MediaFilter.PHOTOS,emptySet(),album="Camera",sort=MediaSort.NAME).map {it.id})
     }
+    @Test fun precomputedSearchKeysFindTheSameMedia() {
+        val keys=mediaSearchKeys(media,Locale.GERMAN)
+        listOf("camera","a family","video","janner 1970","nothing").forEach {query->
+            assertEquals(query,selectMedia(media,MediaFilter.ALL,emptySet(),query,locale=Locale.GERMAN).map {it.id},
+                selectMedia(media,MediaFilter.ALL,emptySet(),query,locale=Locale.GERMAN,searchKeys=keys).map {it.id})
+        }
+    }
     @Test fun equalPrimaryValuesHaveStableIdentityOrder() {
         val tied=media.map {it.copy(timestamp=0)}
         assertEquals(listOf("a","b","c"),selectMedia(tied,MediaFilter.ALL,emptySet()).map {it.id})

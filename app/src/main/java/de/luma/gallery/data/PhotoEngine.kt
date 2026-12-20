@@ -16,7 +16,7 @@ import androidx.core.graphics.createBitmap
 import de.luma.gallery.model.PhotoRecipe
 import de.luma.gallery.model.PhotoExportOptions
 import de.luma.gallery.model.PhotoFormat
-import de.luma.gallery.model.boundsFor
+import de.luma.gallery.model.cropPixels
 import de.luma.gallery.model.fitWithin
 import de.luma.gallery.model.PhotoCurves
 import de.luma.gallery.model.ToneCurveSampler
@@ -66,7 +66,7 @@ object PhotoEngine {
         matrix.postTranslate(-frame.left, -frame.top)
         val width = frame.width().roundToInt(); val height = frame.height().roundToInt()
         if (recipe.perspectiveX != 0f || recipe.perspectiveY != 0f) matrix.postConcat(PhotoPerspective.matrix(width, height, recipe.perspectiveX, recipe.perspectiveY))
-        val crop = recipe.boundsFor(width.toFloat() / height).pixels(width, height)
+        val crop = recipe.cropPixels(width, height)
         matrix.postTranslate(-crop.x.toFloat(), -crop.y.toFloat())
         val result = createBitmap(crop.width, crop.height)
         try {
@@ -115,16 +115,20 @@ object PhotoEngine {
     }
 
 
-    private fun applyExposure(bitmap: Bitmap, stops: Float, checkActive: () -> Unit) {
+    // Belichtung in Blenden je sRGB-Kanalwert: linearisieren, mit 2^Blenden skalieren, zurück nach sRGB (auch für Masken)
+    internal fun exposureLookup(stops: Float): IntArray {
         val factor = Math.pow(2.0, stops.toDouble())
-        val lookup = IntArray(256) { value ->
+        return IntArray(256) { value ->
             val srgb = value / 255.0
             val linear = if (srgb <= .04045) srgb / 12.92 else Math.pow((srgb + .055) / 1.055, 2.4)
             val adjusted = (linear * factor).coerceIn(0.0, 1.0)
             val encoded = if (adjusted <= .0031308) adjusted * 12.92 else 1.055 * Math.pow(adjusted, 1 / 2.4) - .055
             (encoded * 255).roundToInt().coerceIn(0, 255)
         }
+    }
 
+    private fun applyExposure(bitmap: Bitmap, stops: Float, checkActive: () -> Unit) {
+        val lookup = exposureLookup(stops)
         val row = IntArray(bitmap.width)
         for (y in 0 until bitmap.height) {
             checkActive()

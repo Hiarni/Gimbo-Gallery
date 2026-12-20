@@ -8,6 +8,8 @@ import de.luma.gallery.localization.requireMessage
 import kotlinx.coroutines.*
 import java.util.Locale
 
+enum class DocumentTransferPhase { SCANNING, COPYING, VERIFYING, REMOVING }
+data class DocumentTransferProgress(val phase: DocumentTransferPhase, val completed: Int, val total: Int, val name: String)
 
 internal class ResumableTransfer(private val context: Context, private val checkpoint: suspend (TransferTask) -> Unit) {
     private val tools = DocumentTools(context)

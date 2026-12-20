@@ -15,4 +15,35 @@ class PhotoAdjustmentRulesTest {
         assertEquals(-1f, PhotoRecipe(highlights = -1f).highlights, 0f)
         assertEquals(1f, PhotoRecipe(shadows = 1f, sharpness = 1f).sharpness, 0f)
     }
+
+    @Test fun strokeMasksSkipPixelsOutsideTheirPointsWithoutChangingWeights() {
+        val stroke = listOf(MarkupPoint(.3f, .4f), MarkupPoint(.5f, .45f), MarkupPoint(.6f, .7f))
+        val brush = PhotoMask("brush", MaskShape.BRUSH, x = .4f, y = .6f, width = .5f, height = .8f, feather = .5f, points = stroke, brushSize = .1f)
+        val lasso = brush.copy(id = "lasso", shape = MaskShape.FREEHAND, feather = .3f)
+        // Vergleich mit der vollen Abstandsrechnung ohne Rahmen
+        fun reference(mask: PhotoMask, px: Float, py: Float): Float {
+            val tx = (px - mask.x) / mask.width + .5f; val ty = (py - mask.y) / mask.height + .5f
+            var nearest = Float.MAX_VALUE; var inside = false
+            for (i in stroke.indices) {
+                val a = stroke[i]; val b = stroke[if (mask.shape == MaskShape.FREEHAND) (i + 1) % stroke.size else minOf(i + 1, stroke.lastIndex)]
+                val dx = b.x - a.x; val dy = b.y - a.y
+                val t = if (dx * dx + dy * dy == 0f) 0f else (((tx - a.x) * dx + (ty - a.y) * dy) / (dx * dx + dy * dy)).coerceIn(0f, 1f)
+                nearest = minOf(nearest, kotlin.math.hypot(tx - a.x - t * dx, ty - a.y - t * dy))
+                if ((a.y > ty) != (b.y > ty) && tx < (b.x - a.x) * (ty - a.y) / (b.y - a.y) + a.x) inside = !inside
+            }
+            if (mask.shape == MaskShape.FREEHAND) return if (!inside) 0f else (nearest / (mask.feather * .05f)).coerceIn(0f, 1f)
+            val radius = mask.brushSize / 2
+            return if (nearest >= radius) 0f else ((radius - nearest) / (radius * mask.feather)).coerceIn(0f, 1f)
+        }
+        var covered = 0
+        for (mask in listOf(brush, lasso)) for (iy in 0..100) for (ix in 0..100) {
+            val px = ix / 100f; val py = iy / 100f; val expected = reference(mask, px, py)
+            if (expected > 0f) covered++
+            assertEquals(expected, mask.weight(px, py), 0f)
+            assertEquals(1f - expected, mask.copy(inverted = true).weight(px, py), 0f)
+        }
+        assertTrue(covered > 50)
+        assertEquals(0f, brush.weight(.05f, .05f), 0f); assertEquals(1f, brush.copy(inverted = true).weight(.05f, .05f), 0f)
+        assertEquals(0f, lasso.weight(.95f, .95f), 0f)
+    }
 }

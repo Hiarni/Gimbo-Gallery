@@ -44,45 +44,29 @@ class DocumentToolsTest {
     @Test fun copyUsesFreeNameAndVerifiesWithoutOverwritingOriginalOrExistingFile() = runBlocking {
         val item = source(); val original = provider.records.getValue("source").file!!.readBytes()
         provider.add("existing", "target", "Photo.jpg", byteArrayOf(42))
-        val copied = tools.transfer(item, target, false)
+        val copied = tools.copyVerified(item, target).uri
         assertEquals("Photo (2).jpg", tools.describe(copied).name)
         assertArrayEquals(original, provider.records.getValue("source").file!!.readBytes())
         assertArrayEquals(original, provider.records.getValue(DocumentsContract.getDocumentId(copied)).file!!.readBytes())
         assertArrayEquals(byteArrayOf(42), provider.records.getValue("existing").file!!.readBytes())
     }
-    @Test fun moveDeletesOriginalOnlyAfterVerificationAndFailedVerificationCleansTarget() = runBlocking {
+    @Test fun failedVerificationCleansTargetAndKeepsOriginal() = runBlocking {
         val item = source()
         provider.corruptNewReads = true
-        assertTrue(runCatching { tools.transfer(item, target, true) }.isFailure)
+        assertTrue(runCatching { tools.copyVerified(item, target) }.isFailure)
         assertTrue(provider.records.containsKey("source"))
         assertTrue(tools.children(target).isEmpty())
         provider.corruptNewReads = false
-        val copied = tools.transfer(item, target, true)
-        assertFalse(provider.records.containsKey("source"))
-        assertNotNull(tools.describe(copied))
-    }
-    @Test fun failedSourceDeletionKeepsVerifiedCopyAndFolderActionsRespectCollisions() = runBlocking {
-        provider.failDeleteSource = true
-        assertTrue(runCatching { tools.transfer(source(), target, true) }.isFailure)
+        val copied = tools.copyVerified(item, target)
         assertTrue(provider.records.containsKey("source"))
-        assertEquals(1, tools.children(target).size)
+        assertEquals(copied.fingerprint, tools.fingerprint(copied.uri))
+    }
+    @Test fun folderActionsRespectCollisions() = runBlocking {
         val folder = tools.createFolder(target, "New")
         tools.rename(target, tools.describe(folder), "Renamed")
         assertEquals("Renamed", tools.describe(folder).name)
         assertTrue(runCatching { tools.createFolder(target, "renamed") }.isFailure)
         assertTrue(runCatching { documentName("../escape") }.isFailure)
-    }
-
-    @Test fun sourceChangedDuringVerificationIsKeptAlongsideTheVerifiedOldCopy() = runBlocking {
-        val item = source()
-        val original = provider.records.getValue("source").file!!.readBytes()
-        val changed = ByteArray(original.size) { 127 }
-        provider.changedSourceOnVerification = changed
-        val failure = runCatching { tools.transfer(item, target, true) }.exceptionOrNull()
-        assertEquals(de.luma.gallery.R.string.copy_source_changed, (failure as de.luma.gallery.localization.ResourceFailure).messageRes)
-        assertArrayEquals(changed, provider.records.getValue("source").file!!.readBytes())
-        val kept = tools.children(target).single()
-        assertArrayEquals(original, provider.records.getValue(DocumentsContract.getDocumentId(kept.uri)).file!!.readBytes())
     }
 
     @Test fun missingDocumentsAreReportedAsAbsentSoResumeCanContinue() = runBlocking {
@@ -98,14 +82,10 @@ class DocumentToolsTest {
         val records = linkedMapOf("root" to Record("Root", DocumentsContract.Document.MIME_TYPE_DIR, null, null),
             "target" to Record("Target", DocumentsContract.Document.MIME_TYPE_DIR, "root", null))
         var onOpenDocument: (() -> Unit)? = null
-        var changedSourceOnVerification: ByteArray? = null
         var corruptNewReads = false
         var failDeleteSource = false
         val blockedDeletes = mutableSetOf<String>()
         val flagOverrides = mutableMapOf<String, Int>()
-        val deletions = mutableListOf<String>()
-        var afterDelete: ((String) -> Unit)? = null
-        var repeatedChild: Pair<String, String>? = null
         init { add("source", "root", "Photo.jpg", ByteArray(200_000) { (it % 251).toByte() }) }
         fun add(id: String, parent: String, name: String, bytes: ByteArray) {
             records[id] = Record(name, "image/jpeg", parent, File(folder, id).apply { writeBytes(bytes) })
@@ -133,15 +113,11 @@ class DocumentToolsTest {
         override fun queryDocument(documentId: String, projection: Array<out String>?) = cursor(listOf(documentId), projection)
         override fun queryChildDocuments(parentDocumentId: String, projection: Array<out String>?, sortOrder: String?): Cursor {
             val ids = records.filterValues { it.parent == parentDocumentId }.keys.toMutableList()
-            repeatedChild?.takeIf { it.first == parentDocumentId }?.let { ids += it.second }
             return cursor(ids, projection)
         }
         override fun openDocument(documentId: String, mode: String, signal: CancellationSignal?): ParcelFileDescriptor {
             onOpenDocument?.invoke()
             val file = records.getValue(documentId).file ?: throw java.io.FileNotFoundException()
-            if (mode == "r" && documentId.startsWith("new-")) changedSourceOnVerification?.let {
-                records.getValue("source").file!!.writeBytes(it); changedSourceOnVerification = null
-            }
             if (corruptNewReads && mode == "r" && documentId.startsWith("new-")) file.writeBytes(byteArrayOf(9))
             return ParcelFileDescriptor.open(file, ParcelFileDescriptor.parseMode(mode))
         }
@@ -156,9 +132,7 @@ class DocumentToolsTest {
             if (documentId in blockedDeletes || (documentId == "source" && failDeleteSource)) throw java.io.FileNotFoundException()
 
             check(records.values.none { it.parent == documentId }) { "Attempt to delete a populated folder" }
-            deletions += documentId
             records.remove(documentId)?.file?.delete()
-            afterDelete?.invoke(documentId)
         }
         override fun isChildDocument(parentDocumentId: String, documentId: String): Boolean {
             var current: String? = documentId

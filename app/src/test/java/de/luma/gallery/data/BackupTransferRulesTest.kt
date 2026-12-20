@@ -111,6 +111,16 @@ class BackupTransferRulesTest {
         assertEquals(2,cloud.records().size);assertTrue(cloud.records().all {it.modified!=null})
     }
 
+    @Test fun unreadableSourceIsSkippedAndTheOthersAreStillBackedUp()=runBlocking {
+        // Veralteter MediaStore-Eintrag: die Zeile existiert, die Datei lässt sich nicht öffnen
+        originals.broken+=1L
+        val cloud=cloud();cloud.synchronize()
+        assertEquals(listOf(media(2).uri.toString()),cloud.records().map {it.source})
+        assertNotNull(cloud.status().message)
+        originals.broken.clear();cloud.synchronize()
+        assertEquals(2,cloud.records().size);assertNull(cloud.status().message)
+    }
+
     @Test fun lostLedgerAdoptsVerifiedCloudCopiesInsteadOfUploadingDuplicates()=runBlocking {
         val cloud=cloud();cloud.synchronize()
         java.io.File(app.filesDir,"luma-cloud-ledger.json").delete()

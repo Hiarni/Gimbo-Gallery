@@ -4,6 +4,15 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
+private fun searchDateFormat(locale: Locale) = SimpleDateFormat("yyyy-MM-dd dd.MM.yyyy MMMM yyyy", locale)
+private fun mediaSearchKey(item: GalleryMedia, date: SimpleDateFormat) = "${item.name} ${item.album} ${date.format(Date(item.timestamp))}".searchKey()
+
+/** Suchtext (Name, Ordner, Datum in mehreren Schreibweisen) für jedes Medium, einmal je Bibliothek und Sprache. */
+fun mediaSearchKeys(media: List<GalleryMedia>, locale: Locale): Map<String, String> {
+    val date = searchDateFormat(locale)
+    return media.associate { it.id to mediaSearchKey(it, date) }
+}
+
 fun selectMedia(
     media: List<GalleryMedia>,
     filter: MediaFilter,
@@ -13,9 +22,11 @@ fun selectMedia(
     newestFirst: Boolean = true,
     locale: Locale = Locale.getDefault(),
     sort: MediaSort = MediaSort.DATE,
+    // Vorab berechnete Suchtexte je Medien-ID (mediaSearchKeys), damit nicht jeder Tastendruck alle neu aufbaut
+    searchKeys: Map<String, String>? = null,
 ): List<GalleryMedia> {
     val words = query.searchKey().split(Regex("\\s+")).filter { it.isNotBlank() }
-    val date = SimpleDateFormat("yyyy-MM-dd dd.MM.yyyy MMMM yyyy", locale)
+    val date by lazy { searchDateFormat(locale) }
     val result = media.filter { item ->
         (album == null || item.folder == album) &&
             when (filter) {
@@ -24,7 +35,7 @@ fun selectMedia(
                 MediaFilter.VIDEOS -> item.isVideo
                 MediaFilter.FAVORITES -> item.id in favorites
                 MediaFilter.SCREENSHOTS -> item.isScreenshot
-            } && (words.isEmpty() || "${item.name} ${item.album} ${date.format(Date(item.timestamp))}".searchKey().let { key -> words.all { it in key } })
+            } && (words.isEmpty() || (searchKeys?.get(item.id) ?: mediaSearchKey(item, date)).let { key -> words.all { it in key } })
     }
     val collator=java.text.Collator.getInstance(locale).apply {strength=java.text.Collator.PRIMARY}
     val alphabet=Comparator<String> {a,b->collator.compare(a,b)}

@@ -12,6 +12,40 @@
 
 </div>
 
+## 2.28.0
+- Gestures your way: new "Gestures" section in the settings; in the viewer you choose what swiping up and down and double tapping do (close, info, zoom, favorite, share, edit, archive, trash or nothing)
+- Sort out: swiping up can now be set freely too, like left and right
+- Photo overview: pinching the columns and selecting by holding and dragging can each be turned off
+- Quick access in color again: every tile has its own color, the rest of the app stays calm in the accent tone
+- Sturdier: cloud backup, vault, updates and export handle errors, interruptions and large libraries much better
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Gallery@main/docs/badges/fix-en-17.svg" alt="17 bug fixes – Show list"></picture></summary>
+
+<br>
+
+| Area | What is better now |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Viewer-0EA5E9?style=flat-square" alt="Viewer"></picture> | Pulling down and back still closed the viewer |
+| <picture><img src="https://img.shields.io/badge/Gallery-14B8A6?style=flat-square" alt="Gallery"></picture> | “Select all” and “Album” with a very large selection crashed the app as soon as it went to the background |
+| <picture><img src="https://img.shields.io/badge/Gallery-14B8A6?style=flat-square" alt="Gallery"></picture> | In landscape, pinching the columns caused an error message or jumping columns |
+| <picture><img src="https://img.shields.io/badge/Gallery-14B8A6?style=flat-square" alt="Gallery"></picture> | Search stuttered on every keystroke in large libraries |
+| <picture><img src="https://img.shields.io/badge/Backup-6366F1?style=flat-square" alt="Backup"></picture> | A single unreadable file stopped the whole cloud backup, nothing after it was ever saved |
+| <picture><img src="https://img.shields.io/badge/Backup-6366F1?style=flat-square" alt="Backup"></picture> | From 20,000 photos and videos on, the cloud backup saved nothing at all |
+| <picture><img src="https://img.shields.io/badge/Backup-6366F1?style=flat-square" alt="Backup"></picture> | The first cloud backup run and its cleanup took very long in large libraries |
+| <picture><img src="https://img.shields.io/badge/Backup-6366F1?style=flat-square" alt="Backup"></picture> | A power loss at the wrong moment while overwriting could cost the original |
+| <picture><img src="https://img.shields.io/badge/Vault-0F766E?style=flat-square" alt="Vault"></picture> | Photos shared to the vault stayed unencrypted in app storage while a vault task was paused |
+| <picture><img src="https://img.shields.io/badge/Editor-8B5CF6?style=flat-square" alt="Editor"></picture> | Perspective with both sliders near the edge folded the picture |
+| <picture><img src="https://img.shields.io/badge/Editor-8B5CF6?style=flat-square" alt="Editor"></picture> | Brush and freehand masks made the preview very slow |
+| <picture><img src="https://img.shields.io/badge/Editor-8B5CF6?style=flat-square" alt="Editor"></picture> | A fixed ratio like 1:1 was one pixel off in the export, and did not apply at all before the preview loaded |
+| <picture><img src="https://img.shields.io/badge/Editor-8B5CF6?style=flat-square" alt="Editor"></picture> | A photo that crashed the export crashed the app again on every start |
+| <picture><img src="https://img.shields.io/badge/Update-EC4899?style=flat-square" alt="Update"></picture> | Leaving the install confirmation with Home got stuck at “Installing” |
+| <picture><img src="https://img.shields.io/badge/Update-EC4899?style=flat-square" alt="Update"></picture> | Every install error was called “cancelled”, even a full storage |
+| <picture><img src="https://img.shields.io/badge/Update-EC4899?style=flat-square" alt="Update"></picture> | A kept update file could end up incomplete in Downloads, a double tap started two downloads |
+| <picture><img src="https://img.shields.io/badge/Widget-EAB308?style=flat-square" alt="Widget"></picture> | With several “On this day” widgets only one refreshed at midnight |
+
+</details>
+
 ## 2.27.0
 - Settings with search: everything collapsed as an overview, a search field finds every option; "What's new" shows only the current version, all changes are on GitHub
 - Calmer scrolling: the top bar hides when scrolling down and returns right away when swiping up, the date handle drags comfortably through the whole library

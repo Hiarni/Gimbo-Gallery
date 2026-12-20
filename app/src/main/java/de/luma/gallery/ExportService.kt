@@ -34,7 +34,8 @@ class ExportService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == CANCEL) { TaskRecovery.automatic(this,"export",false); cancelRequested = true; job?.cancel(); if (job == null) stopSelf(); return START_NOT_STICKY }
         if (job != null) return START_STICKY
-        if(intent==null && !TaskRecovery.eligible(this,"export")) {stopSelf();return START_NOT_STICKY}
+        // Neustart durch Android nach Prozessende zählt wie ein automatischer Anlauf
+        if(intent==null && !(TaskRecovery.eligible(this,"export") && TaskRecovery.attempt(this,"export"))) {stopSelf();return START_NOT_STICKY}
         val type = if (Build.VERSION.SDK_INT >= 35) ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROCESSING else ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
         try { ServiceCompat.startForeground(this, NOTICE, notification(), type) } catch (error: Exception) {
             val old = ExportController.state.value
@@ -80,6 +81,7 @@ class ExportService : Service() {
                     val finished = task.copy(completed = index + 1)
                     request = finished
                     ExportController.write(this@ExportService, finished)
+                    TaskRecovery.progressed(this@ExportService,"export")
                     if(task.overwrite) SafeReplacement(this@ExportService).cleanup(task.id)
                 }
                 success = true

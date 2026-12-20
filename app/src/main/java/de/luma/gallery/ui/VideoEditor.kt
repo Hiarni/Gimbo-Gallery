@@ -1,6 +1,5 @@
 package de.luma.gallery.ui
 
-import android.media.MediaMetadataRetriever
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
@@ -192,13 +191,7 @@ fun VideoEditor(item: GalleryMedia, vm: GalleryViewModel, session: EditorSession
         if (uri != null) scope.launch {
             try {
                 VideoGrants.take(context, uri)
-                val music = withContext(Dispatchers.IO) {
-                    require(context.contentResolver.getType(uri).orEmpty().startsWith("audio/"))
-                    var name = strings.getString(R.string.music)
-                    context.contentResolver.query(uri, arrayOf("_display_name"), null, null, null)?.use { if (it.moveToFirst()) name = it.getString(0) ?: name }
-                    val duration = MediaMetadataRetriever().use { it.setDataSource(context, uri); it.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0 }
-                    VideoMusic(uri.toString(), name, duration)
-                }
+                val music = importMusic(context, uri, strings.getString(R.string.music))
                 commit(draft.copy(music = music))
             } catch (e: Exception) { if (e is CancellationException) throw e; error = e.userMessage(strings, R.string.video_import_failed); VideoGrants.releaseIfUnused(context, uri) }
         }

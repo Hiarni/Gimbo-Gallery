@@ -12,6 +12,40 @@
 
 </div>
 
+## 2.28.0
+- Gesten nach Wunsch: neuer Bereich „Gesten“ in den Einstellungen; in der Vollansicht legst du fest, was Wischen nach oben und unten und Doppeltippen tun (Schließen, Infos, Zoom, Favorit, Teilen, Bearbeiten, Archivieren, Papierkorb oder nichts)
+- Aussortieren: auch das Wischen nach oben ist jetzt frei belegbar, wie links und rechts
+- Fotoübersicht: Spalten mit zwei Fingern ändern und Auswählen durch Halten und Ziehen lassen sich einzeln abschalten
+- Schnellzugriff wieder farbig: jede Kachel hat ihre eigene Farbe, der Rest der App bleibt ruhig im Ton der Akzentfarbe
+- Robuster: Cloud-Sicherung, Tresor, Updates und Export überstehen Fehler, Abbrüche und große Bibliotheken deutlich besser
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Gallery@main/docs/badges/fix-de-17.svg" alt="17 Fehlerbehebungen – Liste anzeigen"></picture></summary>
+
+<br>
+
+| Bereich | Was jetzt besser ist |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Vollansicht-0EA5E9?style=flat-square" alt="Vollansicht"></picture> | Ein zurückgezogenes Wischen nach unten schloss die Vollansicht trotzdem |
+| <picture><img src="https://img.shields.io/badge/Galerie-14B8A6?style=flat-square" alt="Galerie"></picture> | „Alle auswählen“ und „Album“ mit sehr vielen Fotos ließ die App abstürzen, sobald sie in den Hintergrund ging |
+| <picture><img src="https://img.shields.io/badge/Galerie-14B8A6?style=flat-square" alt="Galerie"></picture> | Im Querformat führte das Ändern der Spalten mit zwei Fingern zu einer Fehlermeldung oder springenden Spalten |
+| <picture><img src="https://img.shields.io/badge/Galerie-14B8A6?style=flat-square" alt="Galerie"></picture> | Die Suche stockte in großen Bibliotheken bei jedem Tastendruck |
+| <picture><img src="https://img.shields.io/badge/Sicherung-6366F1?style=flat-square" alt="Sicherung"></picture> | Eine einzige unlesbare Datei stoppte die ganze Cloud-Sicherung, alles danach wurde nie gesichert |
+| <picture><img src="https://img.shields.io/badge/Sicherung-6366F1?style=flat-square" alt="Sicherung"></picture> | Ab 20.000 Fotos und Videos sicherte die Cloud-Sicherung gar nichts mehr |
+| <picture><img src="https://img.shields.io/badge/Sicherung-6366F1?style=flat-square" alt="Sicherung"></picture> | Erster Lauf und Aufräumen der Cloud-Sicherung dauerten in großen Bibliotheken sehr lange |
+| <picture><img src="https://img.shields.io/badge/Sicherung-6366F1?style=flat-square" alt="Sicherung"></picture> | Ein Stromausfall im falschen Moment beim Überschreiben konnte das Original kosten |
+| <picture><img src="https://img.shields.io/badge/Tresor-0F766E?style=flat-square" alt="Tresor"></picture> | An den Tresor geteilte Fotos blieben unverschlüsselt im App-Speicher, wenn ein Tresor-Auftrag pausiert war |
+| <picture><img src="https://img.shields.io/badge/Editor-8B5CF6?style=flat-square" alt="Editor"></picture> | Perspektive mit beiden Reglern nahe am Rand faltete das Bild |
+| <picture><img src="https://img.shields.io/badge/Editor-8B5CF6?style=flat-square" alt="Editor"></picture> | Pinsel- und Freihandmasken machten die Vorschau sehr langsam |
+| <picture><img src="https://img.shields.io/badge/Editor-8B5CF6?style=flat-square" alt="Editor"></picture> | Ein festes Seitenverhältnis wie 1:1 lag im Export um einen Pixel daneben, vor dem Laden der Vorschau galt es gar nicht |
+| <picture><img src="https://img.shields.io/badge/Editor-8B5CF6?style=flat-square" alt="Editor"></picture> | Ein Foto, das den Export abstürzen ließ, brachte die App bei jedem Start erneut zum Absturz |
+| <picture><img src="https://img.shields.io/badge/Update-EC4899?style=flat-square" alt="Update"></picture> | Wer die Installationsbestätigung mit Home verließ, blieb bei „Wird installiert“ hängen |
+| <picture><img src="https://img.shields.io/badge/Update-EC4899?style=flat-square" alt="Update"></picture> | Jeder Installationsfehler hieß „abgebrochen“, auch Platzmangel |
+| <picture><img src="https://img.shields.io/badge/Update-EC4899?style=flat-square" alt="Update"></picture> | Eine behaltene Update-Datei konnte unvollständig in Downloads landen, doppeltes Tippen startete zwei Downloads |
+| <picture><img src="https://img.shields.io/badge/Widget-EAB308?style=flat-square" alt="Widget"></picture> | Mit mehreren „An diesem Tag“-Widgets wurde um Mitternacht nur eines aktualisiert |
+
+</details>
+
 ## 2.27.0
 - Einstellungen mit Suche: alles zugeklappt als Übersicht, ein Suchfeld findet jede Option; „Was ist neu“ zeigt nur die aktuelle Version, alle Änderungen gibt es auf GitHub
 - Ruhigeres Scrollen: die obere Leiste verschwindet beim Hinunterscrollen und kommt beim Hochwischen sofort zurück, der Datums-Ziehgriff lässt sich bequem durch die ganze Bibliothek ziehen

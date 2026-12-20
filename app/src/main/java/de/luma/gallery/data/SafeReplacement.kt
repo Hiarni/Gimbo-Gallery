@@ -74,7 +74,8 @@ internal class SafeReplacement(private val context:Context,private val clearDraf
             } finally {probe.release()}
         } else null
         requireMessage(context.filesDir.usableSpace > (item.size.coerceAtLeast(16_000_000)*3),R.string.storage_unavailable)
-        resolver.openInputStream(android.provider.MediaStore.setRequireOriginal(item.uri))?.use {input->old.outputStream().use {input.copyTo(it)}} ?: throw java.io.IOException()
+        // Sicherungskopie auf den Datenträger zwingen, bevor das Original mit "wt" gekürzt wird
+        resolver.openInputStream(android.provider.MediaStore.setRequireOriginal(item.uri))?.use {input->java.io.FileOutputStream(old).use {input.copyTo(it);it.fd.sync()}} ?: throw java.io.IOException()
         val originalHash=hash(old)
         write(journal,JSONObject().put("uri",item.uri.toString()).put("original",old.name).put("originalHash",originalHash).put("phase","PREPARING"))
         val source=item.copy(uri=Uri.fromFile(old),isDemo=false)
@@ -125,7 +126,9 @@ internal class SafeReplacement(private val context:Context,private val clearDraf
     suspend fun needsRecovery(id:String)=phase(id)=="WRITING"
     suspend fun hasCommitted(id:String)=phase(id)=="DONE"
     private fun copy(file:File,uri:Uri) {
-        requireNotNull(resolver.openOutputStream(uri,"wt")).use {output->file.inputStream().use {it.copyTo(output)}}
+        // MediaStore liefert meist einen AutoCloseOutputStream (FileOutputStream): vor dem Schließen auf den Datenträger schreiben; Pipes können kein sync
+        requireNotNull(resolver.openOutputStream(uri,"wt")).use {output->file.inputStream().use {it.copyTo(output)};output.flush()
+            try {(output as? java.io.FileOutputStream)?.fd?.sync()} catch(_:java.io.SyncFailedException) {}}
     }
     suspend fun recover(id:String)=withContext(Dispatchers.IO+NonCancellable) {
         val dir=directory(id);val journal=AtomicFile(File(dir,"journal.json"))

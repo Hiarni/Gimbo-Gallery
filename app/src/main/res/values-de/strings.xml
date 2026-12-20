@@ -427,7 +427,6 @@
     <string name="file_action_failed">Die Dateiaktion ist fehlgeschlagen. Prüfe Ordnerzugriff und freien Speicher.</string>
     <string name="folder_too_large">Die Ordnergrenze von 5.000 Einträgen ist erreicht. Wähle einen kleineren Ordner.</string>
     <string name="copy_verification_failed">Die kopierte Datei konnte nicht überprüft werden. Das Original bleibt erhalten.</string>
-    <string name="copy_source_kept">Die Kopie wurde gespeichert, das Original konnte jedoch nicht entfernt werden. Beide Dateien bleiben erhalten.</string>
     <string name="copy_review">„%1$s“ nach „%2$s“ kopieren? Vorhandene Dateien bleiben erhalten; ein freier Name wird verwendet.</string>
     <string name="move_review">„%1$s“ nach „%2$s“ verschieben? Das Original wird erst entfernt, nachdem die Kopie erneut gelesen und geprüft wurde. Projekte mit der bisherigen Datei müssen gegebenenfalls neu verknüpft werden.</string>
     <string name="file_action_done">Dateiaktion abgeschlossen</string>
@@ -1147,6 +1146,7 @@
     <string name="gesture_info">Details</string>
     <string name="gesture_zoom">Vergrößern</string>
     <string name="gesture_trash">In den Papierkorb</string>
+    <string name="gesture_archive">Archivieren / zurückholen</string>
     <string name="gestures_title">Gesten</string>
     <string name="gestures_summary">Wischen und Tippen in Vollansicht, Fotoübersicht und beim Aussortieren</string>
     <string name="gestures_viewer">Vollansicht</string>
@@ -1158,4 +1158,8 @@
     <string name="gesture_drag_select">Halten und ziehen zum Auswählen</string>
     <string name="gesture_drag_select_hint">Ein Foto gedrückt halten, dann über weitere ziehen</string>
     <string name="review_up">Nach oben wischen</string>
+    <plurals name="cloud_skipped">
+        <item quantity="one">%1$d Foto oder Video wurde in diesem Lauf nicht gesichert, weil die Obergrenze der Sicherung erreicht ist.</item>
+        <item quantity="other">%1$d Fotos und Videos wurden in diesem Lauf nicht gesichert, weil die Obergrenze der Sicherung erreicht ist.</item>
+    </plurals>
 </resources>

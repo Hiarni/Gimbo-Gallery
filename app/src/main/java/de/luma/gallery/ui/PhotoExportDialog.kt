@@ -26,6 +26,8 @@ fun PhotoExportDialog(initial: PhotoExportOptions, onDismiss: () -> Unit, onExpo
     val strings = appStrings()
     var options by androidx.compose.runtime.saveable.rememberSaveable(stateSaver = exportOptionsSaver) { mutableStateOf(initial) }
     val context = LocalContext.current
+    // Dateityp des Originals nur einmal abfragen, nicht bei jedem Neuzeichnen (z. B. beim Ziehen des Qualitätsreglers)
+    val overwriteMime = remember(overwriteItem?.uri) { overwriteItem?.let { context.contentResolver.getType(it.uri) } }
     var locationDenied by remember { mutableStateOf(false) }
     var requestingLocation by remember { mutableStateOf(false) }
     val locationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -49,7 +51,7 @@ fun PhotoExportDialog(initial: PhotoExportOptions, onDismiss: () -> Unit, onExpo
     }) { Text(strings.getString(R.string.save_copy)) }
 
             if(overwriteItem!=null && onOverwrite!=null) {
-                val matching=context.contentResolver.getType(overwriteItem.uri)==options.format.mime
+                val matching=overwriteMime==options.format.mime
                 OverwriteButton(overwriteItem,matching) {onOverwrite(options)}
             }
             TextButton(onClick = onDismiss) { Text(strings.getString(R.string.cancel)) }
@@ -75,7 +77,7 @@ fun PhotoExportDialog(initial: PhotoExportOptions, onDismiss: () -> Unit, onExpo
                     Text(strings.getString(R.string.metadata_location_hint), style = MaterialTheme.typography.bodySmall)
             } else Text(strings.getString(R.string.metadata_png_hint), style = MaterialTheme.typography.bodySmall)
             Text(strings.getString(R.string.export_photo_location), style = MaterialTheme.typography.bodySmall)
-            if(overwriteItem!=null && onOverwrite!=null) Text(strings.getString(if(context.contentResolver.getType(overwriteItem.uri)!=options.format.mime) R.string.overwrite_format_hint else R.string.overwrite_keeps_original),style=MaterialTheme.typography.bodySmall)
+            if(overwriteItem!=null && onOverwrite!=null) Text(strings.getString(if(overwriteMime!=options.format.mime) R.string.overwrite_format_hint else R.string.overwrite_keeps_original),style=MaterialTheme.typography.bodySmall)
     }
 }
 
