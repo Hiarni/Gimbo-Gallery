@@ -98,10 +98,26 @@ class ResumableTransferTest {
         // Ein Journal je Ordner, nicht je Datei
         assertTrue(writes<=4)
         val created=provider.records.keys.filter{it.startsWith("new-")}.toSet();assertEquals(3,created.size)
+        // Verwerfen fände die angelegten, aber noch nicht vermerkten Dateien über ihren Namen
+        assertEquals(setOf("A.jpg","B.jpg"),TransferController.partialTargets(context,saved).map{provider.records.getValue(DocumentsContract.getDocumentId(Uri.parse(it))).name}.toSet())
         engine().run(saved){}
         assertEquals(created,provider.records.keys.filter{it.startsWith("new-")}.toSet())
         val copies=provider.records.filterKeys{it in created}.values.filter{it.file!=null}.associate{it.name to it.file!!.readBytes().toList()}
         assertEquals(mapOf("A.jpg" to listOf<Byte>(1),"B.jpg" to listOf<Byte>(2)),copies)
         assertTrue(TransferJournal(context).read()!!.nodes.all{it.target!=null && (it.directory || it.hash!=null)})
+    }
+    @Test fun plannedNameNeverAdoptsAFileThatAnotherEntryAlreadyOwns()=runBlocking {
+        provider.addFolder("folder","root","Folder");provider.add("a","folder","A.jpg",byteArrayOf(1));provider.add("b","folder","B.jpg",byteArrayOf(2))
+        // Der Anbieter hat die Kopie von A beim Anlegen "B.jpg" genannt
+        provider.addFolder("dest","target","Folder");provider.add("existing","dest","B.jpg",byteArrayOf())
+        val task=task("folder").apply {
+            nodes+=TransferNode(uri("folder").toString(),-1,"Folder",DocumentsContract.Document.MIME_TYPE_DIR,0,target=uri("dest").toString(),targetName="Folder")
+            nodes+=TransferNode(uri("a").toString(),0,"A.jpg","image/jpeg",0,target=uri("existing").toString(),targetName="B.jpg")
+            nodes+=TransferNode(uri("b").toString(),0,"B.jpg","image/jpeg",0,targetName="B.jpg")
+        }
+        engine().run(task){}
+        assertNotEquals(task.nodes[1].target,task.nodes[2].target)
+        assertArrayEquals(byteArrayOf(1),provider.records.getValue("existing").file!!.readBytes())
+        assertArrayEquals(byteArrayOf(2),provider.records.getValue(DocumentsContract.getDocumentId(Uri.parse(task.nodes[2].target))).file!!.readBytes())
     }
 }

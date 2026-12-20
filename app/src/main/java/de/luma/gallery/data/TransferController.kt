@@ -59,13 +59,24 @@ object TransferController {
         check(!state.value.running)
         TaskRecovery.automatic(context,"transfer",false)
         withContext(Dispatchers.IO) {
-            runCatching { TransferJournal(context).read() }.getOrNull()?.let { task -> if (!task.verified) partialTargets(task).forEach { runCatching { DocumentsContract.deleteDocument(context.contentResolver, Uri.parse(it)) } } }
+            runCatching { TransferJournal(context).read() }.getOrNull()?.let { task -> if (!task.verified) partialTargets(context, task).forEach { runCatching { DocumentsContract.deleteDocument(context.contentResolver, Uri.parse(it)) } } }
             val tree = runCatching { SelectionJournal(context).read()?.tree }.getOrNull()
             TransferJournal(context).delete(); SelectionJournal(context).delete();DocumentActionJournal(context).delete()
             tree?.let { releaseUnusedPermission(context, Uri.parse(it)) }
         }
         update(state.value.copy(interrupted = false, progress = null, moveSources = emptyList()))
     }
-    internal fun partialTargets(task: TransferTask) = task.nodes.filter { !it.directory && it.target != null && it.hash == null }.mapNotNull { it.target }
+    // Auch Dateien, die nach dem Anlegen noch nicht im Journal standen: ihr vorgemerkter Name war beim Planen frei
+    internal suspend fun partialTargets(context: Context, task: TransferTask): List<String> {
+        val tools = DocumentTools(context); val listings = HashMap<String, List<DocumentEntry>>()
+        val owned = task.nodes.mapNotNullTo(HashSet()) { it.target }
+        return task.nodes.filter { !it.directory && it.hash == null }.mapNotNull { node ->
+            node.target ?: node.targetName?.let { name ->
+                val parent = if (node.parent < 0) task.destination else task.nodes[node.parent].target ?: return@mapNotNull null
+                val listed = listings.getOrPut(parent) { runCatching { tools.children(Uri.parse(parent)) }.getOrDefault(emptyList()) }
+                listed.firstOrNull { !it.directory && it.name == name && it.uri.toString() !in owned }?.uri?.toString()
+            }
+        }
+    }
     fun cancel(context: Context) { TaskRecovery.automatic(context,"transfer",false); if (state.value.running) context.startService(Intent(context, TransferService::class.java).setAction(TransferService.CANCEL)) }
 }

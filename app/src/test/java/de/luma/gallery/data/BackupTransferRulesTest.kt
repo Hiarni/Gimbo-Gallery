@@ -171,7 +171,7 @@ class BackupTransferRulesTest {
             nodes+=TransferNode(uri("a").toString(),0,long,"image/jpeg",0,target=uri("x").toString(),targetName="x")
             nodes+=TransferNode(uri("b").toString(),0,"B.jpg","image/jpeg",0,target=uri("y").toString(),targetName="y",size=1,hash="0".repeat(64))
         }
-        assertEquals(listOf(uri("x").toString()),TransferController.partialTargets(partial))
+        assertEquals(listOf(uri("x").toString()),runBlocking {TransferController.partialTargets(app,partial)})
         assertEquals(partial,TransferTask.read(partial.json()))
     }
 }
