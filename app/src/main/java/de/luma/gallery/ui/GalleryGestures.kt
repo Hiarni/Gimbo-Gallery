@@ -39,7 +39,10 @@ fun rangeSelection(base: Set<String>, ids: List<String>, anchor: String, end: St
 
 @Composable
 fun selectableGridGestures(grid: LazyGridState, ids: List<String>, columns: Int, selection: Set<String>,
-    onColumns: (Int) -> Unit, onSelection: (Set<String>) -> Unit, scope: CoroutineScope, maximumColumns: Int = 8): Modifier {
+    onColumns: (Int) -> Unit, onSelection: (Set<String>) -> Unit, scope: CoroutineScope, maximumColumns: Int = 8,
+    pinch: Boolean = true, dragSelect: Boolean = true): Modifier {
+    val pinchEnabled by rememberUpdatedState(pinch)
+    val dragEnabled by rememberUpdatedState(dragSelect)
     val currentColumns by rememberUpdatedState(columns)
     val selected by rememberUpdatedState(selection)
     val resize by rememberUpdatedState(onColumns)
@@ -78,7 +81,7 @@ fun selectableGridGestures(grid: LazyGridState, ids: List<String>, columns: Int,
             try {
                 while (!finished) {
                     val event = awaitPointerEvent(PointerEventPass.Initial)
-                    if (event.changes.count {it.pressed} >= 2) {
+                    if (pinchEnabled && event.changes.count {it.pressed} >= 2) {
                         selecting = false; scroll?.cancel()
                         scale *= event.calculateZoom()
                         if (scale > 1.22f || scale < .82f) {
@@ -87,7 +90,7 @@ fun selectableGridGestures(grid: LazyGridState, ids: List<String>, columns: Int,
                             scale = 1f
                         }
                         event.changes.forEach {it.consume()}
-                    } else if (selecting && anchor != null) {
+                    } else if (selecting && dragEnabled && anchor != null) {
                         point = event.changes.firstOrNull {it.id == down.id}?.position ?: point
                         at(point)?.let {setSelection(rangeSelection(base,ids,anchor,it,anchor !in base))}
                         event.changes.forEach {it.consume()}

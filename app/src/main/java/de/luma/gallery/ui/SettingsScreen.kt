@@ -208,8 +208,21 @@ private fun buildSections(state: GalleryState, onSettings: (AppSettings) -> Unit
         )),
         SettingSection("review", R.string.review_title, R.string.settings2_review_summary, LumaIcons.Review, listOf(
             item(R.string.settings2_review_sound, R.string.settings2_review_sound_hint) { toggle(R.string.settings2_review_sound, R.string.settings2_review_sound_hint, s.reviewSound) { s.copy(reviewSound = it) } },
+        )),
+        SettingSection("gestures", R.string.gestures_title, R.string.gestures_summary, LumaIcons.Gesture, listOf(
+            item(R.string.gestures_viewer, R.string.gesture_swipe_up, R.string.gesture_swipe_down, R.string.gesture_double_tap, *ViewerGesture.entries.map { it.labelRes }.toIntArray()) {
+                Text(strings.getString(R.string.gestures_viewer), style = MaterialTheme.typography.titleSmall)
+                GestureChoice(strings.getString(R.string.gesture_swipe_up), LumaIcons.ArrowUpward, ViewerGesture.swipes, s.swipeUp, ready) { onSettings(s.copy(swipeUp = it)) }
+                GestureChoice(strings.getString(R.string.gesture_swipe_down), LumaIcons.ArrowDownward, ViewerGesture.swipes, s.swipeDown, ready) { onSettings(s.copy(swipeDown = it)) }
+                GestureChoice(strings.getString(R.string.gesture_double_tap), LumaIcons.Gesture, ViewerGesture.taps, s.doubleTap, ready) { onSettings(s.copy(doubleTap = it)) }
+            },
+            item(R.string.gestures_grid, R.string.gesture_pinch, R.string.gesture_drag_select, R.string.gesture_drag_select_hint) {
+                Text(strings.getString(R.string.gestures_grid), style = MaterialTheme.typography.titleSmall)
+                toggle(R.string.gesture_pinch, null, s.pinchColumns) { s.copy(pinchColumns = it) }
+                toggle(R.string.gesture_drag_select, R.string.gesture_drag_select_hint, s.dragSelect) { s.copy(dragSelect = it) }
+            },
             item(R.string.review_gestures, R.string.review_settings_hint, R.string.review_swipe_enabled, R.string.review_playful, R.string.review_playful_hint,
-                R.string.review_left, R.string.review_right, *ReviewAction.entries.map { it.labelRes }.toIntArray()) { ReviewGestureSettings(s, ready, onSettings) },
+                R.string.review_left, R.string.review_right, R.string.review_up, *ReviewAction.entries.map { it.labelRes }.toIntArray()) { ReviewGestureSettings(s, ready, onSettings) },
         )),
         SettingSection("editor", R.string.category_editor, R.string.settings_editor_summary, LumaIcons.Tune, listOf(
             item(R.string.tool_order, *PhotoToolPage.entries.map { it.labelRes }.toIntArray()) { ToolOrderControls(s, ready, onSettings) },
@@ -284,6 +297,28 @@ private fun <T> ChoiceChips(title: String, options: List<T>, selected: T, enable
         Text(title, style = MaterialTheme.typography.titleSmall)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             options.forEach { option -> FilterChip(option == selected, { onSelect(option) }, { Text(label(option)) }, enabled = enabled) }
+        }
+    }
+}
+
+// Eine Geste mit Richtungssymbol und aufklappbarer Auswahl der Aktion
+@Composable
+private fun GestureChoice(title: String, icon: ImageVector, options: List<ViewerGesture>, selected: ViewerGesture, enabled: Boolean, onSelect: (ViewerGesture) -> Unit) {
+    val strings = appStrings()
+    var menu by remember { mutableStateOf(false) }
+    Row(Modifier.fillMaxWidth().heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(icon, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(title, Modifier.weight(1f).padding(horizontal = 12.dp))
+        Box {
+            OutlinedButton(onClick = { menu = true }, enabled = enabled) {
+                Text(strings.getString(selected.labelRes)); Spacer(Modifier.width(4.dp)); Icon(LumaIcons.ChevronDown, null, Modifier.size(18.dp))
+            }
+            DropdownMenu(menu, { menu = false }) {
+                options.forEach { option ->
+                    DropdownMenuItem(text = { Text(strings.getString(option.labelRes)) }, trailingIcon = { if (option == selected) Icon(LumaIcons.Check, null) },
+                        onClick = { menu = false; onSelect(option) })
+                }
+            }
         }
     }
 }

@@ -720,7 +720,7 @@ fun GalleryApp(vm: GalleryViewModel) {
                                     albumSort=state.settings.albumSort,onAlbumSort={vm.settings(state.settings.copy(albumSort=it))},
                                     onArrange={vm.settings(state.settings.copy(albumOrder=it,albumSort=AlbumSort.MANUAL))},
                                     covers=state.settings.albumCovers,onCover={k,id->vm.settings(state.settings.copy(albumCovers=if(id==null) state.settings.albumCovers-k else state.settings.albumCovers+(k to id)))},
-                                    revision=state.thumbnailRevision,
+                                    revision=state.thumbnailRevision,pinch=state.settings.pinchColumns,dragSelect=state.settings.dragSelect,
                                     onDeleteAlbums=vm::deleteAlbums,onManageFolder={managedFolder=it;managedFolderAction=null;filesOpen=true},
                                     columns=sessionAlbumColumns,onColumns={sessionAlbumColumns=it;vm.albumColumns=it;if(state.settings.rememberGrid) vm.settings(state.settings.copy(albumColumns=it))},
                                     onFolderAction={name,action->managedFolder=name;managedFolderAction=action;filesOpen=true},importedReferences=state.importedReferences,
@@ -754,7 +754,7 @@ fun GalleryApp(vm: GalleryViewModel) {
                                         LaunchedEffect(sortEpoch) {if(gridEpoch!=sortEpoch) {gridEpoch=sortEpoch;galleryGrid.scrollToItem(0)}}
                                         MediaGrid(visible, sessionColumns, state.favorites, selection,
                                         onColumns = { sessionColumns = it; vm.galleryColumns = it; if (state.settings.rememberGrid) vm.settings(state.settings.copy(columns = it)) },
-                                        onSelection = { selection = it }, animate = state.settings.thumbnailAnimations, revision = state.thumbnailRevision, gridState=galleryGrid, groupByDay = state.settings.groupByDay && state.settings.sort == MediaSort.DATE, tiles = state.settings.tileStyle, videoLength = state.settings.showVideoLength,
+                                        onSelection = { selection = it }, animate = state.settings.thumbnailAnimations, revision = state.thumbnailRevision, gridState=galleryGrid, groupByDay = state.settings.groupByDay && state.settings.sort == MediaSort.DATE, tiles = state.settings.tileStyle, videoLength = state.settings.showVideoLength, pinch = state.settings.pinchColumns, dragSelect = state.settings.dragSelect,
                                         onOpen = { item -> when {
                                             picking != null && !picking.multiple -> if (!item.isDemo) deliver(listOf(item))
                                             picking != null || selection.isNotEmpty() -> selection = selection.toggle(item.id)
@@ -893,7 +893,7 @@ private fun AppHeader(title: String?, onTrash:()->Unit, onSettings: () -> Unit, 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun MediaGrid(media: List<GalleryMedia>, columns: Int, favorites: Set<String>, selection: Set<String>,
-    onOpen: (GalleryMedia) -> Unit, onSelect: (GalleryMedia) -> Unit, onColumns: (Int) -> Unit, onSelection: (Set<String>) -> Unit, animate: Boolean = true, revision: Long = 0, groupByDay: Boolean = true, gridState:androidx.compose.foundation.lazy.grid.LazyGridState?=null, tiles: TileStyle = TileStyle.STANDARD, videoLength: Boolean = true) {
+    onOpen: (GalleryMedia) -> Unit, onSelect: (GalleryMedia) -> Unit, onColumns: (Int) -> Unit, onSelection: (Set<String>) -> Unit, animate: Boolean = true, revision: Long = 0, groupByDay: Boolean = true, gridState:androidx.compose.foundation.lazy.grid.LazyGridState?=null, tiles: TileStyle = TileStyle.STANDARD, videoLength: Boolean = true, pinch: Boolean = true, dragSelect: Boolean = true) {
     val strings = appStrings()
     // Breite Bildschirme (Tablet, quer) bekommen zusätzliche Spalten; gespeichert bleibt die Handy-Zahl
     val extra = (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp - 360).coerceAtLeast(0) / 240
@@ -908,7 +908,7 @@ internal fun MediaGrid(media: List<GalleryMedia>, columns: Int, favorites: Set<S
     val fallbackGrid=androidx.compose.foundation.lazy.grid.rememberLazyGridState()
     val grid=gridState ?: fallbackGrid
     val scope = rememberCoroutineScope()
-    val gestures = selectableGridGestures(grid, remember(media) { media.map { it.id } }, shown, selection, resize, onSelection, scope).semantics {contentDescription=strings.getString(R.string.media_grid)}
+    val gestures = selectableGridGestures(grid, remember(media) { media.map { it.id } }, shown, selection, resize, onSelection, scope, pinch = pinch, dragSelect = dragSelect).semantics {contentDescription=strings.getString(R.string.media_grid)}
     // Zeitstempel je Listeneintrag (Überschriften und Kacheln) für die Scrollleiste mit Datum
     val stamps = remember(groups) { groups.values.flatMap { group -> (if(groupByDay) listOf(group.first().timestamp) else emptyList()) + group.map { it.timestamp } } }
     Box {

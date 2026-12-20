@@ -1138,8 +1138,24 @@
     <string name="settings2_update_badge">Update verfügbar</string>
     <string name="settings2_appearance_summary">Design, Farben, Schriftgröße und Sprache</string>
     <string name="settings2_albums_summary">Sortierung, Schnellzugriff und Spalten</string>
-    <string name="settings2_review_summary">Wischrichtungen, Effekte und Ton</string>
+    <string name="settings2_review_summary">Ton von Videos beim Aussortieren</string>
     <string name="settings2_export_summary">Fortschritt und Benachrichtigungen</string>
     <string name="settings2_privacy_title">Datenschutz &amp; Berechtigungen</string>
     <string name="settings2_privacy_summary">Berechtigungen, Standort beim Teilen, Lizenzen</string>
+    <string name="gesture_none">Nichts</string>
+    <string name="gesture_close">Schließen</string>
+    <string name="gesture_info">Details</string>
+    <string name="gesture_zoom">Vergrößern</string>
+    <string name="gesture_trash">In den Papierkorb</string>
+    <string name="gestures_title">Gesten</string>
+    <string name="gestures_summary">Wischen und Tippen in Vollansicht, Fotoübersicht und beim Aussortieren</string>
+    <string name="gestures_viewer">Vollansicht</string>
+    <string name="gesture_swipe_up">Nach oben wischen</string>
+    <string name="gesture_swipe_down">Nach unten wischen</string>
+    <string name="gesture_double_tap">Doppeltippen</string>
+    <string name="gestures_grid">Fotoübersicht</string>
+    <string name="gesture_pinch">Mit zwei Fingern Spalten ändern</string>
+    <string name="gesture_drag_select">Halten und ziehen zum Auswählen</string>
+    <string name="gesture_drag_select_hint">Ein Foto gedrückt halten, dann über weitere ziehen</string>
+    <string name="review_up">Nach oben wischen</string>
 </resources>

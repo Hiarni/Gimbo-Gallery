@@ -33,6 +33,7 @@ import coil.compose.AsyncImage
 import de.luma.gallery.GalleryState
 import de.luma.gallery.R
 import de.luma.gallery.model.GalleryMedia
+import de.luma.gallery.model.ViewerGesture
 import kotlin.math.abs
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -66,6 +67,24 @@ internal fun MediaViewer(item: GalleryMedia, state: GalleryState, onBack: () -> 
     val from=remember {ViewerLaunch.bounds.also {ViewerLaunch.bounds=null}}
     // Nach unten ziehen schließt, die Zurück-Geste lässt die Ansicht schon beim Wischen schrumpfen
     var pull by remember(item.id) {mutableFloatStateOf(0f)}
+    // Eingestellte Gesten (Einstellungen → Gesten); das Wischen liest sie erst beim Loslassen
+    val gestures by rememberUpdatedState(state.settings)
+    val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
+    fun gesture(action: ViewerGesture) {
+        if (action != ViewerGesture.NONE && action != ViewerGesture.ZOOM) haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+        when (action) {
+            ViewerGesture.CLOSE -> leave()
+            ViewerGesture.INFO -> info = true
+            ViewerGesture.FAVORITE -> onFavorite()
+            ViewerGesture.SHARE -> share(context, listOf(item))
+            ViewerGesture.EDIT -> onEdit()
+            ViewerGesture.ARCHIVE -> onArchive()
+            ViewerGesture.TRASH -> if (state.pendingMediaAction == null) {
+                if (onRemoveImport != null && !de.luma.gallery.model.canManageMedia(item)) onRemoveImport() else onTrash()
+            }
+            ViewerGesture.NONE, ViewerGesture.ZOOM -> Unit
+        }
+    }
     var back by remember {mutableFloatStateOf(0f)}
     androidx.activity.compose.PredictiveBackHandler(!info) {progress->
         try {progress.collect {back=it.progress};leave()} catch(e:kotlinx.coroutines.CancellationException) {back=0f;throw e}
@@ -92,7 +111,7 @@ internal fun MediaViewer(item: GalleryMedia, state: GalleryState, onBack: () -> 
         } else {scaleX=.94f+.06f*p;scaleY=.94f+.06f*p}
         val b=1f-.12f*back;scaleX*=b;scaleY*=b
         if(back>0f) {shape=RoundedCornerShape(28.dp);clip=true}
-    }.drawBehind {drawRect(Color.Black.copy(alpha=1f-(pull/1200f).coerceIn(0f,.7f)))}) {
+    }.drawBehind {drawRect(Color.Black.copy(alpha=1f-(abs(pull)/1200f).coerceIn(0f,.7f)))}) {
         Box(Modifier.fillMaxSize().semantics {
             onClick(label=strings.getString(R.string.viewer_toggle_controls)) {controls=!controls;true}
             customActions=listOf(
@@ -128,21 +147,25 @@ internal fun MediaViewer(item: GalleryMedia, state: GalleryState, onBack: () -> 
                         drag += pan
                         if (abs(drag.x) > viewConfiguration.touchSlop && abs(drag.x) > abs(drag.y)) {
                             pull = 0f; event.changes.forEach { if (it.positionChanged()) it.consume() }
-                        } else if (drag.y > viewConfiguration.touchSlop && drag.y > abs(drag.x)) {
+                        } else if (abs(drag.y) > viewConfiguration.touchSlop && abs(drag.y) > abs(drag.x) &&
+                            (if (drag.y > 0) gestures.swipeDown else gestures.swipeUp) != ViewerGesture.NONE) {
                             pull = drag.y; event.changes.forEach { if (it.positionChanged()) it.consume() }
                         }
                     }
                 } while (event.changes.any { it.pressed })
-                if (pull > size.height * .18f) {leave();return@awaitEachGesture}
+                val swiped = when {pull > size.height * .18f -> gestures.swipeDown; pull < -size.height * .12f -> gestures.swipeUp; else -> null}
+                if (swiped == ViewerGesture.CLOSE) {leave();return@awaitEachGesture}
                 pull = 0f
+                if (swiped != null) {gesture(swiped);return@awaitEachGesture}
                 if(exiting) leave() else zoom=zoom.coerceAtLeast(1f)
                 if (!exiting && !transformed && abs(drag.x) > size.width * .15f && abs(drag.x) > abs(drag.y)) {
                     if (drag.x < 0 && next) move(1) else if (drag.x > 0 && previous) move(-1)
                 }
             }
-        }.pointerInput(item.id) { detectTapGestures(onTap = { controls = !controls }, onDoubleTap = { tap ->
-            // Doppeltipp zoomt auf die angetippte Stelle und wieder zurück
-            if(!item.isVideo) {
+        }.pointerInput(item.id, state.settings.doubleTap) { detectTapGestures(onTap = { controls = !controls }, onDoubleTap = if (state.settings.doubleTap == ViewerGesture.NONE) null else { tap ->
+            // Doppeltipp zoomt auf die angetippte Stelle und wieder zurück, oder löst die eingestellte Aktion aus
+            if (state.settings.doubleTap != ViewerGesture.ZOOM) gesture(state.settings.doubleTap)
+            else if(!item.isVideo) {
                 val fromZoom = zoom; val fromOffset = offset
                 val toZoom = if (zoom > 1.01f) 1f else 2.5f
                 val focus = tap - Offset(size.width / 2f, size.height / 2f)
@@ -155,7 +178,11 @@ internal fun MediaViewer(item: GalleryMedia, state: GalleryState, onBack: () -> 
                     }
                 } else { zoom = toZoom; offset = toOffset }
             }
-        }) }.graphicsLayer {val f=(pull/size.height).coerceIn(0f,1f);translationY=pull;scaleX=1f-.25f*f;scaleY=1f-.25f*f}, contentAlignment = Alignment.Center) {
+        }) }.graphicsLayer {
+            // Schließen: Bild folgt dem Finger und schrumpft; andere Aktionen: nur gebremst mitgehen
+            val closing=(pull>0 && gestures.swipeDown==ViewerGesture.CLOSE) || (pull<0 && gestures.swipeUp==ViewerGesture.CLOSE)
+            val f=if(closing) (abs(pull)/size.height).coerceIn(0f,1f) else 0f
+            translationY=if(closing) pull else pull*.35f;scaleX=1f-.25f*f;scaleY=1f-.25f*f}, contentAlignment = Alignment.Center) {
             // Weicher, abgedunkelter Hintergrund aus dem Foto selbst statt reinem Schwarz (Unschärfe erst ab Android 12)
             if (!item.isVideo && android.os.Build.VERSION.SDK_INT >= 31) AsyncImage(coil.request.ImageRequest.Builder(context).data(item.uri).size(160).build(), null,
                 Modifier.fillMaxSize().blur(60.dp).graphicsLayer {alpha=.4f}, contentScale = ContentScale.Crop)

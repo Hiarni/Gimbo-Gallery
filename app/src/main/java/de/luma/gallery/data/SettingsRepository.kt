@@ -35,6 +35,8 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
             it[HIDDEN_SECTIONS] = value.hiddenSections; it[COLLAPSED_SECTIONS] = value.collapsedSections; it[SHARE_NO_LOCATION] = value.shareWithoutLocation
             it[TILE_STYLE] = value.tileStyle.name; it[VIDEO_LENGTH] = value.showVideoLength; it[PURE_BLACK] = value.pureBlack
             it[REVIEW_SOUND] = value.reviewSound; it[ALBUM_SORT] = value.albumSort.name; it[TEXT_SIZE] = value.textSize.name; it[NAV_LABELS] = value.navLabels
+            it[SWIPE_UP] = value.swipeUp.name; it[SWIPE_DOWN] = value.swipeDown.name; it[DOUBLE_TAP] = value.doubleTap.name
+            it[PINCH] = value.pinchColumns; it[DRAG_SELECT] = value.dragSelect; it[REVIEW_UP] = value.reviewUp.name
             it[ALBUM_COVERS] = org.json.JSONObject(value.albumCovers.entries.take(5000).associate { e -> e.key to e.value }).toString()
         }
     }
@@ -72,7 +74,12 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
             albumSort = (raw[ALBUM_SORT] as? String)?.let { runCatching { AlbumSort.valueOf(it) }.getOrNull() } ?: if ((raw[ALBUM_ORDER] as? String).let { it != null && it != "[]" }) AlbumSort.MANUAL else AlbumSort.NEWEST, // vor 2.27 galt eine gespeicherte Reihenfolge immer
             albumCovers = (raw[ALBUM_COVERS] as? String)?.let { runCatching { val o = org.json.JSONObject(it); o.keys().asSequence().take(5000).associateWith { k -> o.getString(k) } }.getOrNull() }.orEmpty(),
             textSize = (raw[TEXT_SIZE] as? String)?.let { runCatching { TextSize.valueOf(it) }.getOrNull() } ?: TextSize.NORMAL,
-            navLabels = raw[NAV_LABELS] as? Boolean ?: true), PhotoExportOptions(format, size, quality, metadata))
+            navLabels = raw[NAV_LABELS] as? Boolean ?: true,
+            swipeUp = gesture(raw[SWIPE_UP], ViewerGesture.swipes) ?: ViewerGesture.INFO,
+            swipeDown = gesture(raw[SWIPE_DOWN], ViewerGesture.swipes) ?: ViewerGesture.CLOSE,
+            doubleTap = gesture(raw[DOUBLE_TAP], ViewerGesture.taps) ?: ViewerGesture.ZOOM,
+            pinchColumns = raw[PINCH] as? Boolean ?: true, dragSelect = raw[DRAG_SELECT] as? Boolean ?: true,
+            reviewUp = (raw[REVIEW_UP] as? String)?.let { runCatching { ReviewAction.valueOf(it) }.getOrNull() } ?: ReviewAction.FAVORITE), PhotoExportOptions(format, size, quality, metadata))
     }
     private companion object {
         val SORT=stringPreferencesKey("mediaSort"); val GROUP=booleanPreferencesKey("groupByDay"); val ALBUM_ORDER=stringPreferencesKey("albumOrder")
@@ -85,6 +92,10 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
         val TILE_STYLE = stringPreferencesKey("tileStyle"); val VIDEO_LENGTH = booleanPreferencesKey("showVideoLength"); val PURE_BLACK = booleanPreferencesKey("pureBlack")
         val REVIEW_SOUND = booleanPreferencesKey("reviewSound"); val ALBUM_SORT = stringPreferencesKey("albumSort"); val ALBUM_COVERS = stringPreferencesKey("albumCovers")
         val TEXT_SIZE = stringPreferencesKey("textSize"); val NAV_LABELS = booleanPreferencesKey("navLabels")
+        val SWIPE_UP = stringPreferencesKey("swipeUp"); val SWIPE_DOWN = stringPreferencesKey("swipeDown"); val DOUBLE_TAP = stringPreferencesKey("doubleTap")
+        val PINCH = booleanPreferencesKey("pinchColumns"); val DRAG_SELECT = booleanPreferencesKey("dragSelect"); val REVIEW_UP = stringPreferencesKey("reviewUp")
+        // Nur Werte, die an dieser Stelle erlaubt sind (z. B. kein Zoomen beim Wischen)
+        fun gesture(raw: Any?, allowed: List<ViewerGesture>) = allowed.firstOrNull { it.name == raw }
         val ALBUM_COLUMNS = intPreferencesKey("albumColumns")
         val COLUMNS = intPreferencesKey("columns"); val NEWEST = booleanPreferencesKey("newestFirst")
         val METADATA = stringPreferencesKey("exportMetadata")

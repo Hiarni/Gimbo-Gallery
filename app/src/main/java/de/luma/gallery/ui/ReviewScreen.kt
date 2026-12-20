@@ -264,11 +264,13 @@ private fun ReviewPhotoDeck(item:GalleryMedia?,next:GalleryMedia?,settings:AppSe
         val slop=with(density) {18.dp.toPx()}
         // Die Lage wird nur beim Zeichnen gelesen, so setzt Wischen nicht jedes Bild neu zusammen
         fun position()=if(flying) flight.value else drag
-        // Nach oben (deutlich mehr hoch als seitlich) = Favorit, sonst die eingestellte Seite
-        fun actionFor(p:Offset)=when {item==null->ReviewAction.SKIP;-p.y>abs(p.x) && -p.y>slop->ReviewAction.FAVORITE;p.x<0->settings.reviewLeft;else->settings.reviewRight}
-        fun ready(p:Offset)=if(actionFor(p)==ReviewAction.FAVORITE) -p.y>=upThreshold else abs(p.x)>=threshold
-        fun progress():Float {val p=position();return (if(actionFor(p)==ReviewAction.FAVORITE) -p.y/upThreshold else abs(p.x)/threshold).coerceIn(0f,1f)}
-        val keys=arrayOf<Any?>(item?.id,settings.reviewLeft,settings.reviewRight,width,height,slop)
+        // Nach oben (deutlich mehr hoch als seitlich), sonst links oder rechts; jede Richtung mit ihrer eingestellten Aktion
+        fun upward(p:Offset)=item!=null && -p.y>abs(p.x) && -p.y>slop
+        fun actionFor(p:Offset)=when {item==null->ReviewAction.SKIP;upward(p)->settings.reviewUp;p.x<0->settings.reviewLeft;else->settings.reviewRight}
+        fun ready(p:Offset)=if(upward(p)) -p.y>=upThreshold else abs(p.x)>=threshold
+        fun progress():Float {val p=position();return (if(upward(p)) -p.y/upThreshold else abs(p.x)/threshold).coerceIn(0f,1f)}
+        val keys=arrayOf<Any?>(item?.id,settings.reviewLeft,settings.reviewRight,settings.reviewUp,width,height,slop)
+        val up by remember(*keys) {derivedStateOf {upward(position())}}
         val action by remember(*keys) {derivedStateOf {actionFor(position())}}
         val armed by remember(*keys) {derivedStateOf {ready(position())}}
         val stamped by remember(*keys) {derivedStateOf {val p=position();abs(p.x)>slop || -p.y>slop}}
@@ -291,7 +293,7 @@ private fun ReviewPhotoDeck(item:GalleryMedia?,next:GalleryMedia?,settings:AppSe
             customActions=(if(item==null) listOf(ReviewAction.SKIP) else ReviewAction.entries).map {choice->
                 CustomAccessibilityAction(strings.getString(choice.labelRes)) {if(updatedBusy || exiting) false else {exiting=true;updatedChoose(choice);true}}
             }
-        }.pointerInput(settings.reviewGestures,settings.reviewLeft,settings.reviewRight,width,height,item?.id) {
+        }.pointerInput(settings.reviewGestures,settings.reviewLeft,settings.reviewRight,settings.reviewUp,width,height,item?.id) {
             if(settings.reviewGestures) detectDragGestures(onDragStart={
                 if(!updatedBusy && !exiting) {
                     // Greift man die zurückfedernde Karte, geht es von ihrer jetzigen Lage aus weiter
@@ -302,7 +304,7 @@ private fun ReviewPhotoDeck(item:GalleryMedia?,next:GalleryMedia?,settings:AppSe
             },onDragEnd={
                 if(!updatedBusy && !exiting && ready(drag)) {
                     val choice=actionFor(drag);val start=drag
-                    val target=if(choice==ReviewAction.FAVORITE) Offset(start.x,-height*1.4f) else Offset(if(start.x<0) -width*1.4f else width*1.4f,start.y*1.5f)
+                    val target=if(upward(start)) Offset(start.x,-height*1.4f) else Offset(if(start.x<0) -width*1.4f else width*1.4f,start.y*1.5f)
                     exiting=true;dragging=false
                     if(animate) {
                         onBusy(true)
@@ -354,8 +356,8 @@ private fun ReviewPhotoDeck(item:GalleryMedia?,next:GalleryMedia?,settings:AppSe
         }) {
             ReviewStamp(action,strings.getString(if(settings.reviewPlayful) action.stampRes else action.labelRes),
                     if(armed) strings.getString(R.string.review_release_short) else null,::progress,
-                    Modifier.align(when {action==ReviewAction.FAVORITE->Alignment.Center;leftward->AbsoluteAlignment.TopRight;else->AbsoluteAlignment.TopLeft}).padding(24.dp).testTag("review_drag_stamp"),
-                    if(action==ReviewAction.FAVORITE) 0f else if(leftward) 14f else -14f)
+                    Modifier.align(when {up->Alignment.Center;leftward->AbsoluteAlignment.TopRight;else->AbsoluteAlignment.TopLeft}).padding(24.dp).testTag("review_drag_stamp"),
+                    if(up) 0f else if(leftward) 14f else -14f)
         }
     }
 }
@@ -502,17 +504,18 @@ fun ReviewGestureSettings(settings:AppSettings,enabled:Boolean,onSettings:(AppSe
         Switch(settings.reviewPlayful,{onSettings(settings.copy(reviewPlayful=it))},enabled=enabled)
     }
     Text(strings.getString(R.string.review_playful_hint),style=MaterialTheme.typography.bodySmall)
-    listOf(true,false).forEach {left->
+    // Links, nach oben und rechts: je eine eingestellte Aktion
+    listOf(-1,0,1).forEach {side->
         var menu by remember {mutableStateOf(false)}
-        val selected=if(left) settings.reviewLeft else settings.reviewRight
+        val selected=when(side) {-1->settings.reviewLeft;0->settings.reviewUp;else->settings.reviewRight}
         Column {
-            Text(strings.getString(if(left) R.string.review_left else R.string.review_right),style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(strings.getString(when(side) {-1->R.string.review_left;0->R.string.review_up;else->R.string.review_right}),style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.onSurfaceVariant)
             Box {
                 OutlinedButton(onClick={menu=true},enabled=enabled,modifier=Modifier.fillMaxWidth()) {
                     Icon(selected.icon,null,Modifier.size(20.dp));Spacer(Modifier.width(8.dp))
                     Text(strings.getString(selected.labelRes),Modifier.weight(1f));Icon(LumaIcons.ChevronDown,null)
                 }
-                DropdownMenu(menu,{menu=false}) {ReviewAction.entries.forEach {action->DropdownMenuItem(text={Text(strings.getString(action.labelRes))},leadingIcon={Icon(action.icon,null)},trailingIcon={if(action==selected) Icon(LumaIcons.Check,null)},onClick={menu=false;onSettings(if(left) settings.copy(reviewLeft=action) else settings.copy(reviewRight=action))})}}
+                DropdownMenu(menu,{menu=false}) {ReviewAction.entries.forEach {action->DropdownMenuItem(text={Text(strings.getString(action.labelRes))},leadingIcon={Icon(action.icon,null)},trailingIcon={if(action==selected) Icon(LumaIcons.Check,null)},onClick={menu=false;onSettings(when(side) {-1->settings.copy(reviewLeft=action);0->settings.copy(reviewUp=action);else->settings.copy(reviewRight=action)})})}}
             }
         }
     }

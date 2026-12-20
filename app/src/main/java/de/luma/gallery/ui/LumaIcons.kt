@@ -33,6 +33,7 @@ object LumaIcons {
     val Move get() = Icons.AutoMirrored.Rounded.DriveFileMove
     val AutoAwesome get() = Icons.Rounded.AutoAwesome
     val Info get() = Icons.Rounded.Info
+    val Gesture get() = Icons.Rounded.Gesture
     val Tune get() = Icons.Rounded.Tune
     val Add get() = Icons.Rounded.Add
     val History get() = Icons.Rounded.History

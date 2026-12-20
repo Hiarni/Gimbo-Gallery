@@ -61,6 +61,15 @@ class SettingsRepositoryTest {
         repository.saveAppearance(expected);job.cancelAndJoin();open()
         assertEquals(expected,repository.values.first().appearance)
     }
+    @Test fun gesturesSurviveReopeningAndSwipesNeverZoom()=runBlocking {
+        val expected=AppSettings(swipeUp=ViewerGesture.FAVORITE,swipeDown=ViewerGesture.TRASH,doubleTap=ViewerGesture.NONE,
+            pinchColumns=false,dragSelect=false,reviewUp=ReviewAction.ARCHIVE)
+        repository.saveAppearance(expected);job.cancelAndJoin();open()
+        assertEquals(expected,repository.values.first().appearance)
+        // Zoomen beim Wischen ist nicht vorgesehen: gespeichert fällt es auf die Vorgabe zurück
+        repository.saveAppearance(expected.copy(swipeUp=ViewerGesture.ZOOM));job.cancelAndJoin();open()
+        assertEquals(ViewerGesture.INFO,repository.values.first().appearance.swipeUp)
+    }
     @Test fun existingDataStoreValuesWinOverReintroducedLegacyValues() = runBlocking {
         val appearance = AppSettings(ThemeMode.LIGHT, columns = 4)
         repository.saveAppearance(appearance)

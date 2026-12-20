@@ -48,7 +48,7 @@ fun AlbumsScreen(albums: List<VirtualAlbum>, library: List<GalleryMedia>, loadin
     albumSort:AlbumSort=AlbumSort.NEWEST,onAlbumSort:(AlbumSort)->Unit={},
     // Eigene Reihenfolge speichern und zugleich auf "Eigene Reihenfolge" umschalten (in einem Schritt, sonst überschreibt eine Speicherung die andere)
     onArrange:(List<String>)->Unit={onOrder(it);onAlbumSort(AlbumSort.MANUAL)},
-    covers:Map<String,String> = emptyMap(),onCover:(key:String,mediaId:String?)->Unit={_,_->},revision:Long=0) {
+    covers:Map<String,String> = emptyMap(),onCover:(key:String,mediaId:String?)->Unit={_,_->},revision:Long=0,pinch:Boolean=true,dragSelect:Boolean=true) {
     fun sectionOpen(section:String)=section !in collapsedSections
     fun toggleSection(section:String)=onCollapsed(if(sectionOpen(section)) collapsedSections+section else collapsedSections-section)
     var editingShortcuts by remember {mutableStateOf(false)}
@@ -117,18 +117,18 @@ fun AlbumsScreen(albums: List<VirtualAlbum>, library: List<GalleryMedia>, loadin
     Column(Modifier.fillMaxSize()) {
     LazyVerticalGrid(GridCells.Fixed(shown), state=grid,
         modifier=Modifier.weight(1f).semantics {contentDescription=strings.getString(R.string.album_grid)}
-            .then(selectableGridGestures(grid,keys,chosen,selection,onColumns,{selection=it},scope,4)),
+            .then(selectableGridGestures(grid,keys,chosen,selection,onColumns,{selection=it},scope,4,pinch,dragSelect)),
         contentPadding = PaddingValues(start=side,end=side,top=4.dp,bottom=12.dp+if(selection.isEmpty()) navigationOverlap else 0.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         // Schnellzugriff aus den Einstellungen: Reihenfolge, ausgeblendete Kacheln und angeheftete eigene Alben
         val actions=mapOf("favorites" to onFavorites,"review" to onReview,"vault" to onVault,"trash" to onTrash,"archive" to onArchive,"screenshots" to onScreenshots,"creative" to onCreative,"duplicates" to onDuplicates)
         val tiles=shortcutKeys.mapNotNull {key->
             if(key.startsWith("album:")) cardsByKey["virtual:${key.removePrefix("album:")}"]?.let {card->
-                Triple(key,{if(selection.isEmpty()) onOpen(card.id)},@Composable {ShortcutTile(card.name,null,albumCover(card.items,covers[card.key]),card.items.size,Modifier.fillMaxWidth(),revision=revision)})
-            } else shortcutInfo[key]?.let {(label,icon)->actions[key]?.let {open->
+                Triple(key,{if(selection.isEmpty()) onOpen(card.id)},@Composable {ShortcutTile(card.name,null,null,albumCover(card.items,covers[card.key]),card.items.size,Modifier.fillMaxWidth(),revision=revision)})
+            } else shortcutInfo[key]?.let {(label,icon,hue)->actions[key]?.let {open->
                 val count=when(key) {"screenshots"->screenshotCount;"favorites"->favoriteCount;else->null}
                 val text=strings.getString(if(key=="review" && reviewResume) R.string.review_resume else label)
-                Triple(key,{if(selection.isEmpty()) open()},@Composable {ShortcutTile(text,icon,null,count,Modifier.fillMaxWidth(),if(key=="duplicates") duplicateProgress else null)})
+                Triple(key,{if(selection.isEmpty()) open()},@Composable {ShortcutTile(text,icon,hue,null,count,Modifier.fillMaxWidth(),if(key=="duplicates") duplicateProgress else null)})
             }}
         }
         if("shortcuts" !in hiddenSections) item(key="smart",span={GridItemSpan(maxLineSpan)}) {

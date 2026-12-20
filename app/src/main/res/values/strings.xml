@@ -1147,8 +1147,24 @@
     <string name="settings2_update_badge">Update available</string>
     <string name="settings2_appearance_summary">Theme, colors, text size and language</string>
     <string name="settings2_albums_summary">Sorting, quick access and columns</string>
-    <string name="settings2_review_summary">Swipe directions, effects and sound</string>
+    <string name="settings2_review_summary">Sound of videos while sorting out</string>
     <string name="settings2_export_summary">Progress and notifications</string>
     <string name="settings2_privacy_title">Privacy &amp; permissions</string>
     <string name="settings2_privacy_summary">Permissions, location when sharing, licenses</string>
+    <string name="gesture_none">Nothing</string>
+    <string name="gesture_close">Close</string>
+    <string name="gesture_info">Details</string>
+    <string name="gesture_zoom">Zoom in</string>
+    <string name="gesture_trash">Move to trash</string>
+    <string name="gestures_title">Gestures</string>
+    <string name="gestures_summary">Swipes and taps in the viewer, the photo grid and sort-out</string>
+    <string name="gestures_viewer">Full-screen view</string>
+    <string name="gesture_swipe_up">Swipe up</string>
+    <string name="gesture_swipe_down">Swipe down</string>
+    <string name="gesture_double_tap">Double tap</string>
+    <string name="gestures_grid">Photo grid</string>
+    <string name="gesture_pinch">Pinch to change columns</string>
+    <string name="gesture_drag_select">Hold and drag to select</string>
+    <string name="gesture_drag_select_hint">Touch and hold a photo, then drag over more</string>
+    <string name="review_up">Swipe up</string>
 </resources>

@@ -156,7 +156,7 @@ private fun ReviewHero(settings:AppSettings,resume:ReviewSession?,cover:GalleryM
             // Die drei Gesten auf einen Blick
             @OptIn(ExperimentalLayoutApi::class)
             FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp),verticalArrangement=Arrangement.spacedBy(6.dp),modifier=Modifier.padding(vertical=4.dp)) {
-                listOf(LumaIcons.ArrowBack to settings.reviewLeft,LumaIcons.ArrowUpward to ReviewAction.FAVORITE,LumaIcons.ArrowForward to settings.reviewRight).forEach {(arrow,action)->
+                listOf(LumaIcons.ArrowBack to settings.reviewLeft,LumaIcons.ArrowUpward to settings.reviewUp,LumaIcons.ArrowForward to settings.reviewRight).forEach {(arrow,action)->
                     Surface(shape=RoundedCornerShape(50),color=scheme.surface.copy(alpha=.7f)) {
                         Row(Modifier.padding(horizontal=10.dp,vertical=6.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)) {
                             Icon(arrow,null,Modifier.size(16.dp));Text(strings.getString(action.labelRes),style=MaterialTheme.typography.labelMedium,maxLines=1)

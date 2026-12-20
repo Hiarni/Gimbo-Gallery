@@ -29,6 +29,16 @@ enum class MediaSort(val labelRes: Int) {
 }
 
 // Reihenfolge der Alben und Ordner auf der Alben-Seite, getrennt von der Sortierung der Fotos
+// Was eine Geste in der Vollansicht auslöst; ZOOM nur beim Doppeltipp
+enum class ViewerGesture(val labelRes: Int) {
+    NONE(R.string.gesture_none), CLOSE(R.string.gesture_close), INFO(R.string.gesture_info), ZOOM(R.string.gesture_zoom),
+    FAVORITE(R.string.favorite), SHARE(R.string.share), EDIT(R.string.edit), ARCHIVE(R.string.library_archive), TRASH(R.string.gesture_trash);
+    companion object {
+        val swipes get() = listOf(CLOSE, INFO, FAVORITE, SHARE, EDIT, ARCHIVE, TRASH, NONE)
+        val taps get() = listOf(ZOOM, FAVORITE, INFO, SHARE, EDIT, NONE)
+    }
+}
+
 enum class AlbumSort(val labelRes: Int) {
     NEWEST(R.string.album_sort_newest), NAME(R.string.album_sort_name), COUNT(R.string.album_sort_count), MANUAL(R.string.album_sort_manual)
 }
@@ -86,6 +96,13 @@ data class AppSettings(
     val textSize:TextSize = TextSize.NORMAL,
     // Beschriftung unter den Symbolen der unteren Leiste
     val navLabels:Boolean = true,
+    // Gesten: Vollansicht, Fotoübersicht und Aussortieren nach oben
+    val swipeUp:ViewerGesture = ViewerGesture.INFO,
+    val swipeDown:ViewerGesture = ViewerGesture.CLOSE,
+    val doubleTap:ViewerGesture = ViewerGesture.ZOOM,
+    val pinchColumns:Boolean = true,
+    val dragSelect:Boolean = true,
+    val reviewUp:ReviewAction = ReviewAction.FAVORITE,
 )
 
 val DEFAULT_SHORTCUTS = listOf("favorites","review","vault","trash","archive","screenshots","creative","duplicates")
