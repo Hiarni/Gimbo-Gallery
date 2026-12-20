@@ -25,6 +25,7 @@ object SharePrivacy {
         ExifInterface.TAG_GPS_DEST_DISTANCE,ExifInterface.TAG_GPS_PROCESSING_METHOD,ExifInterface.TAG_GPS_AREA_INFORMATION,ExifInterface.TAG_GPS_DIFFERENTIAL,
         ExifInterface.TAG_GPS_H_POSITIONING_ERROR)
     private val WRITABLE = setOf("image/jpeg","image/png","image/webp")
+    private val SHRINKABLE = setOf("image/jpeg","image/heic","image/heif")
     // Aufnahmezeit bleibt erhalten, damit die empfangende App das Foto richtig einsortiert
     private val KEPT = listOf(ExifInterface.TAG_DATETIME,ExifInterface.TAG_DATETIME_ORIGINAL,ExifInterface.TAG_DATETIME_DIGITIZED,
         ExifInterface.TAG_OFFSET_TIME,ExifInterface.TAG_OFFSET_TIME_ORIGINAL,ExifInterface.TAG_OFFSET_TIME_DIGITIZED,
@@ -40,7 +41,8 @@ object SharePrivacy {
         return media.map {item->
             if(item.isVideo) return@map item.uri
             try {
-                val smaller=if(edge>0) shrink(context,item,folder,edge,strip) else null
+                // Nur Kamerafotos: PNG verlöre seine Transparenz, GIF/WebP die Animation; misslingt es, geht es wie ohne Verkleinern weiter
+                val smaller=if(edge>0 && context.contentResolver.getType(item.uri) in SHRINKABLE) runCatching {shrink(context,item,folder,edge,strip)}.getOrNull() else null
                 if(smaller!=null) return@map FileProvider.getUriForFile(context,"${context.packageName}.project-sources",smaller)
                 if(!strip) return@map item.uri
                 // Immer kopieren: ohne ACCESS_MEDIA_LOCATION liefert MediaStore den Standort geschwärzt, die App könnte ihn also nicht sicher erkennen

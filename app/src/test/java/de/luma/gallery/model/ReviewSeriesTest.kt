@@ -55,4 +55,17 @@ class ReviewSeriesTest {
         assertEquals(listOf("a","d","e"),kept.ids);assertEquals(listOf(1,2),kept.groups)
         assertEquals(listOf("a"),ReviewSession(listOf("a","b")).retain(setOf("a")).ids)
     }
+
+    @Test fun photosWithoutCaptureTimeNeverFormASeries() {
+        // Ohne DATE_TAKEN vergibt Android date_added im Sekundentakt beim Einlesen: das ist keine Serienaufnahme
+        val copied=(0 until 50).map {media(base+it*1000L).copy(takenKnown=false)}
+        assertTrue(photoSeries(copied).isEmpty())
+    }
+
+    @Test fun longChainsAreSplitIntoSeriesOfAtMostThirty() {
+        val chain=(0 until 70).map {media(base+it*1000L)}
+        val series=photoSeries(chain)
+        assertEquals(listOf(30,30,10),series.map {it.size}.sortedDescending())
+        assertTrue(series.all {it.size<=SERIES_MAX})
+    }
 }

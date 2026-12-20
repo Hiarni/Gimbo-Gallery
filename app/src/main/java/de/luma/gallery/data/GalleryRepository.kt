@@ -87,11 +87,12 @@ class GalleryRepository(private val context: Context, private val projectDatabas
                             beforeAdded = cursor.getLong(2); beforeId = id
                             if (!seen.add(uri.toString())) continue
                             added++
-                            val taken = cursor.getLong(5).takeIf { it > 0 } ?: cursor.getLong(2) * 1000
+                            val takenKnown = cursor.getLong(5) > 0
+                            val taken = if (takenKnown) cursor.getLong(5) else cursor.getLong(2) * 1000
                             items += GalleryMedia(uri.toString(), uri, cursor.getString(1) ?: strings.getString(R.string.unnamed),
                                 cursor.getString(6) ?: strings.getString(R.string.pictures), taken, video,
                                 if (video) cursor.getLong(7) else 0, cursor.getLong(3), dateModified = cursor.getLong(modifiedColumn),
-                                folder = "${cursor.getString(volumeColumn).orEmpty()}/${cursor.getString(4).orEmpty()}")
+                                folder = "${cursor.getString(volumeColumn).orEmpty()}/${cursor.getString(4).orEmpty()}", takenKnown = takenKnown)
                         }
                     }
 

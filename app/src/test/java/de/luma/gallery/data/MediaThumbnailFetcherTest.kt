@@ -4,6 +4,7 @@ import android.net.Uri
 import coil.request.Options
 import coil.size.Dimension
 import coil.size.Size
+import coil.request.videoFrameMillis
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -31,5 +32,12 @@ class MediaThumbnailFetcherTest {
         assertNull(factory.create(media, Options(context, size = Size(Dimension(300), Dimension.Undefined)), loader))
         assertNull(factory.create(Uri.parse("content://com.other.provider/file/1"), Options(context, size = Size(200, 200)), loader))
         assertNull(factory.create(Uri.parse("file:///sdcard/a.jpg"), Options(context, size = Size(200, 200)), loader))
+    }
+
+    @Test fun specificVideoFramesStayWithTheVideoDecoder() {
+        // Clip-Vorschauen im Video-Editor wollen das Bild an ihrer Startzeit, nicht die eine Miniatur des Videos
+        val video = Uri.parse("content://media/external/video/media/7")
+        val options = Options(context, size = Size(240, 128), parameters = coil.request.ImageRequest.Builder(context).data(video).videoFrameMillis(4_000L).build().parameters)
+        assertNull(MediaThumbnailFetcher.Factory(context).create(video, options, loader))
     }
 }

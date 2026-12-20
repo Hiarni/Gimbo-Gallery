@@ -18,6 +18,8 @@ data class GalleryMedia(
     val dateModified: Long = 0,
     // Eindeutiger Ordner (Speicher + Pfad); gleichnamige Ordner auf Gerät und SD-Karte bleiben getrennt
     val folder: String = album,
+    // false, wenn die Zeit nur aus date_added stammt (sekundengenau beim Einlesen vergeben, keine echte Aufnahmezeit)
+    val takenKnown: Boolean = true,
 )
 
 enum class MediaFilter(val labelRes: Int) {

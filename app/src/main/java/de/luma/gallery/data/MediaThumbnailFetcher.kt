@@ -14,22 +14,30 @@ import coil.fetch.Fetcher
 import coil.fetch.SourceResult
 import coil.request.Options
 import coil.size.Dimension
+import kotlinx.coroutines.ensureActive
 import okio.buffer
 import okio.source
 
 /** Kleine Vorschaubilder aus dem Miniaturen-Speicher von Android statt das ganze Foto zu dekodieren. */
 class MediaThumbnailFetcher(private val context: Context, private val uri: Uri, private val width: Int, private val height: Int) : Fetcher {
     override suspend fun fetch(): FetchResult {
-        val bitmap = runCatching { context.contentResolver.loadThumbnail(uri, android.util.Size(width, height), null) }.getOrNull()
+        // Abbrechbar: beim schnellen Scrollen soll Android keine Miniaturen für längst überflogene Kacheln mehr erzeugen
+        val signal = android.os.CancellationSignal()
+        val handle = kotlin.coroutines.coroutineContext[kotlinx.coroutines.Job]?.invokeOnCompletion { signal.cancel() }
+        val bitmap = try { runCatching { context.contentResolver.loadThumbnail(uri, android.util.Size(width, height), signal) }.getOrNull() } finally { handle?.dispose() }
+        kotlin.coroutines.coroutineContext.ensureActive()
         if (bitmap != null) return DrawableResult(BitmapDrawable(context.resources, bitmap), isSampled = true, dataSource = DataSource.DISK)
         // Ohne Miniatur (z. B. gerade erst gespeichert) wie gewohnt aus der Datei
         val stream = checkNotNull(context.contentResolver.openInputStream(uri)) { "stream" }
-        return SourceResult(ImageSource(stream.source().buffer(), context), context.contentResolver.getType(uri), DataSource.DISK)
+        // Mit der URI als Herkunft liest der Video-Decoder direkt aus der Datei statt das ganze Video in den Cache zu kopieren
+        return SourceResult(ImageSource(stream.source().buffer(), context, coil.decode.ContentMetadata(uri)), context.contentResolver.getType(uri), DataSource.DISK)
     }
 
     class Factory(private val context: Context) : Fetcher.Factory<Uri> {
         override fun create(data: Uri, options: Options, imageLoader: ImageLoader): Fetcher? {
             if (data.scheme != ContentResolver.SCHEME_CONTENT || data.authority != MediaStore.AUTHORITY) return null
+            // Bestimmte Videobilder (videoFrameMillis) liefert nur der Video-Decoder
+            if (!options.parameters.isEmpty()) return null
             val size = thumbnailSize(options.size.width, options.size.height) ?: return null
             return MediaThumbnailFetcher(context, data, size.first, size.second)
         }

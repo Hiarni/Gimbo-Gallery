@@ -58,6 +58,7 @@ internal fun MediaViewer(item: GalleryMedia, state: GalleryState, onBack: () -> 
     val detailed by remember(item.id) { derivedStateOf { zoom > 1.15f } }
     // Motion Photo: Lage des eingebetteten Videos, erkannt im Hintergrund aus Dateianfang bzw. Samsung-Anhang
     val motion by produceState<de.luma.gallery.data.MotionPhoto.Video?>(null, item.id, item.dateModified, item.size) {
+        value = null
         if (!item.isVideo) value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             de.luma.gallery.data.MotionPhoto.detect(context, item.uri, "${item.dateModified}:${item.size}") }
     }

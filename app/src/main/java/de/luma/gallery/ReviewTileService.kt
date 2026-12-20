@@ -33,5 +33,6 @@ class ReviewTileService : TileService() {
 }
 
 // SINGLE_TOP mit CLEAR_TOP: eine laufende Galerie bekommt den Wunsch über onNewIntent statt nur nach vorn zu kommen
-internal fun reviewIntent(context: Context): Intent = Intent(context, MainActivity::class.java).putExtra(EXTRA_OPEN, OPEN_REVIEW)
+// Eigene Aktion: sonst wäre es für Android derselbe PendingIntent wie der des Widgets, das danach auch Aussortieren öffnen würde
+internal fun reviewIntent(context: Context): Intent = Intent(context, MainActivity::class.java).setAction("de.luma.gallery.OPEN_REVIEW").putExtra(EXTRA_OPEN, OPEN_REVIEW)
     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)

@@ -2,17 +2,19 @@ package de.luma.gallery.model
 
 // Höchster Abstand zwischen zwei Fotos derselben Serie; genau 3 s gehört noch dazu
 const val SERIES_GAP_MS = 3_000L
+// Längere Ketten sind keine Serienaufnahme mehr, sondern etwa Zeitraffer; sie werden geteilt
+const val SERIES_MAX = 30
 
 // Serien: mindestens zwei Fotos im selben Ordner, je höchstens SERIES_GAP_MS auseinander; ein Video dazwischen trennt
 fun photoSeries(media:List<GalleryMedia>,gap:Long=SERIES_GAP_MS):List<List<GalleryMedia>> {
     val series=ArrayList<List<GalleryMedia>>()
-    media.asSequence().filter {it.timestamp>0 && !it.isScreenshot}.groupBy {it.folder}.values.forEach {folder->
+    media.asSequence().filter {it.timestamp>0 && it.takenKnown && !it.isScreenshot}.groupBy {it.folder}.values.forEach {folder->
         var run=ArrayList<GalleryMedia>()
         fun close() {if(run.size>=2) series+=run;run=ArrayList()}
         folder.sortedWith(compareBy<GalleryMedia> {it.timestamp}.thenBy {it.id}).forEach {item->
             if(item.isVideo) close()
             else {
-                if(run.isNotEmpty() && item.timestamp-run.last().timestamp>gap) close()
+                if(run.isNotEmpty() && (item.timestamp-run.last().timestamp>gap || run.size>=SERIES_MAX)) close()
                 run+=item
             }
         }
