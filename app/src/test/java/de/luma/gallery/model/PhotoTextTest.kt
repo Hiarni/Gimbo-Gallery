@@ -12,11 +12,11 @@ class PhotoTextTest {
     }
 
     @Test fun positionsSizeAndColorMustBeValidAndFinite() {
-        for (value in listOf(Float.NaN, Float.POSITIVE_INFINITY, -.1f, 1.1f)) {
+        for (value in listOf(Float.NaN, Float.POSITIVE_INFINITY, -19.5f, 20.5f)) {
             assertThrows(IllegalArgumentException::class.java) { PhotoText("id", "A", x = value) }
             assertThrows(IllegalArgumentException::class.java) { PhotoText("id", "A", y = value) }
         }
-        for (value in listOf(Float.NaN, .024f, .201f))
+        for (value in listOf(Float.NaN, .001f, 4.01f))
             assertThrows(IllegalArgumentException::class.java) { PhotoText("id", "A", size = value) }
         assertThrows(IllegalArgumentException::class.java) { PhotoText("id", "A", color = 0x00FFFFFF) }
         assertThrows(IllegalArgumentException::class.java) { PhotoText("", "A") }

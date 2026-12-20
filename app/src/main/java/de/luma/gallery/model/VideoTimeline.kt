@@ -18,7 +18,8 @@ data class VideoOverlay(val id: String, val text: PhotoText? = null, val imageUr
     val startMs: Long = 0, val endMs: Long = 86_400_000, val x: Float = .5f, val y: Float = .5f,
     val scale: Float = .25f, val opacity: Float = 1f, val rotation: Float = 0f) {
     init { requireMessage(id.length in 1..80 && (text != null) != (imageUri != null) && (imageUri == null || imageUri.length <= 8192 && imageUri.startsWith("content://")) &&
-        startMs in 0..86_400_000 && endMs in (startMs+1)..86_400_000 && listOf(x,y,scale,opacity,rotation).all { it.isFinite() } && x in 0f..1f && y in 0f..1f && scale in .025f..2f && opacity in 0f..1f && rotation in -180f..180f, R.string.invalid_video_clip) }
+        startMs in 0..86_400_000 && endMs in (startMs+1)..86_400_000 && listOf(x,y,scale,opacity,rotation).all { it.isFinite() } && x in 0f..1f && y in 0f..1f && scale in .025f..2f && opacity in 0f..1f && rotation in -180f..180f, R.string.invalid_video_clip)
+        requireMessage(text == null || text.inFrame, R.string.invalid_text_geometry) }
 }
 data class TimedVideoClip(val clip: VideoClip, val startMs: Long, val fadeInMs: Long, val fadeOutMs: Long) {
     val endMs get() = startMs + clip.outputDurationMs

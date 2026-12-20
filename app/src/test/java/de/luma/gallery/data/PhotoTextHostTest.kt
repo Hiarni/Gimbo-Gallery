@@ -100,7 +100,7 @@ class PhotoTextHostTest {
         val json = RecipeJson.photo(recipe)
         assertEquals(7, org.json.JSONObject(json).getInt("version")); assertEquals(recipe, RecipeJson.readPhoto(json))
         assertThrows(IllegalArgumentException::class.java) { RecipeJson.readPhoto("""{"version":8}""") }
-        val bad = org.json.JSONObject(json).apply { getJSONArray("texts").getJSONObject(0).put("x", 5) }.toString()
+        val bad = org.json.JSONObject(json).apply { getJSONArray("texts").getJSONObject(0).put("x", 25) }.toString()
         assertThrows(IllegalArgumentException::class.java) { RecipeJson.readPhoto(bad) }
         val duplicate = org.json.JSONObject(json).apply { getJSONArray("texts").getJSONObject(1).put("id", "a") }.toString()
         assertThrows(IllegalArgumentException::class.java) { RecipeJson.readPhoto(duplicate) }

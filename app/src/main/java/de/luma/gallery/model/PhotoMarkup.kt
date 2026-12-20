@@ -3,8 +3,18 @@ package de.luma.gallery.model
 import de.luma.gallery.R
 import de.luma.gallery.localization.requireMessage
 
+// Nach dem Zuschneiden ragen Objekte über den Bildrand: der kleinste Zuschnitt (5 %) vergrößert bis zum 20-Fachen.
+// Lage und Größe bleiben deshalb in diesem Rahmen erhalten, damit Aufweiten sie unverändert zurückbringt
+const val OVERLAY_REACH = 20f
+const val OVERLAY_MIN = 1f - OVERLAY_REACH
+const val OVERLAY_MAX = OVERLAY_REACH
+
 const val PHOTO_MARKUP_LIMIT = 32
 const val PHOTO_MARKUP_POINTS = 256
+const val MARKUP_WIDTH_MIN = .002f / OVERLAY_REACH
+const val MARKUP_WIDTH_MAX = .1f * OVERLAY_REACH
+const val MARKUP_BLOCK_MIN = .01f / OVERLAY_REACH
+const val MARKUP_BLOCK_MAX = .2f * OVERLAY_REACH
 
 enum class MarkupKind(val labelRes: Int) {
     BRUSH(R.string.markup_brush), INPAINT(R.string.inpaint_brush), CLONE(R.string.clone_brush), HEAL(R.string.heal_brush), RECTANGLE(R.string.markup_rectangle), ELLIPSE(R.string.markup_ellipse),
@@ -12,7 +22,7 @@ enum class MarkupKind(val labelRes: Int) {
 }
 
 data class MarkupPoint(val x: Float, val y: Float) {
-    init { requireMessage(x.isFinite() && y.isFinite() && x in 0f..1f && y in 0f..1f, R.string.invalid_markup) }
+    init { requireMessage(x.isFinite() && y.isFinite() && x in OVERLAY_MIN..OVERLAY_MAX && y in OVERLAY_MIN..OVERLAY_MAX, R.string.invalid_markup) }
 }
 
 
@@ -25,8 +35,8 @@ data class PhotoMarkup(val id: String, val kind: MarkupKind,
         requireMessage(id.isNotBlank() && id.length <= 80 && points.isNotEmpty() && points.size <= PHOTO_MARKUP_POINTS,
             R.string.invalid_markup)
         requireMessage(kind in listOf(MarkupKind.BRUSH, MarkupKind.CLONE, MarkupKind.HEAL, MarkupKind.INPAINT) || points.size == 2, R.string.invalid_markup)
-        requireMessage(color in 0xFF000000L..0xFFFFFFFFL && width.isFinite() && width in .002f.. .1f &&
-            blockSize.isFinite() && blockSize in .01f.. .2f, R.string.invalid_markup)
+        requireMessage(color in 0xFF000000L..0xFFFFFFFFL && width.isFinite() && width in MARKUP_WIDTH_MIN..MARKUP_WIDTH_MAX &&
+            blockSize.isFinite() && blockSize in MARKUP_BLOCK_MIN..MARKUP_BLOCK_MAX, R.string.invalid_markup)
     }
     val stroke get() = kind in listOf(MarkupKind.BRUSH, MarkupKind.CLONE, MarkupKind.HEAL, MarkupKind.INPAINT)
     val left get() = points.minOf { it.x }
@@ -36,10 +46,11 @@ data class PhotoMarkup(val id: String, val kind: MarkupKind,
     val centerX get() = (left + right) / 2
     val centerY get() = (top + bottom) / 2
 
+    // Ragt das Objekt schon über den Rand, darf es nicht weiter hinaus, springt aber auch nicht beim ersten Ziehen ins Bild
     fun moved(dx: Float, dy: Float): PhotoMarkup {
-        val x = dx.coerceIn(-left, 1f - right)
-        val y = dy.coerceIn(-top, 1f - bottom)
-        return copy(points = points.map { MarkupPoint((it.x + x).coerceIn(0f, 1f), (it.y + y).coerceIn(0f, 1f)) })
+        val x = dx.coerceIn(minOf(-left, 1f - right, 0f), maxOf(-left, 1f - right, 0f))
+        val y = dy.coerceIn(minOf(-top, 1f - bottom, 0f), maxOf(-top, 1f - bottom, 0f))
+        return copy(points = points.map { MarkupPoint((it.x + x).coerceIn(OVERLAY_MIN, OVERLAY_MAX), (it.y + y).coerceIn(OVERLAY_MIN, OVERLAY_MAX)) })
     }
     fun resized(width: Float, height: Float): PhotoMarkup {
         requireMessage(!stroke && width.isFinite() && height.isFinite(), R.string.invalid_markup)

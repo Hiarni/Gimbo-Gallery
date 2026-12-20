@@ -15,6 +15,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
@@ -84,6 +85,9 @@ fun PhotoMarkupPreview(bitmap: Bitmap, selected: PhotoMarkup?, tool: MarkupKind,
                     }
                 } finally { pending = null }
             }) {
+            // Nach dem Zuschnitt ragen Objekte über den Bildrand; gezeichnet wird nur auf dem Bild (plus Platz für den Auswahlrahmen)
+            val edge = 4.dp.toPx()
+            clipRect(image.left - edge, image.top - edge, image.right + edge, image.bottom + edge) {
             selected?.let { mark ->
                 if (mark.kind == MarkupKind.CLONE || mark.kind == MarkupKind.HEAL) {
                     val sample = position(mark.sample)
@@ -116,6 +120,7 @@ fun PhotoMarkupPreview(bitmap: Bitmap, selected: PhotoMarkup?, tool: MarkupKind,
                     MarkupKind.COVER -> drawRect(color, bounds.topLeft, bounds.size)
                     MarkupKind.PIXELATE -> drawRect(primary, bounds.topLeft, bounds.size, style = Stroke(2.dp.toPx()))
                 }
+            }
             }
         }
     }

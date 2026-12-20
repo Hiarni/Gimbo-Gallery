@@ -29,8 +29,9 @@ internal object DiskPhotoLayers {
             return
         }
         val block=maxOf(1,(minOf(source.width,source.height)*mark.blockSize).roundToInt())
-        val ml=floor(mark.left*source.width).toInt();val mt=floor(mark.top*source.height).toInt()
-        val mr=ceil(mark.right*source.width).toInt();val mb=ceil(mark.bottom*source.height).toInt()
+        // Wie PhotoMarkupRenderer: Raster beginnt am sichtbaren Rand, auch wenn das Objekt nach dem Zuschnitt hinausragt
+        val ml=floor(mark.left*source.width).toInt().coerceIn(0,source.width);val mt=floor(mark.top*source.height).toInt().coerceIn(0,source.height)
+        val mr=ceil(mark.right*source.width).toInt().coerceIn(ml,source.width);val mb=ceil(mark.bottom*source.height).toInt().coerceIn(mt,source.height)
         val row=IntArray(tile.width)
         for(y in 0 until tile.height) {
             check();tile.getPixels(row,0,row.size,0,y,row.size,1)

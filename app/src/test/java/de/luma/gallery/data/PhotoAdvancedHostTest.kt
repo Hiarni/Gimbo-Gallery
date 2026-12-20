@@ -131,6 +131,33 @@ class PhotoAdvancedHostTest {
     }
 
 
+    @Test fun overlaysReachingPastTheEdgeAfterCroppingRenderClippedAndTiledExportMatchesPreview()=runBlocking{
+        val context=RuntimeEnvironment.getApplication();val file=File.createTempFile("tile-source",".png",context.cacheDir)
+        val bitmap=Bitmap.createBitmap(300,200,Bitmap.Config.ARGB_8888)
+        for(y in 0 until bitmap.height)for(x in 0 until bitmap.width)bitmap.setPixel(x,y,Color.rgb((x*7+y*3)%256,(x*2+y*5)%256,if(x<150)40 else 220))
+        file.outputStream().use{bitmap.compress(Bitmap.CompressFormat.PNG,100,it)}
+        // Werte, wie sie nach starkem Hineinzoomen entstehen: Kennzeichen halb draußen, Linie und Abdeckung weit über den Rand, großer Text, breite Maske
+        val recipe=PhotoRecipe(
+            markups=listOf(PhotoMarkup("plate",MarkupKind.PIXELATE,listOf(MarkupPoint(-.15f,.1f),MarkupPoint(.2f,.5f)),blockSize=.3f),
+                PhotoMarkup("line",MarkupKind.BRUSH,listOf(MarkupPoint(-3f,.75f),MarkupPoint(.5f,.75f)),width=.05f),
+                PhotoMarkup("cover",MarkupKind.COVER,listOf(MarkupPoint(.9f,-.5f),MarkupPoint(1.5f,.1f))),
+                PhotoMarkup("clone",MarkupKind.CLONE,listOf(MarkupPoint(.95f,.6f),MarkupPoint(1.4f,.62f)),width=.4f,sample=MarkupPoint(.6f,.5f))),
+            texts=listOf(PhotoText("edge","Rand",x=1.2f,y=1.3f,size=.25f)),
+            masks=listOf(PhotoMask("wide",x=-.2f,y=.5f,width=1.25f,height=3f,exposure=.5f)))
+        val expected=PhotoEngine.render(bitmap,recipe);val output=ByteArrayOutputStream()
+        try{
+            // Raster beginnt am sichtbaren Rand: ganzer Block links oben einfarbig
+            val block=expected.getPixel(0,20);for(y in 20 until 80)for(x in 0 until 60)assertEquals("$x,$y",block,expected.getPixel(x,y))
+            assertNotEquals(block,expected.getPixel(0,19))
+            assertEquals(0xFFFF5252.toInt(),expected.getPixel(299,0))
+            TiledPhotoExporter(context, ::nativeRegions).render(GalleryMedia("source",Uri.fromFile(file),"Test.png","",0),recipe,PhotoExportOptions(PhotoFormat.PNG,8192),output)
+            val actual=BitmapFactory.decodeByteArray(output.toByteArray(),0,output.size())
+            try{for(y in 0 until 200)for(x in 0 until 300){val a=actual.getPixel(x,y);val e=expected.getPixel(x,y)
+                assertTrue("$x,$y: ${Integer.toHexString(a)} / ${Integer.toHexString(e)}",abs(Color.red(a)-Color.red(e))<=3 && abs(Color.green(a)-Color.green(e))<=3 && abs(Color.blue(a)-Color.blue(e))<=3)}
+            }finally{actual.recycle()}
+            assertEquals(recipe,RecipeJson.readPhoto(RecipeJson.photo(recipe)))
+        }finally{file.delete();expected.recycle();bitmap.recycle()}
+    }
     private fun nativeRegions(file: File): PhotoRegions {
         val source=BitmapFactory.decodeFile(file.path)
         return object: PhotoRegions {

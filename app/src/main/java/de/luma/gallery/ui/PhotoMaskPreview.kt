@@ -12,6 +12,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
@@ -51,11 +52,15 @@ fun PhotoMaskPreview(bitmap: Bitmap, selected: PhotoMask?, onChange: (PhotoMask)
                         gesture = if (drawing) {
                             val points = if (mask.points.size >= 256) mask.points.filterIndexed { i, _ -> i % 2 == 0 } else mask.points
                             mask.copy(points = points + MarkupPoint(((event.position.x-left)/width).coerceIn(0f,1f), ((event.position.y-top)/height).coerceIn(0f,1f)))
-                        } else mask.copy(x = (mask.x + delta.x / width).coerceIn(0f, 1f), y = (mask.y + delta.y / height).coerceIn(0f, 1f))
+                        } else mask.copy(x = (mask.x + delta.x / width).coerceIn(minOf(0f, mask.x), maxOf(1f, mask.x)),
+                            y = (mask.y + delta.y / height).coerceIn(minOf(0f, mask.y), maxOf(1f, mask.y)))
                         change(gesture!!)
                     }
                 }
             }) {
+            // Nach dem Zuschnitt kann die Maske über den Bildrand ragen: Umriss nur auf dem Bild (plus halbe Strichbreite) zeichnen
+            val edge = 2.dp.toPx()
+            clipRect(left - edge, top - edge, left + width + edge, top + height + edge) {
             selected?.let { mask ->
                 val origin = Offset(left + (mask.x - mask.width / 2) * width, top + (mask.y - mask.height / 2) * height)
                 val area = Size(mask.width * width, mask.height * height)
@@ -69,6 +74,7 @@ fun PhotoMaskPreview(bitmap: Bitmap, selected: PhotoMask?, onChange: (PhotoMask)
                         drawPath(path, color, style = Stroke(stroke))
                     } else if (mask.shape == MaskShape.ELLIPSE) drawOval(color, origin, area, style = Stroke(stroke)) else drawRect(color, origin, area, style = Stroke(stroke))
                 }
+            }
             }
         }
     }

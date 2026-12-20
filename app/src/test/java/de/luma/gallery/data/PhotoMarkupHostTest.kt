@@ -106,7 +106,7 @@ class PhotoMarkupHostTest {
         assertEquals(7, JSONObject(json).getInt("version")); assertEquals(recipe, RecipeJson.readPhoto(json))
         for (version in 1..4) assertTrue(RecipeJson.readPhoto("""{"version":$version}""").markups.isEmpty())
         for (change in listOf<(JSONObject) -> Unit>({ it.put("kind", "UNKNOWN") }, { it.put("width", -1) },
-            { it.getJSONArray("points").getJSONObject(0).put("x", 2) }, { it.put("color", 0) })) {
+            { it.getJSONArray("points").getJSONObject(0).put("x", 25) }, { it.put("color", 0) })) {
             val bad = JSONObject(json).apply { change(getJSONArray("markups").getJSONObject(0)) }
             assertThrows(IllegalArgumentException::class.java) { RecipeJson.readPhoto(bad.toString()) }
         }

@@ -17,14 +17,14 @@ class PhotoMarkupTest {
     }
 
     @Test fun invalidCoordinatesWidthsColorsAndUnboundedObjectsAreRejected() {
-        for (value in listOf(Float.NaN, Float.POSITIVE_INFINITY, -.1f, 1.1f))
+        for (value in listOf(Float.NaN, Float.POSITIVE_INFINITY, -19.5f, 20.5f))
             assertThrows(IllegalArgumentException::class.java) { MarkupPoint(value, .5f) }
         assertThrows(IllegalArgumentException::class.java) { PhotoMarkup("", MarkupKind.BRUSH) }
         assertThrows(IllegalArgumentException::class.java) { PhotoMarkup("id", MarkupKind.BRUSH, emptyList()) }
         assertThrows(IllegalArgumentException::class.java) { PhotoMarkup("id", MarkupKind.RECTANGLE, listOf(MarkupPoint(.5f, .5f))) }
         assertThrows(IllegalArgumentException::class.java) { PhotoMarkup("id", MarkupKind.BRUSH, List(257) { MarkupPoint(.5f, .5f) }) }
         assertThrows(IllegalArgumentException::class.java) { PhotoMarkup("id", MarkupKind.BRUSH, width = Float.NaN) }
-        assertThrows(IllegalArgumentException::class.java) { PhotoMarkup("id", MarkupKind.PIXELATE, blockSize = .001f) }
+        assertThrows(IllegalArgumentException::class.java) { PhotoMarkup("id", MarkupKind.PIXELATE, blockSize = .0001f) }
         assertThrows(IllegalArgumentException::class.java) { PhotoMarkup("id", MarkupKind.COVER, color = 0x80000000) }
         val mark = PhotoMarkup("id", MarkupKind.BRUSH)
         assertThrows(IllegalArgumentException::class.java) { PhotoRecipe(markups = listOf(mark, mark)) }

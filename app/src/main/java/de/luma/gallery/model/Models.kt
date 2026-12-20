@@ -162,6 +162,7 @@ data class VideoRecipe(val startMs: Long, val endMs: Long, val mute: Boolean = f
     val quarterTurns:Int=0,val flipHorizontal:Boolean=false,val flipVertical:Boolean=false,
     val cropBounds:CropBounds?=null,val aspectRatio:Float?=null,val fillFrame:Boolean=false,
     val temperature:Float=0f,val tint:Float=0f) {
+    init { requireMessage(caption == null || caption.inFrame, R.string.invalid_text_geometry) }
     init {requireMessage(quarterTurns in 0..3 && (aspectRatio==null || aspectRatio.isFinite() && aspectRatio in .25f..4f) &&
         temperature.isFinite() && temperature in -1f..1f && tint.isFinite() && tint in -1f..1f,R.string.invalid_video_clip)}
     init { requireMessage(crossfadeMs in 0..5000 && keyframes.size <= 100 && keyframes.map { it.timeMs }.distinct().size == keyframes.size &&

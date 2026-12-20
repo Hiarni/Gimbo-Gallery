@@ -101,18 +101,27 @@ private fun PhotoRecipe.overlaysMapped(swap: Boolean, map: (MarkupPoint) -> Mark
 fun PhotoRecipe.rotatedClockwise() = overlaysMapped(true) { MarkupPoint(1 - it.y, it.x) }.copy(quarterTurns = (quarterTurns + if (flipHorizontal) -1 else 1).mod(4),
     cropRatio = cropRatio?.let { 1 / it },
     cropBounds = cropBounds?.rotateClockwise(), perspectiveX = 0f - perspectiveY, perspectiveY = perspectiveX)
+// Objekte wandern mit dem Bildinhalt und dürfen dabei über den Rand ragen; Zurücknehmen des Zuschnitts stellt sie unverändert wieder her
 fun PhotoRecipe.recroppedFrom(before: PhotoRecipe, imageAspect: Float): PhotoRecipe {
     val old = before.boundsFor(imageAspect); val new = boundsFor(imageAspect)
     if (old == new) return this
     fun x(value: Float) = (old.left + value * old.width - new.left) / new.width
     fun y(value: Float) = (old.top + value * old.height - new.top) / new.height
-    fun point(p: MarkupPoint) = MarkupPoint(x(p.x).coerceIn(0f, 1f), y(p.y).coerceIn(0f, 1f))
+    // Greift nur bei Zuschnitten unter 5 % (etwa aus alten Rezepten), sonst bleibt alles exakt umkehrbar
+    fun reach(value: Float) = value.coerceIn(OVERLAY_MIN, OVERLAY_MAX)
+    fun point(p: MarkupPoint) = MarkupPoint(reach(x(p.x)), reach(y(p.y)))
     val scale = minOf(old.width * imageAspect, old.height) / minOf(new.width * imageAspect, new.height)
+    val oldAspect = old.width * imageAspect / old.height
     return copy(markups = markups.filter { x(it.right) >= 0f && x(it.left) <= 1f && y(it.bottom) >= 0f && y(it.top) <= 1f }.map {
-            it.copy(points = it.points.map(::point), sample = point(it.sample), width = (it.width * scale).coerceIn(.002f, .1f), blockSize = (it.blockSize * scale).coerceIn(.01f, .2f)) },
-        texts = texts.map { it.copy(x = x(it.x).coerceIn(0f, 1f), y = y(it.y).coerceIn(0f, 1f), size = (it.size * scale).coerceIn(.025f, .2f)) },
-        masks = masks.map { if (it.shape == MaskShape.LUMINANCE || it.shape == MaskShape.COLOR) it else it.copy(x = x(it.x).coerceIn(0f, 1f), y = y(it.y).coerceIn(0f, 1f),
-            width = (it.width * old.width / new.width).coerceIn(.01f, 1f), height = (it.height * old.height / new.height).coerceIn(.01f, 1f)) })
+            it.copy(points = it.points.map(::point), sample = point(it.sample), width = (it.width * scale).coerceIn(MARKUP_WIDTH_MIN, MARKUP_WIDTH_MAX),
+                blockSize = (it.blockSize * scale).coerceIn(MARKUP_BLOCK_MIN, MARKUP_BLOCK_MAX)) },
+        texts = texts.filter {
+            val (halfWidth, halfHeight) = it.halfExtent(oldAspect)
+            val w = halfWidth * old.width / new.width; val h = halfHeight * old.height / new.height
+            x(it.x) + w >= 0f && x(it.x) - w <= 1f && y(it.y) + h >= 0f && y(it.y) - h <= 1f
+        }.map { it.copy(x = reach(x(it.x)), y = reach(y(it.y)), size = (it.size * scale).coerceIn(TEXT_SIZE_MIN, TEXT_SIZE_MAX)) },
+        masks = masks.map { if (it.shape == MaskShape.LUMINANCE || it.shape == MaskShape.COLOR) it else it.copy(x = reach(x(it.x)), y = reach(y(it.y)),
+            width = (it.width * old.width / new.width).coerceIn(MASK_SIZE_MIN, MASK_SIZE_MAX), height = (it.height * old.height / new.height).coerceIn(MASK_SIZE_MIN, MASK_SIZE_MAX)) })
 }
 fun PhotoRecipe.mirrored() = overlaysMapped(false) { MarkupPoint(1 - it.x, it.y) }.copy(flipHorizontal = !flipHorizontal, cropBounds = cropBounds?.mirror(), perspectiveX = 0f - perspectiveX)
 

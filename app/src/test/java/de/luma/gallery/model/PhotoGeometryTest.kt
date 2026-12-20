@@ -150,4 +150,74 @@ class PhotoGeometryTest {
         val free = PhotoRecipe(cropBounds = CropBounds(.1f, .2f, .5f, .9f))
         assertEquals(free.boundsFor(1.5f).pixels(6000, 4000), free.cropPixels(6000, 4000))
     }
+
+    private fun assertSameOverlays(expected: PhotoRecipe, actual: PhotoRecipe) {
+        assertEquals(expected.markups.map { it.id }, actual.markups.map { it.id })
+        expected.markups.zip(actual.markups).forEach { (e, a) ->
+            e.points.zip(a.points).forEach { (p, q) -> assertEquals(p.x, q.x, 1e-4f); assertEquals(p.y, q.y, 1e-4f) }
+            assertEquals(e.width, a.width, 1e-5f); assertEquals(e.blockSize, a.blockSize, 1e-5f)
+        }
+        assertEquals(expected.texts.map { it.id }, actual.texts.map { it.id })
+        expected.texts.zip(actual.texts).forEach { (e, a) -> assertEquals(e.x, a.x, 1e-4f); assertEquals(e.y, a.y, 1e-4f); assertEquals(e.size, a.size, 1e-5f) }
+        expected.masks.zip(actual.masks).forEach { (e, a) ->
+            assertEquals(e.x, a.x, 1e-4f); assertEquals(e.y, a.y, 1e-4f); assertEquals(e.width, a.width, 1e-4f); assertEquals(e.height, a.height, 1e-4f)
+        }
+    }
+
+    @Test fun croppingInAndBackOutRestoresOverlaysThatReachedPastTheEdge() {
+        val aspect = 4f / 3
+        val plate = PhotoMarkup("plate", MarkupKind.PIXELATE, listOf(MarkupPoint(.4f, .45f), MarkupPoint(.6f, .55f)), blockSize = .15f)
+        val line = PhotoMarkup("line", MarkupKind.BRUSH, listOf(MarkupPoint(.3f, .2f), MarkupPoint(.7f, .3f)), width = .09f)
+        val caption = PhotoText("caption", "Kennzeichen", x = .1f, y = .5f, size = .18f)
+        val oval = PhotoMask("oval", x = .5f, y = .5f, width = .5f, height = 1f)
+        val before = PhotoRecipe(markups = listOf(plate, line), texts = listOf(caption), masks = listOf(oval))
+        // Linken Rand bis zur Mitte des Kennzeichens ziehen: es ragt zur Hälfte hinaus und behält seine volle Ausdehnung
+        val half = before.copy(cropBounds = CropBounds(.5f, 0f, 1f, 1f)).recroppedFrom(before, aspect)
+        val cut = half.markups.single { it.id == "plate" }
+        assertEquals(-.2f, cut.left, 1e-5f); assertEquals(.2f, cut.right, 1e-5f); assertEquals(.225f, cut.blockSize, 1e-5f)
+        assertEquals(-.8f, half.texts.single().x, 1e-5f); assertEquals(.27f, half.texts.single().size, 1e-5f)
+        assertEquals(1f, half.masks.single().width, 1e-5f)
+        assertSameOverlays(before, half.copy(cropBounds = CropBounds()).recroppedFrom(half, aspect))
+        assertSameOverlays(before, half.copy(cropBounds = null).recroppedFrom(half, aspect))
+        // 1:1 auf 4:3 und zurücksetzen: der Text am Rand kommt an dieselbe Stelle zurück
+        val square = before.copy(cropRatio = 1f).recroppedFrom(before, aspect)
+        assertEquals(-1f / 30, square.texts.single().x, 1e-5f)
+        assertSameOverlays(before, square.copy(cropRatio = null).recroppedFrom(square, aspect))
+        // Ellipse 0,5 breit, Zuschnitt auf 40 %: 1,25 statt auf 1 gekappt
+        val narrow = before.copy(cropBounds = CropBounds(.3f, 0f, .7f, 1f)).recroppedFrom(before, aspect)
+        assertEquals(1.25f, narrow.masks.single().width, 1e-5f)
+        assertSameOverlays(before, narrow.copy(cropBounds = null).recroppedFrom(narrow, aspect))
+        // Kleinster Zuschnitt (5 %) und zurück: alles bleibt im erlaubten Bereich
+        val tiny = before.copy(cropBounds = CropBounds(.9f, .9f, .95f, .95f)).recroppedFrom(before, aspect)
+        assertSameOverlays(before.copy(markups = emptyList(), texts = emptyList()), tiny.copy(cropBounds = null).recroppedFrom(tiny, aspect))
+    }
+
+    @Test fun textsCompletelyOutsideTheCropAreRemovedLikeDrawings() {
+        val aspect = 4f / 3
+        val corner = PhotoText("corner", "Hi", x = .05f, y = .5f, size = .06f)
+        val edge = PhotoText("edge", "Kennzeichen", x = .05f, y = .5f, size = .06f)
+        val centre = PhotoText("centre", "Mitte", x = .5f, y = .5f)
+        val before = PhotoRecipe(texts = listOf(corner, edge, centre))
+        val square = before.copy(cropRatio = 1f).recroppedFrom(before, aspect)
+        assertEquals(listOf("edge", "centre"), square.texts.map { it.id })
+        val right = before.copy(cropBounds = CropBounds(.6f, 0f, 1f, 1f)).recroppedFrom(before, aspect)
+        assertEquals(emptyList<String>(), right.texts.map { it.id })
+        // Schätzung des Rahmens: breiter mit mehr Zeichen, höchstens 90 % des Bildes
+        assertTrue(edge.halfExtent(aspect).first > corner.halfExtent(aspect).first)
+        assertEquals(.45f, PhotoText("long", "W".repeat(100), size = .2f).halfExtent(1f).first, 1e-6f)
+    }
+
+    @Test fun movingAnObjectThatReachesPastTheEdgeNeitherJumpsInsideNorMovesFurtherOut() {
+        val mark = PhotoMarkup("id", MarkupKind.RECTANGLE, listOf(MarkupPoint(-.2f, .4f), MarkupPoint(.2f, .6f)))
+        val left = mark.moved(-.1f, 0f); assertEquals(-.2f, left.left, 1e-6f)
+        val right = mark.moved(.05f, 0f); assertEquals(-.15f, right.left, 1e-6f)
+        val wide = PhotoMarkup("wide", MarkupKind.COVER, listOf(MarkupPoint(-.3f, 0f), MarkupPoint(1.4f, 1f)))
+        assertEquals(-.2f, wide.moved(.1f, 0f).left, 1e-6f); assertEquals(1f, wide.moved(-.5f, 0f).right, 1e-5f)
+    }
+
+    @Test fun videoCaptionsStayInsideTheFrame() {
+        assertThrows(IllegalArgumentException::class.java) { VideoRecipe(0, 1000, caption = PhotoText("c", "A", x = 1.5f)) }
+        assertThrows(IllegalArgumentException::class.java) { VideoOverlay("o", text = PhotoText("c", "A", size = .5f)) }
+        assertEquals(.5f, VideoRecipe(0, 1000, caption = PhotoText("c", "A")).caption!!.x, 0f)
+    }
 }

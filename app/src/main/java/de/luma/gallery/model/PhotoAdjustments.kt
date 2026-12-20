@@ -12,12 +12,14 @@ data class PhotoHsl(val bands: List<HslBand> = List(6) { HslBand() }) {
     init { requireMessage(bands.size == 6, R.string.invalid_photo_details) }
     val neutral get() = bands.all { it.neutral }
 }
+const val MASK_SIZE_MIN = .01f / OVERLAY_REACH
+const val MASK_SIZE_MAX = OVERLAY_REACH
 enum class MaskShape { ELLIPSE, RECTANGLE, FREEHAND, BRUSH, LUMINANCE, COLOR }
 data class PhotoMask(val id: String, val shape: MaskShape = MaskShape.ELLIPSE, val x: Float = .5f, val y: Float = .5f,
     val width: Float = .5f, val height: Float = .5f, val feather: Float = .2f, val exposure: Float = 0f, val saturation: Float = 1f, val points: List<MarkupPoint> = emptyList(), val inverted: Boolean = false,
     val rangeStart: Float = 0f, val rangeEnd: Float = 1f, val brushSize: Float = .05f) {
     init { requireMessage(id.isNotBlank() && id.length <= 80 && listOf(x, y, width, height, feather, exposure, saturation).all { it.isFinite() } &&
-        x in 0f..1f && y in 0f..1f && width in .01f..1f && height in .01f..1f && feather in 0f..1f && exposure in -2f..2f && saturation in 0f..2f, R.string.invalid_mask) }
+        x in OVERLAY_MIN..OVERLAY_MAX && y in OVERLAY_MIN..OVERLAY_MAX && width in MASK_SIZE_MIN..MASK_SIZE_MAX && height in MASK_SIZE_MIN..MASK_SIZE_MAX && feather in 0f..1f && exposure in -2f..2f && saturation in 0f..2f, R.string.invalid_mask) }
     init { requireMessage(points.size <= 256 && rangeStart.isFinite() && rangeEnd.isFinite() && rangeStart in 0f..1f && rangeEnd in rangeStart..1f && brushSize.isFinite() && brushSize in .005f.. .25f, R.string.invalid_mask) }
     // Rahmen um die Punkte (Pinsel um den halben Durchmesser größer): außerhalb ist das Gewicht ohne Abstandsrechnung 0
     private val pointBounds by lazy(LazyThreadSafetyMode.PUBLICATION) {
