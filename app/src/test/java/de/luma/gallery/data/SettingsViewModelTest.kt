@@ -38,7 +38,7 @@ class SettingsViewModelTest {
         vm = GalleryViewModel(app, ProjectRepository(database), settingsRepository = SettingsRepository(fake))
         ViewModelProvider(holder, viewModelFactory { initializer { vm } })[GalleryViewModel::class.java]
     }
-    @After fun cleanup() { holder.clear(); database.close(); Dispatchers.resetMain() }
+    @After fun cleanup() { TestPlatform.clearViewModels(holder, vm); database.close(); Dispatchers.resetMain() }
 
     @Test fun rapidChangesStayVisibleInOrderAndLastValuesArePersisted() {
         fake.gate = CompletableDeferred()

@@ -13,7 +13,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.SQLiteMode
-import java.util.UUID
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [29], qualifiers = "de")
@@ -21,7 +20,7 @@ import java.util.UUID
 class AlbumMigrationTest {
     private lateinit var context: Context
     private lateinit var name: String
-    @Before fun setup() { context = RuntimeEnvironment.getApplication(); name = "migration-${UUID.randomUUID()}.db" }
+    @Before fun setup() { context = RuntimeEnvironment.getApplication(); name = TestPlatform.databaseName("migration") }
     @After fun cleanup() { context.deleteDatabase(name) }
 
 

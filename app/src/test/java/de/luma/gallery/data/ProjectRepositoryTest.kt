@@ -16,7 +16,6 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.SQLiteMode
 import java.io.File
-import java.util.UUID
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [29], qualifiers = "de")
@@ -32,7 +31,7 @@ class ProjectRepositoryTest {
 
     @Before fun setup() {
         context = RuntimeEnvironment.getApplication()
-        databaseName = "projects-${UUID.randomUUID()}.db"
+        databaseName = TestPlatform.databaseName("projects")
         database = open()
         repository = ProjectRepository(database) { ++time }
         sourceFile = File.createTempFile("project_source_", ".jpg", context.cacheDir).apply { writeBytes(byteArrayOf(1, 2, 3, 4, 5)) }

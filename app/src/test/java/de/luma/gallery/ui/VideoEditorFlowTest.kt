@@ -17,6 +17,7 @@ import androidx.room.Room
 import de.luma.gallery.GalleryViewModel
 import de.luma.gallery.data.ProjectDatabase
 import de.luma.gallery.data.ProjectRepository
+import de.luma.gallery.data.TestPlatform
 import de.luma.gallery.model.GalleryMedia
 import org.junit.*
 import org.junit.runner.RunWith
@@ -96,6 +97,6 @@ class VideoEditorFlowTest {
                 } }
             }
             action(vm, source, file)
-        } finally { compose.runOnIdle { vm.closeEditor(); store.clear() }; database.close(); file.delete() }
+        } finally { compose.runOnIdle { vm.closeEditor(); TestPlatform.clearViewModels(store, vm) }; database.close(); file.delete() }
     }
 }

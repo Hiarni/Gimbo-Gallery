@@ -100,7 +100,7 @@ class AlbumGalleryFlowTest {
             }
             compose.runOnIdle { assertEquals(9, vm.state.value.media.size); assertTrue(vm.state.value.media.any { it.id == source.id }) }
             compose.onNodeWithText("Hier ist noch Platz.").assertExists()
-        } finally { compose.runOnIdle { store.clear() }; database.close(); provider.folder.deleteRecursively() }
+        } finally { compose.runOnIdle { TestPlatform.clearViewModels(store, vm) }; database.close(); provider.folder.deleteRecursively() }
     }
     @Test fun returningFromVideosStartsPhotoGridAtTheTop() {
         val app=RuntimeEnvironment.getApplication()
@@ -136,7 +136,7 @@ class AlbumGalleryFlowTest {
             compose.onNodeWithContentDescription(first).assertIsDisplayed()
             val range=compose.onNodeWithContentDescription("Medienraster").fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.VerticalScrollAxisRange]
             assertEquals(0f,range.value(),0f)
-        } finally {compose.runOnIdle {store.clear()};database.close();provider.folder.deleteRecursively()}
+        } finally {compose.runOnIdle {TestPlatform.clearViewModels(store,vm)};database.close();provider.folder.deleteRecursively()}
     }
 
     @Test fun topFavoritesAndCentralReviewResumeReturnToTheSameCollection() {
@@ -176,7 +176,7 @@ class AlbumGalleryFlowTest {
             compose.onNodeWithContentDescription("Fotos").performClick().assertIsSelected()
             media.forEach {compose.onNodeWithContentDescription(it.name).assertIsDisplayed()}
             capture("gallery-navigation86")
-        } finally {compose.runOnIdle {store.clear()};database.close();provider.folder.deleteRecursively();draft.clear()}
+        } finally {compose.runOnIdle {TestPlatform.clearViewModels(store,vm)};database.close();provider.folder.deleteRecursively();draft.clear()}
     }
 
 

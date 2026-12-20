@@ -30,7 +30,7 @@ class AnalysisStoreTest {
         val second=File(folder,"second.png").apply {writeBytes(first.readBytes())}
         bitmap.eraseColor(Color.BLUE)
         val third=File(folder,"third.png");third.outputStream().use {bitmap.compress(Bitmap.CompressFormat.PNG,100,it)};bitmap.recycle()
-        media=listOf(first,second,third).map {GalleryMedia(it.name,Uri.fromFile(it),it.name,"Camera",0,size=it.length())}
+        media=listOf(first,second,third).map {GalleryMedia(it.name,TestPlatform.fileUri(it),it.name,"Camera",0,size=it.length())}
     }
     @After fun cleanup() {folder.deleteRecursively();context.deleteDatabase("gimbo-analysis.db")}
     @Test fun interruptedHashingResumesFromDurableCheckpointsAndRechecksBeforeDeletion():Unit=runBlocking {

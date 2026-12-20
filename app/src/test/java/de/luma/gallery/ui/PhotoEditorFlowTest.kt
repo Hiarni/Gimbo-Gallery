@@ -165,6 +165,6 @@ class PhotoEditorFlowTest {
             compose.onNodeWithText("Kopie speichern").assertIsEnabled()
             compose.onNodeWithText("Abbrechen").performClick()
             assertEquals(project.photo, vm.state.value.editor!!.photo)
-        } finally { compose.runOnIdle { store.clear() }; database.close() }
+        } finally { compose.runOnIdle { TestPlatform.clearViewModels(store, vm) }; database.close() }
     }
 }

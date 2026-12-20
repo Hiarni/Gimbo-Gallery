@@ -1,6 +1,5 @@
 package de.luma.gallery.data
 
-import android.net.Uri
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.viewmodel.initializer
@@ -40,16 +39,17 @@ class ProjectEditorLifecycleTest {
     @After fun resetMainDispatcher() { Dispatchers.resetMain() }
     @Test fun editorAutosavesIndependentCopiesAndRestoresAfterViewModelAndDatabaseRestart() = runBlocking {
         val application = RuntimeEnvironment.getApplication()
-        val name = "editor-lifecycle-${UUID.randomUUID()}.db"
+        val name = TestPlatform.databaseName("editor")
         var database = Room.databaseBuilder(application, ProjectDatabase::class.java, name).build()
         var store = ViewModelStore()
+        val models = mutableListOf<GalleryViewModel>()
         val file = File.createTempFile("editor_original_", ".jpg", application.cacheDir).apply { writeBytes(byteArrayOf(11, 22, 33)) }
         val bytes = file.readBytes()
         try {
             var repository = ProjectRepository(database)
-            val vm = GalleryViewModel(application, repository)
+            val vm = GalleryViewModel(application, repository); models += vm
             ViewModelProvider(store, viewModelFactory { initializer { vm } })[GalleryViewModel::class.java]
-            val source = GalleryMedia(UUID.randomUUID().toString(), Uri.fromFile(file), "Original.jpg", "Test", 0)
+            val source = GalleryMedia(UUID.randomUUID().toString(), TestPlatform.fileUri(file), "Original.jpg", "Test", 0)
             vm.beginEditor(source)
             val initial = PhotoRecipe(exposure = .5f)
             vm.photoDraft(vm.state.value.editor!!, initial)
@@ -68,11 +68,11 @@ class ProjectEditorLifecycleTest {
             assertEquals(edited, repository.find(firstId)!!.photo)
             assertArrayEquals(bytes, file.readBytes())
 
-            store.clear(); database.close()
+            TestPlatform.clearViewModels(store, vm); database.close()
             database = Room.databaseBuilder(application, ProjectDatabase::class.java, name).build()
             repository = ProjectRepository(database)
             store = ViewModelStore()
-            val restoredVm = GalleryViewModel(application, repository)
+            val restoredVm = GalleryViewModel(application, repository); models += restoredVm
             ViewModelProvider(store, viewModelFactory { initializer { restoredVm } })[GalleryViewModel::class.java]
             restoredVm.openProject(firstId)
             await { restoredVm.state.value.editor?.projectId == firstId }
@@ -82,7 +82,7 @@ class ProjectEditorLifecycleTest {
             await { restoredVm.state.value.editor?.projectId == copyId }
             assertEquals(copyRecipe, restoredVm.state.value.editor!!.photo)
             assertArrayEquals(bytes, file.readBytes())
-        } finally { store.clear(); database.close(); application.deleteDatabase(name); file.delete() }
+        } finally { TestPlatform.clearViewModels(listOf(store), models); database.close(); application.deleteDatabase(name); file.delete() }
     }
 
     private suspend fun await(condition: suspend () -> Boolean) = withTimeout(10_000) {

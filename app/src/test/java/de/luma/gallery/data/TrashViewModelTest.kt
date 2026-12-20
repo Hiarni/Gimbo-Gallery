@@ -45,7 +45,7 @@ class TrashViewModelTest {
         })[GalleryViewModel::class.java]
     }
 
-    @After fun cleanup() { store.clear(); database.close(); Dispatchers.resetMain() }
+    @After fun cleanup() { TestPlatform.clearViewModels(store, vm); database.close(); Dispatchers.resetMain() }
 
     private suspend fun await(condition: () -> Boolean) = withTimeout(10_000) {
         while (!condition()) delay(10)

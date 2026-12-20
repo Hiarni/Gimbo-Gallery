@@ -200,6 +200,7 @@ class GalleryScrollUiTest {
         val vm=GalleryViewModel(app,repository)
         ViewModelProvider(store,viewModelFactory {initializer {vm}})[GalleryViewModel::class.java]
         val stores=mutableListOf(store)
+        val models=mutableListOf(vm)
         var contentGeneration=0
         var show by mutableStateOf(true)
         try {
@@ -217,7 +218,7 @@ class GalleryScrollUiTest {
                     if(restoreWithNewViewModel && contentGeneration>1) {
                         val replacementStore=ViewModelStore()
                         stores+=replacementStore
-                        ViewModelProvider(replacementStore,viewModelFactory {initializer {GalleryViewModel(app,repository)}})[GalleryViewModel::class.java]
+                        ViewModelProvider(replacementStore,viewModelFactory {initializer {GalleryViewModel(app,repository).also {models+=it}}})[GalleryViewModel::class.java]
                     } else vm
                 }
                 if(show) GalleryApp(renderedVm)
@@ -226,7 +227,7 @@ class GalleryScrollUiTest {
         } finally {
             compose.runOnIdle {show=false}
             compose.waitForIdle()
-            compose.runOnIdle {stores.forEach {it.clear()}}
+            compose.runOnIdle {TestPlatform.clearViewModels(stores,models)}
             database.close()
             provider.folder.deleteRecursively()
             ReviewDraft(app).clear()

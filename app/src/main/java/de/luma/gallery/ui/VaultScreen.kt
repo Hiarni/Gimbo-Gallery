@@ -32,6 +32,13 @@ import de.luma.gallery.localization.userMessage
 import de.luma.gallery.model.*
 import kotlinx.coroutines.*
 
+// Nur unter Android 10 aufgerufen: canAuthenticate(Authenticators) gibt es erst ab Android 11
+@Suppress("DEPRECATION")
+private fun biometricsReadyOnQ(context:android.content.Context)=context.getSystemService(android.hardware.biometrics.BiometricManager::class.java).canAuthenticate()==android.hardware.biometrics.BiometricManager.BIOMETRIC_SUCCESS
+// Fragt gezielt nur die Gerätesperre ab und entsperrt über das Activity-Ergebnis; unter Android 10 gibt es dafür keinen BiometricPrompt-Ersatz
+@Suppress("DEPRECATION")
+private fun deviceCredentialIntent(keyguard:KeyguardManager,title:String,hint:String)=keyguard.createConfirmDeviceCredentialIntent(title,hint)
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun VaultScreen(library:List<GalleryMedia>,initialSources:List<GalleryMedia>,onBack:()->Unit,autoPlay:Boolean=true,onRemoveOriginals:(List<VaultItem>)->Unit) {
@@ -109,13 +116,13 @@ fun VaultScreen(library:List<GalleryMedia>,initialSources:List<GalleryMedia>,onB
             Text(strings.getString(R.string.vault_auth_hint))
             Button(onClick={
                 if(!keyguard.isDeviceSecure) context.startActivity(android.content.Intent(Settings.ACTION_SECURITY_SETTINGS))
-                else if(Build.VERSION.SDK_INT<30 && context.getSystemService(android.hardware.biometrics.BiometricManager::class.java).canAuthenticate()!=android.hardware.biometrics.BiometricManager.BIOMETRIC_SUCCESS) {
-                    credential.launch(keyguard.createConfirmDeviceCredentialIntent(strings.getString(R.string.vault_title),strings.getString(R.string.vault_auth_hint)))
+                else if(Build.VERSION.SDK_INT<30 && !biometricsReadyOnQ(context)) {
+                    credential.launch(deviceCredentialIntent(keyguard,strings.getString(R.string.vault_title),strings.getString(R.string.vault_auth_hint)))
                 } else if(activity!=null) {
                     val signal=CancellationSignal();authenticating=signal
                     val builder=BiometricPrompt.Builder(context).setTitle(strings.getString(R.string.vault_unlock)).setSubtitle(strings.getString(R.string.vault_auth_hint))
                     if(Build.VERSION.SDK_INT>=30) builder.setAllowedAuthenticators(android.hardware.biometrics.BiometricManager.Authenticators.BIOMETRIC_STRONG or android.hardware.biometrics.BiometricManager.Authenticators.DEVICE_CREDENTIAL)
-                    else builder.setDeviceCredentialAllowed(true)
+                    else {@Suppress("DEPRECATION") builder.setDeviceCredentialAllowed(true)}
                     builder.build().authenticate(signal,context.mainExecutor,object:BiometricPrompt.AuthenticationCallback() {
                             override fun onAuthenticationSucceeded(result:BiometricPrompt.AuthenticationResult) {authenticating=null;unlock()}
                             override fun onAuthenticationError(code:Int,message:CharSequence) {
@@ -125,7 +132,7 @@ fun VaultScreen(library:List<GalleryMedia>,initialSources:List<GalleryMedia>,onB
                         })
                 }
             },enabled=!opening && authenticating==null) {Text(strings.getString(if(keyguard.isDeviceSecure) R.string.vault_unlock else R.string.vault_setup_lock))}
-            if(keyguard.isDeviceSecure) TextButton(onClick={credential.launch(keyguard.createConfirmDeviceCredentialIntent(strings.getString(R.string.vault_title),strings.getString(R.string.vault_auth_hint)))},enabled=!opening && authenticating==null) {Text(strings.getString(R.string.vault_device_lock))}
+            if(keyguard.isDeviceSecure) TextButton(onClick={credential.launch(deviceCredentialIntent(keyguard,strings.getString(R.string.vault_title),strings.getString(R.string.vault_auth_hint)))},enabled=!opening && authenticating==null) {Text(strings.getString(R.string.vault_device_lock))}
             if(opening) CircularProgressIndicator()
             error?.let {Text(it,color=MaterialTheme.colorScheme.error)}
             if(invalidated) OutlinedButton(onClick={resetting=true},enabled=!opening && !state.running) {Text(strings.getString(R.string.vault_reset))}

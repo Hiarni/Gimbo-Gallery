@@ -21,7 +21,7 @@ class ProjectSourceProtectionTest {
     private lateinit var original:File
     private lateinit var repository:ProjectRepository
     @Before fun setup() {
-        org.robolectric.util.ReflectionHelpers.getStaticField<MutableMap<String,Any>>(androidx.core.content.FileProvider::class.java,"sCache").clear()
+        TestPlatform.resetFileProvider(app)
         database=Room.inMemoryDatabaseBuilder(app,ProjectDatabase::class.java).build();repository=ProjectRepository(database)
         original=File.createTempFile("protected-source-test-",".jpg",app.cacheDir).apply {writeBytes(byteArrayOf(1,2,3,4))}
         app.getSharedPreferences("luma",0).edit().clear().commit()

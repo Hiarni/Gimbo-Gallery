@@ -32,7 +32,7 @@ class VideoCompositionTest {
     }
     @Test fun pcmVolumeAndFadesPreserveStereoTimingAndClampAmplifiedFloatSamples() {
         val processor = VolumeAudioProcessor(.5f, 2000, 1000, 1000)
-        processor.configure(AudioProcessor.AudioFormat(1000, 2, C.ENCODING_PCM_16BIT)); processor.flush()
+        processor.configure(AudioProcessor.AudioFormat(1000, 2, C.ENCODING_PCM_16BIT)); processor.flush(AudioProcessor.StreamMetadata.DEFAULT)
         val input = ByteBuffer.allocateDirect(8000).order(ByteOrder.nativeOrder())
         repeat(4000) { input.putShort(10_000) }; input.flip(); processor.queueInput(input)
         val output = processor.output.order(ByteOrder.nativeOrder())
@@ -50,7 +50,7 @@ class VideoCompositionTest {
         trimmed.queueInput(ByteBuffer.allocateDirect(2).order(ByteOrder.nativeOrder()).putShort(10_000).apply { flip() })
         assertEquals(5000, trimmed.output.order(ByteOrder.nativeOrder()).getShort(0).toInt())
         val float = VolumeAudioProcessor(2f, 1000)
-        float.configure(AudioProcessor.AudioFormat(1000, 1, C.ENCODING_PCM_FLOAT)); float.flush()
+        float.configure(AudioProcessor.AudioFormat(1000, 1, C.ENCODING_PCM_FLOAT)); float.flush(AudioProcessor.StreamMetadata.DEFAULT)
         val samples = ByteBuffer.allocateDirect(8).order(ByteOrder.nativeOrder()).putFloat(.8f).putFloat(-.8f).apply { flip() }
         float.queueInput(samples)
         val actual = float.output.order(ByteOrder.nativeOrder())

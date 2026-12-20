@@ -34,11 +34,11 @@ class RandomPhotoWidgetTest {
         val before = System.currentTimeMillis()
         context.sendBroadcast(Intent(context, RandomPhotoWidget::class.java).setAction(AppWidgetManager.ACTION_APPWIDGET_UPDATE).putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, intArrayOf(8)))
         shadowOf(Looper.getMainLooper()).idle()
-        val alarm = shadowOf(context.getSystemService(AlarmManager::class.java)).scheduledAlarms
+        @Suppress("DEPRECATION") val alarm = shadowOf(context.getSystemService(AlarmManager::class.java)).scheduledAlarms
             .single { shadowOf(it.operation).savedIntent.component?.className == RandomPhotoWidget::class.java.name }
-        assertEquals(AlarmManager.RTC, alarm.type)
-        assertTrue(alarm.triggerAtTime - before in (6 * hour - 60_000)..(6 * hour + 60_000))
-        assertArrayEquals(intArrayOf(7, 8), shadowOf(alarm.operation).savedIntent.getIntArrayExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS)!!.sortedArray())
+        assertEquals(AlarmManager.RTC, alarm.getType())
+        assertTrue(alarm.triggerAtMs - before in (6 * hour - 60_000)..(6 * hour + 60_000))
+        @Suppress("DEPRECATION") assertArrayEquals(intArrayOf(7, 8), shadowOf(alarm.operation).savedIntent.getIntArrayExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS)!!.sortedArray())
     }
 
     @Test fun photoChangesAtMostEveryFewHours() {

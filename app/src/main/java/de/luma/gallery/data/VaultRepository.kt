@@ -31,7 +31,8 @@ class VaultRepository(context:Context) {
             .setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
             .setKeySize(256).setUserAuthenticationRequired(true).setInvalidatedByBiometricEnrollment(false)
         if(Build.VERSION.SDK_INT>=30) builder.setUserAuthenticationParameters(30,KeyProperties.AUTH_BIOMETRIC_STRONG or KeyProperties.AUTH_DEVICE_CREDENTIAL)
-        else builder.setUserAuthenticationValidityDurationSeconds(30)
+        // Android 10 kennt setUserAuthenticationParameters nicht; der alte Aufruf erlaubt dort ebenfalls Biometrie und Gerätesperre für 30 s
+        else @Suppress("DEPRECATION") builder.setUserAuthenticationValidityDurationSeconds(30)
         return KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES,"AndroidKeyStore").apply {init(builder.build())}.generateKey()
     }
     private fun hasVaultData()=directory.listFiles().orEmpty().any {it.extension in listOf("media","meta") || it.name.startsWith("pending")}

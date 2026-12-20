@@ -13,7 +13,6 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.SQLiteMode
 import java.io.File
-import java.util.UUID
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [29], qualifiers = "de")
@@ -25,7 +24,7 @@ class AlbumRepositoryTest {
     private lateinit var name: String
     @Before fun setup() {
         context = RuntimeEnvironment.getApplication()
-        name = "albums-${UUID.randomUUID()}.db"
+        name = TestPlatform.databaseName("albums")
         database = ProjectDatabase.open(context, name)
         repository = AlbumRepository(database)
     }

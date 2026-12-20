@@ -34,10 +34,10 @@ android {
         targetSdk = 36
         versionCode = 2290
         versionName = "2.29.0"
-        resourceConfigurations += listOf("en", "de")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     buildFeatures { compose = true; buildConfig = true }
+    androidResources { localeFilters += listOf("en", "de") }
 
     bundle { language { enableSplit = false } }
     sourceSets.getByName("main").assets.srcDir(licenseAssets)

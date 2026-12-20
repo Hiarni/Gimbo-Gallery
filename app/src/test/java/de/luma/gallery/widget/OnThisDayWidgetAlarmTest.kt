@@ -20,6 +20,8 @@ import java.util.Calendar
 @Config(sdk = [35])
 class OnThisDayWidgetAlarmTest {
     // Robolectric stellt Widget-Aktualisierungen allen Empfängern der Aktion zu; nur den eigenen Alarm prüfen
+    // Robolectric 4.14 hat für operation noch keinen Getter, nur das veraltete Feld
+    @Suppress("DEPRECATION")
     private fun midnightAlarm(context: Context) = shadowOf(context.getSystemService(AlarmManager::class.java)).scheduledAlarms
         .single { shadowOf(it.operation).savedIntent.component?.className == OnThisDayWidget::class.java.name }
 
@@ -28,9 +30,9 @@ class OnThisDayWidgetAlarmTest {
         context.sendBroadcast(Intent(context, OnThisDayWidget::class.java).setAction(AppWidgetManager.ACTION_APPWIDGET_UPDATE).putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, intArrayOf(7)))
         shadowOf(Looper.getMainLooper()).idle()
         val alarm = midnightAlarm(context)
-        val at = Calendar.getInstance().apply { timeInMillis = alarm.triggerAtTime }
+        val at = Calendar.getInstance().apply { timeInMillis = alarm.triggerAtMs }
         val tomorrow = Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR, 1) }
-        assertEquals(AlarmManager.RTC, alarm.type)
+        assertEquals(AlarmManager.RTC, alarm.getType())
         assertEquals(tomorrow.get(Calendar.DAY_OF_YEAR), at.get(Calendar.DAY_OF_YEAR))
         assertEquals(0, at.get(Calendar.HOUR_OF_DAY))
     }
@@ -44,7 +46,7 @@ class OnThisDayWidgetAlarmTest {
         context.sendBroadcast(Intent(context, OnThisDayWidget::class.java).setAction(AppWidgetManager.ACTION_APPWIDGET_UPDATE).putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, intArrayOf(8)))
         shadowOf(Looper.getMainLooper()).idle()
         val alarm = midnightAlarm(context)
-        val ids = shadowOf(alarm.operation).savedIntent.getIntArrayExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS)!!
+        @Suppress("DEPRECATION") val ids = shadowOf(alarm.operation).savedIntent.getIntArrayExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS)!!
         assertArrayEquals(intArrayOf(7, 8), ids.sortedArray())
     }
 }

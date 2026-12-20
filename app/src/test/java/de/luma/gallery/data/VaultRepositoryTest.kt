@@ -1,7 +1,6 @@
 package de.luma.gallery.data
 
 import android.app.Application
-import android.net.Uri
 import de.luma.gallery.model.GalleryMedia
 import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
@@ -30,7 +29,7 @@ class VaultRepositoryTest {
         source=File(context.cacheDir,"private-name-test.bin").apply {writeBytes(ByteArray(240123) {(it*31).toByte()})}
     }
     @After fun cleanup() {key.fill(0);source.delete();directory.deleteRecursively();File(context.cacheDir,"decrypted-test").delete()}
-    private suspend fun secure()=repository.import(key,UUID.randomUUID().toString(),GalleryMedia("original",Uri.fromFile(source),source.name,"Private album",0,size=source.length()))
+    private suspend fun secure()=repository.import(key,UUID.randomUUID().toString(),GalleryMedia("original",TestPlatform.fileUri(source),source.name,"Private album",0,size=source.length()))
     @Test fun encryptedMediaAndMetadataDoNotExposeNamesAndRandomAccessIsExact():Unit=runBlocking {
         val item=secure();val original=source.readBytes()
         assertEquals(listOf(item),repository.items(key));assertTrue(source.isFile)
@@ -87,7 +86,7 @@ class VaultRepositoryTest {
     @Test fun verificationChecksEachItemSeparatelyAndReportsProgress():Unit=runBlocking {
         val good=secure();val other=File(context.cacheDir,"second-test.bin").apply {writeBytes(ByteArray(5000) {it.toByte()})}
         try {
-            val changed=repository.import(key,UUID.randomUUID().toString(),GalleryMedia("second",Uri.fromFile(other),other.name,"Private album",1,size=other.length()))
+            val changed=repository.import(key,UUID.randomUUID().toString(),GalleryMedia("second",TestPlatform.fileUri(other),other.name,"Private album",1,size=other.length()))
             val damaged=secure();RandomAccessFile(File(directory,"${damaged.id}.media"),"rw").use {file->file.seek(42);val value=file.read();file.seek(42);file.write(value xor 1)}
             other.appendBytes(byteArrayOf(1))
             val progress=ArrayList<Pair<Int,Int>>()
@@ -113,7 +112,7 @@ class VaultRepositoryTest {
     }
     @Test fun aFailedImportLeavesNoInvisibleCopyBehind():Unit=runBlocking {
         val id=UUID.randomUUID().toString()
-        assertTrue(runCatching {repository.import(key,id,GalleryMedia("gone",Uri.fromFile(File(context.cacheDir,"missing.bin")),"missing.bin","Private album",0))}.isFailure)
+        assertTrue(runCatching {repository.import(key,id,GalleryMedia("gone",TestPlatform.fileUri(File(context.cacheDir,"missing.bin")),"missing.bin","Private album",0))}.isFailure)
         assertFalse(File(directory,"$id.media").exists());assertFalse(File(directory,"$id.part").exists())
     }
     @Test fun aLostKeystoreKeyIsReportedAsInvalidatedAndResetDeletesTheKeyEnvelopeLast() {

@@ -26,7 +26,7 @@ class SafeReplacementTest {
     private lateinit var provider:WritableProvider
     private lateinit var task:ExportRequest
     @Before fun setup() {
-        org.robolectric.util.ReflectionHelpers.getStaticField<MutableMap<String,Any>>(androidx.core.content.FileProvider::class.java,"sCache").clear()
+        TestPlatform.resetFileProvider(app)
         provider=WritableProvider();provider.attachInfo(app,ProviderInfo().apply {authority="media";exported=true;grantUriPermissions=true})
         ShadowContentResolver.registerProviderInternal("media",provider)
         provider.file=File.createTempFile("replacement-test-",".jpg",app.cacheDir)

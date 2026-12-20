@@ -147,7 +147,7 @@ class ReviewVideoUiTest {
         override fun handleSetMediaItems(items: List<MediaItem>, startIndex: Int, startPositionMs: Long) = Futures.immediateVoidFuture().also { source = items.first() }
         override fun handlePrepare() = Futures.immediateVoidFuture().also { ready = Player.STATE_READY }
         override fun handleSetPlayWhenReady(playWhenReady: Boolean) = Futures.immediateVoidFuture().also { wanted = playWhenReady }
-        override fun handleSetVolume(volume: Float) = Futures.immediateVoidFuture().also { sound = volume }
+        override fun handleSetVolume(volume: Float, volumeOperationType: Int) = Futures.immediateVoidFuture().also { sound = volume }
         override fun handleSetRepeatMode(repeatMode: Int) = Futures.immediateVoidFuture().also { repeat = repeatMode }
         override fun handleSetAudioAttributes(audioAttributes: AudioAttributes, handleAudioFocus: Boolean) = Futures.immediateVoidFuture().also { audioFocus = handleAudioFocus }
         override fun handleRelease() = Futures.immediateVoidFuture().also { wasReleased = true }
