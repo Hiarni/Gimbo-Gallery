@@ -12,6 +12,20 @@
 
 </div>
 
+## 2.29.0
+- Date handle can stay visible permanently (Settings → Gallery & sorting)
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Gallery@main/docs/badges/fix-en-1.svg" alt="1 bug fix – Show list"></picture></summary>
+
+<br>
+
+| Area | What is better now |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Gallery-14B8A6?style=flat-square" alt="Gallery"></picture> | The date handle disappeared so quickly after scrolling that it was hard to grab |
+
+</details>
+
 ## 2.28.0
 - Configurable gestures: swipe up and down and double tap in the viewer, swipe up while sorting out
 - Column zoom and drag-select in the photo overview can each be turned off

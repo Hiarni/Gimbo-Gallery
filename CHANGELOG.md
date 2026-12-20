@@ -12,6 +12,20 @@
 
 </div>
 
+## 2.29.0
+- Datums-Ziehgriff auf Wunsch immer sichtbar (Einstellungen → Galerie & Sortierung)
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Gallery@main/docs/badges/fix-de-1.svg" alt="1 Fehlerbehebung – Liste anzeigen"></picture></summary>
+
+<br>
+
+| Bereich | Was jetzt besser ist |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Galerie-14B8A6?style=flat-square" alt="Galerie"></picture> | Der Datums-Ziehgriff verschwand nach dem Scrollen so schnell, dass man ihn kaum greifen konnte |
+
+</details>
+
 ## 2.28.0
 - Gesten frei belegbar: Wischen hoch und runter und Doppeltippen in der Vollansicht, Wischen nach oben beim Aussortieren
 - Spalten-Zoom und Auswählen per Ziehen in der Fotoübersicht einzeln abschaltbar
