@@ -9,6 +9,6 @@ signing.properties
 *.p12
 *.pfx
 passwort*.txt
-release/
+/release/
 __pycache__/
 *.pyc
