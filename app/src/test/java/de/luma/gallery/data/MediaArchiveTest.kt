@@ -170,6 +170,26 @@ class MediaArchiveTest {
         // Eine gewöhnliche Bibliothek bleibt weit unter der Grenze
         assertTrue(MediaArchive.manifestEstimate("{}",List(70_000) {source.copy(id="content://media/external/images/media/$it",uri=android.net.Uri.parse("content://media/external/images/media/$it"),name="IMG_20240501_101112_$it.jpg",album="Camera")})<MediaArchive.MAX_MANIFEST)
     }
+    @Test fun albumsThatWouldNotFitBesideTheExistingOnesAreRefusedBeforeCopying():Unit=runBlocking {
+        AlbumRepository(database).create("Klein",setOf(source.id,"other"))
+        val file=save();val review=archive.validate(file)
+        AlbumRepository(database).create("Groß",(0 until AlbumRepository.MAX_MEMBERS-3).mapTo(HashSet()) {"m$it"})
+        val before=provider.records.keys.toSet()
+        val failure=runCatching{archive.restore(review,tree)}.exceptionOrNull() as de.luma.gallery.localization.ResourceFailure
+        assertEquals(de.luma.gallery.R.string.album_limit_members,failure.messageRes);assertEquals(before,provider.records.keys.toSet())
+    }
+    @Test fun repeatingARestoreDoesNotCountItsOwnImportsAgainstTheLimit():Unit=runBlocking {
+        val bytes=provider.records.getValue("source").file!!.readBytes()
+        val count=GalleryRepository(context).importBudget*3/5
+        val library=(0 until count).map { i -> provider.add("input-$i","root","Photo-$i.jpg",bytes);GalleryMedia("input-$i",uri("input-$i"),"Photo-$i.jpg","",0) }
+        val target=DocumentsContract.createDocument(context.contentResolver,uri("target"),"application/zip","Some.zip")!!
+        archive.write(target,library);val review=archive.read(target)
+        val first=ArchiveRestoreJournal(context,"test-imports").use {archive.restore(review,tree,it)}
+        assertEquals(count,GalleryRepository(context).importedReferences().size)
+        assertEquals(first,ArchiveRestoreJournal(context,"test-imports").use {archive.restore(review,tree,it)})
+        ArchiveRestoreJournal(context,"test-imports").use {it.delete()}
+        context.deleteDatabase("gimbo-restore.db")
+    }
     @Test fun failedRestoreRemovesTheUnverifiedCopyAndTracksVerifiedOnes():Unit=runBlocking {
         val file=save();val checked=archive.validate(file)
         ArchiveRestoreJournal(context,"test-failure").use {journal->

@@ -38,6 +38,7 @@ class ArchiveRestoreJournal(context:Context,val id:String):java.io.Closeable {
     fun done(index:Int)=field(index,"done")=="1"
     fun done(index:Int,value:Boolean) {helper.writableDatabase.update("files",ContentValues().apply {put("done",if(value) 1 else 0)},"job=? AND position=?",arrayOf(id,index.toString()))}
     fun forget(index:Int) {helper.writableDatabase.update("files",ContentValues().apply {putNull("uri");put("done",0)},"job=? AND position=?",arrayOf(id,index.toString()))}
+    fun targets()=helper.readableDatabase.query("files",arrayOf("uri"),"job=? AND uri IS NOT NULL",arrayOf(id),null,null,null).use {c->buildSet {while(c.moveToNext()) add(c.getString(0))}}
     fun unverified()=helper.readableDatabase.query("files",arrayOf("uri"),"job=? AND done=0 AND uri IS NOT NULL",arrayOf(id),null,null,"position").use {c->buildList {while(c.moveToNext()) add(c.getString(0))}}
     fun delete() {
         val db=helper.writableDatabase;db.beginTransaction()

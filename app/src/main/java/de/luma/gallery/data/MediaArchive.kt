@@ -138,9 +138,13 @@ class MediaArchive(private val context: Context, private val backups: ProjectBac
     internal suspend fun restoreFile(file:File,tree:Uri,journal:ArchiveRestoreJournal,progress:(Int,Int)->Unit):List<Uri> = restoreChecked(validate(file),tree,journal,progress)
     private suspend fun restoreChecked(checked:ArchiveReview,tree:Uri,journal:ArchiveRestoreJournal?,progress:(Int,Int)->Unit):List<Uri> = withContext(Dispatchers.IO) {
         // Außerhalb des Gerätespeichers kennt MediaStore die Dateien nicht: jede würde ein Import, und dafür gilt dieselbe Grenze wie beim Importieren
+        backups.checkRoom(checked.backup, journal?.id)
         if (tree.authority != EXTERNAL_STORAGE) {
             val gallery = GalleryRepository(context)
-            val free = (gallery.importBudget - gallery.importedReferences().size).coerceAtLeast(0)
+            // Beim Fortsetzen schon eingetragene eigene Kopien belegen keinen weiteren Platz
+            val registered = gallery.importedReferences()
+            val own = journal?.targets().orEmpty().count { it in registered }
+            val free = (gallery.importBudget - registered.size + own).coerceAtLeast(0)
             requireMessage(checked.media.count { it.mime.startsWith("image/") || it.mime.startsWith("video/") } <= free, R.string.backup_restore_device_storage, free)
         }
         val tools = DocumentTools(context)

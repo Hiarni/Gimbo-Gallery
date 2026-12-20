@@ -46,6 +46,14 @@ class ProjectBackup(private val database: ProjectDatabase) {
         }
     }
 
+    // Vor dem Kopieren der Medien prüfen, ob die Alben neben den vorhandenen Platz haben; restore käme sonst erst nach Stunden an die Grenze
+    suspend fun checkRoom(review: BackupReview, token: String?) {
+        val albums = database.albums()
+        val added = review.albums.filterIndexed { index, _ -> token == null || albums.find(UUID.nameUUIDFromBytes("$token:album:$index".toByteArray()).toString()) == null }
+        requireMessage(albums.albumCount() + added.size <= AlbumRepository.MAX_ALBUMS, R.string.album_limit_albums)
+        requireMessage(albums.memberCount() + added.sumOf { it.mediaIds.size } <= AlbumRepository.MAX_MEMBERS, R.string.album_limit_members)
+    }
+
     suspend fun write(context: Context, uri: Uri) = withContext(Dispatchers.IO) {
         val bytes = snapshot().toByteArray(Charsets.UTF_8)
         requireMessage(bytes.size <= MAX_BYTES, R.string.backup_invalid)
