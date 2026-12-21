@@ -31,15 +31,17 @@ object VaultInbox {
         // Kopien aus 2.1.0 lagen im Cache; gleicher Pfadname im Provider, darum passen gespeicherte Verweise nach dem Verschieben wieder
         File(context.cacheDir,"vault-inbox").listFiles()?.forEach {dir.mkdirs();it.renameTo(File(dir,it.name))}
     }
-    fun receive(context:Context,uris:List<Uri>,check:()->Unit={}):List<GalleryMedia> {
+    // Manche Apps teilen Dateien, deren Anbieter keinen Typ nennt; dann gilt der Typ der Freigabe selbst
+    internal fun mimeOf(context:Context,uri:Uri,shared:String?):String? =
+        (context.contentResolver.getType(uri) ?: shared)?.takeIf {it.startsWith("image/") || it.startsWith("video/")}
+    fun receive(context:Context,uris:List<Uri>,shared:String?=null,check:()->Unit={}):List<GalleryMedia> {
         val folder=folder(context).apply {mkdirs()}
         // Ohne Schlüssel ist der Auftrag nicht lesbar: dann nur aufräumen, wenn keiner offen ist (mit Schlüssel erledigt das VaultController.unlock)
         if(!pending(context)) prune(context,emptySet())
         val created=mutableListOf<File>()
         // Scheitert eine Datei oder bricht der Aufrufer ab, keine unverschlüsselten Reste liegen lassen
         try {return uris.mapNotNull {uri->
-            val mime=context.contentResolver.getType(uri) ?: return@mapNotNull null
-            if(!mime.startsWith("image/") && !mime.startsWith("video/")) return@mapNotNull null
+            val mime=mimeOf(context,uri,shared) ?: return@mapNotNull null
             val sanitized=context.contentResolver.query(uri,arrayOf(OpenableColumns.DISPLAY_NAME),null,null,null)?.use {if(it.moveToFirst()) it.getString(0) else null}
                 ?.replace(Regex("[^A-Za-z0-9._ -]"),"_")?.takeIf {it.isNotBlank()} ?: "shared"
             val name=withExtension(sanitized,mime)

@@ -118,6 +118,8 @@ class GalleryViewModel @JvmOverloads constructor(application: Application,
     val launchRequest = MutableStateFlow<String?>(null)
     // Aus anderen Apps "In den Tresor" geteilt, wartet auf die Übernahme durch die Oberfläche
     val vaultIncoming = MutableStateFlow<List<android.net.Uri>>(emptyList())
+    // Typ der Freigabe als Ersatz, falls der Anbieter einer Datei keinen nennt
+    var vaultIncomingType: String? = null
     val external = MutableStateFlow<ExternalRequest?>(null)
     // Schon eingerichtete Anfrage: nach dem Drehen nicht noch einmal Auswahl, Editor oder Ansicht zurücksetzen
     var handledExternal: ExternalRequest? = null

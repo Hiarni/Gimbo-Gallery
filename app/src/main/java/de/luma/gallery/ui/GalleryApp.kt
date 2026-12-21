@@ -145,11 +145,14 @@ fun GalleryApp(vm: GalleryViewModel) {
     LaunchedEffect(Unit) {vm.vaultIncoming.collect {uris->
         if(uris.isEmpty()) return@collect
         // Freigaben anderer Apps gelten nur kurz: erst in den App-Speicher kopieren, dann verschlüsselt der Tresor in Ruhe
-        val copies=try {kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {val job=coroutineContext[kotlinx.coroutines.Job];de.luma.gallery.data.VaultInbox.receive(context,uris) {job?.ensureActive()}}}
+        val copies=try {kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {val job=coroutineContext[kotlinx.coroutines.Job];de.luma.gallery.data.VaultInbox.receive(context,uris.take(500),vm.vaultIncomingType) {job?.ensureActive()}}}
             catch(e:Exception) {if(e is kotlinx.coroutines.CancellationException) throw e;vm.vaultIncoming.compareAndSet(uris,emptyList());snackbar.showSnackbar(strings.getString(R.string.vault_share_failed));return@collect}
         // Erst nach dem Kopieren leeren: bricht eine Drehung das Kopieren ab, versucht der neue Effekt es erneut
         vm.vaultIncoming.compareAndSet(uris,emptyList())
         if(copies.isNotEmpty()) {openedId=null;editing=false;vaultSources=copies;vaultOpen=true}
+        // Über 500 Dateien, ohne Bild- oder Videotyp oder unlesbar: sagen, wie viele fehlen, statt sie still wegzulassen
+        val lost=uris.size-copies.size
+        if(lost>0) snackbar.showSnackbar(strings.getQuantityString(R.plurals.vault_items_failed,lost,lost))
     }}
     // Geteilte Klartext-Kopien nicht liegen lassen, wenn der Tresor ohne Import geschlossen wird; nur die eines wartenden Auftrags bleiben (vor lock(), das braucht den Schlüssel)
     fun discardInbox() {de.luma.gallery.data.VaultController.discardInbox(context,vaultSources.map {it.uri})}

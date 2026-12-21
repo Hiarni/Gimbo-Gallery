@@ -23,6 +23,22 @@ class VaultInboxTest {
     private fun uri(file: File) = Uri.parse("content://${app.packageName}.project-sources/vault_inbox/${file.name}")
     @After fun cleanup() { VaultInbox.folder(app).deleteRecursively() }
 
+    @Test fun aFileWithoutTypeFromItsProviderUsesTheTypeOfTheShare() {
+        val uri = Uri.parse("content://untyped.test/photo")
+        org.robolectric.shadows.ShadowContentResolver.registerProviderInternal("untyped.test", Untyped())
+        assertEquals("image/jpeg", VaultInbox.mimeOf(app, uri, "image/jpeg"))
+        assertNull(VaultInbox.mimeOf(app, uri, null))
+        assertNull(VaultInbox.mimeOf(app, uri, "application/pdf"))
+    }
+    private class Untyped : android.content.ContentProvider() {
+        override fun onCreate() = true
+        override fun getType(uri: Uri): String? = null
+        override fun query(uri: Uri, p: Array<out String>?, s: String?, a: Array<out String>?, o: String?) = null
+        override fun insert(uri: Uri, values: android.content.ContentValues?) = null
+        override fun delete(uri: Uri, s: String?, a: Array<out String>?) = 0
+        override fun update(uri: Uri, v: android.content.ContentValues?, s: String?, a: Array<out String>?) = 0
+    }
+
     @Test fun pruneKeepsCopiesOfThePendingTaskAndRecentSharesButRemovesOldLeftovers() {
         val needed = copy("a.jpg", 2 * week); val stale = copy("b.jpg", 2 * week); val fresh = copy("c.jpg", 0)
         val task = JSONObject().put("operation", "IMPORT").put("media", JSONArray()
