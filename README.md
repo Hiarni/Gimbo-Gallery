@@ -44,19 +44,21 @@ Foto für Foto wischen wie bei einem Kartenstapel: **links** zum Löschen vormer
 | :---: | :---: | :---: | :---: | :---: |
 | <img src=".github/screenshots/aussortieren.webp" width="160" alt="Aussortieren"> | <img src=".github/screenshots/serien.webp" width="160" alt="Serien"> | <img src=".github/screenshots/fotos.webp" width="160" alt="Fotos"> | <img src=".github/screenshots/alben.webp" width="160" alt="Alben"> | <img src=".github/screenshots/editor.webp" width="160" alt="Editor"> |
 
+<img src=".github/screenshots/querformat.webp" width="560" alt="Querformat: Rückfrage vor dem Löschen mit Bild links und Details rechts">
+
 </div>
 
 ## Funktionen
 
 | Bereich | Was es tut |
 | :--- | :--- |
-| **Galerie** | Zoombares Raster mit Datum und Ziehgriff, Monatsübersicht per Zusammenziehen, Motion Photos abspielen, Suche, Favoriten, Archiv, Papierkorb mit Raster, Sortierung und Fristanzeige, Diashow, Widgets „An diesem Tag“ und „Zufallsfoto“ |
+| **Galerie** | Zoombares Raster mit scharfen Vorschaubildern, Datum und Ziehgriff, Monatsübersicht per Zusammenziehen, Motion Photos abspielen, Suche, Favoriten, Archiv, Papierkorb mit Raster, Sortierung und Fristanzeige, Diashow, Widgets „An diesem Tag“ und „Zufallsfoto“ |
 | **Alben** | Eigene Alben und Geräteordner, eigene Sortierung und Titelbilder, Schnellzugriff |
 | **Fotoeditor** | Licht, Farbe, Kurven, Masken, Zuschnitt mit Perspektive, Text, Pinsel, Retusche, Ebenen, Filter |
 | **Videoeditor** | Schnitt, mehrere Clips, Tempo, Musik, Text, Farbe |
 | **Ordnung** | Duplikate, Speicherübersicht, Ordner kopieren, verschieben und umbenennen, Collagen |
 | **Sicherheit** | Verschlüsselter Tresor, Teilen ohne Standort und verkleinert, ZIP- und Cloud-Sicherung |
-| **Bedienung** | Gesten frei belegbar, Hell, Dunkel oder Schwarz, Akzentfarbe, Schriftgröße, Tablet und Querformat, Einstellungen mit Suche, Hinweise bei Updates und Problemen |
+| **Bedienung** | Gesten frei belegbar, Hell, Dunkel oder Schwarz, Akzentfarbe, Schriftgröße, Tablet und Querformat samt Notch, Einstellungen mit Suche, Hinweise bei Updates und Problemen |
 | **Android** | Standard-Galerie für „Öffnen mit“, „Teilen“, Fotoauswahl und „Verwenden als“; Deutsch und Englisch |
 
 ## Was geht, was nicht

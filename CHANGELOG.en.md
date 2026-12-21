@@ -12,6 +12,33 @@
 
 </div>
 
+## 2.33.0
+- Sharper previews: photo tiles in the overview and in albums come straight from the original for JPEG, WebP and PNG
+- Landscape reworked: trash, the delete confirmation (image left, details right), photo grid and albums make better use of low screens
+- In landscape, controls never sit under the camera cutout
+- Large text: labels shrink instead of breaking mid-word
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Gallery@main/docs/badges/fix-en-11.svg" alt="11 bug fixes – Show list"></picture></summary>
+
+<br>
+
+| Area | What is better now |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Trash-64748B?style=flat-square" alt="Trash"></picture> | “Recently deleted” sorts by deletion time |
+| <picture><img src="https://img.shields.io/badge/Trash-64748B?style=flat-square" alt="Trash"></picture> | Back clears the selection first instead of closing the trash |
+| <picture><img src="https://img.shields.io/badge/Trash-64748B?style=flat-square" alt="Trash"></picture> | After changing the sort, the list starts at the top |
+| <picture><img src="https://img.shields.io/badge/Trash-64748B?style=flat-square" alt="Trash"></picture> | The media strip in the confirmation follows the swiped image |
+| <picture><img src="https://img.shields.io/badge/Trash-64748B?style=flat-square" alt="Trash"></picture> | The selection survives when Android closed the app in the background |
+| <picture><img src="https://img.shields.io/badge/Trash-64748B?style=flat-square" alt="Trash"></picture> | Large trash folders respond without stutter when selecting |
+| <picture><img src="https://img.shields.io/badge/Update-EC4899?style=flat-square" alt="Update"></picture> | The daily update check also starts when notifications are allowed after the first launch |
+| <picture><img src="https://img.shields.io/badge/Photo_editor-F59E0B?style=flat-square" alt="Photo editor"></picture> | If a file is deleted elsewhere while being overwritten, the message says the original came back as a new file |
+| <picture><img src="https://img.shields.io/badge/Photo_editor-F59E0B?style=flat-square" alt="Photo editor"></picture> | With an unknown storage location, resuming waits instead of creating a duplicate file |
+| <picture><img src="https://img.shields.io/badge/Albums-10B981?style=flat-square" alt="Albums"></picture> | Empty albums can be created even with very many old assignments |
+| <picture><img src="https://img.shields.io/badge/Gallery-8B5CF6?style=flat-square" alt="Gallery"></picture> | “Sort out” no longer touches the side rail edge and shows in full in the bottom bar even with large text |
+
+</details>
+
 ## 2.32.0
 - New trash: grid or list in five sizes, also zoomable with two fingers
 - Sort the trash by expiry, recently deleted, size or name

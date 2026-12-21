@@ -44,19 +44,21 @@ Swipe photo by photo like a card deck: **left** marks for deletion, **right** ke
 | :---: | :---: | :---: | :---: | :---: |
 | <img src=".github/screenshots/aussortieren.webp" width="160" alt="Sort out"> | <img src=".github/screenshots/serien.webp" width="160" alt="Bursts"> | <img src=".github/screenshots/fotos.webp" width="160" alt="Photos"> | <img src=".github/screenshots/alben.webp" width="160" alt="Albums"> | <img src=".github/screenshots/editor.webp" width="160" alt="Editor"> |
 
+<img src=".github/screenshots/querformat.webp" width="560" alt="Landscape: delete confirmation with the image on the left and details on the right">
+
 </div>
 
 ## Features
 
 | Area | What it does |
 | :--- | :--- |
-| **Gallery** | Zoomable grid with dates and a scroll handle, month overview by pinching, Motion Photo playback, search, favorites, archive, trash with grid, sorting and expiry display, slideshow, "On this day" and "Random photo" widgets |
+| **Gallery** | Zoomable grid with sharp previews, dates and a scroll handle, month overview by pinching, Motion Photo playback, search, favorites, archive, trash with grid, sorting and expiry display, slideshow, "On this day" and "Random photo" widgets |
 | **Albums** | Custom albums and device folders, own sort order and covers, quick access |
 | **Photo editor** | Light, color, curves, masks, crop with perspective, text, brush, retouch, layers, filters |
 | **Video editor** | Trimming, multiple clips, speed, music, text, color |
 | **Tidy up** | Duplicates, storage overview, copy, move and rename folders, collages |
 | **Security** | Encrypted vault, share without location and shrunk, ZIP and cloud backup |
-| **Handling** | Configurable gestures, light, dark or black, accent color, text size, tablet and landscape, searchable settings, notices for updates and problems |
+| **Handling** | Configurable gestures, light, dark or black, accent color, text size, tablet and landscape including notches, searchable settings, notices for updates and problems |
 | **Android** | Default gallery for "Open with", "Share", photo picking and "Use as"; German and English |
 
 ## What works, what doesn't

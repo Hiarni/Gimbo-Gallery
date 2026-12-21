@@ -12,6 +12,33 @@
 
 </div>
 
+## 2.33.0
+- Schärfere Vorschaubilder: Fotokacheln in der Übersicht und in Alben kommen bei JPEG, WebP und PNG direkt aus dem Original
+- Querformat überarbeitet: Papierkorb, Rückfrage vor dem Löschen (Bild links, Details rechts), Fotoraster und Alben nutzen niedrige Bildschirme besser
+- Bedienelemente liegen im Querformat nie unter der Kamera-Aussparung
+- Große Schrift: Beschriftungen werden kleiner statt mitten im Wort umzubrechen
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Gallery@main/docs/badges/fix-de-11.svg" alt="11 Fehlerbehebungen – Liste anzeigen"></picture></summary>
+
+<br>
+
+| Bereich | Was jetzt besser ist |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Papierkorb-64748B?style=flat-square" alt="Papierkorb"></picture> | „Zuletzt gelöscht“ sortiert nach dem Löschzeitpunkt |
+| <picture><img src="https://img.shields.io/badge/Papierkorb-64748B?style=flat-square" alt="Papierkorb"></picture> | Zurück hebt zuerst die Auswahl auf, statt den Papierkorb zu schließen |
+| <picture><img src="https://img.shields.io/badge/Papierkorb-64748B?style=flat-square" alt="Papierkorb"></picture> | Nach dem Umsortieren beginnt die Liste oben |
+| <picture><img src="https://img.shields.io/badge/Papierkorb-64748B?style=flat-square" alt="Papierkorb"></picture> | Die Medienleiste in der Rückfrage folgt dem gewischten Bild |
+| <picture><img src="https://img.shields.io/badge/Papierkorb-64748B?style=flat-square" alt="Papierkorb"></picture> | Die Auswahl bleibt erhalten, wenn Android die App im Hintergrund beendet hat |
+| <picture><img src="https://img.shields.io/badge/Papierkorb-64748B?style=flat-square" alt="Papierkorb"></picture> | Große Papierkörbe reagieren beim Auswählen ohne Ruckeln |
+| <picture><img src="https://img.shields.io/badge/Update-EC4899?style=flat-square" alt="Update"></picture> | Die tägliche Update-Prüfung startet auch, wenn Benachrichtigungen erst nach dem ersten Start erlaubt werden |
+| <picture><img src="https://img.shields.io/badge/Fotoeditor-F59E0B?style=flat-square" alt="Fotoeditor"></picture> | Wird eine Datei beim Überschreiben anderswo gelöscht, sagt die Meldung, dass das Original als neue Datei zurückkam |
+| <picture><img src="https://img.shields.io/badge/Fotoeditor-F59E0B?style=flat-square" alt="Fotoeditor"></picture> | Bei unbekanntem Speicherort wartet das Fortsetzen, statt eine doppelte Datei anzulegen |
+| <picture><img src="https://img.shields.io/badge/Alben-10B981?style=flat-square" alt="Alben"></picture> | Leere Alben lassen sich auch bei sehr vielen alten Zuordnungen anlegen |
+| <picture><img src="https://img.shields.io/badge/Galerie-8B5CF6?style=flat-square" alt="Galerie"></picture> | „Aussortieren“ klebt nicht mehr am Rand der Seitenleiste und steht in der unteren Leiste auch bei großer Schrift ganz da |
+
+</details>
+
 ## 2.32.0
 - Papierkorb neu: Raster oder Liste in fünf Größen, auch mit zwei Fingern zoombar
 - Papierkorb sortieren nach Ablauf, zuletzt gelöscht, Größe oder Name
