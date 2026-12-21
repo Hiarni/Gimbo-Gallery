@@ -144,7 +144,6 @@
     <string name="vault_discard_task">Discard task</string>
     <string name="vault_task_damaged">The saved vault task could not be read. Discard it to continue.</string>
     <string name="import_label">Import</string>
-    <string name="imported">Imported</string>
     <string name="invalid_album_name">Enter an album name with 1 to 80 characters.</string>
     <string name="invalid_album_name_hint">Choose a valid album name that is not already in use.</string>
     <string name="invalid_curve">Invalid tone curve.</string>
@@ -871,7 +870,6 @@
     <string name="review_replace_hint">An unfinished sort-through still has choices that were not applied. Starting a new one discards them.</string>
     <string name="review_replace">Start new</string>
     <string name="analysis_results_waiting">The results are ready. Go back to see them.</string>
-    <string name="review_start">Sort out photos</string>
     <string name="confirm_selection_hint">Swipe to review. Tap a preview to keep or select an item.</string>
     <string name="confirm_select_media">Item %1$d of %2$d</string>
     <string name="move_verified_short">The copies are verified. Remove the selected originals?</string>

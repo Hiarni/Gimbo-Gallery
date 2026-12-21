@@ -141,7 +141,6 @@
     <string name="vault_discard_task">Aufgabe verwerfen</string>
     <string name="vault_task_damaged">Die gespeicherte Tresor-Aufgabe konnte nicht gelesen werden. Verwirf sie, um fortzufahren.</string>
     <string name="import_label">Import</string>
-    <string name="imported">Importiert</string>
     <string name="invalid_album_name">Bitte einen Albumnamen mit 1 bis 80 Zeichen eingeben.</string>
     <string name="invalid_album_name_hint">Bitte einen gültigen, noch freien Albumnamen wählen.</string>
     <string name="invalid_curve">Ungültige Tonwertkurve.</string>
@@ -862,7 +861,6 @@
     <string name="review_replace_hint">Ein unfertiges Aussortieren enthält noch nicht übernommene Entscheidungen. Startest du neu, werden sie verworfen.</string>
     <string name="review_replace">Neu starten</string>
     <string name="analysis_results_waiting">Die Ergebnisse sind fertig. Geh zurück, um sie zu sehen.</string>
-    <string name="review_start">Fotos aussortieren</string>
     <string name="confirm_selection_hint">Wischen zum Prüfen. Antippen zum Abwählen oder Auswählen.</string>
     <string name="confirm_select_media">Medium %1$d von %2$d</string>
     <string name="move_verified_short">Die Kopien sind geprüft. Ausgewählte Originale entfernen?</string>
