@@ -34,6 +34,36 @@ class ExportControllerTest {
             assertFalse(ExportController.state.value.interrupted)
         } finally { ExportController.remove(context); ExportController.update(ExportSnapshot()) }
     }
+    @Test fun unreadablePhotosInABatchAreSkippedInsteadOfBlockingTheExport() = runBlocking<Unit> {
+        val context = RuntimeEnvironment.getApplication()
+        ExportController.update(ExportSnapshot()); ExportController.remove(context)
+        // Beide Quellen gibt es nicht (z. B. SD-Karte entfernt): der Stapel endet trotzdem, mit Hinweis statt Dauer-Unterbrechung
+        val photo = GalleryMedia("gone", Uri.parse("content://missing.provider/image/1"), "Weg.jpg", "", 0)
+        val request = ExportRequest(items = listOf(photo, photo.copy(id = "gone-2")), photo = PhotoRecipe())
+        try {
+            ExportController.write(context, request)
+            val service = org.robolectric.Robolectric.buildService(de.luma.gallery.ExportService::class.java,
+                android.content.Intent().setAction(de.luma.gallery.ExportService.START)).create().startCommand(0, 1)
+            val deadline = System.currentTimeMillis() + 20_000
+            while ((ExportController.state.value.running || ExportController.state.value.event == 0L) && System.currentTimeMillis() < deadline) {
+                shadowOf(android.os.Looper.getMainLooper()).idle(); Thread.sleep(20)
+            }
+            val state = ExportController.state.value
+            assertFalse(state.interrupted)
+            assertTrue(state.message.orEmpty(), state.message.orEmpty().contains("2"))
+            assertNull(ExportController.read(context))
+            service.destroy()
+        } finally { ExportController.remove(context); ExportController.update(ExportSnapshot()) }
+    }
+    @Test fun skippedCountSurvivesTheJournal() = runBlocking<Unit> {
+        val context = RuntimeEnvironment.getApplication()
+        val photo = GalleryMedia("ref", Uri.parse("content://test/image"), "Original", "", 0)
+        try {
+            ExportController.write(context, ExportRequest(items = listOf(photo, photo.copy(id = "second")), photo = PhotoRecipe(), completed = 1, skipped = 1))
+            assertEquals(1, ExportController.read(context)!!.skipped)
+            assertTrue(runCatching { ExportRequest(items = listOf(photo), photo = PhotoRecipe(), completed = 0, skipped = 1) }.isFailure)
+        } finally { ExportController.remove(context) }
+    }
     @Test fun unreadableJournalCanStillBeDiscardedSoNewExportsAreNotBlocked() = runBlocking {
         val context = RuntimeEnvironment.getApplication()
         ExportController.update(ExportSnapshot()); ExportController.remove(context)

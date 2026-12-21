@@ -64,6 +64,10 @@ class ExportService : Service() {
                     ExportController.update(ExportController.state.value.copy(running = true, completed = index, total = task.outputCount, percent = null, interrupted = false))
                     manager.notify(NOTICE, notification(null, index, task.outputCount))
                     val outputName = task.outputName(index)
+                    // Im Stapel ein unlesbares Bild überspringen: sonst scheiterte jedes Fortsetzen am selben Bild und der Auftrag sperrte jeden neuen Export
+                    val batch=!task.overwrite && task.collage==null && task.outputCount>1
+                    var skipped=request?.skipped ?: task.skipped
+                    try {
                     if(task.overwrite) SafeReplacement(this@ExportService).replace(task,progress={percent->ExportController.update(ExportController.state.value.copy(percent=percent))},onCommitted={fileReplaced=true})
                     else if(task.collage!=null) repository.exportCollage(task.items,task.collage,task.options,outputName)
                     else if (task.photo != null) repository.exportPhoto(current, task.photo, task.options, outputName)
@@ -79,14 +83,18 @@ class ExportService : Service() {
                             try { repository.saveVideoFile(file, outputName) } finally { file.delete() }
                         }
                     }
-                    val finished = task.copy(completed = index + 1)
+                    } catch (error: Exception) { if (error is CancellationException || !batch) throw error; skipped++ }
+                    catch (error: OutOfMemoryError) { if (!batch) throw error; skipped++ }
+                    val finished = task.copy(completed = index + 1, skipped = skipped)
                     request = finished
                     ExportController.write(this@ExportService, finished)
                     TaskRecovery.progressed(this@ExportService,"export")
                     if(task.overwrite) SafeReplacement(this@ExportService).cleanup(task.id)
                 }
                 success = true
-                message = strings.getQuantityString(R.plurals.saved_files, task.outputCount, task.outputCount)
+                val skipped = request?.skipped ?: 0
+                message = strings.getQuantityString(R.plurals.saved_files, task.outputCount - skipped, task.outputCount - skipped) +
+                    (if (skipped > 0) " " + strings.getQuantityString(R.plurals.vault_items_failed, skipped, skipped) else "")
             } catch (error: CancellationException) {
                 withContext(NonCancellable) {
                     val task=request
