@@ -38,6 +38,8 @@ internal fun DuplicateReport.sharpestExtras(scores:Map<String,Double?>):Set<Stri
 fun DuplicatesScreen(state:GalleryState,selection:Set<String>,onSelection:(Set<String>)->Unit,onBack:()->Unit,
     onScan:(Boolean,Boolean)->Unit,onCancel:()->Unit,onReset:()->Unit,onPreview:(DuplicateGroup,GalleryMedia)->Unit,onRemove:(Set<String>)->Unit,checking:Boolean=false,onResume:()->Unit={}) {
     val strings=appStrings()
+    // Wie Galerie, Alben und Papierkorb: Zurück hebt zuerst die Auswahl auf
+    androidx.activity.compose.BackHandler(selection.isNotEmpty()) {onSelection(emptySet())}
     var similar by rememberSaveable {mutableStateOf(true)}
     var archived by rememberSaveable {mutableStateOf(false)}
     LaunchedEffect(state.duplicateTask?.id) {state.duplicateTask?.let {similar=it.similar;archived=it.archived}}

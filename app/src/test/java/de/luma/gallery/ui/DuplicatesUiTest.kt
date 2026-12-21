@@ -3,7 +3,7 @@ package de.luma.gallery.ui
 import android.net.Uri
 import androidx.compose.runtime.*
 import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import de.luma.gallery.GalleryState
 import de.luma.gallery.model.*
 import org.junit.*
@@ -17,7 +17,7 @@ import org.robolectric.annotation.*
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @LooperMode(LooperMode.Mode.PAUSED)
 class DuplicatesUiTest {
-    @get:Rule val compose=createComposeRule()
+    @get:Rule val compose=createAndroidComposeRule<androidx.activity.ComponentActivity>()
     private val photos=(1..2).map {GalleryMedia("$it",Uri.parse("content://media/external/images/media/$it"),"$it.jpg","Camera",0,size=100)}
     private fun report(kind:DuplicateKind)=DuplicateReport(listOf(DuplicateGroup("group",kind,photos.map {DuplicateFile(it,"hash",100)})),2,0)
     @Test fun selectingCopiesKeepsOneUncheckedAndHandsTheSelectionToTheRemovalReview() {
@@ -42,6 +42,13 @@ class DuplicatesUiTest {
         compose.onNodeWithText("Geänderte Einstellungen",substring=true).assertExists()
         compose.onNodeWithText("2 Dateien geprüft · 1 Gruppe · 0 nicht vollständig lesbar").assertExists()
         assertEquals(0,resets)
+    }
+    @Test fun backClearsTheSelectionBeforeLeaving() {
+        var selected by mutableStateOf(setOf("2"))
+        var left=0
+        compose.setContent {LumaTheme(AppSettings()) {DuplicatesScreen(GalleryState(media=photos,duplicateReport=report(DuplicateKind.EXACT)),selected,{selected=it},{left++},{_,_->},{},{},{_,_->},{})}}
+        compose.runOnUiThread {compose.activity.onBackPressedDispatcher.onBackPressed()}
+        compose.runOnIdle {assertTrue(selected.isEmpty());assertEquals(0,left);assertFalse(compose.activity.isFinishing)}
     }
     @Test fun similarPhotosHaveNoAutomaticExtraCopySelection() {
         var selected by mutableStateOf(emptySet<String>())
