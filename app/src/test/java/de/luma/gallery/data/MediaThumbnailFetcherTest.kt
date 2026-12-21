@@ -21,8 +21,17 @@ class MediaThumbnailFetcherTest {
 
     @Test fun smallMediaStoreRequestsUseTheSystemThumbnail() {
         val factory = MediaThumbnailFetcher.Factory(context)
-        assertNotNull(factory.create(media, Options(context, size = Size(360, 360)), loader))
-        assertNotNull(factory.create(media, Options(context, size = Size(640, 480)), loader))
+        val video = Uri.parse("content://media/external/video/media/7")
+        assertNotNull(factory.create(media, Options(context, size = Size(160, 160)), loader))
+        assertNotNull(factory.create(video, Options(context, size = Size(360, 360)), loader))
+        assertNotNull(factory.create(video, Options(context, size = Size(640, 480)), loader))
+    }
+
+    @Test fun photoTilesDecodeTheOriginalForSharpPreviews() {
+        // Androids Miniaturen sind für Rasterkacheln zu klein und zu stark komprimiert
+        val factory = MediaThumbnailFetcher.Factory(context)
+        assertNull(factory.create(media, Options(context, size = Size(360, 360)), loader))
+        assertNull(factory.create(media, Options(context, size = Size(640, 480)), loader))
     }
 
     @Test fun largeUndefinedOrForeignRequestsKeepTheNormalDecoder() {

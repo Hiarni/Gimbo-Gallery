@@ -38,18 +38,20 @@ class MediaThumbnailFetcher(private val context: Context, private val uri: Uri, 
             if (data.scheme != ContentResolver.SCHEME_CONTENT || data.authority != MediaStore.AUTHORITY) return null
             // Bestimmte Videobilder (videoFrameMillis) liefert nur der Video-Decoder
             if (!options.parameters.isEmpty()) return null
-            val size = thumbnailSize(options.size.width, options.size.height) ?: return null
+            val size = thumbnailSize(options.size.width, options.size.height, data.pathSegments.contains("video")) ?: return null
             return MediaThumbnailFetcher(context, data, size.first, size.second)
         }
     }
 
     companion object {
-        // Android hält Miniaturen bis etwa 512 px vor; größere Anfragen (Vollansicht, Zoom) dekodieren das Original
+        // Android hält Miniaturen bis etwa 512 × 384 px und stark komprimiert vor: für Fotokacheln zu unscharf,
+        // daher Fotos ab dieser Größe verkleinert aus dem Original. Videos behalten die Miniatur, ein Videobild kostet viel mehr
         internal const val LIMIT = 640
-        internal fun thumbnailSize(width: Dimension, height: Dimension): Pair<Int, Int>? {
+        internal const val PHOTO_LIMIT = 200
+        internal fun thumbnailSize(width: Dimension, height: Dimension, video: Boolean = true): Pair<Int, Int>? {
             val w = (width as? Dimension.Pixels)?.px ?: return null
             val h = (height as? Dimension.Pixels)?.px ?: return null
-            if (w <= 0 || h <= 0 || maxOf(w, h) > LIMIT) return null
+            if (w <= 0 || h <= 0 || maxOf(w, h) > if (video) LIMIT else PHOTO_LIMIT) return null
             return w to h
         }
     }
