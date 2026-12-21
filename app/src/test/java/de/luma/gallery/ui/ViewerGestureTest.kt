@@ -17,10 +17,10 @@ import org.robolectric.annotation.Config
 @Config(sdk=[29],qualifiers="en-w360dp-h740dp")
 class ViewerGestureTest {
     @get:Rule val compose=createAndroidComposeRule<ComponentActivity>()
-    private val media=GalleryMedia("photo",Uri.EMPTY,"Sommerabend.jpg","Kamera",0)
+    private val media=GalleryMedia("photo",Uri.parse("content://media/external/images/media/1"),"Sommerabend.jpg","Kamera",0)
     private var closed=0;private var trashed=0
 
-    private fun show(settings:AppSettings) = compose.setContent {LumaTheme(settings) {
+    private fun show(settings:AppSettings,media:GalleryMedia=this.media) = compose.setContent {LumaTheme(settings) {
         MediaViewer(media,GalleryState(settings=settings),{closed++},{},{},{},{trashed++},{},false,false)
     }}
     // In kleinen Schritten wischen, damit die Geste wie mit dem Finger über die Berührungsschwelle läuft
@@ -39,6 +39,14 @@ class ViewerGestureTest {
         compose.runOnIdle {assertEquals(0,trashed);assertEquals(0,closed)}
         swipe(-300f)
         compose.runOnIdle {assertEquals(1,trashed);assertEquals(0,closed)}
+    }
+
+    @Test fun filesOpenedFromOtherAppsCannotBeDeletedByGestureOrButton() {
+        // Per „Öffnen mit“ geöffnet: Android lässt die App diese Datei nicht in den Papierkorb legen
+        show(AppSettings(swipeUp=ViewerGesture.TRASH,swipeDown=ViewerGesture.NONE),media.copy(uri=Uri.parse("content://com.android.externalstorage.documents/document/primary%3AFoto.jpg")))
+        swipe(-300f)
+        compose.runOnIdle {assertEquals(0,trashed)}
+        compose.onNodeWithText("Delete").assertIsNotEnabled()
     }
 
     @Test fun pullingDownAndBackKeepsTheViewerOpen() {

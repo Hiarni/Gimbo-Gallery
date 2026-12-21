@@ -92,7 +92,8 @@ internal fun MediaViewer(item: GalleryMedia, state: GalleryState, onBack: () -> 
             ViewerGesture.EDIT -> onEdit()
             ViewerGesture.ARCHIVE -> onArchive()
             ViewerGesture.TRASH -> if (state.pendingMediaAction == null) {
-                if (onRemoveImport != null && !de.luma.gallery.model.canManageMedia(item)) onRemoveImport() else onTrash()
+                // Wie in der Auswahlleiste: Fremde Dateien (z. B. per „Öffnen mit“) lassen sich nicht löschen, Import-Verweise nur entfernen
+                if (de.luma.gallery.model.canManageMedia(item)) onTrash() else onRemoveImport?.invoke()
             }
             ViewerGesture.NONE, ViewerGesture.ZOOM -> Unit
         }
@@ -274,10 +275,11 @@ internal fun MediaViewer(item: GalleryMedia, state: GalleryState, onBack: () -> 
                     val horizontal=largeText || short && maxWidth>=480.dp
                     FlowRow(Modifier.fillMaxWidth().padding(horizontal=4.dp,vertical=if(short) 2.dp else 6.dp),maxItemsInEachRow=if(largeText) 2 else 4,
                         horizontalArrangement=Arrangement.spacedBy(4.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
-                        val referenceOnly=onRemoveImport!=null && !de.luma.gallery.model.canManageMedia(item)
+                        val manageable=de.luma.gallery.model.canManageMedia(item)
+                        val referenceOnly=onRemoveImport!=null && !manageable
                         ViewerAction(if(referenceOnly) LumaIcons.Close else LumaIcons.DeleteOutline,
                             strings.getString(if(referenceOnly) R.string.remove_import_references else R.string.delete),Modifier.weight(1f),
-                            {if(referenceOnly) onRemoveImport?.invoke() else onTrash()},horizontal=horizontal,enabled=state.pendingMediaAction==null,contentColor=Color(0xFFFFB4AB))
+                            {if(referenceOnly) onRemoveImport?.invoke() else onTrash()},horizontal=horizontal,enabled=state.pendingMediaAction==null && (manageable || referenceOnly),contentColor=Color(0xFFFFB4AB))
                         ViewerAction(LumaIcons.Tune,strings.getString(R.string.edit),Modifier.weight(1f),onEdit,horizontal=horizontal)
                         ViewerAction(LumaIcons.Share,strings.getString(R.string.share),Modifier.weight(1f),{share(context,listOf(item))},horizontal=horizontal)
                         Box(Modifier.weight(1f)) {

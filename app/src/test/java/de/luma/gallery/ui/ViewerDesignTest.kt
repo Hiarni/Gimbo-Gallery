@@ -60,8 +60,9 @@ class ViewerDesignTest {
         compose.onNodeWithText("More").performClick()
         compose.onNodeWithText("Album").performClick()
         compose.runOnIdle {assertEquals(1,album)}
-        compose.onNodeWithText("Delete").performClick()
-        compose.runOnIdle {assertEquals(1,deleted)}
+        // Datei außerhalb der Mediathek: Löschen ist wie in der Auswahlleiste gesperrt
+        compose.onNodeWithText("Delete").assertIsNotEnabled().performClick()
+        compose.runOnIdle {assertEquals(0,deleted)}
         assertDockBounds()
         val deleteBounds=compose.onNodeWithText("Delete").fetchSemanticsNode().boundsInRoot
         val editBounds=compose.onNodeWithText("Edit").fetchSemanticsNode().boundsInRoot
