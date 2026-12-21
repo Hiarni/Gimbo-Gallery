@@ -28,6 +28,15 @@ class BackupDiscardTest {
     private fun discard(task: JSONObject)=BackupController.discard(context,task)
     private fun exists(id: String)=id in provider.records
 
+    @Test fun aFinishedJournalDropsTheMediaListOnRecovery()=kotlinx.coroutines.runBlocking {
+        // Ältere Versionen ließen die ganze Medienliste im Journal, das bei jeder Rückkehr in die App gelesen wird
+        val media=org.json.JSONArray(List(3) {JSONObject().put("id","m$it")})
+        BackupController.write(context,task(BackupOperation.ARCHIVE_WRITE,"COMPLETE",null).put("media",media).put("backup","{}"))
+        BackupController.recover(context)
+        val journal=BackupController.read(context)!!
+        assertFalse(journal.has("media"));assertFalse(journal.has("backup"));assertEquals("COMPLETE",journal.getString("status"))
+    }
+
     @Test fun onlyAnUnfinishedBackupThisAppCreatedIsDeleted() {
         listOf("new","done","old","read").forEach {provider.add(it,"target","$it.zip",byteArrayOf(1))}
         discard(task(BackupOperation.ARCHIVE_WRITE,"RUNNING","new"))

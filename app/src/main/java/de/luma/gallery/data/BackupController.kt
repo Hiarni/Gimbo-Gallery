@@ -83,6 +83,8 @@ object BackupController {
             "RUNNING"->if(TaskRecovery.eligible(context,"backup")) launch(context) else update(state.value.copy(interrupted=true))
             "REVIEW"->if(state.value.archive?.file!=archiveFile(context,task.getString("id")) && state.value.backup==null) loadReview(context,task)
             "PAUSED","FAILED"->update(state.value.copy(interrupted=true))
+            // Journale älterer Versionen behalten nach dem Erfolg die ganze Medienliste: einmal verkleinern
+            "COMPLETE"->if(task.has("media") || task.has("backup")) withContext(Dispatchers.IO) {task.remove("media");task.remove("backup");write(context,task)}
         }
     }
     internal suspend fun loadReview(context:Context,task:JSONObject) {

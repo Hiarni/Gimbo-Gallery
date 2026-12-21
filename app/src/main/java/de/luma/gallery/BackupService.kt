@@ -16,6 +16,8 @@ class BackupService:Service() {
     private val scope=CoroutineScope(SupervisorJob()+Dispatchers.Main.immediate)
     private var job:Job?=null
     private var paused=false
+    // Android beendet lange Hintergrundarbeit nach Stunden: dann nicht beim nächsten Start still von vorn beginnen
+    private var timedOut=false
     private var shown=0L
     private val wake by lazy {TaskWakeLock(this,"backup")}
     private val strings get()=localizedResources(this)
@@ -36,7 +38,7 @@ class BackupService:Service() {
         if(intent==null && !TaskRecovery.eligible(this,"backup")) {stopSelf();return START_NOT_STICKY}
         try {ServiceCompat.startForeground(this,2015,notice(),ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)}
         catch(e:Exception) {BackupController.update(BackupController.state.value.copy(running=false,interrupted=true,message=e.userMessage(strings,R.string.backup_failed)));stopSelf();return START_NOT_STICKY}
-        paused=false;wake.acquire()
+        paused=false;timedOut=false;wake.acquire()
         BackupController.update(BackupController.state.value.copy(running=true,interrupted=false))
         job=scope.launch {
             var task:org.json.JSONObject?=null
@@ -66,7 +68,8 @@ class BackupService:Service() {
                         BackupOperation.PROJECT_READ->{request.put("backup",ProjectBackup.encode(backup.read(this@BackupService,requireNotNull(uri))));request.put("status","REVIEW")}
                         BackupOperation.PROJECT_RESTORE->backup.restore(ProjectBackup.decode(request.getString("backup")),id)
                     }
-                    if(request.getString("status")!="REVIEW") request.put("status","COMPLETE")
+                    // Fertig: die Medienliste nicht im Journal lassen, das bei jeder Rückkehr in die App gelesen wird
+                    if(request.getString("status")!="REVIEW") {request.put("status","COMPLETE");request.remove("media");request.remove("backup")}
                     BackupController.write(this@BackupService,request)
                     TaskRecovery.automatic(this@BackupService,"backup",false)
                     if(operation==BackupOperation.ARCHIVE_RESTORE) {
@@ -82,6 +85,7 @@ class BackupService:Service() {
                 }
             } catch(e:CancellationException) {
                 withContext(NonCancellable+Dispatchers.IO) {task?.let {if(paused) it.put("status","PAUSED");BackupController.write(this@BackupService,it)}}
+                if(timedOut) message=strings.getString(R.string.backup_interrupted)
                 throw e
             } catch(e:Exception) {
                 TaskRecovery.automatic(this@BackupService,"backup",false)
@@ -100,7 +104,7 @@ class BackupService:Service() {
         }
         return START_STICKY
     }
-    override fun onTimeout(startId:Int,fgsType:Int) {job?.cancel();stopSelf()}
+    override fun onTimeout(startId:Int,fgsType:Int) {timedOut=true;TaskRecovery.automatic(this,"backup",false);job?.cancel();stopSelf()}
     override fun onDestroy() {scope.cancel();wake.release();super.onDestroy()}
     companion object {const val PAUSE="de.luma.gallery.PAUSE_BACKUP"}
 }
