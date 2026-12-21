@@ -21,7 +21,11 @@ data class BackupReview(val projects: List<EditorProject>, val albums: List<Virt
 
 class ProjectBackup(private val database: ProjectDatabase) {
     suspend fun snapshot(): String = database.withTransaction {
-        encode(BackupReview(ProjectRepository(database).projects.first(), AlbumRepository(database).albums.first())).also(::decode)
+        encode(BackupReview(ProjectRepository(database).projects.first(), AlbumRepository(database).albums.first())).also {
+            // Eigene Meldung: „Sicherung ungültig“ ließe nicht erkennen, dass alte Projekte oder Alben weg müssen
+            requireMessage(it.toByteArray(Charsets.UTF_8).size <= MAX_BYTES, R.string.backup_projects_too_large)
+            decode(it)
+        }
     }
 
     suspend fun restore(review: BackupReview,token:String?=null) = database.withTransaction {
@@ -55,12 +59,6 @@ class ProjectBackup(private val database: ProjectDatabase) {
         requireMessage(albums.memberCount() + added.sumOf { album -> album.mediaIds.count { it in present } } <= AlbumRepository.MAX_MEMBERS, R.string.album_limit_members)
     }
 
-    suspend fun write(context: Context, uri: Uri) = withContext(Dispatchers.IO) {
-        val bytes = snapshot().toByteArray(Charsets.UTF_8)
-        requireMessage(bytes.size <= MAX_BYTES, R.string.backup_invalid)
-        context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(bytes) }
-            ?: throw java.io.IOException()
-    }
     suspend fun read(context: Context, uri: Uri): BackupReview = withContext(Dispatchers.IO) {
         val bytes = context.contentResolver.openInputStream(uri)?.use { stream ->
 
@@ -93,7 +91,7 @@ class ProjectBackup(private val database: ProjectDatabase) {
             val json = JSONObject(value)
             requireMessage(json.getString("format") == "luma-projects" && json.getInt("version") == 1, R.string.backup_invalid)
             val projects = json.getJSONArray("projects"); val albums = json.getJSONArray("albums")
-            requireMessage(projects.length() <= 1000 && albums.length() <= AlbumRepository.MAX_ALBUMS, R.string.backup_invalid)
+            requireMessage(projects.length() <= ProjectRepository.MAX_PROJECTS && albums.length() <= AlbumRepository.MAX_ALBUMS, R.string.backup_invalid)
             var totalMembers = 0
             return BackupReview((0 until projects.length()).map { index ->
                 val p = projects.getJSONObject(index); val s = p.getJSONObject("source")

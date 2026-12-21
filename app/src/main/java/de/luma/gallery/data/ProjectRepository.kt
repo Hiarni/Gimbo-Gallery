@@ -19,6 +19,8 @@ class ProjectRepository(internal val database: ProjectDatabase, private val now:
         val cleanName = projectName(name)
         val recipe = encoded(source, photo, video)
         if (id == null) {
+            // Dieselbe Grenze wie in der Sicherung: sonst scheitert ab dem nächsten Projekt jede Sicherung, auch die der Medien
+            requireMessage(dao.count() < MAX_PROJECTS, R.string.project_limit)
             val newId = restoredId ?: UUID.randomUUID().toString()
             val time = now()
             dao.insert(ProjectEntity(newId, cleanName, source.id, source.uri.toString(), source.name, source.album,
@@ -70,4 +72,5 @@ class ProjectRepository(internal val database: ProjectDatabase, private val now:
         return EditorProject(id, name, media, if (isVideo) null else RecipeJson.readPhoto(recipeJson),
             if (isVideo) RecipeJson.readVideo(recipeJson) else null, createdAt, updatedAt)
     }
+    companion object { const val MAX_PROJECTS = 1000 }
 }

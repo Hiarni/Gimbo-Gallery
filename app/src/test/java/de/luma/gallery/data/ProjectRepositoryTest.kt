@@ -3,6 +3,7 @@ package de.luma.gallery.data
 import android.content.Context
 import android.net.Uri
 import androidx.room.Room
+import androidx.room.withTransaction
 import de.luma.gallery.model.*
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -57,6 +58,22 @@ class ProjectRepositoryTest {
         assertEquals(source, restored.source)
         assertEquals(recipe, restored.photo)
         assertArrayEquals(original, sourceFile.readBytes())
+    }
+
+    @Test fun theProjectLimitOfTheBackupAppliesWhenSavingAndOversizedDataGetsItsOwnMessage() = runBlocking {
+        val first = repository.save(source, "Eins", photo = PhotoRecipe())
+        val entity = database.projects().find(first)!!
+        database.withTransaction { (2..ProjectRepository.MAX_PROJECTS).forEach { database.projects().insert(entity.copy(id = "p$it")) } }
+        // Eines mehr würde jede Sicherung sperren, auch die der Medien
+        val limit = runCatching { repository.save(source, "Zu viel", photo = PhotoRecipe()) }.exceptionOrNull() as de.luma.gallery.localization.ResourceFailure
+        assertEquals(de.luma.gallery.R.string.project_limit, limit.messageRes)
+        assertEquals(ProjectRepository.MAX_PROJECTS, database.projects().count())
+        // Bestehende Projekte lassen sich weiter speichern
+        repository.save(source, "Eins", photo = PhotoRecipe(brightness = .2f), id = first)
+        // Zu groß verteilt auf mehrere Projekte (eine einzelne Zeile über 2 MB liest SQLite gar nicht)
+        (1..9).forEach { database.projects().replace(entity.copy(id = "p${it + 1}", name = "x".repeat(1_000_000))) }
+        val size = runCatching { ProjectBackup(database).snapshot() }.exceptionOrNull() as de.luma.gallery.localization.ResourceFailure
+        assertEquals(de.luma.gallery.R.string.backup_projects_too_large, size.messageRes)
     }
 
     @Test fun projectsUsingSameSourceKeepIndependentRecipesAndOrderByLastEdit() = runBlocking {

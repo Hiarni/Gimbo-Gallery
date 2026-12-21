@@ -30,6 +30,8 @@ interface ProjectDao {
     fun observeAll(): Flow<List<ProjectEntity>>
     @Query("SELECT * FROM editor_projects")
     suspend fun all():List<ProjectEntity>
+    @Query("SELECT COUNT(*) FROM editor_projects")
+    suspend fun count(): Int
     @Query("SELECT * FROM editor_projects WHERE id = :id")
     suspend fun find(id: String): ProjectEntity?
     @Insert(onConflict = OnConflictStrategy.ABORT)

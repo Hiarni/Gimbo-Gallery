@@ -917,6 +917,8 @@
     <string name="backup_restore_space">Im gewählten Ordner ist nicht genug Speicher frei, um dieses Archiv wiederherzustellen. Gib Speicher frei oder wähle einen anderen Ordner.</string>
     <string name="backup_restore_device_storage">Dieses Archiv enthält zu viele Fotos und Videos für diesen Ordner. Aus Ordnern außerhalb des Gerätespeichers kann die Galerie nur eine begrenzte Zahl von Dateien zeigen (noch frei: %1$d). Wähle stattdessen einen Ordner im Gerätespeicher.</string>
     <string name="backup_too_large">Die Mediathek ist zu groß für ein Medienarchiv (höchstens 100.000 Dateien und 100 GB).</string>
+    <string name="project_limit">Es sind höchstens 1.000 Projekte möglich. Lösche Projekte, die du nicht mehr brauchst.</string>
+    <string name="backup_projects_too_large">Projekte und Alben sind zusammen zu groß für die Sicherung (höchstens 8 MB). Lösche alte Projekte oder Alben, die du nicht mehr brauchst.</string>
     <string name="backup_replaces_existing">Damit wird die vorhandene Datei ersetzt. Schlägt die neue Sicherung fehl, ist die alte verloren.</string>
     <string name="backup_replace_title">Vorhandene Datei ersetzen?</string>
     <string name="backup_replace">Ersetzen</string>
