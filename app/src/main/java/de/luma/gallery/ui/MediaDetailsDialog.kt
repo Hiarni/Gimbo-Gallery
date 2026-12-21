@@ -19,14 +19,16 @@ import de.luma.gallery.data.MediaDetails
 import de.luma.gallery.model.GalleryMedia
 
 @Composable
-fun MediaDetailsDialog(media: GalleryMedia, onDismiss: () -> Unit) {
+// read austauschbar, damit Tests den Dialog ohne Lesen im Hintergrund prüfen können
+fun MediaDetailsDialog(media: GalleryMedia, onDismiss: () -> Unit,
+    read: suspend (android.content.Context, GalleryMedia, Boolean) -> List<Pair<Int,String>> = MediaDetails::read) {
     val strings=appStrings();val context=LocalContext.current
     var location by remember(media.uri) { mutableStateOf(false) }
     val permission=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { location=it }
     var details by remember(media.uri) { mutableStateOf<List<Pair<Int,String>>?>(null) }
     var failed by remember(media.uri) {mutableStateOf(false)}
     LaunchedEffect(media.uri,location) {
-        try {details=MediaDetails.read(context,media,location);failed=false}
+        try {details=read(context,media,location);failed=false}
         catch(e:Exception) {if(e is kotlinx.coroutines.CancellationException) throw e;failed=true}
     }
     CompactDialog(strings.getString(R.string.file_info),onDismiss,actions={TextButton(onClick=onDismiss) {Text(strings.getString(R.string.close))}}) {

@@ -41,10 +41,12 @@ class CompactDialogTest {
     @Test fun fileInformationIsBoundedAndKeepsStorageDetailsBehindACategory() {
         val media=GalleryMedia("photo",Uri.EMPTY,"A very long filename with additional words.jpg","A long album name",1,size=12345)
         compose.setContent {CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density,1.7f)) {
-            MaterialTheme {MediaDetailsDialog(media,{})}
+            // Feste Details statt Lesen im Hintergrund: auf dem Linux-Runner kam das Ergebnis teils nicht innerhalb von 30 s an
+            MaterialTheme {MediaDetailsDialog(media,{}) {_,item,_->listOf(de.luma.gallery.R.string.info_filename to item.name,
+                de.luma.gallery.R.string.album to item.album,de.luma.gallery.R.string.info_bytes to "12 kB (12345)",
+                de.luma.gallery.R.string.info_lens to "Lens 50 mm",de.luma.gallery.R.string.info_uri to "content://media/external/images/media/1")}}
         }}
-        // Gepauster Hauptlooper: die Rückkehr aus dem Lesen der Details läuft erst, wenn er abgearbeitet wird; der Ladekreis hält Compose sonst nie still
-        compose.waitUntil(30_000) {org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();compose.onAllNodesWithText(media.name).fetchSemanticsNodes().isNotEmpty()}
+        compose.onNodeWithText(media.name).assertExists()
         assertContained()
         compose.onNodeWithTag("compact_dialog_content").performScrollToNode(hasText("Storage and file reference"))
         compose.onNodeWithText("Storage and file reference").performClick()

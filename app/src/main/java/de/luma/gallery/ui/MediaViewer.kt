@@ -307,7 +307,7 @@ internal fun MediaViewer(item: GalleryMedia, state: GalleryState, onBack: () -> 
             }
         }
     }
-    if (info) MediaDetailsDialog(item) { info = false }
+    if (info) MediaDetailsDialog(item, onDismiss = { info = false })
 }
 
 @Composable
