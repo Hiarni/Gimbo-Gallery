@@ -34,7 +34,7 @@ object BackupController {
     internal fun update(value:BackupSnapshot) {mutable.value=value}
     internal fun archiveFile(context:Context,id:String)=File(context.filesDir,"gimbo-backup-$id.zip")
     internal fun archiveSource(context:Context,task:JSONObject):File?=task.optString("source").takeIf {it.matches(Regex("gimbo-backup-[a-f0-9-]+\\.zip"))}?.let {File(context.filesDir,it)}
-    private fun discard(context:Context,task:JSONObject,keep:File?=null,keepUri:Uri?=null) {
+    internal fun discard(context:Context,task:JSONObject,keep:File?=null,keepUri:Uri?=null) {
         listOfNotNull(archiveFile(context,task.getString("id")),archiveSource(context,task)).filter {it!=keep}.forEach {it.delete()}
         ArchiveRestoreJournal(context,task.getString("id")).use {journal->
             if(task.optString("status")!="COMPLETE" && task.optString("operation")==BackupOperation.ARCHIVE_RESTORE.name)

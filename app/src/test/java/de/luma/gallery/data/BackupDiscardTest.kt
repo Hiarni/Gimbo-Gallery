@@ -1,0 +1,57 @@
+package de.luma.gallery.data
+
+import android.Manifest
+import android.content.pm.ProviderInfo
+import android.provider.DocumentsContract
+import org.json.JSONObject
+import org.junit.*
+import org.junit.Assert.*
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowContentResolver
+import java.util.UUID
+
+// Verwerfen löscht Dateien des Nutzers: nur unfertige, selbst angelegte Ziele und ungeprüfte Wiederherstellungen dürfen weg
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk=[29])
+class BackupDiscardTest {
+    private val context get()=RuntimeEnvironment.getApplication()
+    private lateinit var provider: DocumentToolsTest.TestProvider
+    private val tree get()=DocumentsContract.buildTreeDocumentUri("luma.test.docs","root")
+    private fun uri(id: String)=DocumentsContract.buildDocumentUriUsingTree(tree,id)
+    @Before fun setup(){val app=context;provider=DocumentToolsTest.TestProvider().apply{attachInfo(app,ProviderInfo().apply{authority="luma.test.docs";exported=true;grantUriPermissions=true;readPermission=Manifest.permission.MANAGE_DOCUMENTS;writePermission=Manifest.permission.MANAGE_DOCUMENTS})};ShadowContentResolver.registerProviderInternal("luma.test.docs",provider)}
+    @After fun cleanup(){provider.folder.deleteRecursively()}
+    private fun task(operation: BackupOperation, status: String, target: String?, preexisting: Boolean=false)=JSONObject().put("id",UUID.randomUUID().toString())
+        .put("operation",operation.name).put("status",status).put("preexisting",preexisting).apply {target?.let {put("uri",uri(it).toString())}}
+    private fun discard(task: JSONObject)=BackupController.discard(context,task)
+    private fun exists(id: String)=id in provider.records
+
+    @Test fun onlyAnUnfinishedBackupThisAppCreatedIsDeleted() {
+        listOf("new","done","old","read").forEach {provider.add(it,"target","$it.zip",byteArrayOf(1))}
+        discard(task(BackupOperation.ARCHIVE_WRITE,"RUNNING","new"))
+        discard(task(BackupOperation.ARCHIVE_WRITE,"COMPLETE","done"))
+        discard(task(BackupOperation.PROJECT_WRITE,"FAILED","old",preexisting=true))
+        discard(task(BackupOperation.ARCHIVE_READ,"RUNNING","read"))
+        assertFalse(exists("new"))
+        assertTrue(exists("done"));assertTrue(exists("old"));assertTrue(exists("read"))
+    }
+
+    @Test fun anInterruptedRestoreRemovesOnlyFilesThatWereNotVerified() {
+        listOf("checked","partial").forEach {provider.add(it,"target","$it.jpg",byteArrayOf(1))}
+        val running=task(BackupOperation.ARCHIVE_RESTORE,"RUNNING",null)
+        ArchiveRestoreJournal(context,running.getString("id")).use {journal->
+            journal.plan(0,"checked.jpg");journal.target(0,uri("checked").toString());journal.done(0,true)
+            journal.plan(1,"partial.jpg");journal.target(1,uri("partial").toString())
+        }
+        discard(running)
+        assertTrue(exists("checked"));assertFalse(exists("partial"))
+        // Eine fertige Wiederherstellung behält alles, auch wenn das Journal noch etwas als ungeprüft führt
+        provider.add("kept","target","kept.jpg",byteArrayOf(1))
+        val complete=task(BackupOperation.ARCHIVE_RESTORE,"COMPLETE",null)
+        ArchiveRestoreJournal(context,complete.getString("id")).use {it.plan(0,"kept.jpg");it.target(0,uri("kept").toString())}
+        discard(complete)
+        assertTrue(exists("kept"))
+    }
+}
