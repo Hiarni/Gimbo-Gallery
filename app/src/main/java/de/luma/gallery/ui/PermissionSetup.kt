@@ -13,6 +13,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -56,7 +57,7 @@ internal fun PermissionSetupDialog(onChanged: () -> Unit, onClose: () -> Unit) {
     val context = LocalContext.current
     var version by remember { mutableIntStateOf(0) }
     // -1: einzeln; 0..2: „Alle erlauben“ arbeitet Laufzeit-, Medienverwaltungs- und Installationsrecht nacheinander ab
-    var step by remember { mutableIntStateOf(-1) }
+    var step by rememberSaveable { mutableIntStateOf(-1) }
     fun changed() { version++; onChanged(); if (step >= 0) step++ }
     val runtime = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { changed() }
     val settings = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { changed() }

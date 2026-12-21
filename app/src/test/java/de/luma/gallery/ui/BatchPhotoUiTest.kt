@@ -77,6 +77,17 @@ class BatchPhotoUiTest {
         compose.runOnIdle { assertEquals(PhotoRecipe(temperature = .35f), exported) }
     }
 
+    @Test fun chosenPresetSurvivesRotation() {
+        var exported: PhotoRecipe? = null
+        val restore = androidx.compose.ui.test.junit4.StateRestorationTester(compose)
+        restore.setContent { MaterialTheme { BatchPhotoDialog(items, emptyList(), PhotoExportOptions(), {}, { recipe, _ -> exported = recipe }) } }
+        compose.onNodeWithText(text(R.string.filter_warm)).performScrollTo().performClick()
+        restore.emulateSavedInstanceStateRestore()
+        compose.onNodeWithText(text(R.string.export)).performClick()
+        compose.onNodeWithText("Kopie speichern").performClick()
+        compose.runOnIdle { assertEquals(PhotoRecipe(temperature = .35f), exported) }
+    }
+
     @Test fun failedPhotoCanBeRetriedWithoutBlockingNavigationOrChangingTheBatch() {
         files[0].writeBytes(byteArrayOf())
         compose.setContent { MaterialTheme { BatchPhotoDialog(items, emptyList(), PhotoExportOptions(), {}, { _, _ -> }) } }

@@ -5,6 +5,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.text.style.TextAlign
@@ -24,12 +25,12 @@ fun BatchPhotoDialog(items: List<GalleryMedia>, projects: List<EditorProject>, i
         BatchPreset("bw", strings.getString(R.string.filter_bw), PhotoRecipe(saturation = 0f)),
         BatchPreset("warm", strings.getString(R.string.filter_warm), PhotoRecipe(temperature = .35f))) +
         projects.mapNotNull { p -> p.photo?.let { BatchPreset("project:${p.id}", strings.getString(R.string.batch_project_preset, p.name), it) } }
-    var selectedId by remember { mutableStateOf("copy") }
+    var selectedId by rememberSaveable { mutableStateOf("copy") }
     val selected = presets.find { it.id == selectedId }
-    var index by remember(items.map { it.id }) { mutableIntStateOf(0) }
+    var index by rememberSaveable(items.map { it.id }) { mutableIntStateOf(0) }
     val item = items.getOrNull(index)
     var original by remember { mutableStateOf(false) }
-    var options by remember { mutableStateOf(false) }
+    var options by rememberSaveable { mutableStateOf(false) }
     val valid = count in 1..100 && items.none { it.isVideo }
     if (options && selected != null && valid) PhotoExportDialog(initial, onDismiss, { onExport(selected.recipe, it) },
         needsMediaLocation = items.any { it.uri.authority == "media" }, extraHint = strings.getString(R.string.batch_review, count, selected.name))

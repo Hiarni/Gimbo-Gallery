@@ -216,7 +216,7 @@ fun GalleryApp(vm: GalleryViewModel) {
     var runningBytes by rememberSaveable { mutableLongStateOf(0L) }
     var selection by remember { mutableStateOf(vm.gallerySelection) }
     SideEffect {vm.gallerySelection=selection}
-    var batchItems by remember { mutableStateOf<List<GalleryMedia>?>(null) }
+    var batchIds by rememberSaveable { mutableStateOf<List<String>?>(null) }
     // Der Dialog „Zu Album hinzufügen“ übersteht das Drehen; sehr große Auswahlen werden nicht gespeichert (Grenze des Zustands-Bundles)
     var albumPickerIds by rememberSaveable(stateSaver=boundedIdSet) { mutableStateOf<Set<String>?>(null) }
     var removeAlbumIds by remember { mutableStateOf<Set<String>?>(null) }
@@ -519,7 +519,7 @@ fun GalleryApp(vm: GalleryViewModel) {
                 },chosen.size<=MEDIA_ACTION_LIMIT && chosen.all(::canManageMedia) && state.pendingMediaAction==null,destructive=true) }
                 item { ActionButton(LumaIcons.Tune, strings.getString(R.string.edit), {
                     if(chosen.size==1) { vm.beginEditor(chosen.first()); openedId=chosen.first().id; editing=true; selection=emptySet() }
-                    else batchItems=chosen
+                    else batchIds=chosen.map {it.id}
                 }, !state.exporting && (chosen.size==1 || chosen.size<=100 && chosen.all { !it.isVideo })) }
                 item { ActionButton(if(selection.all {it in state.favorites}) LumaIcons.Favorite else LumaIcons.FavoriteBorder,strings.getString(R.string.favorite),{vm.favoriteAll(selection)}) }
                 item { ActionButton(LumaIcons.Share,strings.getString(R.string.share),{share(context,chosen)},chosen.size<=MEDIA_ACTION_LIMIT) }
@@ -558,8 +558,8 @@ fun GalleryApp(vm: GalleryViewModel) {
             TextButton(onClick={reviewReplace=null;resumeReview()}) {Text(strings.getString(R.string.review_resume))}
             Button(onClick={reviewReplace=null;beginReview(fresh.retain(state.media.filter(::canManageMedia).mapTo(HashSet()) {it.id}),replace=true)}) {Text(strings.getString(R.string.review_replace))}
         }) {Text(strings.getString(R.string.review_replace_hint))}}
-        batchItems?.let { items -> BatchPhotoDialog(items, state.projects, state.exportOptions, { batchItems = null },
-            { recipe, options -> vm.exportPhotos(items, recipe, options); batchItems = null; selection = emptySet() }) }
+        batchIds?.mapNotNull { mediaIndex[it]?.value }?.takeIf { it.isNotEmpty() }?.let { items -> BatchPhotoDialog(items, state.projects, state.exportOptions, { batchIds = null },
+            { recipe, options -> vm.exportPhotos(items, recipe, options); batchIds = null; selection = emptySet() }) }
 
         state.archiveReview?.let { review ->
             AlertDialog(onDismissRequest = vm::dismissBackup, title = { Text(strings.getString(R.string.archive_title)) },
