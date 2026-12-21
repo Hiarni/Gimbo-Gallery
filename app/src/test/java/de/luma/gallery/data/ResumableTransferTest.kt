@@ -33,6 +33,13 @@ class ResumableTransferTest {
         assertTrue(provider.records.containsKey("source"))
         val restored=TransferJournal(context).read()!!;assertNotNull(restored.nodes.single().hash)
     }
+    @Test fun aFreshCopyReadsSourceAndTargetOnlyOnce()=runBlocking {
+        engine().run(task()){}
+        // Quelle beim Kopieren gehasht, Ziel einmal geprüft: große Ordner von langsamen Speichern nicht mehrfach lesen
+        assertEquals(1,provider.reads["source"])
+        assertEquals(listOf(1),provider.reads.filterKeys{it.startsWith("new-")}.values.toList())
+        assertNotNull(TransferJournal(context).read()?.nodes?.single()?.hash ?: DocumentTools(context).children(uri("target")).single())
+    }
     @Test fun partiallyDeletedFolderResumesWithoutRecopyingOrRecursivelyDeleting()=runBlocking {
         provider.addFolder("folder","root","Folder");provider.add("a","folder","A.jpg",byteArrayOf(1));provider.add("b","folder","B.jpg",byteArrayOf(2));provider.blockedDeletes.add("a")
         assertTrue(runCatching{engine().run(task("folder",true)){} }.isFailure)

@@ -66,6 +66,8 @@ internal class ResumableTransfer(private val context: Context, private val check
         val parent = tools.describe(Uri.parse(task.destination))
         requireMessage(parent.directory && parent.canCreate, R.string.provider_action_unsupported)
         val targets = HashMap<Uri, List<DocumentEntry>>()
+        // In diesem Lauf kopiert und gleich danach geprüft: die Prüfung unten liest sie nicht noch einmal ganz
+        val fresh = HashSet<Int>()
         for ((index, node) in task.nodes.withIndex()) {
             ensureActive()
             progress(DocumentTransferProgress(DocumentTransferPhase.COPYING, index, task.nodes.size, node.name))
@@ -99,21 +101,25 @@ internal class ResumableTransfer(private val context: Context, private val check
                 requireMessage(!task.verified && !node.deleting, R.string.copy_verification_failed)
                 checkSource(task, node)
 
+                // Prüfsumme der Quelle beim Kopieren bilden, wie DocumentTools.copyVerified: ein Lesedurchgang weniger
+                val digest = java.security.MessageDigest.getInstance("SHA-256")
+                var size = 0L
                 resolver.openInputStream(Uri.parse(node.source))?.use { input ->
                     resolver.openOutputStream(target, "wt")?.use { output ->
                         val buffer = ByteArray(65536)
-                        while (true) { ensureActive(); val n = input.read(buffer); if (n < 0) break; output.write(buffer, 0, n) }
+                        while (true) { ensureActive(); val n = input.read(buffer); if (n < 0) break; output.write(buffer, 0, n); digest.update(buffer, 0, n); size += n }
                     } ?: throw java.io.IOException()
                 } ?: throw java.io.IOException()
-                val expected = tools.fingerprint(Uri.parse(node.source))
+                val expected = DocumentTools.Fingerprint(size, digest.digest().joinToString("") { "%02x".format(it) })
                 requireMessage(tools.fingerprint(target) == expected, R.string.copy_verification_failed)
                 node.size = expected.size; node.hash = expected.sha256
+                fresh += index
                 withContext(NonCancellable) { save(task, false) }
             }
         }
         for ((index, node) in task.nodes.withIndex()) {
             progress(DocumentTransferProgress(DocumentTransferPhase.VERIFYING, index, task.nodes.size, node.name))
-            verifyTarget(node)
+            verifyTarget(node, index !in fresh)
             if (!node.removed) {
                 if (!exists(task, index)) {
                     requireMessage(node.deleting && task.verified, R.string.copy_source_changed)
@@ -122,7 +128,7 @@ internal class ResumableTransfer(private val context: Context, private val check
                     val reparented = tools.find(Uri.parse(node.source))
                     requireMessage(reparented == null, R.string.folder_source_changed)
                     node.removed = true; save(task, false)
-                } else { checkSource(task, node); if (!node.directory) verifySource(node) }
+                } else { checkSource(task, node); if (!node.directory && index !in fresh) verifySource(node) }
             }
         }
 
@@ -158,10 +164,10 @@ internal class ResumableTransfer(private val context: Context, private val check
         } else task.sourceParent
         return if (parent == null) tools.find(Uri.parse(node.source)) != null else DocumentsContract.getDocumentId(Uri.parse(node.source)) in childIds(parent)
     }
-    private suspend fun verifyTarget(node: TransferNode) {
+    private suspend fun verifyTarget(node: TransferNode, content: Boolean = true) {
         val target = tools.describe(Uri.parse(requireNotNull(node.target)))
         requireMessage(target.name == node.targetName && target.mime == node.mime, R.string.copy_verification_failed)
-        if (!node.directory) requireMessage(tools.fingerprint(target.uri) == DocumentTools.Fingerprint(node.size, requireNotNull(node.hash)), R.string.copy_verification_failed)
+        if (!node.directory && content) requireMessage(tools.fingerprint(target.uri) == DocumentTools.Fingerprint(node.size, requireNotNull(node.hash)), R.string.copy_verification_failed)
     }
     private suspend fun verifySource(node: TransferNode) {
         requireMessage(tools.fingerprint(Uri.parse(node.source)) == DocumentTools.Fingerprint(node.size, requireNotNull(node.hash)), R.string.copy_source_changed)

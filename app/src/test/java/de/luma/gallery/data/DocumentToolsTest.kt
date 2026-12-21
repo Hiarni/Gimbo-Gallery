@@ -82,6 +82,7 @@ class DocumentToolsTest {
         val records = linkedMapOf("root" to Record("Root", DocumentsContract.Document.MIME_TYPE_DIR, null, null),
             "target" to Record("Target", DocumentsContract.Document.MIME_TYPE_DIR, "root", null))
         var onOpenDocument: (() -> Unit)? = null
+        val reads = mutableMapOf<String, Int>()
         var corruptNewReads = false
         var failDeleteSource = false
         val blockedDeletes = mutableSetOf<String>()
@@ -117,6 +118,7 @@ class DocumentToolsTest {
         }
         override fun openDocument(documentId: String, mode: String, signal: CancellationSignal?): ParcelFileDescriptor {
             onOpenDocument?.invoke()
+            if (mode == "r") reads.merge(documentId, 1, Int::plus)
             val file = records.getValue(documentId).file ?: throw java.io.FileNotFoundException()
             if (corruptNewReads && mode == "r" && documentId.startsWith("new-")) file.writeBytes(byteArrayOf(9))
             return ParcelFileDescriptor.open(file, ParcelFileDescriptor.parseMode(mode))
