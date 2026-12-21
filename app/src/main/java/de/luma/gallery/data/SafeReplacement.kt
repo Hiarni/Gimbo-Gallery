@@ -119,7 +119,11 @@ internal class SafeReplacement(private val context:Context,private val clearDraf
                 write(journal,saved.put("phase","DONE"))
                 onCommitted()
                 resolver.notifyChange(item.uri,null)
-            } catch(e:Throwable) {recover(task.id);throw e}
+            } catch(e:Throwable) {
+                // Inzwischen anderswo gelöscht: das Original liegt jetzt als neue Datei vor, das muss die Meldung sagen
+                if(recover(task.id)!=null) messageError(R.string.overwrite_restored_as_copy)
+                throw e
+            }
         }
     }
     private suspend fun phase(id:String):String?=withContext(Dispatchers.IO) {
@@ -150,7 +154,7 @@ internal class SafeReplacement(private val context:Context,private val clearDraf
             // Liegt sie auf einer gerade nicht eingesteckten Karte, blendet MediaStore sie nur aus: dann warten statt doppelt anlegen.
             if(listed(uri)!=false) throw e
             val volume=saved.optString("volume").ifEmpty {null}
-            if(!force && volume!=null && mountedVolumes()?.contains(volume)!=true) throw e
+            if(!force && (volume==null || mountedVolumes()?.contains(volume)!=true)) throw e
             val video=name.endsWith(".mp4");val extension=name.substringAfterLast('.')
             val base=saved.optString("name").substringBeforeLast('.').trim().ifEmpty {"Gimbo-Galerie"}.take(80)
             GalleryRepository(context).saveCopy(original,video,if(video) "video/mp4" else if(extension=="png") "image/png" else "image/jpeg",extension,"$base-${id.take(8)}").also {restoredAs=it}

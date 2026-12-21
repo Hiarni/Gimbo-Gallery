@@ -134,8 +134,24 @@ class SafeReplacementTest {
         SafeReplacement(app,mountedVolumes={setOf("external_primary")}).recover(task.id,force=true)
         assertFalse(SafeReplacement(app).needsRecovery(task.id));assertEquals(1,provider.inserted.size)
     }
+    @Test fun overwriteOfAFileDeletedDuringTheWriteSaysTheOriginalCameBackAsCopy()=runBlocking {
+        provider.deleteOnWrite=true
+        val error=runCatching {SafeReplacement(app,mountedVolumes={setOf("external_primary")}).replace(task)}.exceptionOrNull()
+        assertEquals(de.luma.gallery.R.string.overwrite_restored_as_copy,(error as de.luma.gallery.localization.ResourceFailure).messageRes)
+        assertEquals(1,provider.inserted.size)
+    }
+    @Test fun interruptedOverwriteOnUnknownStorageWaitsInsteadOfCreatingACopy()=runBlocking {
+        // Journal ohne Speicherangabe (vor 2.31 oder Abfrage gescheitert): wie bei ausgeworfener Karte warten
+        provider.volume=null;provider.failWrites=2
+        assertTrue(runCatching {SafeReplacement(app).replace(task)}.isFailure)
+        provider.deleted=true
+        assertTrue(runCatching {SafeReplacement(app,mountedVolumes={setOf("external_primary")}).recover(task.id)}.isFailure)
+        assertTrue(provider.inserted.isEmpty())
+        SafeReplacement(app,mountedVolumes={setOf("external_primary")}).recover(task.id,force=true)
+        assertEquals(1,provider.inserted.size)
+    }
     class WritableProvider:ContentProvider() {
-        lateinit var file:File;var writes=0;var failNextWrite=false;var failWrites=0;var deleted=false;var volume="external_primary"
+        lateinit var file:File;var writes=0;var failNextWrite=false;var failWrites=0;var deleted=false;var deleteOnWrite=false;var volume:String?="external_primary"
         val inserted=mutableListOf<ContentValues>();val created=linkedMapOf<String,File>()
         override fun onCreate()=true
         override fun getType(uri:Uri)="image/jpeg"
@@ -144,13 +160,14 @@ class SafeReplacementTest {
             if(deleted) throw java.io.FileNotFoundException(uri.toString())
             if(mode.contains('w')) {
                 writes++
+                if(deleteOnWrite) {deleteOnWrite=false;deleted=true;throw java.io.IOException("Deleted elsewhere")}
                 if(failNextWrite || failWrites>0) {failNextWrite=false;failWrites--;file.writeBytes(byteArrayOf(0));throw java.io.IOException("Write interrupted")}
             }
             return ParcelFileDescriptor.open(file,if(mode.contains('w')) ParcelFileDescriptor.MODE_READ_WRITE or ParcelFileDescriptor.MODE_TRUNCATE else ParcelFileDescriptor.MODE_READ_ONLY)
         }
         override fun query(uri:Uri,projection:Array<out String>?,selection:String?,args:Array<out String>?,order:String?):Cursor=
             android.database.MatrixCursor(arrayOf("_id","is_pending","volume_name")).apply {
-                if(uri.path=="/external/images/media/1" && !deleted) addRow(arrayOf<Any>(1,0,volume))
+                if(uri.path=="/external/images/media/1" && !deleted) addRow(arrayOf<Any?>(1,0,volume))
                 // Nachschlagen nach Name: schon angelegte Kopien gelten als fertig
                 if(selection!=null) inserted.forEachIndexed {index,values->if(values.getAsString("_display_name")==args?.getOrNull(0) && values.getAsString("relative_path")+"/"==args.getOrNull(1)) addRow(arrayOf<Any>(100+index,0,"external_primary"))}
             }
