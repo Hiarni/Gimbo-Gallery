@@ -12,6 +12,30 @@
 
 </div>
 
+## 2.33.1
+- Stabiler und schneller: Löschen, Drehen, Sicherung, Tresor und Ordner kopieren überarbeitet
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Gallery@main/docs/badges/fix-de-11.svg" alt="11 Fehlerbehebungen – Liste anzeigen"></picture></summary>
+
+<br>
+
+| Bereich | Was jetzt besser ist |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Vollansicht-0EA5E9?style=flat-square" alt="Vollansicht"></picture> | Löschen wird bei Dateien aus anderen Apps nicht mehr angeboten, auch nicht per Geste |
+| <picture><img src="https://img.shields.io/badge/Vollansicht-0EA5E9?style=flat-square" alt="Vollansicht"></picture> | Reagiert bei großen Bibliotheken flüssiger, ebenso Collage und Rückfrage vor dem Löschen |
+| <picture><img src="https://img.shields.io/badge/Videoeditor-EC4899?style=flat-square" alt="Videoeditor"></picture> | Die Rückfrage beim Speichern übersteht das Drehen, das Überschreiben geht nicht mehr verloren |
+| <picture><img src="https://img.shields.io/badge/Duplikate-F59E0B?style=flat-square" alt="Duplikate"></picture> | Zurück hebt zuerst die Auswahl auf |
+| <picture><img src="https://img.shields.io/badge/Export-3B82F6?style=flat-square" alt="Export"></picture> | Stapel-Export und Berechtigungs-Assistent behalten ihren Stand beim Drehen |
+| <picture><img src="https://img.shields.io/badge/Sicherung-6366F1?style=flat-square" alt="Sicherung"></picture> | Höchstens 1.000 Projekte wie in der Sicherung, dazu eine klare Meldung, wenn Projekte und Alben zu groß sind |
+| <picture><img src="https://img.shields.io/badge/Dateien-14B8A6?style=flat-square" alt="Dateien"></picture> | Ordner kopieren und verschieben liest jede Datei deutlich seltener und ist damit schneller |
+| <picture><img src="https://img.shields.io/badge/Galerie-8B5CF6?style=flat-square" alt="Galerie"></picture> | Bei langsamen Speicherorten stapeln sich beim Neuladen keine Einlesevorgänge importierter Dateien mehr |
+| <picture><img src="https://img.shields.io/badge/Papierkorb-64748B?style=flat-square" alt="Papierkorb"></picture> | Fristen bleiben erhalten, solange die SD-Karte ausgeworfen ist |
+| <picture><img src="https://img.shields.io/badge/Tresor-0F766E?style=flat-square" alt="Tresor"></picture> | Meldet „unterbrochen“ statt „abgeschlossen“, wenn Android die Aufgabe vorzeitig beendet |
+| <picture><img src="https://img.shields.io/badge/Einstellungen-6B7280?style=flat-square" alt="Einstellungen"></picture> | Die Regler für Papierkorb-Aufbewahrung und Cloud-Intervall speichern erst beim Loslassen |
+
+</details>
+
 ## 2.33.0
 - Schärfere Vorschaubilder: Fotokacheln in der Übersicht und in Alben kommen bei JPEG, WebP und PNG direkt aus dem Original
 - Querformat überarbeitet: Papierkorb, Rückfrage vor dem Löschen (Bild links, Details rechts), Fotoraster und Alben nutzen niedrige Bildschirme besser

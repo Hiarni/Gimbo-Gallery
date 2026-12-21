@@ -12,6 +12,30 @@
 
 </div>
 
+## 2.33.1
+- More reliable and faster: deleting, rotating, backup, vault and copying folders reworked
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Gallery@main/docs/badges/fix-en-11.svg" alt="11 bug fixes – Show list"></picture></summary>
+
+<br>
+
+| Area | What is better now |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Full_view-0EA5E9?style=flat-square" alt="Full view"></picture> | Delete is no longer offered for files opened from other apps, not even by gesture |
+| <picture><img src="https://img.shields.io/badge/Full_view-0EA5E9?style=flat-square" alt="Full view"></picture> | Responds more smoothly in large libraries, as do the collage and the delete prompt |
+| <picture><img src="https://img.shields.io/badge/Video_editor-EC4899?style=flat-square" alt="Video editor"></picture> | The save prompt survives rotation, so overwriting is no longer lost |
+| <picture><img src="https://img.shields.io/badge/Duplicates-F59E0B?style=flat-square" alt="Duplicates"></picture> | Back clears the selection before leaving |
+| <picture><img src="https://img.shields.io/badge/Export-3B82F6?style=flat-square" alt="Export"></picture> | Batch export and the permission assistant keep their state on rotation |
+| <picture><img src="https://img.shields.io/badge/Backup-6366F1?style=flat-square" alt="Backup"></picture> | At most 1,000 projects, matching the backup, plus a clear message when projects and albums are too large |
+| <picture><img src="https://img.shields.io/badge/Files-14B8A6?style=flat-square" alt="Files"></picture> | Copying and moving folders reads each file far less often and is faster |
+| <picture><img src="https://img.shields.io/badge/Gallery-8B5CF6?style=flat-square" alt="Gallery"></picture> | Reloading no longer piles up scans of imported files on slow storage providers |
+| <picture><img src="https://img.shields.io/badge/Trash-64748B?style=flat-square" alt="Trash"></picture> | Deadlines are kept while the SD card is ejected |
+| <picture><img src="https://img.shields.io/badge/Vault-0F766E?style=flat-square" alt="Vault"></picture> | Reports “interrupted” instead of “finished” when Android stops the task early |
+| <picture><img src="https://img.shields.io/badge/Settings-6B7280?style=flat-square" alt="Settings"></picture> | The trash retention and cloud interval sliders save only when released |
+
+</details>
+
 ## 2.33.0
 - Sharper previews: photo tiles in the overview and in albums come straight from the original for JPEG, WebP and PNG
 - Landscape reworked: trash, the delete confirmation (image left, details right), photo grid and albums make better use of low screens
