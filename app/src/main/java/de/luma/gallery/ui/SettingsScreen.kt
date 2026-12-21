@@ -94,7 +94,7 @@ fun SettingsScreen(state: GalleryState, onBack: () -> Unit, onSettings: (AppSett
             IconButton(onClick = onBack) { Icon(LumaIcons.ArrowBack, strings.getString(R.string.back)) }
             Text(strings.getString(R.string.settings), fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
         }
-        SettingsSearchField(query, { query = it }, Modifier.widthIn(max = 720.dp).fillMaxWidth().align(Alignment.CenterHorizontally).padding(horizontal = 20.dp, vertical = 4.dp))
+        SettingsSearchField(query, { query = it }, Modifier.align(Alignment.CenterHorizontally).padding(horizontal = 20.dp, vertical = 4.dp).widthIn(max = 720.dp).fillMaxWidth())
         LazyColumn(state = list, modifier = Modifier.fillMaxWidth().weight(1f).semantics { contentDescription = strings.getString(R.string.settings) },
             contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 40.dp), verticalArrangement = Arrangement.spacedBy(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             val column = Modifier.widthIn(max = 720.dp).fillMaxWidth()

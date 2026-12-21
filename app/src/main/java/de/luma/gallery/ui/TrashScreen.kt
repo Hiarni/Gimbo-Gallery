@@ -75,6 +75,28 @@ fun TrashScreen(media: List<TrashMedia>, loading: Boolean, error: String?, acces
     val viewColumns = columns.coerceIn(1, 5)
     val toggle: (GalleryMedia) -> Unit = { item -> selected = if (item.id in selected) selected - item.id else selected + item.id }
     val ready = supported && !loading && error == null && media.isNotEmpty()
+    // Quer auf dem Handy: Sortieren und Auswahl wandern in die Kopfzeile, damit das Raster Höhe behält
+    val low = androidx.compose.ui.platform.LocalConfiguration.current.let { it.screenHeightDp < 480 && it.screenWidthDp > it.screenHeightDp }
+    val sortButton: @Composable () -> Unit = {
+        Box {
+        TextButton(onClick = { sortMenu = true }, enabled = !busy,
+            modifier = Modifier.semantics { contentDescription = strings.getString(R.string.trash_sort) + ": " + strings.getString(sort.labelRes) }) {
+            Icon(LumaIcons.Sort, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp))
+            Text(strings.getString(sort.labelRes)); Icon(LumaIcons.ChevronDown, null, Modifier.size(18.dp))
+        }
+        DropdownMenu(sortMenu, { sortMenu = false }) {
+            TrashSort.entries.forEach { option ->
+                DropdownMenuItem({ Text(strings.getString(option.labelRes)) }, { onView(viewColumns, option); sortMenu = false },
+                    trailingIcon = { if (option == sort) Icon(LumaIcons.Check, null) })
+            }
+        }
+        }
+    }
+    val selectButton: @Composable () -> Unit = {
+    TextButton(onClick = { selected = if (chosen.isNotEmpty()) emptyList() else sorted.take(MEDIA_ACTION_LIMIT).map { it.media.id } }, enabled = !busy) {
+        Text(if (chosen.isNotEmpty()) strings.getString(R.string.clear_selection) else strings.getString(R.string.select_all))
+        }
+    }
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -86,6 +108,7 @@ fun TrashScreen(media: List<TrashMedia>, loading: Boolean, error: String?, acces
                         ?.let { " · " + android.text.format.Formatter.formatShortFileSize(context, it) }.orEmpty(),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
             }
+            if (ready && low) { sortButton(); selectButton() }
             if (ready) Box {
                 LabeledIconButton(LumaIcons.Grid, strings.getString(R.string.trash_view), { viewMenu = true }, active = viewMenu)
                 DropdownMenu(viewMenu, { viewMenu = false }) {
@@ -122,23 +145,9 @@ fun TrashScreen(media: List<TrashMedia>, loading: Boolean, error: String?, acces
                 error != null -> Box(Modifier.weight(1f)) { EmptyState(LumaIcons.Info, strings.getString(R.string.check_access), error, strings.getString(R.string.reload), onRefresh) }
                 media.isEmpty() -> Box(Modifier.weight(1f)) { EmptyState(LumaIcons.DeleteOutline, strings.getString(R.string.trash_empty_title), strings.getString(R.string.trash_empty_hint)) }
                 else -> {
-                    Row(Modifier.fillMaxWidth().padding(start = 8.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.weight(1f)) {
-                            TextButton(onClick = { sortMenu = true }, enabled = !busy,
-                                modifier = Modifier.semantics { contentDescription = strings.getString(R.string.trash_sort) + ": " + strings.getString(sort.labelRes) }) {
-                                Icon(LumaIcons.Sort, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp))
-                                Text(strings.getString(sort.labelRes)); Icon(LumaIcons.ChevronDown, null, Modifier.size(18.dp))
-                            }
-                            DropdownMenu(sortMenu, { sortMenu = false }) {
-                                TrashSort.entries.forEach { option ->
-                                    DropdownMenuItem({ Text(strings.getString(option.labelRes)) }, { onView(viewColumns, option); sortMenu = false },
-                                        trailingIcon = { if (option == sort) Icon(LumaIcons.Check, null) })
-                                }
-                            }
-                        }
-                        TextButton(onClick = { selected = if (chosen.isNotEmpty()) emptyList() else sorted.take(MEDIA_ACTION_LIMIT).map { it.media.id } }, enabled = !busy) {
-                            Text(if (chosen.isNotEmpty()) strings.getString(R.string.clear_selection) else strings.getString(R.string.select_all))
-                        }
+                    if (!low) Row(Modifier.fillMaxWidth().padding(start = 8.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.weight(1f)) { sortButton() }
+                        selectButton()
                     }
                     var pinchScale by remember { mutableFloatStateOf(1f) }
                     val pinchModifier = if (!pinch) Modifier else Modifier.pointerInput(viewColumns, sort) {
@@ -167,7 +176,7 @@ fun TrashScreen(media: List<TrashMedia>, loading: Boolean, error: String?, acces
                             val checked = item.media.id in selected
                             TrashRow(item.media, dueOf[item.media.id], item.expiresAt, retention.deadline(item.media), now, checked, !busy && (checked || !limitReached)) { toggle(item.media) }
                         }
-                    } else LazyVerticalGrid(GridCells.Fixed(viewColumns), Modifier.weight(1f).then(pinchModifier).testTag("trash_grid"),
+                    } else LazyVerticalGrid(GridCells.Adaptive(TRASH_TILE[viewColumns] ?: 112.dp), Modifier.weight(1f).then(pinchModifier).testTag("trash_grid"),
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp),
                         verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         items(sorted, key = { it.media.id }) { item ->
@@ -181,9 +190,9 @@ fun TrashScreen(media: List<TrashMedia>, loading: Boolean, error: String?, acces
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                     // Ohne Auswahl gelten die Knöpfe für alles; Löschen fragt danach noch einmal mit Vorschau nach
                     val targets = chosen.ifEmpty { sorted.take(MEDIA_ACTION_LIMIT).map { it.media } }
-                    Surface(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp).snackbarClearance(), shape = RoundedCornerShape(24.dp),
+                    Surface(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = if (low) 4.dp else 8.dp).snackbarClearance(), shape = RoundedCornerShape(24.dp),
                         color = MaterialTheme.colorScheme.surfaceContainer) {
-                        Row(Modifier.padding(8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(Modifier.padding(if (low) 4.dp else 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             FilledTonalButton(onClick = { onAction(MediaAction.RESTORE, targets) }, enabled = !busy, modifier = Modifier.weight(1f),
                                 contentPadding = PaddingValues(horizontal = 12.dp)) {
                                 Text(strings.getString(if (chosen.isEmpty()) R.string.trash_restore_all else R.string.restore), maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -202,6 +211,9 @@ fun TrashScreen(media: List<TrashMedia>, loading: Boolean, error: String?, acces
         }
     }
 }
+
+// Mindestbreite je Größe: hochkant 2 bis 5 Spalten, quer entsprechend mehr
+private val TRASH_TILE = mapOf(2 to 170.dp, 3 to 112.dp, 4 to 84.dp, 5 to 64.dp)
 
 private val TRASH_VIEWS = listOf(1 to R.string.trash_view_list, 2 to R.string.trash_view_large, 3 to R.string.trash_view_medium,
     4 to R.string.trash_view_small, 5 to R.string.trash_view_tiny)
@@ -296,6 +308,78 @@ fun MediaActionDialog(pending: PendingMediaAction, onDismiss: () -> Unit, onConf
     val pager = androidx.compose.foundation.pager.rememberPagerState { items.size }
     val scope = rememberCoroutineScope()
     val toggle: (GalleryMedia) -> Unit = { item -> selected = if (item.id in selected) selected - item.id else selected + item.id }
+    val compact = androidx.compose.ui.platform.LocalConfiguration.current.let { it.screenHeightDp < 500 && it.screenWidthDp > it.screenHeightDp }
+    val header: @Composable () -> Unit = {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (!compact) Surface(Modifier.size(44.dp), shape = androidx.compose.foundation.shape.CircleShape,
+                    color = if (destructive) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = if (destructive) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onPrimaryContainer) {
+                    Box(contentAlignment = Alignment.Center) { Icon(if (pending.action == MediaAction.RESTORE) LumaIcons.Undo else LumaIcons.DeleteOutline, null, Modifier.size(24.dp)) }
+                }
+                Column(Modifier.weight(1f)) {
+                    Text(strings.getQuantityString(R.plurals.media_count, chosen.size, chosen.size), style = MaterialTheme.typography.titleMedium)
+                    val bytes = chosen.sumOf { it.size }
+                    if (bytes > 0) Text(android.text.format.Formatter.formatShortFileSize(context, bytes), style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                if (items.size > 1) Text("${pager.currentPage + 1} / ${items.size}", style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+    }
+    val preview: @Composable (Modifier) -> Unit = { modifier ->
+            androidx.compose.foundation.pager.HorizontalPager(pager, modifier.testTag("confirm_pager"),
+                pageSpacing = 8.dp, key = { items[it].id }) { index ->
+                val item = items[index]
+                val checked = item.id in selected
+                var failed by remember(item.uri) { mutableStateOf(false) }
+                val fade by androidx.compose.animation.core.animateFloatAsState(if (checked) 1f else .35f, label = "confirmFade")
+                Box(Modifier.fillMaxSize().clip(RoundedCornerShape(20.dp)).background(Color.Black)
+                    .border(if (checked) 2.dp else 1.dp, if (checked) tone else MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(20.dp))
+                    .semantics { contentDescription = strings.getString(R.string.confirm_select_media, index + 1, items.size) + ", " + item.name.take(100) }
+                    .toggleable(checked, role = Role.Checkbox) { toggle(item) }) {
+                    if (failed) Icon(if (item.isVideo) LumaIcons.PlayArrow else LumaIcons.PhotoLibrary, null, Modifier.align(Alignment.Center).size(48.dp), tint = Color.White)
+                    else AsyncImage(coil.request.ImageRequest.Builder(context).data(item.uri).size(1080).build(), null, Modifier.fillMaxSize().alpha(fade),
+                        contentScale = ContentScale.Fit, onError = { failed = true }, onSuccess = { failed = false })
+                    if (item.isVideo && !failed) Surface(Modifier.align(Alignment.Center), shape = androidx.compose.foundation.shape.CircleShape, color = Color.Black.copy(alpha = .5f)) {
+                        Icon(LumaIcons.PlayArrow, null, Modifier.padding(10.dp).size(28.dp), tint = Color.White)
+                    }
+                    if (!checked) Surface(Modifier.align(Alignment.Center), shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.surfaceContainerHighest) {
+                        Text(strings.getString(R.string.confirm_kept), Modifier.padding(horizontal = 14.dp, vertical = 6.dp), style = MaterialTheme.typography.labelLarge)
+                    }
+                    Box(Modifier.fillMaxWidth().height(44.dp).align(Alignment.BottomCenter)
+                        .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = .7f)))))
+                    Text(item.name, Modifier.align(Alignment.BottomStart).padding(horizontal = 14.dp, vertical = 10.dp).fillMaxWidth(.8f),
+                        style = MaterialTheme.typography.labelMedium, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    SelectionIndicator(if (checked) androidx.compose.ui.state.ToggleableState.On else androidx.compose.ui.state.ToggleableState.Off,
+                        Modifier.align(Alignment.TopEnd).padding(10.dp), overMedia = true)
+                }
+            }
+    }
+    val strip: @Composable () -> Unit = {
+            if (items.size > 1) LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp), contentPadding = PaddingValues(vertical = 2.dp)) {
+                items(items.size, key = { items[it].id }) { index ->
+                    val item = items[index]
+                    val current = index == pager.currentPage
+                    Box(Modifier.size(52.dp).clip(RoundedCornerShape(10.dp))
+                        .border(if (current) 2.dp else 0.dp, if (current) MaterialTheme.colorScheme.onSurface else Color.Transparent, RoundedCornerShape(10.dp))
+                        .clickable(onClickLabel = item.name) { scope.launch { pager.animateScrollToPage(index) } }
+                        .semantics { contentDescription = item.name }) {
+                        AsyncImage(coil.request.ImageRequest.Builder(context).data(item.uri).size(160).build(), null,
+                            Modifier.fillMaxSize().alpha(if (item.id in selected) 1f else .3f), contentScale = ContentScale.Crop)
+                        if (item.id in selected) Icon(LumaIcons.CheckCircle, null, Modifier.align(Alignment.TopEnd).padding(2.dp).size(16.dp), tint = tone)
+                    }
+                }
+            }
+    }
+    val notes: @Composable () -> Unit = {
+            if (!compact) Text(strings.getString(R.string.confirm_selection_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Surface(shape = RoundedCornerShape(14.dp), color = if (destructive) MaterialTheme.colorScheme.errorContainer.copy(alpha = .55f) else MaterialTheme.colorScheme.surfaceContainerHighest) {
+                Row(Modifier.fillMaxWidth().padding(if (compact) 8.dp else 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Icon(LumaIcons.Info, null, Modifier.size(20.dp), tint = if (destructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(if (moving) strings.getString(R.string.move_verified_short) else detail, style = if (compact) MaterialTheme.typography.bodySmall else MaterialTheme.typography.bodyMedium)
+                }
+            }
+    }
     CompactDialog(if (moving) strings.getString(R.string.move_finish_title) else title, onDismiss, actions = {
         TextButton(onClick = onDismiss) { Text(strings.getString(R.string.cancel)) }
         Button(onClick = { onConfirm(chosen) }, enabled = chosen.isNotEmpty(), colors = ButtonDefaults.buttonColors(containerColor = if (destructive) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.primary,
@@ -303,68 +387,11 @@ fun MediaActionDialog(pending: PendingMediaAction, onDismiss: () -> Unit, onConf
             Text(strings.getString(when (pending.action) { MediaAction.DELETE -> R.string.permanently_delete; MediaAction.RESTORE -> R.string.restore; MediaAction.TRASH -> R.string.move_to_trash }))
         }
     }) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Surface(Modifier.size(44.dp), shape = androidx.compose.foundation.shape.CircleShape,
-                color = if (destructive) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.primaryContainer,
-                contentColor = if (destructive) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onPrimaryContainer) {
-                Box(contentAlignment = Alignment.Center) { Icon(if (pending.action == MediaAction.RESTORE) LumaIcons.Undo else LumaIcons.DeleteOutline, null, Modifier.size(24.dp)) }
-            }
-            Column(Modifier.weight(1f)) {
-                Text(strings.getQuantityString(R.plurals.media_count, chosen.size, chosen.size), style = MaterialTheme.typography.titleMedium)
-                val bytes = chosen.sumOf { it.size }
-                if (bytes > 0) Text(android.text.format.Formatter.formatShortFileSize(context, bytes), style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            if (items.size > 1) Text("${pager.currentPage + 1} / ${items.size}", style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        androidx.compose.foundation.pager.HorizontalPager(pager, Modifier.fillMaxWidth().height(260.dp).testTag("confirm_pager"),
-            pageSpacing = 8.dp, key = { items[it].id }) { index ->
-            val item = items[index]
-            val checked = item.id in selected
-            var failed by remember(item.uri) { mutableStateOf(false) }
-            val fade by androidx.compose.animation.core.animateFloatAsState(if (checked) 1f else .35f, label = "confirmFade")
-            Box(Modifier.fillMaxSize().clip(RoundedCornerShape(20.dp)).background(Color.Black)
-                .border(if (checked) 2.dp else 1.dp, if (checked) tone else MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(20.dp))
-                .semantics { contentDescription = strings.getString(R.string.confirm_select_media, index + 1, items.size) + ", " + item.name.take(100) }
-                .toggleable(checked, role = Role.Checkbox) { toggle(item) }) {
-                if (failed) Icon(if (item.isVideo) LumaIcons.PlayArrow else LumaIcons.PhotoLibrary, null, Modifier.align(Alignment.Center).size(48.dp), tint = Color.White)
-                else AsyncImage(coil.request.ImageRequest.Builder(context).data(item.uri).size(1080).build(), null, Modifier.fillMaxSize().alpha(fade),
-                    contentScale = ContentScale.Fit, onError = { failed = true }, onSuccess = { failed = false })
-                if (item.isVideo && !failed) Surface(Modifier.align(Alignment.Center), shape = androidx.compose.foundation.shape.CircleShape, color = Color.Black.copy(alpha = .5f)) {
-                    Icon(LumaIcons.PlayArrow, null, Modifier.padding(10.dp).size(28.dp), tint = Color.White)
-                }
-                if (!checked) Surface(Modifier.align(Alignment.Center), shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.surfaceContainerHighest) {
-                    Text(strings.getString(R.string.confirm_kept), Modifier.padding(horizontal = 14.dp, vertical = 6.dp), style = MaterialTheme.typography.labelLarge)
-                }
-                Box(Modifier.fillMaxWidth().height(44.dp).align(Alignment.BottomCenter)
-                    .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = .7f)))))
-                Text(item.name, Modifier.align(Alignment.BottomStart).padding(horizontal = 14.dp, vertical = 10.dp).fillMaxWidth(.8f),
-                    style = MaterialTheme.typography.labelMedium, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                SelectionIndicator(if (checked) androidx.compose.ui.state.ToggleableState.On else androidx.compose.ui.state.ToggleableState.Off,
-                    Modifier.align(Alignment.TopEnd).padding(10.dp), overMedia = true)
-            }
-        }
-        if (items.size > 1) LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp), contentPadding = PaddingValues(vertical = 2.dp)) {
-            items(items.size, key = { items[it].id }) { index ->
-                val item = items[index]
-                val current = index == pager.currentPage
-                Box(Modifier.size(52.dp).clip(RoundedCornerShape(10.dp))
-                    .border(if (current) 2.dp else 0.dp, if (current) MaterialTheme.colorScheme.onSurface else Color.Transparent, RoundedCornerShape(10.dp))
-                    .clickable(onClickLabel = item.name) { scope.launch { pager.animateScrollToPage(index) } }
-                    .semantics { contentDescription = item.name }) {
-                    AsyncImage(coil.request.ImageRequest.Builder(context).data(item.uri).size(160).build(), null,
-                        Modifier.fillMaxSize().alpha(if (item.id in selected) 1f else .3f), contentScale = ContentScale.Crop)
-                    if (item.id in selected) Icon(LumaIcons.CheckCircle, null, Modifier.align(Alignment.TopEnd).padding(2.dp).size(16.dp), tint = tone)
-                }
-            }
-        }
-        Text(strings.getString(R.string.confirm_selection_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Surface(shape = RoundedCornerShape(14.dp), color = if (destructive) MaterialTheme.colorScheme.errorContainer.copy(alpha = .55f) else MaterialTheme.colorScheme.surfaceContainerHighest) {
-            Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Icon(LumaIcons.Info, null, Modifier.size(20.dp), tint = if (destructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(if (moving) strings.getString(R.string.move_verified_short) else detail, style = MaterialTheme.typography.bodyMedium)
-            }
-        }
+        // Quer reicht die Höhe nicht für Bild und Angaben untereinander: Bild links, Angaben rechts
+        if (compact) Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            // Platz, den CompactDialog quer nach Leisten, Titel und Knöpfen übrig lässt
+            preview(Modifier.weight(1f).height(((androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp - 80) * .9f - 140).coerceIn(120f, 260f).dp))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) { header(); strip(); notes() }
+        } else { header(); preview(Modifier.fillMaxWidth().height(260.dp)); strip(); notes() }
     }
 }

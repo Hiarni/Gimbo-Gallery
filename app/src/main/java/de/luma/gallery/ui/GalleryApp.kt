@@ -959,7 +959,7 @@ internal fun mediaActionSucceeded(confirmed: Boolean, lastSucceeded: Boolean, pe
 internal fun MediaGrid(media: List<GalleryMedia>, columns: Int, favorites: Set<String>, selection: Set<String>,
     onOpen: (GalleryMedia) -> Unit, onSelect: (GalleryMedia) -> Unit, onColumns: (Int) -> Unit, onSelection: (Set<String>) -> Unit, animate: Boolean = true, revision: Long = 0, groupByDay: Boolean = true, monthOverview: Boolean = true, gridState:androidx.compose.foundation.lazy.grid.LazyGridState?=null, tiles: TileStyle = TileStyle.STANDARD, videoLength: Boolean = true, pinch: Boolean = true, dragSelect: Boolean = true, scrubberAlways: Boolean = false) {
     val strings = appStrings()
-    val extra = (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp - 360).coerceAtLeast(0) / 240
+    val extra = (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp - 360).coerceAtLeast(0) / 180
     val shown = columns + extra
     // Gespeichert wird die Handy-Zahl (2–8); die Extra-Spalten breiter Bildschirme kommen nur in der Anzeige dazu
     val resize: (Int) -> Unit = { onColumns((it - extra).coerceIn(2, 8)) }
