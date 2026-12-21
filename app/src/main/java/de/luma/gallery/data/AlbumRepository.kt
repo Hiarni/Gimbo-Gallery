@@ -21,8 +21,8 @@ class AlbumRepository(private val database: ProjectDatabase, private val now: ()
         val id = restoredId ?: UUID.randomUUID().toString()
         val time = now()
         dao.insert(AlbumEntity(id, clean, key, time, time))
-        if (mediaIds.isNotEmpty()) dao.add(mediaIds.map { AlbumMemberEntity(id, it, time) })
-        checkMembers()
+        // Nur prüfen, wenn etwas hinzukommt: ein Altbestand über der Grenze soll leere Alben nicht sperren
+        if (mediaIds.isNotEmpty()) { dao.add(mediaIds.map { AlbumMemberEntity(id, it, time) }); checkMembers() }
         id
     }
 
@@ -39,8 +39,7 @@ class AlbumRepository(private val database: ProjectDatabase, private val now: ()
         checkMessage(dao.find(id) != null, R.string.album_missing)
         val time = now()
         val count = dao.add(mediaIds.map { AlbumMemberEntity(id, it, time) }).count { it != -1L }
-        checkMembers()
-        if (count > 0) dao.touch(id, time)
+        if (count > 0) { checkMembers(); dao.touch(id, time) }
         count
     }
 

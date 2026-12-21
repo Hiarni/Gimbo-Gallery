@@ -120,6 +120,16 @@ class AlbumRepositoryTest {
         assertEquals(AlbumRepository.MAX_ALBUMS, database.albums().albumCount())
     }
 
+    @Test fun oldStockAboveTheLimitStillAllowsEmptyAlbumsAndRepeatedAdds() = runBlocking {
+        // Zuordnungen aus der Zeit vor der Grenze, direkt in die Datenbank
+        database.albums().insert(AlbumEntity("alt", "Alt", "alt", 1, 1))
+        database.albums().add((0..AlbumRepository.MAX_MEMBERS).map { AlbumMemberEntity("alt", "m$it", 1) })
+        val empty = repository.create("Leer")
+        assertEquals(0, repository.add("alt", setOf("m1", "m2")))
+        val more = runCatching { repository.add(empty, setOf("neu")) }.exceptionOrNull() as de.luma.gallery.localization.ResourceFailure
+        assertEquals(de.luma.gallery.R.string.album_limit_members, more.messageRes)
+    }
+
     @Test fun assignmentsOfMediaConfirmedGoneAreForgottenOthersStay() = runBlocking {
         val first = repository.create("A", setOf("shown", "gone", "hidden"))
         val second = repository.create("B", setOf("gone", "content://media/external/images/media/7"))
