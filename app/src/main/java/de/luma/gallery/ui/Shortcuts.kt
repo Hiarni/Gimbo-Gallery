@@ -47,7 +47,9 @@ internal fun ShortcutTile(label:String,icon:ImageVector?,hue:Long?,cover:Gallery
             }
             }
         }
-        Text(label,style=MaterialTheme.typography.labelMedium,maxLines=2,overflow=TextOverflow.Ellipsis,textAlign=androidx.compose.ui.text.style.TextAlign.Center)
+        // Ein Wort bricht nie mitten durch, es wird kleiner; Albumnamen mit mehreren Wörtern dürfen zwei Zeilen nehmen
+        if(' ' !in label.trim()) FitText(label,MaterialTheme.typography.labelMedium,textAlign=androidx.compose.ui.text.style.TextAlign.Center)
+        else Text(label,style=MaterialTheme.typography.labelMedium,maxLines=2,overflow=TextOverflow.Ellipsis,textAlign=androidx.compose.ui.text.style.TextAlign.Center)
     }
 }
 

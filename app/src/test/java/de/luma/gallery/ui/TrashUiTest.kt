@@ -71,6 +71,15 @@ class TrashUiTest {
         compose.onNodeWithContentDescription("f13.jpg").assertIsDisplayed()
     }
 
+    @Config(qualifiers = "de-w560dp-h360dp")
+    @Test fun lowLandscapeHeaderKeepsMoreMenuReachableWithLargeFont() {
+        org.robolectric.RuntimeEnvironment.setFontScale(1.3f)
+        val many = (1..4).map { TrashMedia(photo.copy(id = "$it", name = "f$it.jpg")) }
+        compose.setContent { MaterialTheme { TrashScreen(many, false, null, false, true, false, {}, {}, {}, { _, _ -> }) } }
+        compose.onNodeWithContentDescription("Mehr").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Sortieren", substring = true).assertIsDisplayed()
+    }
+
     @Test fun viewMenuSwitchesToListAndSortOrder() {
         var view: Pair<Int, TrashSort>? = null
         compose.setContent { MaterialTheme { TrashScreen(listOf(TrashMedia(photo)), false, null, false, true, false,

@@ -87,7 +87,10 @@ fun TrashScreen(media: List<TrashMedia>, loading: Boolean, error: String?, acces
     val low = androidx.compose.ui.platform.LocalConfiguration.current.let { it.screenHeightDp < 480 && it.screenWidthDp > it.screenHeightDp }
     val sortButton: @Composable () -> Unit = {
         Box {
-        TextButton(onClick = { sortMenu = true }, enabled = !busy,
+        // Niedrig quer nur als Symbol: mit Text schöbe der Knopf bei großer Schrift „Mehr“ aus der Kopfzeile
+        if (low) LabeledIconButton(LumaIcons.Sort, strings.getString(R.string.trash_sort) + ": " + strings.getString(sort.labelRes),
+            { sortMenu = true }, enabled = !busy, active = sortMenu)
+        else TextButton(onClick = { sortMenu = true }, enabled = !busy,
             modifier = Modifier.semantics { contentDescription = strings.getString(R.string.trash_sort) + ": " + strings.getString(sort.labelRes) }) {
             Icon(LumaIcons.Sort, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp))
             Text(strings.getString(sort.labelRes)); Icon(LumaIcons.ChevronDown, null, Modifier.size(18.dp))
@@ -254,7 +257,7 @@ private fun TrashTile(item: GalleryMedia, due: Long?, now: Long, checked: Boolea
         if (label != null && columns <= 4) Surface(Modifier.align(Alignment.BottomStart).padding(inset + 5.dp), shape = RoundedCornerShape(50),
             color = if (label.second) MaterialTheme.colorScheme.error else Color.Black.copy(alpha = .55f),
             contentColor = if (label.second) MaterialTheme.colorScheme.onError else Color.White) {
-            Text(label.first, Modifier.padding(horizontal = 7.dp, vertical = 2.dp), style = MaterialTheme.typography.labelSmall, maxLines = 1)
+            FitText(label.first, MaterialTheme.typography.labelSmall, Modifier.padding(horizontal = 7.dp, vertical = 2.dp))
         } else if (label?.second == true) Box(Modifier.align(Alignment.BottomStart).padding(inset + 4.dp).size(8.dp)
             .background(MaterialTheme.colorScheme.error, androidx.compose.foundation.shape.CircleShape))
         if (item.isVideo && !failed) Icon(LumaIcons.PlayArrow, strings.getString(R.string.videos), Modifier.align(Alignment.BottomEnd).padding(inset + 5.dp).size(18.dp), tint = Color.White)
