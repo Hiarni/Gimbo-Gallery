@@ -18,6 +18,19 @@ import org.robolectric.annotation.*
 @LooperMode(LooperMode.Mode.PAUSED)
 class SettingsStorageUiTest {
     @get:Rule val compose = createComposeRule()
+    @Test fun retentionSliderSavesOnceWhenReleased() {
+        val saved = mutableListOf<de.luma.gallery.model.AppSettings>()
+        compose.setContent { MaterialTheme { SettingsScreen(GalleryState(settingsReady = true), {}, { saved += it }, {}, {}) } }
+        compose.onNodeWithContentDescription("Einstellungen").performScrollToNode(hasText("Papierkorb-Aufbewahrung"))
+        compose.onNodeWithText("Papierkorb-Aufbewahrung").performClick()
+        compose.onNodeWithContentDescription("Einstellungen").performScrollToNode(hasContentDescription("Tage (0 = sofort löschen)"))
+        compose.onNode(hasContentDescription("Tage (0 = sofort löschen)") and SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.ProgressBarRangeInfo))
+            .performTouchInput { down(centerRight - androidx.compose.ui.geometry.Offset(20f, 0f)); repeat(20) { moveBy(androidx.compose.ui.geometry.Offset(-width / 20f, 0f)) }; up() }
+        compose.mainClock.advanceTimeBy(1000)
+        // Ein Zug über den Regler speichert einmal beim Loslassen, nicht jeden Zwischenwert
+        compose.runOnIdle { assertEquals(listOf(0), saved.map { it.trashDays }) }
+    }
+
     @Test fun unreadableSettingsDisableAppearanceButPermitLanguageAndExplicitRetry() {
         var retries = 0; var selected: AppLanguage? = null
         compose.setContent { MaterialTheme {

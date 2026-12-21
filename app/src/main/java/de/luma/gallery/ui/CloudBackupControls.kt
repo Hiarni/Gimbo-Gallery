@@ -45,7 +45,9 @@ fun CloudBackupControls() {
             SettingSwitch(strings.getString(R.string.cloud_charging),null,state.charging,true) {update(state.copy(charging=it))}
             SettingSwitch(strings.getString(R.string.photos),null,state.photos,true) {update(state.copy(photos=it))}
             SettingSwitch(strings.getString(R.string.videos),null,state.videos,true) {update(state.copy(videos=it))}
-            EditorSlider(strings.getString(R.string.cloud_interval),state.hours.toFloat(),1f..24f,{update(state.copy(hours=it.toInt()))},{})
+            // Erst beim Loslassen speichern: jedes Speichern plant die Sicherung bei WorkManager neu
+            var hours by remember(state.hours) {mutableIntStateOf(state.hours)}
+            EditorSlider(strings.getString(R.string.cloud_interval),hours.toFloat(),1f..24f,{hours=it.toInt()},{if(hours!=state.hours) update(state.copy(hours=hours))})
             SettingSwitch(strings.getString(R.string.cloud_mirror),null,state.mirror,true) {update(state.copy(mirror=it))}
             Text(strings.getString(R.string.cloud_delete_hint),style=MaterialTheme.typography.bodySmall)
             state.lastSync.takeIf {it>0}?.let {Text(strings.getString(R.string.cloud_last,DateFormat.getDateTimeInstance(DateFormat.SHORT,DateFormat.SHORT,strings.appLocale).format(Date(it)),state.count),style=MaterialTheme.typography.bodySmall)}

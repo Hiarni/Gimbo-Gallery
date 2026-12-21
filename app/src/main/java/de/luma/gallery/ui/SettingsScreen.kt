@@ -243,8 +243,10 @@ private fun buildSections(state: GalleryState, onSettings: (AppSettings) -> Unit
         )),
         SettingSection("trash", R.string.trash_retention, R.string.settings_trash_summary, LumaIcons.DeleteOutline, listOf(
             item(R.string.retention_days, R.string.retention_hint, R.string.delete_immediately_hint, R.string.retention_system_limit) {
-                EditorSlider(strings.getString(R.string.retention_days), s.trashDays.toFloat(), 0f..30f, { onSettings(s.copy(trashDays = it.toInt())) }, {})
-                Text(strings.getString(if (s.trashDays == 0) R.string.delete_immediately_hint else R.string.retention_hint), style = MaterialTheme.typography.bodySmall)
+                // Erst beim Loslassen speichern, nicht bei jedem Zug über den Regler
+                var days by remember(s.trashDays) { mutableIntStateOf(s.trashDays) }
+                EditorSlider(strings.getString(R.string.retention_days), days.toFloat(), 0f..30f, { days = it.toInt() }, { if (days != s.trashDays) onSettings(s.copy(trashDays = days)) })
+                Text(strings.getString(if (days == 0) R.string.delete_immediately_hint else R.string.retention_hint), style = MaterialTheme.typography.bodySmall)
                 Text(strings.getString(R.string.retention_system_limit), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             },
             item(R.string.open_trash, R.string.trash_settings_hint) {
