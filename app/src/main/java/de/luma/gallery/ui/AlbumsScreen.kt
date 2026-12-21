@@ -137,7 +137,7 @@ fun AlbumsScreen(albums: List<VirtualAlbum>, library: List<GalleryMedia>, loadin
                 }
                 if(sectionOpen("shortcuts")) {
                 // Quer und auf Tablets mehr Kacheln je Reihe statt vier gedehnte
-                val perRow=(contentWidth/92.dp).toInt().coerceIn(4,8)
+                val perRow=(contentWidth/88.dp).toInt().coerceIn(4,8)
                 tiles.chunked(perRow).forEach {row-> Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
                     row.forEach {(id,open,tile)-> key(id) {
                         Box(Modifier.weight(1f).clip(RoundedCornerShape(18.dp)).clickable(enabled=selection.isEmpty(),role=Role.Button,onClick=open).padding(vertical=6.dp).testTag("shortcut:$id")) {tile()}

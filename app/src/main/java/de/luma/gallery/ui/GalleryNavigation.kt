@@ -15,7 +15,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import de.luma.gallery.R
 
@@ -36,7 +35,8 @@ internal fun GalleryNavigation(page:Int,labels:Boolean=true,onNavigate:(Int)->Un
                     Surface(shape=RoundedCornerShape(50),color=if(selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent) {
                         Box(Modifier.size(width=56.dp,height=30.dp),contentAlignment=Alignment.Center) {Icon(icon,null,Modifier.size(23.dp),tint=if(selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)}
                     }
-                    if(labels && (!enlarged || selected)) Text(label,Modifier.fillMaxWidth(),style=MaterialTheme.typography.labelMedium,maxLines=1,overflow=TextOverflow.Ellipsis,textAlign=TextAlign.Center,color=if(selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
+                    if(labels && (!enlarged || selected)) FitText(label,MaterialTheme.typography.labelMedium.copy(color=if(selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant),
+                        Modifier.fillMaxWidth(),textAlign=TextAlign.Center)
                 }
             }
         }
@@ -50,7 +50,8 @@ internal fun GalleryRail(page:Int,onNavigate:(Int)->Unit) {
         Spacer(Modifier.weight(1f))
         navDestinations.forEach {(index,resource,icon)->
             NavigationRailItem(selected=page==index || index==0 && page==1,onClick={onNavigate(index)},icon={Icon(icon,null)},label={Text(strings.getString(resource))},
-                modifier=Modifier.padding(vertical=6.dp))
+                // Seitlicher Abstand: die Leiste ist so breit wie ihr längstes Wort, das sonst am Rand klebt
+                modifier=Modifier.padding(vertical=6.dp,horizontal=8.dp))
         }
         Spacer(Modifier.weight(1f))
     }
