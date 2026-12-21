@@ -15,8 +15,6 @@ import androidx.compose.ui.unit.dp
 import de.luma.gallery.R
 import de.luma.gallery.localization.AppLanguage
 import de.luma.gallery.localization.localizedResources
-import de.luma.gallery.localization.appLocale
-import java.util.Locale
 
 @Composable
 internal fun appStrings(): Resources {
@@ -27,7 +25,7 @@ internal fun appStrings(): Resources {
 @Composable
 fun LanguageControls(language: AppLanguage, onLanguage: (AppLanguage) -> Unit) {
     val strings=appStrings();var open by remember {mutableStateOf(false)}
-    fun label(option:AppLanguage)=option.nativeLabel ?: strings.getString(option.labelRes)
+    fun label(option:AppLanguage)=strings.getString(option.labelRes)
     OutlinedButton(onClick={open=true},modifier=Modifier.fillMaxWidth().semantics {selected=true;contentDescription=strings.getString(R.string.choose_language)}) {
         Text(label(language),Modifier.weight(1f));Text("▾")
     }
@@ -37,9 +35,7 @@ fun LanguageControls(language: AppLanguage, onLanguage: (AppLanguage) -> Unit) {
             val choices=AppLanguage.entries
             LazyColumn(Modifier.heightIn(max=320.dp)) {
                 items(choices,key={it.name}) {option->
-                    ListItem(headlineContent={Text(label(option))},supportingContent={
-                        if(option.nativeLabel!=null) Text(Locale.forLanguageTag(option.tag).getDisplayLanguage(strings.appLocale))
-                    },leadingContent={RadioButton(language==option,onClick=null)},modifier=Modifier.fillMaxWidth()
+                    ListItem(headlineContent={Text(label(option))},leadingContent={RadioButton(language==option,onClick=null)},modifier=Modifier.fillMaxWidth()
                         .semantics {selected=language==option}.clickable {open=false;onLanguage(option)})
                 }
             }

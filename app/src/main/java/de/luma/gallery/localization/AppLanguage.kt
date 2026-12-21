@@ -11,7 +11,7 @@ import de.luma.gallery.R
 import java.util.Locale
 
 
-enum class AppLanguage(val tag: String, val labelRes: Int, val nativeLabel:String?=null) {
+enum class AppLanguage(val tag: String, val labelRes: Int) {
     SYSTEM("", R.string.language_system), GERMAN("de", R.string.language_german), ENGLISH("en", R.string.language_english);
 
     fun select() { appContext?.let { storeLanguage(it, tag) }; AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(tag)) }
