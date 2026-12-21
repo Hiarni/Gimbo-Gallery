@@ -26,7 +26,10 @@ internal class TiledPhotoExporter(private val context: Context, private val regi
             val region=requireNotNull(decoder)
             try {
                 val exif=runCatching{ExifInterface(source)}.getOrNull()
-                val scale=minOf(1f,options.maxEdge.toFloat()/maxOf(region.width,region.height))
+                // Maßstab am Zuschnitt in voller Auflösung messen: „Lange Seite bis N“ gilt für das Ergebnis
+                val turned=((exif?.rotationDegrees ?: 0)/90+recipe.quarterTurns).mod(2)==1
+                val full=recipe.cropPixels(if(turned) region.height else region.width,if(turned) region.width else region.height)
+                val scale=minOf(1f,options.maxEdge.toFloat()/maxOf(full.width,full.height))
                 val matrix=Matrix().apply {
                     setScale(scale,scale)
                     if(exif?.isFlipped==true) postScale(-1f,1f)

@@ -50,6 +50,18 @@ object PhotoEngine {
         }
     }
 
+    // „Lange Seite bis N“ gilt für das Ergebnis: den Maßstab am Zuschnitt messen, nicht am ganzen Foto.
+    // So groß, wie der Speicher erlaubt (dieselbe Grenze wie decode), aber nie kleiner als N
+    internal fun exportEdge(width: Int, height: Int, recipe: PhotoRecipe, maxEdge: Int, budget: Long): Int {
+        val long = maxOf(width, height)
+        val turned = recipe.quarterTurns.mod(2) == 1
+        val crop = recipe.cropPixels(if (turned) height else width, if (turned) width else height)
+        val cropLong = maxOf(crop.width, crop.height)
+        val wanted = if (cropLong <= maxEdge) long else (long.toLong() * maxEdge / cropLong).toInt()
+        val affordable = (kotlin.math.sqrt(budget / 20.0 / (width.toDouble() * height)) * long * .99).toInt()
+        return minOf(wanted, maxOf(affordable, maxEdge)).coerceAtLeast(1)
+    }
+
     internal fun bitmapBudget(context: Context): Long {
         val info = ActivityManager.MemoryInfo().also { context.getSystemService(ActivityManager::class.java)?.getMemoryInfo(it) }
         return maxOf((Runtime.getRuntime().maxMemory() * .65).toLong(), ((info.availMem - info.threshold) * .5).toLong())

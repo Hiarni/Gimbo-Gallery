@@ -320,7 +320,8 @@ class GalleryRepository(private val context: Context, private val projectDatabas
             if (options.format == PhotoFormat.JPEG) PhotoMetadata.copy(context, item, uri, options.metadata, size.first, size.second)
         }
         val renderContext = currentCoroutineContext()
-        val source = PhotoEngine.decode(context, item.uri, options.maxEdge)
+        val budget = PhotoEngine.bitmapBudget(context)
+        val source = PhotoEngine.decode(context, item.uri) { w, h -> PhotoEngine.exportEdge(w, h, recipe, options.maxEdge, budget) }
         val edited = try { PhotoEngine.render(source, recipe) { renderContext.ensureActive() } } finally { source.recycle() }
         try {
             writeMedia(false, options.format.mime, options.format.extension, outputName) { uri ->
