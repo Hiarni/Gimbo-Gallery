@@ -50,7 +50,8 @@ internal fun trashDue(item: TrashMedia, appDeadline: Long?): Long? = listOfNotNu
 
 internal fun sortTrash(items: List<TrashMedia>, sort: TrashSort, due: (TrashMedia) -> Long?): List<TrashMedia> = when (sort) {
     TrashSort.EXPIRES -> items.sortedWith(compareBy<TrashMedia> { due(it) ?: Long.MAX_VALUE }.thenBy { it.media.name.lowercase() })
-    TrashSort.RECENT -> items.sortedWith(compareByDescending<TrashMedia> { due(it) ?: Long.MIN_VALUE }.thenBy { it.media.name.lowercase() })
+    // Androids Frist ist immer Löschzeitpunkt plus 30 Tage, die eigene Frist hängt von der Einstellung beim Löschen ab
+    TrashSort.RECENT -> items.sortedWith(compareByDescending<TrashMedia> { it.expiresAt ?: Long.MIN_VALUE }.thenBy { it.media.name.lowercase() })
     TrashSort.LARGEST -> items.sortedWith(compareByDescending<TrashMedia> { it.media.size }.thenBy { it.media.name.lowercase() })
     TrashSort.NAME -> items.sortedBy { it.media.name.lowercase() }
 }
@@ -67,13 +68,20 @@ fun TrashScreen(media: List<TrashMedia>, loading: Boolean, error: String?, acces
     val dueOf = remember(media) { media.associate { it.media.id to trashDue(it, retention.deadline(it.media)) } }
     val sorted = remember(media, sort, dueOf) { sortTrash(media, sort) { dueOf[it.media.id] } }
     var selected by rememberSaveable { mutableStateOf(emptyList<String>()) }
-    val chosen = sorted.filter { it.media.id in selected }.map { it.media }
-    LaunchedEffect(media) { selected = selected.filter { id -> media.any { it.media.id == id } } }
+    val selectedSet = remember(selected) { selected.toHashSet() }
+    val chosen = remember(sorted, selectedSet) { sorted.filter { it.media.id in selectedSet }.map { it.media } }
+    // Nach Prozessende ist die Liste kurz leer, bevor sie neu lädt: dann die Auswahl behalten
+    LaunchedEffect(media) { if (media.isNotEmpty()) { val ids = media.mapTo(HashSet()) { it.media.id }; selected = selected.filter { it in ids } } }
+    androidx.activity.compose.BackHandler(chosen.isNotEmpty()) { selected = emptyList() }
+    val gridState = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+    var shownSort by rememberSaveable { mutableStateOf(sort) }
+    LaunchedEffect(sort) { if (sort != shownSort) { shownSort = sort; gridState.scrollToItem(0); listState.scrollToItem(0) } }
     var viewMenu by remember { mutableStateOf(false) }
     var moreMenu by remember { mutableStateOf(false) }
     var sortMenu by remember { mutableStateOf(false) }
     val viewColumns = columns.coerceIn(1, 5)
-    val toggle: (GalleryMedia) -> Unit = { item -> selected = if (item.id in selected) selected - item.id else selected + item.id }
+    val toggle: (GalleryMedia) -> Unit = { item -> selected = if (item.id in selectedSet) selected - item.id else selected + item.id }
     val ready = supported && !loading && error == null && media.isNotEmpty()
     // Quer auf dem Handy: Sortieren und Auswahl wandern in die Kopfzeile, damit das Raster Höhe behält
     val low = androidx.compose.ui.platform.LocalConfiguration.current.let { it.screenHeightDp < 480 && it.screenWidthDp > it.screenHeightDp }
@@ -170,17 +178,17 @@ fun TrashScreen(media: List<TrashMedia>, loading: Boolean, error: String?, acces
                         }
                     }
                     val limitReached = chosen.size >= MEDIA_ACTION_LIMIT
-                    if (viewColumns == 1) LazyColumn(Modifier.weight(1f).then(pinchModifier).testTag("trash_list"), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
+                    if (viewColumns == 1) LazyColumn(Modifier.weight(1f).then(pinchModifier).testTag("trash_list"), listState, contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         items(sorted, key = { it.media.id }) { item ->
-                            val checked = item.media.id in selected
+                            val checked = item.media.id in selectedSet
                             TrashRow(item.media, dueOf[item.media.id], item.expiresAt, retention.deadline(item.media), now, checked, !busy && (checked || !limitReached)) { toggle(item.media) }
                         }
-                    } else LazyVerticalGrid(GridCells.Adaptive(TRASH_TILE[viewColumns] ?: 112.dp), Modifier.weight(1f).then(pinchModifier).testTag("trash_grid"),
+                    } else LazyVerticalGrid(GridCells.Adaptive(TRASH_TILE[viewColumns] ?: 112.dp), Modifier.weight(1f).then(pinchModifier).testTag("trash_grid"), gridState,
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp),
                         verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         items(sorted, key = { it.media.id }) { item ->
-                            val checked = item.media.id in selected
+                            val checked = item.media.id in selectedSet
                             TrashTile(item.media, dueOf[item.media.id], now, checked, chosen.isNotEmpty(), viewColumns,
                                 !busy && (checked || !limitReached)) { toggle(item.media) }
                         }
@@ -306,6 +314,8 @@ fun MediaActionDialog(pending: PendingMediaAction, onDismiss: () -> Unit, onConf
     }
     val tone = if (destructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
     val pager = androidx.compose.foundation.pager.rememberPagerState { items.size }
+    val stripState = androidx.compose.foundation.lazy.rememberLazyListState()
+    LaunchedEffect(pager.currentPage) { stripState.animateScrollToItem((pager.currentPage - 2).coerceAtLeast(0)) }
     val scope = rememberCoroutineScope()
     val toggle: (GalleryMedia) -> Unit = { item -> selected = if (item.id in selected) selected - item.id else selected + item.id }
     val compact = androidx.compose.ui.platform.LocalConfiguration.current.let { it.screenHeightDp < 500 && it.screenWidthDp > it.screenHeightDp }
@@ -356,7 +366,7 @@ fun MediaActionDialog(pending: PendingMediaAction, onDismiss: () -> Unit, onConf
             }
     }
     val strip: @Composable () -> Unit = {
-            if (items.size > 1) LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp), contentPadding = PaddingValues(vertical = 2.dp)) {
+            if (items.size > 1) LazyRow(state = stripState, horizontalArrangement = Arrangement.spacedBy(6.dp), contentPadding = PaddingValues(vertical = 2.dp)) {
                 items(items.size, key = { items[it].id }) { index ->
                     val item = items[index]
                     val current = index == pager.currentPage

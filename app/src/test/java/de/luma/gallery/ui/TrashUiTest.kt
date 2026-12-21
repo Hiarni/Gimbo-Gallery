@@ -3,7 +3,10 @@ package de.luma.gallery.ui
 import android.net.Uri
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import de.luma.gallery.model.*
 import org.junit.Assert.*
 import org.junit.Rule
@@ -19,7 +22,7 @@ import org.robolectric.annotation.LooperMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @LooperMode(LooperMode.Mode.PAUSED)
 class TrashUiTest {
-    @get:Rule val compose = createComposeRule()
+    @get:Rule val compose = createAndroidComposeRule<androidx.activity.ComponentActivity>()
     private val photo = GalleryMedia("1", Uri.EMPTY, "Foto.jpg", "Urlaub", 0)
     private val video = GalleryMedia("2", Uri.EMPTY, "Video.mp4", "Urlaub", 0, true)
 
@@ -35,6 +38,37 @@ class TrashUiTest {
         compose.onNodeWithText("Auswahl aufheben").performClick()
         compose.onNodeWithText("Papierkorb leeren").performClick()
         compose.runOnIdle { assertEquals(PendingMediaAction(MediaAction.DELETE, listOf(photo, video)), requested) }
+    }
+
+    @Test fun backClearsTheSelectionAndAReloadKeepsIt() {
+        var items by mutableStateOf(listOf(TrashMedia(video), TrashMedia(photo)))
+        compose.setContent { MaterialTheme { TrashScreen(items, false, null, false, true, false, {}, {}, {}, { _, _ -> }) } }
+        compose.onNodeWithContentDescription("Foto.jpg", substring = true).performClick()
+        // Nach Prozessende ist die Liste kurz leer, bevor sie neu lädt
+        compose.runOnIdle { items = emptyList() }
+        compose.runOnIdle { items = listOf(TrashMedia(video), TrashMedia(photo)) }
+        compose.onNodeWithText("1 von 2 ausgewählt").assertExists()
+        compose.runOnIdle { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        compose.onNodeWithText("Papierkorb leeren").assertExists()
+        assertFalse(compose.activity.isFinishing)
+    }
+
+    @Test fun changingTheSortShowsTheTopOfTheNewOrder() {
+        val many = (1..60).map { TrashMedia(photo.copy(id = "$it", name = "f$it.jpg", size = it.toLong()), it.toLong()) }
+        var sort by mutableStateOf(TrashSort.EXPIRES)
+        compose.setContent { MaterialTheme { TrashScreen(many, false, null, false, true, false, {}, {}, {}, { _, _ -> }, sort = sort) } }
+        compose.onNodeWithTag("trash_grid").performScrollToIndex(45)
+        compose.runOnIdle { sort = TrashSort.LARGEST }
+        compose.onNodeWithContentDescription("f60.jpg", substring = true).assertIsDisplayed()
+    }
+
+    @Config(qualifiers = "de-w411dp-h891dp")
+    @Test fun mediaStripFollowsTheSwipedImage() {
+        val many = (1..20).map { photo.copy(id = "$it", name = "f$it.jpg") }
+        compose.setContent { MaterialTheme { MediaActionDialog(PendingMediaAction(MediaAction.DELETE, many), {}, {}) } }
+        repeat(12) { compose.onNodeWithTag("confirm_pager").performTouchInput { swipeLeft() }; compose.waitForIdle() }
+        compose.onNodeWithText("13 / 20").assertExists()
+        compose.onNodeWithContentDescription("f13.jpg").assertIsDisplayed()
     }
 
     @Test fun viewMenuSwitchesToListAndSortOrder() {
@@ -71,7 +105,7 @@ class TrashUiTest {
         val app = mapOf("c" to 100L)
         val due = { t: TrashMedia -> trashDue(t, app[t.media.id]) }
         assertEquals(listOf("c", "a", "b"), sortTrash(listOf(a, b, c), TrashSort.EXPIRES, due).map { it.media.id })
-        assertEquals(listOf("a", "c", "b"), sortTrash(listOf(a, b, c), TrashSort.RECENT, due).map { it.media.id })
+        assertEquals(listOf("c", "a", "b"), sortTrash(listOf(a, b, c), TrashSort.RECENT, due).map { it.media.id })
         assertEquals(listOf("b", "a", "c"), sortTrash(listOf(a, b, c), TrashSort.LARGEST, due).map { it.media.id })
     }
 
