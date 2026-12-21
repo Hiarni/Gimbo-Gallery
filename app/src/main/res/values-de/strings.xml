@@ -1196,4 +1196,5 @@
         <item quantity="one">noch 1 Tag</item>
         <item quantity="other">noch %1$d Tage</item>
     </plurals>
+    <string name="confirm_kept">Bleibt erhalten</string>
 </resources>

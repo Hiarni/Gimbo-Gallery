@@ -1205,4 +1205,5 @@
         <item quantity="one">1 day left</item>
         <item quantity="other">%1$d days left</item>
     </plurals>
+    <string name="confirm_kept">Kept</string>
 </resources>

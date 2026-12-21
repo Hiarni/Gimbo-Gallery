@@ -17,6 +17,7 @@
 - Sort the trash by expiry, recently deleted, size or name
 - Every tile shows how many days are left, red shortly before expiry
 - Restore everything or empty the trash with one button
+- Confirmation before deleting with a large swipeable preview and a strip of all items
 
 <details>
 <summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Gallery@main/docs/badges/fix-en-1.svg" alt="1 bug fix – Show list"></picture></summary>

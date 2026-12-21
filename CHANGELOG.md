@@ -17,6 +17,7 @@
 - Papierkorb sortieren nach Ablauf, zuletzt gelöscht, Größe oder Name
 - Jede Kachel zeigt, wie viele Tage bleiben, rot kurz vor Ablauf
 - Alles wiederherstellen oder den Papierkorb leeren mit einem Knopf
+- Rückfrage vor dem Löschen mit großem Bild zum Durchwischen und Leiste aller Medien
 
 <details>
 <summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Gallery@main/docs/badges/fix-de-1.svg" alt="1 Fehlerbehebung – Liste anzeigen"></picture></summary>
