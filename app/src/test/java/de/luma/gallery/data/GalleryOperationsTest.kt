@@ -130,6 +130,24 @@ open class GalleryOperationsTest {
         val cloud=cloud();cloud.synchronize()
         assertTrue(cloud.records().any {it.source==media(1).uri.toString() && it.size==4L})
     }
+    @Test fun cloudCopiesWithoutLocationAreRedoneOnceAccessIsGranted()=runBlocking {
+        originals.located[1]=File.createTempFile("gallery-located-",".jpg",app.cacheDir).apply {writeBytes(byteArrayOf(1,2,3,77))}
+        val cloud=cloud();cloud.synchronize()
+        fun active(id:Long)=cloud.records().single {!it.superseded && it.source==media(id).uri.toString()}
+        assertTrue(active(1).redacted);assertEquals(3L,active(1).size)
+        cloud.synchronize();assertEquals(2,cloud.records().size)
+        // Nach der Freigabe einmal mit Standort neu sichern; ein Foto ohne Standort bleibt, wie es ist
+        shadowOf(app).grantPermissions(android.Manifest.permission.ACCESS_MEDIA_LOCATION)
+        cloud.synchronize()
+        assertFalse(active(1).redacted);assertEquals(4L,active(1).size)
+        assertFalse(active(2).redacted);assertEquals(3,cloud.records().size)
+    }
+    @Test fun aBackupFolderInsideAVeryFullParentStillWorks()=runBlocking {
+        repeat(5001) {docs.addFolder("full-$it","target","Ordner $it")}
+        val cloud=cloud();cloud.synchronize();assertEquals(2,cloud.records().size)
+        cloud.synchronize();cloud.choose(tree)
+        assertNotNull(app.getSharedPreferences("luma-cloud",0).getString("root",null))
+    }
     @Test fun choosingTheSameFolderAgainReplacesADeletedBackupRoot()=runBlocking {
         val cloud=cloud();cloud.synchronize()
         val prefs=app.getSharedPreferences("luma-cloud",0);val root=DocumentsContract.getDocumentId(Uri.parse(prefs.getString("root",null)))

@@ -24,10 +24,12 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
 
-internal data class CloudRecord(val id:String,val source:String,val target:String,val name:String,val hash:String,val size:Long,val superseded:Boolean=false,val cloudName:String=name,val modified:String?=null,val volume:String?=null)
+internal data class CloudRecord(val id:String,val source:String,val target:String,val name:String,val hash:String,val size:Long,val superseded:Boolean=false,val cloudName:String=name,val modified:String?=null,val volume:String?=null,
+    // Ohne Standort-Freigabe kopiert: MediaStore lieferte das Foto ohne GPS, nach der Freigabe wird es einmal neu gesichert
+    val redacted:Boolean=false)
 internal data class CloudLocal(val size:Long,val modified:String?,val volume:String?=null)
-internal fun cloudUnchanged(previous:CloudRecord?,local:CloudLocal?,name:String,listed:DocumentEntry?)=previous!=null && !previous.superseded && local!=null && listed!=null && previous.modified!=null &&
-    previous.modified==local.modified && previous.size==local.size && previous.name==name && listed.name==previous.cloudName && (listed.size<0 || listed.size==previous.size)
+internal fun cloudUnchanged(previous:CloudRecord?,local:CloudLocal?,name:String,listed:DocumentEntry?,located:Boolean=false)=previous!=null && !previous.superseded && local!=null && listed!=null && previous.modified!=null &&
+    previous.modified==local.modified && previous.size==local.size && previous.name==name && listed.name==previous.cloudName && (listed.size<0 || listed.size==previous.size) && !(previous.redacted && located)
 internal fun cloudPriority(previous:CloudRecord?,unchanged:Boolean)=if(unchanged) 2 else if(previous==null) 0 else 1
 internal fun cloudKeepsVolume(volume:String?,mounted:Set<String>)=volume!=null && mounted.isNotEmpty() && volume !in mounted && volume!=android.provider.MediaStore.VOLUME_EXTERNAL
 data class CloudStatus(val tree:String?=null,val automatic:Boolean=false,val wifi:Boolean=true,val charging:Boolean=false,
@@ -58,7 +60,8 @@ class CloudBackup(private val context:Context) {
             val tools=DocumentTools(context);val root=tools.describe(tools.root(tree))
             requireMessage(root.canCreate,R.string.provider_action_unsupported)
             val known=prefs.getString("root",null)
-            val stale=old==tree.toString() && known!=null && tools.children(root.uri).none {it.uri.toString()==known && it.directory}
+            // Den eigenen Ordner direkt abfragen: den ganzen gewählten Ordner aufzulisten scheitert ab 5.000 Einträgen
+            val stale=old==tree.toString() && known!=null && tools.find(Uri.parse(known))?.directory!=true
             val provider=context.packageManager.resolveContentProvider(tree.authority.orEmpty(),0)?.loadLabel(context.packageManager)?.toString().orEmpty()
             prefs.edit(commit=true) {putString("tree",tree.toString());putString("destination",listOf(provider,root.name).filter {it.isNotBlank()}.joinToString(" · "));remove("message")
                 if(old!=tree.toString() || stale) {ledger.delete();remove("root");remove("ledger");putInt("count",0);putInt("pending",0);putLong("last",0)} }
@@ -74,12 +77,12 @@ class CloudBackup(private val context:Context) {
         val a=JSONArray(text);require(a.length()<=MAX_LEDGER)
         return (0 until a.length()).map { i->val o=a.getJSONObject(i)
             CloudRecord(o.getString("id"),o.getString("source"),o.getString("target"),o.getString("name"),o.getString("hash"),o.getLong("size"),o.optBoolean("old"),o.optString("cloudName",o.getString("name")),
-                o.optString("modified").takeIf {it.isNotEmpty()},o.optString("volume").takeIf {it.isNotEmpty()})
+                o.optString("modified").takeIf {it.isNotEmpty()},o.optString("volume").takeIf {it.isNotEmpty()},o.optBoolean("redacted"))
         }
     }
     private fun write(records:List<CloudRecord>,pending:Int=prefs.getInt("pending",0)) {
         val a=JSONArray();records.forEach { n->a.put(JSONObject().put("id",n.id).put("source",n.source).put("target",n.target).put("name",n.name).put("hash",n.hash).put("size",n.size).put("old",n.superseded).put("cloudName",n.cloudName)
-            .put("modified",n.modified).put("volume",n.volume)) }
+            .put("modified",n.modified).put("volume",n.volume).apply {if(n.redacted) put("redacted",true)}) }
         val bytes=a.toString().toByteArray(Charsets.UTF_8);requireMessage(bytes.size<=MAX_BYTES,R.string.cloud_limit)
         try {ledger.writeAtomically(bytes)} catch(_:java.io.IOException) {messageError(R.string.storage_unavailable)}
         requireMessage(prefs.edit().remove("ledger").putInt("count",records.count {!it.superseded}).putInt("pending",pending).commit(),R.string.storage_unavailable)
@@ -107,16 +110,19 @@ class CloudBackup(private val context:Context) {
         val tree=Uri.parse(requireNotNull(status().tree));val tools=DocumentTools(context);val parent=tools.root(tree)
         val known=prefs.getString("root",null)?.let(Uri::parse)
         if(known!=null) {
-            requireMessage(tools.children(parent).any {it.uri==known && it.directory},R.string.cloud_folder_changed)
+            requireMessage(tools.find(known)?.directory==true,R.string.cloud_folder_changed)
             return known
         }
-        val created=tools.createFolder(parent,"Gimbo-Galerie-Backup-${UUID.randomUUID().toString().take(8)}")
+        // Zufälliger Name, daher ohne Auflisten des gewählten Ordners (der Fotos-Ordner eines Anbieters hat oft Zehntausende Einträge)
+        val created=withContext(Dispatchers.IO) {requireNotNull(DocumentsContract.createDocument(context.contentResolver,parent,DocumentsContract.Document.MIME_TYPE_DIR,
+            "Gimbo-Galerie-Backup-${UUID.randomUUID().toString().take(8)}"))}
         requireMessage(prefs.edit().putString("root",created.toString()).commit(),R.string.storage_unavailable)
         return created
     }
     suspend fun synchronize(progress:suspend(Int,Int,String)->Unit={_,_,_->})=mutex.withLock {
         val config=status();requireMessage(config.tree!=null,R.string.cloud_choose_folder)
         val tools=DocumentTools(context);val folder=root();var records=records()
+        val located=Build.VERSION.SDK_INT<29 || ContextCompat.checkSelfPermission(context,Manifest.permission.ACCESS_MEDIA_LOCATION)==PackageManager.PERMISSION_GRANTED
         val media=GalleryRepository(context).loadLibrary().filter {if(it.isVideo) config.videos else config.photos}
         val listing=tools.children(folder,MAX_LEDGER+LIMIT)
         val currentTargets=listing.associateBy {it.uri.toString()}
@@ -129,7 +135,7 @@ class CloudBackup(private val context:Context) {
         records.filter {it.target !in currentTargets && (it.superseded || it.source !in keys)}.takeIf {it.isNotEmpty()}?.let {gone->records=records-gone.toSet();dirty=true}
         val active=records.filter {!it.superseded}.associateBy {it.source}.toMutableMap()
         val referenced=records.mapTo(mutableSetOf()) {it.target}
-        val ranked=media.map {m->val previous=active[m.uri.toString()];m to cloudPriority(previous,cloudUnchanged(previous,states[m.uri.toString()],m.name,previous?.let {currentTargets[it.target]}))}.sortedBy {it.second}
+        val ranked=media.map {m->val previous=active[m.uri.toString()];m to cloudPriority(previous,cloudUnchanged(previous,states[m.uri.toString()],m.name,previous?.let {currentTargets[it.target]},located))}.sortedBy {it.second}
         // Über dem Limit Neues und Geändertes zuerst sichern; der Rest folgt im nächsten Lauf
         val ordered=ranked.take(LIMIT).map {it.first};val deferred=ranked.drop(LIMIT).count {it.second<2};var skipped=0;var failed=0
         var saved=android.os.SystemClock.elapsedRealtime()
@@ -141,7 +147,7 @@ class CloudBackup(private val context:Context) {
                 currentCoroutineContext().ensureActive();progress(i,ordered.size,m.name)
                 val key=m.uri.toString();val state=states[key];val previous=active[key];val listed=previous?.let {currentTargets[it.target]}
                 try {
-                    if(cloudUnchanged(previous,state,m.name,listed)) {
+                    if(cloudUnchanged(previous,state,m.name,listed,located)) {
                         if(state?.volume!=null && previous!!.volume!=state.volume) replace(previous,previous.copy(volume=state.volume))
                         return@forEachIndexed
                     }
@@ -149,7 +155,7 @@ class CloudBackup(private val context:Context) {
                     val adoptable=byName[copyName(m.name)].orEmpty().filter {it.uri.toString() !in referenced}
                     val hash=if(previous!=null || adoptable.isNotEmpty()) tools.fingerprint(m.uri) else null
                     if(intact && hash!=null && previous!!.hash==hash.sha256 && previous.size==hash.size && previous.name==m.name) {
-                        replace(previous,previous.copy(modified=state?.takeIf {it.size==hash.size}?.modified,volume=state?.volume ?: previous.volume))
+                        replace(previous,previous.copy(modified=state?.takeIf {it.size==hash.size}?.modified,volume=state?.volume ?: previous.volume,redacted=previous.redacted && !located))
                         return@forEachIndexed
                     }
                     if(records.size>=MAX_LEDGER && !config.mirror) records.firstOrNull {it.source !in keys}?.let {old->records=records-old;dirty=true}
@@ -166,7 +172,7 @@ class CloudBackup(private val context:Context) {
                         copy.uri to copy.fingerprint
                     }
                     val record=CloudRecord(UUID.randomUUID().toString(),key,created.first.toString(),m.name,created.second.sha256,created.second.size,cloudName=adopted?.name ?: tools.describe(created.first).name,
-                        modified=state?.takeIf {it.size==created.second.size}?.modified,volume=state?.volume)
+                        modified=state?.takeIf {it.size==created.second.size}?.modified,volume=state?.volume,redacted=!located && OriginalStreams.eligible(m.uri))
                     records=records.mapNotNull {if(it.id==previous?.id) it.takeIf {intact && config.mirror}?.copy(superseded=true) else it}+record
                     active[key]=record;referenced+=record.target;dirty=true;save(false)
                 } catch(e:CancellationException) {throw e} catch(e:Exception) {

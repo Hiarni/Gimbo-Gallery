@@ -31,6 +31,10 @@ fun CloudBackupControls() {
         try {withContext(Dispatchers.IO) {action()}} catch(e:Exception) {if(e is CancellationException) throw e;error=e.userMessage(strings,R.string.cloud_failed)} finally {busy=false}
     } }
     val picker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) {uri->if(uri!=null) run {repository.choose(uri)}}
+    // Ohne diese Freigabe liefert Android die Fotos ohne Standort; wie beim ZIP-Archiv einmal fragen, eine Ablehnung gilt
+    val location=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {picker.launch(state.tree?.let(android.net.Uri::parse))}
+    fun choose()=if(android.os.Build.VERSION.SDK_INT>=29 && androidx.core.content.ContextCompat.checkSelfPermission(context,android.Manifest.permission.ACCESS_MEDIA_LOCATION)!=android.content.pm.PackageManager.PERMISSION_GRANTED)
+        location.launch(android.Manifest.permission.ACCESS_MEDIA_LOCATION) else picker.launch(state.tree?.let(android.net.Uri::parse))
     Column(verticalArrangement=Arrangement.spacedBy(10.dp)) {
         Text(strings.getString(R.string.cloud_title),style=MaterialTheme.typography.titleMedium)
         Text(strings.getString(R.string.cloud_provider_hint),style=MaterialTheme.typography.bodySmall)
@@ -62,7 +66,7 @@ fun CloudBackupControls() {
         if(busy) LinearProgressIndicator(Modifier.fillMaxWidth())
     }
     if(consent) AlertDialog(onDismissRequest={consent=false},title={Text(strings.getString(R.string.cloud_title))},text={Text(strings.getString(R.string.cloud_consent))},
-        confirmButton={TextButton(onClick={consent=false;picker.launch(state.tree?.let(android.net.Uri::parse))}) {Text(strings.getString(R.string.continue_action))}},dismissButton={TextButton(onClick={consent=false}) {Text(strings.getString(R.string.cancel))}})
+        confirmButton={TextButton(onClick={consent=false;choose()}) {Text(strings.getString(R.string.continue_action))}},dismissButton={TextButton(onClick={consent=false}) {Text(strings.getString(R.string.cancel))}})
     review?.let {list->AlertDialog(onDismissRequest={review=null},title={Text(strings.getString(R.string.cloud_review_deletions))},text={
         Text(if(list.isEmpty()) strings.getString(R.string.cloud_no_deletions) else strings.getString(R.string.cloud_delete_review,list.size)+"\n\n"+list.take(6).joinToString("\n") {it.second})
     },confirmButton={TextButton(onClick={review=null;run {repository.deleteConfirmed(list.map {it.first}.toSet())}},enabled=list.isNotEmpty()) {Text(strings.getString(R.string.permanently_delete))}},dismissButton={TextButton(onClick={review=null}) {Text(strings.getString(R.string.cancel))}})}
