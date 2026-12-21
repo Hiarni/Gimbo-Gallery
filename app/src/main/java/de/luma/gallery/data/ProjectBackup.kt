@@ -21,7 +21,11 @@ data class BackupReview(val projects: List<EditorProject>, val albums: List<Virt
 
 class ProjectBackup(private val database: ProjectDatabase) {
     suspend fun snapshot(): String = database.withTransaction {
-        encode(BackupReview(ProjectRepository(database).projects.first(), AlbumRepository(database).albums.first())).also {
+        val projects = ProjectRepository(database).projects.first(); val albums = AlbumRepository(database).albums.first()
+        // Bestände aus der Zeit vor den Grenzen: den Grund nennen statt „Sicherung ungültig“
+        requireMessage(projects.size <= ProjectRepository.MAX_PROJECTS, R.string.project_limit)
+        requireMessage(albums.size <= AlbumRepository.MAX_ALBUMS, R.string.album_limit_albums)
+        encode(BackupReview(projects, albums)).also {
             // Eigene Meldung: „Sicherung ungültig“ ließe nicht erkennen, dass alte Projekte oder Alben weg müssen
             requireMessage(it.toByteArray(Charsets.UTF_8).size <= MAX_BYTES, R.string.backup_projects_too_large)
             decode(it)
@@ -50,13 +54,16 @@ class ProjectBackup(private val database: ProjectDatabase) {
         }
     }
 
-    // Vor dem Kopieren der Medien prüfen, ob die Alben neben den vorhandenen Platz haben; restore käme sonst erst nach Stunden an die Grenze
+    // Vor dem Kopieren der Medien prüfen, ob Projekte und Alben neben den vorhandenen Platz haben; restore käme sonst erst nach Stunden an die Grenze
     // present: Kennungen der Medien, die wirklich mitkommen; Einträge für fehlende fallen beim Wiederherstellen weg
     suspend fun checkRoom(review: BackupReview, token: String?, present: Set<String>) {
         val albums = database.albums()
         val added = review.albums.filterIndexed { index, _ -> token == null || albums.find(UUID.nameUUIDFromBytes("$token:album:$index".toByteArray()).toString()) == null }
         requireMessage(albums.albumCount() + added.size <= AlbumRepository.MAX_ALBUMS, R.string.album_limit_albums)
         requireMessage(albums.memberCount() + added.sumOf { album -> album.mediaIds.count { it in present } } <= AlbumRepository.MAX_MEMBERS, R.string.album_limit_members)
+        val projects = database.projects()
+        val newProjects = review.projects.indices.count { index -> token == null || projects.find(UUID.nameUUIDFromBytes("$token:project:$index".toByteArray()).toString()) == null }
+        requireMessage(projects.count() + newProjects <= ProjectRepository.MAX_PROJECTS, R.string.project_limit)
     }
 
     suspend fun read(context: Context, uri: Uri): BackupReview = withContext(Dispatchers.IO) {

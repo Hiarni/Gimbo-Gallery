@@ -2,6 +2,7 @@ package de.luma.gallery.data
 
 import android.net.Uri
 import androidx.room.Room
+import androidx.room.withTransaction
 import de.luma.gallery.model.*
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -44,6 +45,28 @@ class ProjectBackupTest {
             assertTrue(ProjectRepository(database).projects.first().isEmpty())
             assertTrue(runCatching { ProjectBackup.decode("""{"format":"luma-projects","version":2,"projects":[],"albums":[]}""") }.isFailure)
         } finally { database.close() }
+    }
+    private fun limitOf(failure: Throwable?) = (failure as? de.luma.gallery.localization.ResourceFailure)?.messageRes
+    private suspend fun fill(database: ProjectDatabase, count: Int) = database.withTransaction {
+        repeat(count) { i -> database.projects().insert(ProjectEntity("p$i", "P$i", "s", "content://gone/$i", "A.png", "", 0, false, 0, 0, false, RecipeJson.photo(PhotoRecipe()), 0, 0)) }
+    }
+    @Test fun archiveRestoreChecksTheProjectLimitBeforeCopyingMedia() = runBlocking {
+        val database=Room.inMemoryDatabaseBuilder(RuntimeEnvironment.getApplication(),ProjectDatabase::class.java).build()
+        try {
+            fill(database, ProjectRepository.MAX_PROJECTS - 1)
+            val source=GalleryMedia("ref",Uri.parse("content://gone/image/1"),"Photo.png","Camera",0)
+            val project=EditorProject("old","Project",source,PhotoRecipe(),null,0,0)
+            ProjectBackup(database).checkRoom(BackupReview(listOf(project),emptyList()),"job",emptySet())
+            val failure=runCatching {ProjectBackup(database).checkRoom(BackupReview(listOf(project,project),emptyList()),"job",emptySet())}.exceptionOrNull()
+            assertEquals(de.luma.gallery.R.string.project_limit,limitOf(failure))
+        } finally {database.close()}
+    }
+    @Test fun backupOfAnOldStockAboveTheLimitNamesTheReason() = runBlocking {
+        val database=Room.inMemoryDatabaseBuilder(RuntimeEnvironment.getApplication(),ProjectDatabase::class.java).build()
+        try {
+            fill(database, ProjectRepository.MAX_PROJECTS + 1)
+            assertEquals(de.luma.gallery.R.string.project_limit,limitOf(runCatching {ProjectBackup(database).snapshot()}.exceptionOrNull()))
+        } finally {database.close()}
     }
     @Test fun retryAfterCommittedRestoreDoesNotDuplicateProjectsOrAlbums() = runBlocking {
         val database=Room.inMemoryDatabaseBuilder(RuntimeEnvironment.getApplication(),ProjectDatabase::class.java).build()
