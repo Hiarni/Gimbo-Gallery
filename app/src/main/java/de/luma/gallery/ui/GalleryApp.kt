@@ -153,7 +153,8 @@ fun GalleryApp(vm: GalleryViewModel) {
     }}
     // Geteilte Klartext-Kopien nicht liegen lassen, wenn der Tresor ohne Import geschlossen wird; nur die eines wartenden Auftrags bleiben (vor lock(), das braucht den Schlüssel)
     fun discardInbox() {de.luma.gallery.data.VaultController.discardInbox(context,vaultSources.map {it.uri})}
-    var vaultLocationPending by remember {mutableStateOf<List<de.luma.gallery.data.VaultItem>?>(null)}
+    var vaultLocationPending by remember {mutableStateOf(vm.vaultLocationPending)}
+    SideEffect {vm.vaultLocationPending=vaultLocationPending}
     DisposableEffect(vaultOpen,activity) {
         if(vaultOpen) activity?.window?.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
         onDispose {if(vaultOpen) activity?.window?.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)}
@@ -174,8 +175,8 @@ fun GalleryApp(vm: GalleryViewModel) {
     var importsOpen by rememberSaveable {mutableStateOf(false)}
     var importsToRemove by remember {mutableStateOf<Set<String>?>(null)}
     var virtualAlbumId by rememberSaveable { mutableStateOf<String?>(null) }
-    var managedFolder by remember {mutableStateOf<String?>(null)}
-    var managedFolderAction by remember {mutableStateOf<FolderAction?>(null)}
+    var managedFolder by rememberSaveable {mutableStateOf<String?>(null)}
+    var managedFolderAction by rememberSaveable {mutableStateOf<FolderAction?>(null)}
     var sorting by remember {mutableStateOf(false)}
     var query by rememberSaveable { mutableStateOf("") }
     var recentSearches by rememberSaveable { mutableStateOf(listOf<String>()) }
@@ -511,7 +512,7 @@ fun GalleryApp(vm: GalleryViewModel) {
     fun resumeReview() {reviewDraft.read()?.let {draft->savedReview=draft;reviewIds=draft.ids;selection=emptySet()}}
     fun openReview() {if(reviewDraft.read()!=null) resumeReview() else startReview(extrasLibrary)}
     val selectionSummary: @Composable () -> Unit = {
-        val all=visibleMedia.isNotEmpty() && visibleMedia.all {it.id in selection}
+        val all=remember(visibleMedia,selection) {visibleMedia.isNotEmpty() && visibleMedia.all {it.id in selection}}
         SelectionSummary(selection.size, {selection=emptySet()}, {
             selection=if(all) emptySet() else selection+visibleMedia.map {it.id}
         }, all = all)
@@ -521,20 +522,24 @@ fun GalleryApp(vm: GalleryViewModel) {
     val selectionActions: @Composable () -> Unit = {
         if(selection.isNotEmpty()) {
             val chosen = chosenMedia
+            // Bei großen Auswahlen nicht bei jedem Neuzeichnen über alle Medien laufen
+            val manageable = remember(chosen) {chosen.all(::canManageMedia)}
+            val allFavorite = remember(selection,state.favorites) {selection.all {it in state.favorites}}
+            val references = remember(selection,state.importedReferences) {selection.intersect(state.importedReferences)}
             val transferAllowed = !transfer.running && !transfer.interrupted && transfer.moveSources.isEmpty() && chosen.size in 1..5000
             if(chosen.size>MEDIA_ACTION_LIMIT) Text(strings.getString(R.string.selection_limits),Modifier.padding(horizontal=16.dp),style=MaterialTheme.typography.bodySmall)
             LazyRow(modifier=Modifier.semantics {contentDescription=strings.getString(R.string.selection_actions)},contentPadding=PaddingValues(horizontal=12.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                 item { ActionButton(LumaIcons.DeleteOutline, strings.getString(R.string.delete), {
                     requestMediaAction(PendingMediaAction(removalAction(),chosen))
-                },chosen.size<=MEDIA_ACTION_LIMIT && chosen.all(::canManageMedia) && state.pendingMediaAction==null,destructive=true) }
+                },chosen.size<=MEDIA_ACTION_LIMIT && manageable && state.pendingMediaAction==null,destructive=true) }
                 item { ActionButton(LumaIcons.Tune, strings.getString(R.string.edit), {
                     if(chosen.size==1) { vm.beginEditor(chosen.first()); openedId=chosen.first().id; editing=true; selection=emptySet() }
                     else batchIds=chosen.map {it.id}
                 }, !state.exporting && (chosen.size==1 || chosen.size<=100 && chosen.all { !it.isVideo })) }
-                item { ActionButton(if(selection.all {it in state.favorites}) LumaIcons.Favorite else LumaIcons.FavoriteBorder,strings.getString(R.string.favorite),{vm.favoriteAll(selection)}) }
+                item { ActionButton(if(allFavorite) LumaIcons.Favorite else LumaIcons.FavoriteBorder,strings.getString(R.string.favorite),{vm.favoriteAll(selection)}) }
                 item { ActionButton(LumaIcons.Share,strings.getString(R.string.share),{share(context,chosen)},chosen.size<=MEDIA_ACTION_LIMIT) }
                 item {ActionButton(LumaIcons.Review,strings.getString(R.string.review_title),{startReview(chosen)},chosen.any(::canManageMedia))}
-                item { ActionButton(LumaIcons.Move,strings.getString(R.string.move),{transferSelection(chosen,true)},transferAllowed && chosen.size<=MEDIA_ACTION_LIMIT && chosen.all(::canManageMedia)) }
+                item { ActionButton(LumaIcons.Move,strings.getString(R.string.move),{transferSelection(chosen,true)},transferAllowed && chosen.size<=MEDIA_ACTION_LIMIT && manageable) }
                 item { ActionButton(LumaIcons.Copy,strings.getString(R.string.copy),{transferSelection(chosen,false)},transferAllowed) }
                 item { ActionButton(LumaIcons.FolderOpen,strings.getString(R.string.album),{albumPickerIds=selection.toSet()},!state.savingAlbum) }
                 item { ActionButton(LumaIcons.Archive,strings.getString(if(archivedOpen) R.string.unarchive else R.string.library_archive),{
@@ -542,7 +547,6 @@ fun GalleryApp(vm: GalleryViewModel) {
                 }) }
                 item {ActionButton(LumaIcons.Lock,strings.getString(R.string.vault_secure),{vaultSources=chosen;vaultOpen=true;selection=emptySet()},chosen.size in 1..5000)}
                 item {ActionButton(LumaIcons.Collage,strings.getString(R.string.collage_create),{startCollage(chosen,0xFFF8F7FA)},chosen.size in 2..9 && chosen.all {!it.isVideo} && !state.exporting)}
-                val references=selection.intersect(state.importedReferences)
                 if(references.isNotEmpty()) item {ActionButton(LumaIcons.Close,strings.getString(R.string.remove_import_references),{importsToRemove=references},!state.removingImports)}
                 if(virtualAlbumId!=null) item { ActionButton(LumaIcons.Close,strings.getString(R.string.remove_from_album),{removeAlbumIds=selection}) }
             }
@@ -676,7 +680,7 @@ fun GalleryApp(vm: GalleryViewModel) {
                         }
                         }
                         duplicatesOpen -> DuplicatesScreen(state,duplicateSelection.toSet(),{duplicateSelection=it.toList()},
-                            onBack={duplicatesOpen=false;duplicatePreviewIds=null},onScan=vm::scanDuplicates,onCancel=vm::cancelDuplicateScan,onReset=vm::resetDuplicateResults,onResume=vm::resumeDuplicateScan,
+                            onBack={duplicatesOpen=false;duplicatePreviewIds=null;duplicateSelection=emptyList()},onScan=vm::scanDuplicates,onCancel=vm::cancelDuplicateScan,onReset=vm::resetDuplicateResults,onResume=vm::resumeDuplicateScan,
                             onPreview={group,item->duplicatePreviewIds=group.files.map {it.media.id};openedId=item.id},checking=duplicateChecking,onRemove={ids->
                                 duplicateChecking=true
                                 uiScope.launch {try {vm.verifyDuplicateRemoval(ids)?.let {items->requestMediaAction(PendingMediaAction(removalAction(),items),ActionOrigin.DUPLICATES)}} finally {duplicateChecking=false}}
@@ -916,6 +920,7 @@ private fun <T:Collection<String>?> boundedSaver(restore:(ArrayList<String>)->T)
 private val boundedIds = boundedSaver<List<String>?> {it}
 private val boundedTransferIds = boundedSaver<List<String>> {it}
 private val boundedIdSet = boundedSaver<Set<String>?> {it.toSet()}
+internal val boundedSelection = boundedSaver<Set<String>> {it.toSet()}
 
 internal fun applyReviewMarks(vm:GalleryViewModel,session:ReviewSession) {
     val archive=session.selected(ReviewAction.ARCHIVE);if(archive.isNotEmpty()) vm.archive(archive,true)

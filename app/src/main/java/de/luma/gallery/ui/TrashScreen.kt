@@ -111,7 +111,7 @@ fun TrashScreen(media: List<TrashMedia>, loading: Boolean, error: String?, acces
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            LabeledIconButton(LumaIcons.ArrowBack, strings.getString(R.string.back), onBack)
+            LabeledIconButton(LumaIcons.ArrowBack, strings.getString(R.string.back), { selected = emptyList(); onBack() })
             Column(Modifier.weight(1f)) {
                 Text(strings.getString(R.string.trash), style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (ready) Text(if (chosen.isNotEmpty()) strings.getString(R.string.trash_selected_count, chosen.size, media.size)

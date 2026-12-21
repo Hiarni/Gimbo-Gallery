@@ -53,6 +53,21 @@ class TrashUiTest {
         assertFalse(compose.activity.isFinishing)
     }
 
+    @Test fun leavingWithTheArrowClearsTheSelectionForTheNextVisit() {
+        var shown by mutableStateOf(true)
+        compose.setContent { MaterialTheme {
+            // Wie in der App: der Papierkorb behält seinen Zustand, während er geschlossen ist
+            val holder=androidx.compose.runtime.saveable.rememberSaveableStateHolder()
+            if (shown) holder.SaveableStateProvider("trash") { TrashScreen(listOf(TrashMedia(video), TrashMedia(photo)), false, null, false, true, false, { shown = false }, {}, {}, { _, _ -> }) }
+        } }
+        compose.onNodeWithContentDescription("Foto.jpg", substring = true).performClick()
+        compose.onNodeWithText("1 von 2 ausgewählt").assertExists()
+        compose.onNodeWithContentDescription("Zurück").performClick()
+        compose.runOnIdle { shown = true }
+        compose.onNodeWithText("1 von 2 ausgewählt").assertDoesNotExist()
+        compose.onNodeWithText("Papierkorb leeren").assertExists()
+    }
+
     @Test fun changingTheSortShowsTheTopOfTheNewOrder() {
         val many = (1..60).map { TrashMedia(photo.copy(id = "$it", name = "f$it.jpg", size = it.toLong()), it.toLong()) }
         var sort by mutableStateOf(TrashSort.EXPIRES)

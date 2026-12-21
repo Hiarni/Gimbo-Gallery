@@ -58,7 +58,7 @@ fun VaultScreen(library:List<GalleryMedia>,initialSources:List<GalleryMedia>,onB
     var picking by remember {mutableStateOf(false)}
     var pickLibrary by remember {mutableStateOf<List<GalleryMedia>?>(null)}
     var albumMenu by remember {mutableStateOf(false)}
-    var selected by remember {mutableStateOf(emptySet<String>())}
+    var selected by androidx.compose.runtime.saveable.rememberSaveable(stateSaver=boundedSelection) {mutableStateOf(emptySet<String>())}
     var removing by remember {mutableStateOf(false)}
     var viewedId by androidx.compose.runtime.saveable.rememberSaveable {mutableStateOf<String?>(null)}
     val viewed=state.items.firstOrNull {it.id==viewedId}

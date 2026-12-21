@@ -37,6 +37,15 @@ class AlbumsUiTest {
         compose.onNode(hasText("Album entfernen") and hasAnyAncestor(isDialog())).performClick()
         compose.runOnIdle {assertEquals(setOf("album-id"),removed)}
     }
+    @Test fun selectedAlbumsSurviveRotation() {
+        val restore=androidx.compose.ui.test.junit4.StateRestorationTester(compose)
+        restore.setContent {MaterialTheme {AlbumsScreen(listOf(album),listOf(photo),false,null,false,{},{},{},{_,_->},{})}}
+        compose.onNodeWithContentDescription("Albumvorschau Eigen").performTouchInput {longClick()}
+        compose.onNodeWithText("1 ausgewählt").assertExists()
+        restore.emulateSavedInstanceStateRestore()
+        compose.onNodeWithText("1 ausgewählt").assertExists()
+    }
+
     @Test fun newAlbumDialogRejectsBlankAndDuplicateNamesAndTrimsTheResult() {
         var saved: String? = null
         compose.setContent { MaterialTheme { AlbumNameDialog("", false, setOf(albumNameKey("Eigen")), false, {}, { saved = it }) } }

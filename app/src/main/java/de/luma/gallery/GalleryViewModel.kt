@@ -106,6 +106,8 @@ class GalleryViewModel @JvmOverloads constructor(application: Application,
     var handledTransferEvent = de.luma.gallery.data.TransferController.state.value.event
     var trashPrompted = false
     internal var mediaRequest: de.luma.gallery.ui.MediaRequest? = null
+    // Originale, die nach der Standort-Freigabe gelöscht werden: übersteht das Drehen während der Systemabfrage
+    internal var vaultLocationPending: List<de.luma.gallery.data.VaultItem>? = null
     var vaultSources: List<GalleryMedia> = emptyList()
     var handledLegacyEvent = 0L
     val legacySender = MutableStateFlow<android.content.IntentSender?>(null)
