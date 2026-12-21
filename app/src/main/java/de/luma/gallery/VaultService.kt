@@ -73,7 +73,7 @@ class VaultService:Service() {
             catch(e:OutOfMemoryError) {TaskRecovery.automatic(this@VaultService,"vault",false);VaultController.update {it.copy(error=strings.getString(R.string.image_memory_limit))}}
             finally {
                 master.fill(0);wake.release()
-                if(task==null || !paused) de.luma.gallery.data.showDoneNotice(this@VaultService,"gimbo-vault",2116,strings.getString(R.string.vault_title),VaultController.state.value.error ?: strings.getString(R.string.vault_finished))
+                if(task==null || !paused) de.luma.gallery.data.showDoneNotice(this@VaultService,"gimbo-vault",2116,strings.getString(R.string.vault_title),VaultController.state.value.error ?: strings.getString(if(task==null) R.string.vault_finished else R.string.vault_interrupted))
                 stopForeground(STOP_FOREGROUND_REMOVE);job=null;VaultController.update {it.copy(running=false)};stopSelf(lastStart)
             }
         }

@@ -1036,6 +1036,7 @@
     <string name="moods_finished">Done: color moods are ready</string>
     <string name="duplicates_discard">Discard result</string>
     <string name="vault_finished">Vault task finished</string>
+    <string name="vault_interrupted">Android ended the vault task early. Open the vault to continue it.</string>
     <plurals name="archived_items">
         <item quantity="one">%1$d item archived</item>
         <item quantity="other">%1$d items archived</item>

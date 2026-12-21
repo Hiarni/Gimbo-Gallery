@@ -1027,6 +1027,7 @@
     <string name="moods_finished">Fertig: Farbstimmungen sind bereit</string>
     <string name="duplicates_discard">Ergebnis verwerfen</string>
     <string name="vault_finished">Tresor-Aufgabe abgeschlossen</string>
+    <string name="vault_interrupted">Android hat die Tresor-Aufgabe vorzeitig beendet. Öffne den Tresor, um sie fortzusetzen.</string>
     <plurals name="archived_items">
         <item quantity="one">%1$d Element archiviert</item>
         <item quantity="other">%1$d Elemente archiviert</item>
