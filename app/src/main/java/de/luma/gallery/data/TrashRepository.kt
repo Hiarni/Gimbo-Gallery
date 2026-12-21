@@ -55,7 +55,8 @@ class TrashRepository(private val context: Context) {
                 }
             } catch (_: SecurityException) { limited = true }
         }
-        if (!limited) TrashRetention(context).prune(items.map { it.media }, started)
+        // Ist eine SD-Karte oder ein Stick gerade nicht eingesteckt, fehlen dessen Einträge nur: deren Fristen nicht vergessen
+        if (!limited && !GalleryRepository(context).volumeMissing()) TrashRetention(context).prune(items.map { it.media }, started)
         TrashSnapshot(items.sortedWith(compareBy<TrashMedia> { it.expiresAt ?: Long.MAX_VALUE }.thenBy { it.media.name }), limited)
     }
 

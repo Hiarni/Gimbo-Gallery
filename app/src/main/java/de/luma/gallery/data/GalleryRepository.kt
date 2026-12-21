@@ -157,6 +157,14 @@ class GalleryRepository(private val context: Context, private val projectDatabas
         return stored != null && !blocked
     }
 
+    // Für den Papierkorb: fehlt ein in den letzten 180 Tagen gesehener Speicher, sieht die Abfrage dessen Einträge nicht
+    internal fun volumeMissing(now: Long = System.currentTimeMillis(),
+        mounted: Set<String>? = runCatching { MediaStore.getExternalVolumeNames(context) }.getOrNull()): Boolean {
+        val stored = prefs.getString(MEDIA_VOLUMES, null)?.let { runCatching { org.json.JSONObject(it) }.getOrNull() } ?: return false
+        if (mounted == null) return true
+        return stored.keys().asSequence().any { now - stored.optLong(it) <= VOLUME_MEMORY_MS && it !in mounted }
+    }
+
     // MediaStore blendet etwa Ordner mit .nomedia aus und bringt dieselben IDs später zurück: erst was bei mehreren
     // Prüfungen über mindestens 30 Tage fehlt, gilt als gelöscht. Wieder aufgetauchte Einträge fallen aus der Liste.
     internal suspend fun longMissing(ids: Collection<String>, now: Long = System.currentTimeMillis()): Set<String> = withContext(Dispatchers.IO) {

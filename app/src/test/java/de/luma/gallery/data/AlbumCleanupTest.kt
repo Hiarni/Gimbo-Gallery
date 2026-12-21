@@ -62,6 +62,19 @@ class AlbumCleanupTest {
         assertTrue(repository.canForgetMissing(library.take(1), 211 * day, both))
     }
 
+    @Test fun trashDeadlinesWaitForRecentlySeenStorageThatIsNotMounted() {
+        val repository = GalleryRepository(context)
+        val day = 24L * 60 * 60 * 1000
+        assertFalse(repository.volumeMissing(0, setOf("external_primary")))
+        context.getSharedPreferences("luma", 0).edit().putString("mediaVolumesSeen", "{\"external_primary\":0,\"1234-abcd\":0}").commit()
+        assertFalse(repository.volumeMissing(day, setOf("external_primary", "1234-abcd")))
+        // SD-Karte gerade ausgeworfen: Fristen ihrer Einträge im Papierkorb nicht vergessen
+        assertTrue(repository.volumeMissing(day, setOf("external_primary")))
+        assertTrue(repository.volumeMissing(day, null))
+        // Nach 180 Tagen ohne die Karte zählt sie nicht mehr
+        assertFalse(repository.volumeMissing(181 * day, setOf("external_primary")))
+    }
+
     @Test fun storedVolumesInAnOlderFormatAreDroppedInsteadOfFailingEveryTime() {
         shadowOf(context).grantPermissions(Manifest.permission.READ_EXTERNAL_STORAGE)
         context.getSharedPreferences("luma", 0).edit().putString("mediaVolumes", "{\"external_primary\":1}").commit()
