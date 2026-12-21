@@ -1,0 +1,92 @@
+package de.luma.gallery.ui
+
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.StateRestorationTester
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import androidx.room.Room
+import de.luma.gallery.ExternalKind
+import de.luma.gallery.ExternalRequest
+import de.luma.gallery.GalleryViewModel
+import de.luma.gallery.data.*
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.android.asCoroutineDispatcher
+import kotlinx.coroutines.test.*
+import org.junit.*
+import org.junit.Assert.*
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.*
+
+// Auswahl darf weder unsichtbare Treffer behalten noch beim Drehen von einer Anfrage einer anderen App zurückgesetzt werden
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [29], qualifiers = "de")
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@SQLiteMode(SQLiteMode.Mode.NATIVE)
+@LooperMode(LooperMode.Mode.PAUSED)
+@OptIn(ExperimentalCoroutinesApi::class)
+class GallerySelectionFlowTest {
+    @get:Rule val compose = createAndroidComposeRule<androidx.activity.ComponentActivity>()
+    private lateinit var provider: DocumentToolsTest.TestProvider
+    private lateinit var database: ProjectDatabase
+    private val store = ViewModelStore()
+    private lateinit var vm: GalleryViewModel
+
+    @Before fun setup() {
+        Dispatchers.setMain(android.os.Handler(android.os.Looper.getMainLooper()).asCoroutineDispatcher())
+        val app = RuntimeEnvironment.getApplication()
+        PermissionSetup.markDone(app)
+        app.getSharedPreferences("luma", 0).edit().clear().commit()
+        provider = DocumentToolsTest.TestProvider()
+        provider.attachInfo(app, android.content.pm.ProviderInfo().apply { authority = "luma.test.docs"; exported = true; grantUriPermissions = true
+            readPermission = android.Manifest.permission.MANAGE_DOCUMENTS; writePermission = android.Manifest.permission.MANAGE_DOCUMENTS })
+        org.robolectric.shadows.ShadowContentResolver.registerProviderInternal("luma.test.docs", provider)
+        val bitmap = android.graphics.Bitmap.createBitmap(8, 8, android.graphics.Bitmap.Config.ARGB_8888).apply { eraseColor(android.graphics.Color.BLUE) }
+        val bytes = java.io.ByteArrayOutputStream().apply { bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, this) }.toByteArray(); bitmap.recycle()
+        val tree = android.provider.DocumentsContract.buildTreeDocumentUri("luma.test.docs", "root")
+        val imported = listOf("Strand", "Berge", "Stadt").map { name -> provider.add(name, "root", "$name.jpg", bytes)
+            android.provider.DocumentsContract.buildDocumentUriUsingTree(tree, name).toString() }.toSet()
+        app.getSharedPreferences("luma", 0).edit().putStringSet("imports", imported).commit()
+        database = Room.inMemoryDatabaseBuilder(app, ProjectDatabase::class.java).build()
+        vm = GalleryViewModel(app, ProjectRepository(database))
+        ViewModelProvider(store, viewModelFactory { initializer { vm } })[GalleryViewModel::class.java]
+    }
+    @After fun cleanup() { compose.runOnIdle { TestPlatform.clearViewModels(store, vm) }; database.close(); provider.folder.deleteRecursively(); Dispatchers.resetMain() }
+
+    private fun loaded() = compose.waitUntil(10_000) {
+        shadowOf(android.os.Looper.getMainLooper()).idle()
+        !vm.state.value.loading && vm.state.value.media.size == 3
+    }
+
+    @Test fun aNewSearchTermDropsSelectedItemsThatAreNoLongerShown() {
+        compose.setContent { GalleryApp(vm) }
+        loaded()
+        compose.onNodeWithText("Suche").performClick()
+        compose.onNode(hasSetTextAction()).performTextInput("Strand")
+        compose.onNodeWithContentDescription("Strand.jpg").performScrollTo().performTouchInput { longClick() }
+        compose.onNodeWithText("1 ausgewählt").assertExists()
+        compose.onNode(hasSetTextAction()).performTextReplacement("Berge")
+        compose.waitForIdle()
+        compose.runOnIdle { assertEquals(emptySet<String>(), vm.gallerySelection) }
+        compose.onNodeWithText("1 ausgewählt").assertDoesNotExist()
+    }
+
+    @Config(qualifiers = "de-w411dp-h891dp")
+    @Test fun rotationKeepsWhatWasPickedForAnotherApp() {
+        val restore = StateRestorationTester(compose)
+        vm.external.value = ExternalRequest(ExternalKind.PICK, multiple = true)
+        restore.setContent { GalleryApp(vm) }
+        loaded()
+        compose.onNodeWithContentDescription("Strand.jpg").performScrollTo().performClick()
+        compose.runOnIdle { assertEquals(1, vm.gallerySelection.size) }
+        restore.emulateSavedInstanceStateRestore()
+        compose.waitForIdle()
+        compose.runOnIdle { assertEquals(1, vm.gallerySelection.size) }
+    }
+}

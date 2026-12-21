@@ -381,8 +381,18 @@ fun GalleryApp(vm: GalleryViewModel) {
     var permissionSetup by rememberSaveable { mutableStateOf(!PermissionSetup.done(context) && external == null) }
     if (permissionSetup) PermissionSetupDialog(onChanged = { permissionsVersion++; vm.refresh() }, onClose = { permissionSetup = false })
     val picking = external?.takeIf { it.kind == de.luma.gallery.ExternalKind.PICK }
+    // Neuer Suchbegriff: Auswahl auf die sichtbaren Treffer kürzen, sonst träfen Löschen oder Archivieren Unsichtbares
+    LaunchedEffect(page, query, visibleMedia) {
+        if (page == 4 && selection.isNotEmpty()) {
+            val shown = visibleMedia.mapTo(HashSet()) { it.id }
+            val kept = selection.filterTo(HashSet()) { it in shown }
+            if (kept.size != selection.size) selection = kept
+        }
+    }
     LaunchedEffect(external) {
         val request = external ?: return@LaunchedEffect
+        if (request === vm.handledExternal) return@LaunchedEffect
+        vm.handledExternal = request
         val item = request.item
         if (item != null) { openedId = item.id; if (request.kind == de.luma.gallery.ExternalKind.EDIT) { vm.beginEditor(item); editing = true } }
         else { page = 0; album = null; virtualAlbumId = null; selection = emptySet(); filter = when { request.mime.contains("video") -> MediaFilter.VIDEOS; request.mime.contains("image") -> MediaFilter.PHOTOS; else -> MediaFilter.ALL } }

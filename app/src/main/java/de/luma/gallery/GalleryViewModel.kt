@@ -117,6 +117,8 @@ class GalleryViewModel @JvmOverloads constructor(application: Application,
     // Aus anderen Apps "In den Tresor" geteilt, wartet auf die Übernahme durch die Oberfläche
     val vaultIncoming = MutableStateFlow<List<android.net.Uri>>(emptyList())
     val external = MutableStateFlow<ExternalRequest?>(null)
+    // Schon eingerichtete Anfrage: nach dem Drehen nicht noch einmal Auswahl, Editor oder Ansicht zurücksetzen
+    var handledExternal: ExternalRequest? = null
     // Pro ViewModel nur einmal: nach Prozessende neu, beim Drehen nicht noch einmal
     var requestHandled = false
     private val strings get() = de.luma.gallery.localization.localizedResources(getApplication<Application>())
