@@ -30,8 +30,21 @@ class MediaThumbnailFetcherTest {
     @Test fun photoTilesDecodeTheOriginalForSharpPreviews() {
         // Androids Miniaturen sind für Rasterkacheln zu klein und zu stark komprimiert
         val factory = MediaThumbnailFetcher.Factory(context)
-        assertNull(factory.create(media, Options(context, size = Size(360, 360)), loader))
-        assertNull(factory.create(media, Options(context, size = Size(640, 480)), loader))
+        val video = Uri.parse("content://media/external/video/media/7")
+        assertTrue((factory.create(media, Options(context, size = Size(360, 360)), loader) as MediaThumbnailFetcher).sharp)
+        assertTrue((factory.create(media, Options(context, size = Size(640, 480)), loader) as MediaThumbnailFetcher).sharp)
+        assertFalse((factory.create(media, Options(context, size = Size(160, 160)), loader) as MediaThumbnailFetcher).sharp)
+        assertFalse((factory.create(video, Options(context, size = Size(360, 360)), loader) as MediaThumbnailFetcher).sharp)
+    }
+
+    @Test fun onlyFastFormatsWithRespectedRotationComeFromTheOriginal() {
+        // RAW stünde quer, HEIC und RAW dekodieren die ganze Datei: die bleiben bei Androids Miniatur
+        assertTrue(MediaThumbnailFetcher.fromOriginal("image/jpeg"))
+        assertTrue(MediaThumbnailFetcher.fromOriginal("image/webp"))
+        assertTrue(MediaThumbnailFetcher.fromOriginal("image/png"))
+        assertFalse(MediaThumbnailFetcher.fromOriginal("image/heic"))
+        assertFalse(MediaThumbnailFetcher.fromOriginal("image/x-adobe-dng"))
+        assertFalse(MediaThumbnailFetcher.fromOriginal(null))
     }
 
     @Test fun largeUndefinedOrForeignRequestsKeepTheNormalDecoder() {
