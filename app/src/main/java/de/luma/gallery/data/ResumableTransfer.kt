@@ -112,6 +112,9 @@ internal class ResumableTransfer(private val context: Context, private val check
                 } ?: throw java.io.IOException()
                 val expected = DocumentTools.Fingerprint(size, digest.digest().joinToString("") { "%02x".format(it) })
                 requireMessage(tools.fingerprint(target) == expected, R.string.copy_verification_failed)
+                // Wuchs oder schrumpfte die Quelle während des Lesens, wäre die Kopie ein Zwischenstand; beim Fortsetzen wird neu kopiert
+                val now = tools.describe(Uri.parse(node.source)).size
+                requireMessage(now < 0 || now == size, R.string.copy_source_changed)
                 node.size = expected.size; node.hash = expected.sha256
                 fresh += index
                 withContext(NonCancellable) { save(task, false) }
@@ -120,6 +123,8 @@ internal class ResumableTransfer(private val context: Context, private val check
         for ((index, node) in task.nodes.withIndex()) {
             progress(DocumentTransferProgress(DocumentTransferPhase.VERIFYING, index, task.nodes.size, node.name))
             verifyTarget(node, index !in fresh)
+            // Kopieren: geprüft ist die Kopie; was danach mit der Quelle geschieht, ändert an ihr nichts
+            if (!task.move) continue
             if (!node.removed) {
                 if (!exists(task, index)) {
                     requireMessage(node.deleting && task.verified, R.string.copy_source_changed)
@@ -132,7 +137,7 @@ internal class ResumableTransfer(private val context: Context, private val check
             }
         }
 
-        for ((index, node) in task.nodes.withIndex()) if (node.directory && !node.removed) {
+        if (task.move) for ((index, node) in task.nodes.withIndex()) if (node.directory && !node.removed) {
             val expected = task.nodes.filter { it.parent == index && !it.removed }.map { DocumentsContract.getDocumentId(Uri.parse(it.source)) }.toSet()
             requireMessage(tools.children(Uri.parse(node.source)).map { DocumentsContract.getDocumentId(it.uri) }.toSet() == expected, R.string.folder_source_changed)
         }

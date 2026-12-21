@@ -66,6 +66,25 @@ class ResumableTransferTest {
         assertTrue(runCatching{engine().run(TransferJournal(context).read()!!){} }.isFailure)
         assertTrue(provider.records.containsKey("a"));assertTrue(provider.records.containsKey("newchild"))
     }
+    @Test fun aCopyFinishesWhenTheSourceFolderChangesAfterwards()=runBlocking {
+        provider.addFolder("folder","root","Folder");provider.add("a","folder","A.jpg",byteArrayOf(1));provider.add("b","folder","B.jpg",byteArrayOf(2))
+        var changed=false
+        // Kommt nach dem Kopieren ein Bild dazu oder verschwindet eines, bleibt die fertige Kopie gültig
+        engine().run(task("folder")){p->if(p.phase==DocumentTransferPhase.VERIFYING && !changed){changed=true;provider.add("late","folder","Late.jpg",byteArrayOf(3));provider.records.remove("b")}}
+        assertTrue(TransferJournal(context).read()!!.verified)
+        assertTrue(provider.records.containsKey("a"));assertTrue(provider.records.containsKey("late"))
+    }
+    @Test fun aSourceThatGrowsWhileCopyingIsNotAcceptedAsVerified()=runBlocking {
+        var opened=0
+        // 1. Quelle lesen, 2. Ziel schreiben, 3. Ziel prüfen: dann ist die Quelle schon länger als das Gelesene
+        provider.onOpenDocument={opened++;if(opened==3) provider.records.getValue("source").file!!.appendBytes(byteArrayOf(7,7,7))}
+        val failure=runCatching{engine().run(task()){} }.exceptionOrNull()
+        assertEquals(de.luma.gallery.R.string.copy_source_changed,(failure as? de.luma.gallery.localization.ResourceFailure)?.messageRes)
+        assertNull(TransferJournal(context).read()!!.nodes.single().hash)
+        provider.onOpenDocument=null
+        engine().run(TransferJournal(context).read()!!){}
+        assertEquals(200_003L,TransferJournal(context).read()!!.nodes.single().size)
+    }
     @Test fun pauseAfterOneCopyRetainsCheckpointAndResumesOtherFiles()=runBlocking {
         provider.addFolder("folder","root","Folder");provider.add("a","folder","A.jpg",byteArrayOf(1));provider.add("b","folder","B.jpg",byteArrayOf(2))
         assertTrue(runCatching{engine().run(task("folder")){p->if(p.phase==DocumentTransferPhase.COPYING && p.completed==2)throw CancellationException()} }.isFailure)
