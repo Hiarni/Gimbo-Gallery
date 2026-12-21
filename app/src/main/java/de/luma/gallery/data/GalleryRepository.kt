@@ -287,8 +287,9 @@ class GalleryRepository(private val context: Context, private val projectDatabas
     suspend fun clearDraft(id:String)=withContext(Dispatchers.IO) {check(prefs.edit().remove("recipe:$id").remove("videoRecipe:$id").commit())}
     fun loadRecipe(id: String): PhotoRecipe = runCatching { RecipeJson.readPhoto(prefs.getString("recipe:$id", "{}")!!) }.getOrDefault(PhotoRecipe())
 
+    // Ein unveränderter Entwurf ist keiner: nicht speichern, sonst sammelt jedes nur angesehene Foto einen Eintrag in „luma“
     fun saveRecipe(id: String, recipe: PhotoRecipe) {
-        prefs.edit { putString("recipe:$id", RecipeJson.photo(recipe)) }
+        prefs.edit { if (recipe == PhotoRecipe()) remove("recipe:$id") else putString("recipe:$id", RecipeJson.photo(recipe)) }
     }
 
     fun loadVideoRecipe(item: GalleryMedia): VideoRecipe = runCatching {
@@ -296,6 +297,11 @@ class GalleryRepository(private val context: Context, private val projectDatabas
     }.getOrNull() ?: VideoRecipe(0, item.durationMs)
 
     fun saveVideoRecipe(id: String, recipe: VideoRecipe) { prefs.edit { putString("videoRecipe:$id", RecipeJson.video(recipe)) } }
+
+    // Medien mit Entwurf, damit Entwürfe längst gelöschter Medien aufgeräumt werden können
+    internal fun draftIds(): Set<String> = prefs.all.keys.mapNotNullTo(HashSet()) { key ->
+        if (key.startsWith("recipe:")) key.removePrefix("recipe:") else if (key.startsWith("videoRecipe:")) key.removePrefix("videoRecipe:") else null }
+    internal fun clearDrafts(ids: Collection<String>) { if (ids.isNotEmpty()) prefs.edit { ids.forEach { remove("recipe:$it"); remove("videoRecipe:$it") } } }
 
     suspend fun checkSource(item: GalleryMedia) = withContext(Dispatchers.IO) {
         requireMessage(!isTrashed(item), R.string.source_in_trash)

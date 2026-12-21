@@ -431,9 +431,16 @@ class GalleryViewModel @JvmOverloads constructor(application: Application,
         }
     }
 
-    // Albumzuordnungen gelöschter Medien aufräumen; ein Fehler dabei stört das Laden nicht
+    // Albumzuordnungen und Bearbeitungsentwürfe gelöschter Medien aufräumen; ein Fehler dabei stört das Laden nicht.
+    // Beide in einem Aufruf von longMissing: die Wartezeit-Datei kennt nur die zuletzt übergebenen Kennungen
     private fun forgetMissingAssignments(library: List<GalleryMedia>) = viewModelScope.launch(kotlinx.coroutines.Dispatchers.Default) {
-        try { if (repository.canForgetMissing(library)) albumMutex.withLock { albumRepository.forgetMissing(library) { repository.longMissing(it) } } }
+        try { if (repository.canForgetMissing(library)) albumMutex.withLock {
+            val known = HashSet<String>(library.size * 2).apply { library.forEach { add(it.id); add(it.uri.toString()) } }
+            val drafts = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { repository.draftIds() }.filterTo(HashSet()) { it !in known }
+            var due = emptySet<String>()
+            albumRepository.forgetMissing(library) { ids -> repository.longMissing(ids + drafts).also { due = it } }
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { repository.clearDrafts(due.filter { it in drafts }) }
+        } }
         catch (error: Exception) { if (error is CancellationException) throw error }
     }
 
