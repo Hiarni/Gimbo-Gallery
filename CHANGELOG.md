@@ -12,6 +12,23 @@
 
 </div>
 
+## 2.32.0
+- Papierkorb neu: Raster oder Liste in fünf Größen, auch mit zwei Fingern zoombar
+- Papierkorb sortieren nach Ablauf, zuletzt gelöscht, Größe oder Name
+- Jede Kachel zeigt, wie viele Tage bleiben, rot kurz vor Ablauf
+- Alles wiederherstellen oder den Papierkorb leeren mit einem Knopf
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Gallery@main/docs/badges/fix-de-1.svg" alt="1 Fehlerbehebung – Liste anzeigen"></picture></summary>
+
+<br>
+
+| Bereich | Was jetzt besser ist |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Galerie-8B5CF6?style=flat-square" alt="Galerie"></picture> | Meldungen liegen nicht mehr unter der Android-Navigation oder über den Knöpfen unten, auf keiner Seite |
+
+</details>
+
 ## 2.31.1
 - Gimbo Galerie steht jetzt unter der GPL-3.0 (bisher MIT): veränderte Fassungen bleiben offen
 

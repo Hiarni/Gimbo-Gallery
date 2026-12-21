@@ -12,6 +12,23 @@
 
 </div>
 
+## 2.32.0
+- New trash: grid or list in five sizes, also zoomable with two fingers
+- Sort the trash by expiry, recently deleted, size or name
+- Every tile shows how many days are left, red shortly before expiry
+- Restore everything or empty the trash with one button
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Gallery@main/docs/badges/fix-en-1.svg" alt="1 bug fix – Show list"></picture></summary>
+
+<br>
+
+| Area | What is better now |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Gallery-8B5CF6?style=flat-square" alt="Gallery"></picture> | Messages no longer sit under the Android navigation or over the buttons at the bottom, on any page |
+
+</details>
+
 ## 2.31.1
 - Gimbo Galerie is now licensed under the GPL-3.0 (previously MIT): modified versions stay open
 
