@@ -50,7 +50,7 @@ Foto für Foto wischen wie bei einem Kartenstapel: **links** zum Löschen vormer
 
 | Bereich | Was es tut |
 | :--- | :--- |
-| **Galerie** | Zoombares Raster mit Datum und Ziehgriff, Monatsübersicht per Zusammenziehen, Motion Photos abspielen, Suche, Favoriten, Archiv, Papierkorb, Diashow, Widgets „An diesem Tag“ und „Zufallsfoto“ |
+| **Galerie** | Zoombares Raster mit Datum und Ziehgriff, Monatsübersicht per Zusammenziehen, Motion Photos abspielen, Suche, Favoriten, Archiv, Papierkorb mit Raster, Sortierung und Fristanzeige, Diashow, Widgets „An diesem Tag“ und „Zufallsfoto“ |
 | **Alben** | Eigene Alben und Geräteordner, eigene Sortierung und Titelbilder, Schnellzugriff |
 | **Fotoeditor** | Licht, Farbe, Kurven, Masken, Zuschnitt mit Perspektive, Text, Pinsel, Retusche, Ebenen, Filter |
 | **Videoeditor** | Schnitt, mehrere Clips, Tempo, Musik, Text, Farbe |
@@ -69,10 +69,10 @@ Foto für Foto wischen wie bei einem Kartenstapel: **links** zum Löschen vormer
 
 ## Darauf ist Verlass
 
-- Nichts wird ohne Bestätigung gelöscht, und Gelöschtes landet zuerst im Papierkorb.
+- Nichts wird ohne Bestätigung gelöscht: Vorher prüfst du jedes Bild groß und kannst einzelne abwählen. Gelöschtes landet zuerst im Papierkorb.
 - Beim Überschreiben wird das Original vorher gesichert und nach einem Fehler wiederhergestellt.
 - Export, Sicherung und Tresor laufen nach einem Abbruch oder Neustart an derselben Stelle weiter.
-- Updates sind mit dem Gimbo-Schlüssel signiert, Android prüft die Signatur vor der Installation. Fast 500 automatische Tests laufen bei jeder Änderung.
+- Updates sind mit dem Gimbo-Schlüssel signiert, Android prüft die Signatur vor der Installation. Über 500 automatische Tests laufen bei jeder Änderung.
 - Kein Konto, keine Werbung, keine Telemetrie. Die App verbindet sich nur mit GitHub (Updates), abschaltbar unter Einstellungen → Updates.
 
 <p align="center"><img src="docs/banner.png" width="760" alt="Gimbo Galerie"></p>

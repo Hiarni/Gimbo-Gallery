@@ -50,7 +50,7 @@ Swipe photo by photo like a card deck: **left** marks for deletion, **right** ke
 
 | Area | What it does |
 | :--- | :--- |
-| **Gallery** | Zoomable grid with dates and a scroll handle, month overview by pinching, Motion Photo playback, search, favorites, archive, trash, slideshow, "On this day" and "Random photo" widgets |
+| **Gallery** | Zoomable grid with dates and a scroll handle, month overview by pinching, Motion Photo playback, search, favorites, archive, trash with grid, sorting and expiry display, slideshow, "On this day" and "Random photo" widgets |
 | **Albums** | Custom albums and device folders, own sort order and covers, quick access |
 | **Photo editor** | Light, color, curves, masks, crop with perspective, text, brush, retouch, layers, filters |
 | **Video editor** | Trimming, multiple clips, speed, music, text, color |
@@ -69,10 +69,10 @@ Swipe photo by photo like a card deck: **left** marks for deletion, **right** ke
 
 ## You can rely on it
 
-- Nothing is deleted without confirmation, and deleted items go to the trash first.
+- Nothing is deleted without confirmation: you check every item in a large preview first and can deselect single ones. Deleted items go to the trash first.
 - Overwriting backs up the original first and restores it after an error.
 - Export, backup and vault continue where they stopped after an interruption or restart.
-- Updates are signed with the Gimbo key, and Android checks the signature before installing. Almost 500 automated tests run on every change.
+- Updates are signed with the Gimbo key, and Android checks the signature before installing. More than 500 automated tests run on every change.
 - No account, no ads, no telemetry. The app only connects to GitHub (updates), which you can turn off under Settings → Updates.
 
 <p align="center"><img src="docs/banner.png" width="760" alt="Gimbo Gallery"></p>
