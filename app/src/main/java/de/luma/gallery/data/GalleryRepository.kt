@@ -359,7 +359,11 @@ class GalleryRepository(private val context: Context, private val projectDatabas
         val collection = if (video) MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY) else MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
         val selection = "${MediaStore.MediaColumns.DISPLAY_NAME} = ? AND ${MediaStore.MediaColumns.RELATIVE_PATH} = ? AND ${MediaStore.MediaColumns.OWNER_PACKAGE_NAME} = ?"
         for(path in if(video) listOf("Movies/Gimbo Galerie/","Movies/Gimbo/","Movies/Luma/") else listOf("Pictures/Gimbo Galerie/","Pictures/Gimbo/","Pictures/Luma/")) {
-            resolver.query(collection,arrayOf(MediaStore.MediaColumns._ID,MediaStore.MediaColumns.IS_PENDING),selection,arrayOf(name,path,context.packageName),null)?.use {cursor->
+            // Unfertige Einträge einschließen (nach Prozessende liegengeblieben), sonst blendet MediaStore sie aus und sie werden nie gelöscht
+            val args=android.os.Bundle().apply {putString(android.content.ContentResolver.QUERY_ARG_SQL_SELECTION,selection);putStringArray(android.content.ContentResolver.QUERY_ARG_SQL_SELECTION_ARGS,arrayOf(name,path,context.packageName))
+                if(android.os.Build.VERSION.SDK_INT>=30) putInt(MediaStore.QUERY_ARG_MATCH_PENDING,MediaStore.MATCH_INCLUDE)}
+            @Suppress("DEPRECATION") val queried=if(android.os.Build.VERSION.SDK_INT>=30) collection else MediaStore.setIncludePending(collection)
+            resolver.query(queried,arrayOf(MediaStore.MediaColumns._ID,MediaStore.MediaColumns.IS_PENDING),args,null)?.use {cursor->
                 while(cursor.moveToNext()) {
                     val uri=ContentUris.withAppendedId(collection,cursor.getLong(0))
                     if(cursor.getInt(1)==0) return@withContext uri

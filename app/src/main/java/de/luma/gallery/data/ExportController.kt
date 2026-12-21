@@ -66,6 +66,9 @@ object ExportController {
         requireMessage(!state.value.running, R.string.export_already_pending)
         val task = try { read(context) } catch (error: Exception) { if (error is kotlinx.coroutines.CancellationException) throw error; null }
         val restoredAs = if (task?.overwrite == true) SafeReplacement(context).recover(task.id, force = true).also { SafeReplacement(context).cleanup(task.id) } else null
+        // Halb geschriebene Ausgaben der offenen Bilder nicht eine Woche lang liegen lassen; exportExists löscht unfertige Einträge
+        if (task != null && !task.overwrite) runCatching { val repository = GalleryRepository(context); val video = task.video != null
+            for (index in task.completed until task.outputCount) repository.exportExists(video, "${task.outputName(index)}.${if (video) "mp4" else task.options.format.extension}") }
         TaskRecovery.automatic(context,"export",false)
         remove(context); update(state.value.copy(interrupted = false, completed = 0, total = 0))
         restoredAs != null
