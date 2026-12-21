@@ -133,7 +133,8 @@ fun VideoEditor(item: GalleryMedia, vm: GalleryViewModel, session: EditorSession
     var timelinePreview by rememberSaveable(session.token) { mutableStateOf(true) }
     var previewPositionMs by remember { mutableLongStateOf(0) }
     var play by remember { mutableIntStateOf(0) }; var played by remember { mutableIntStateOf(0) }; var error by remember { mutableStateOf<String?>(null) }
-    var confirm by remember { mutableStateOf(false) }; var projectDialog by remember { mutableStateOf(false) }
+    // Gespeichert: Androids Rückfrage zum Überschreiben liefert ihr Ergebnis nach dem Drehen nur an einen noch vorhandenen Knopf
+    var confirm by rememberSaveable { mutableStateOf(false) }; var projectDialog by remember { mutableStateOf(false) }
     var preciseTrim by rememberSaveable {mutableStateOf(false)}
     var replacingClip by remember { mutableStateOf<VideoClip?>(null) }
     var clipReplacement by remember { mutableStateOf<VideoClip?>(null) }

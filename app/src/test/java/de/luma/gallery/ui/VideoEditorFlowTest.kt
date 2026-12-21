@@ -74,7 +74,19 @@ class VideoEditorFlowTest {
     // Auf schmalen Bildschirmen steht der Titel nur als Seitentitel für Bildschirmleser bereit
     private fun editorTitle() = compose.onNode(SemanticsMatcher.expectValue(SemanticsProperties.PaneTitle, "Video bearbeiten"))
 
+    @Test fun saveDialogSurvivesRotation() {
+        val restore = androidx.compose.ui.test.junit4.StateRestorationTester(compose)
+        withEditor(restore = restore) { _, _, _ ->
+            compose.onNode(hasText("Export") and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button)).performClick()
+            compose.onNodeWithText("Video als Kopie speichern").assertExists()
+            // Androids Rückfrage zum Überschreiben kann offen sein; ihr Ergebnis braucht den Dialog nach dem Drehen noch
+            restore.emulateSavedInstanceStateRestore()
+            compose.onNodeWithText("Video als Kopie speichern").assertExists()
+        }
+    }
+
     private fun withEditor(missing: Boolean = false, duration: Long = 3000,
+        restore: androidx.compose.ui.test.junit4.StateRestorationTester? = null,
         action: (GalleryViewModel, GalleryMedia, File) -> Unit) {
         val app = RuntimeEnvironment.getApplication()
         app.getSharedPreferences("luma", 0).edit().clear().commit()
@@ -90,12 +102,13 @@ class VideoEditorFlowTest {
         ShadowMediaMetadataRetriever.addMetadata(dataSource, MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT, "240")
         try {
             vm.beginEditor(source)
-            compose.setContent {
+            val content: @androidx.compose.runtime.Composable () -> Unit = {
                 val state by vm.state.collectAsState()
                 LumaTheme(state.settings) { Surface {
                     state.editor?.let { VideoEditor(source, vm, it, vm::closeEditor) }
                 } }
             }
+            if (restore != null) restore.setContent(content) else compose.setContent(content)
             action(vm, source, file)
         } finally { compose.runOnIdle { vm.closeEditor(); TestPlatform.clearViewModels(store, vm) }; database.close(); file.delete() }
     }
