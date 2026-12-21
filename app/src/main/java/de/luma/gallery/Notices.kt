@@ -55,7 +55,11 @@ object Notices {
             (!PermissionSetup.media(context) || CloudBackup(context).status().automatic && !PermissionSetup.notifications(context))) add(Kind.ACCESS.section)
     }
 
+    private var notifying: Boolean? = null
     fun refresh(context: Context): Set<String> {
+        // Benachrichtigungen erst nach dem Start erlaubt oder verboten (Freigabe-Dialog, Systemeinstellungen): tägliche Prüfung neu planen
+        val allowed = NotificationManagerCompat.from(context).areNotificationsEnabled()
+        if (allowed != notifying) { if (notifying != null) schedule(context); notifying = allowed }
         val found = runCatching { find(context) }.getOrDefault(problems)
         if (found != problems) problems = found
         return found

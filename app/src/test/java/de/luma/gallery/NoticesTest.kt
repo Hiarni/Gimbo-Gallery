@@ -107,4 +107,16 @@ class NoticesTest {
         Notices.schedule(context)
         assertTrue("nach dem Erlauben plant der nächste Start wieder", planned())
     }
+
+    @Test fun allowingNotificationsAfterTheStartPlansTheDailyCheck() {
+        fun planned() = WorkManager.getInstance(context).getWorkInfosForUniqueWork(Notices.UPDATE_WORK).get().any { it.state == WorkInfo.State.ENQUEUED }
+        shadowOf(manager).setNotificationsEnabled(false)
+        Notices.refresh(context)
+        Notices.schedule(context)
+        assertFalse(planned())
+        // Freigabe im Dialog erteilt: die App kehrt zurück, ohne neu zu starten
+        shadowOf(manager).setNotificationsEnabled(true)
+        Notices.refresh(context)
+        assertTrue(planned())
+    }
 }
