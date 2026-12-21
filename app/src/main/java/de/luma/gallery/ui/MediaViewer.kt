@@ -251,7 +251,7 @@ internal fun MediaViewer(item: GalleryMedia, state: GalleryState, onBack: () -> 
                 .padding(horizontal=12.dp,vertical=12.dp),contentAlignment=Alignment.Center) {
                 val dockColor=Color(0xFF202027)
                 Column(Modifier.widthIn(max=600.dp).fillMaxWidth().onSizeChanged {dockHeight=it.height}.snackbarClearance(),verticalArrangement=Arrangement.spacedBy(8.dp)) {
-                val index=strip.indexOfFirst {it.id==item.id}
+                val index=remember(strip,item.id) {strip.indexOfFirst {it.id==item.id}}
                 if(strip.size>1 && index>=0 && !short) {
                     val row=androidx.compose.foundation.lazy.rememberLazyListState((index-3).coerceAtLeast(0))
                     LaunchedEffect(index) {row.animateScrollToItem((index-3).coerceAtLeast(0))}

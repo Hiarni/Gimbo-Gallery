@@ -634,7 +634,10 @@ fun GalleryApp(vm: GalleryViewModel) {
                             if (opened.isVideo) VideoEditor(opened, vm, editor, onBack = leaveEditor)
                             else PhotoEditor(opened, vm, editor, onBack = leaveEditor)
                         }
-                        opened != null -> MediaViewer(opened, state, onBack = { openedId = null; vm.closeEditor() }, strip = visibleMedia,
+                        opened != null -> {
+                            // Einmal je Bild suchen statt bei jedem Neuzeichnen mehrfach durch die ganze Bibliothek
+                            val openedIndex = remember(visibleMedia, opened.id) { visibleMedia.indexOfFirst { it.id == opened.id } }
+                            MediaViewer(opened, state, onBack = { openedId = null; vm.closeEditor() }, strip = visibleMedia,
                             onEdit = { vm.beginEditor(opened); editing = true }, onFavorite = { vm.favorite(opened.id) },
                             onMove = { offset ->
                                 val current = visibleMedia.indexOfFirst { it.id == opened.id }
@@ -643,10 +646,11 @@ fun GalleryApp(vm: GalleryViewModel) {
                             onArchive = { archiveWithUndo(setOf(opened.id), opened.id !in state.archived); openedId=null },
                             onAlbum = { albumPickerIds = setOf(opened.id) },
                             onRemoveImport=if(opened.id in state.importedReferences) ({importsToRemove=setOf(opened.id)}) else null,
-                            canPrevious = visibleMedia.indexOfFirst { it.id == opened.id } > 0,
-                            canNext = visibleMedia.indexOfFirst { it.id == opened.id }.let { it >= 0 && it < visibleMedia.lastIndex })
+                            canPrevious = openedIndex > 0,
+                            canNext = openedIndex >= 0 && openedIndex < visibleMedia.lastIndex)
+                        }
                         collageIds!=null -> {
-                            val sources=collageIds.orEmpty().mapNotNull {id->state.media.find {it.id==id}}
+                            val sources=collageIds.orEmpty().mapNotNull {id->mediaIndex[id]?.value}
                             if(sources.size==collageIds.orEmpty().size) CollageEditor(sources,extrasLibrary,collageBackground,state.exporting,{collageIds=null}) {photos,spec,options->vm.exportCollage(photos,spec,options);collageIds=null}
                             else EmptyState(LumaIcons.Info,strings.getString(R.string.image_open_failed),strings.getString(R.string.review_source_missing),strings.getString(R.string.back),{collageIds=null})
                         }

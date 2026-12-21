@@ -303,7 +303,8 @@ fun MediaActionDialog(pending: PendingMediaAction, onDismiss: () -> Unit, onConf
     val context = androidx.compose.ui.platform.LocalContext.current
     val items = pending.items
     var selected by rememberSaveable(items.map { it.id }, pending.action) { mutableStateOf(items.map { it.id }) }
-    val chosen = items.filter { it.id in selected }
+    val selectedSet = remember(selected) { selected.toHashSet() }
+    val chosen = items.filter { it.id in selectedSet }
     val destructive = pending.action == MediaAction.DELETE
     val title = when (pending.action) {
         MediaAction.TRASH -> strings.getString(R.string.trash_action_title)
@@ -320,7 +321,7 @@ fun MediaActionDialog(pending: PendingMediaAction, onDismiss: () -> Unit, onConf
     val stripState = androidx.compose.foundation.lazy.rememberLazyListState()
     LaunchedEffect(pager.currentPage) { stripState.animateScrollToItem((pager.currentPage - 2).coerceAtLeast(0)) }
     val scope = rememberCoroutineScope()
-    val toggle: (GalleryMedia) -> Unit = { item -> selected = if (item.id in selected) selected - item.id else selected + item.id }
+    val toggle: (GalleryMedia) -> Unit = { item -> selected = if (item.id in selectedSet) selected - item.id else selected + item.id }
     val compact = androidx.compose.ui.platform.LocalConfiguration.current.let { it.screenHeightDp < 500 && it.screenWidthDp > it.screenHeightDp }
     val header: @Composable () -> Unit = {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -343,7 +344,7 @@ fun MediaActionDialog(pending: PendingMediaAction, onDismiss: () -> Unit, onConf
             androidx.compose.foundation.pager.HorizontalPager(pager, modifier.testTag("confirm_pager"),
                 pageSpacing = 8.dp, key = { items[it].id }) { index ->
                 val item = items[index]
-                val checked = item.id in selected
+                val checked = item.id in selectedSet
                 var failed by remember(item.uri) { mutableStateOf(false) }
                 val fade by androidx.compose.animation.core.animateFloatAsState(if (checked) 1f else .35f, label = "confirmFade")
                 Box(Modifier.fillMaxSize().clip(RoundedCornerShape(20.dp)).background(Color.Black)
@@ -378,8 +379,8 @@ fun MediaActionDialog(pending: PendingMediaAction, onDismiss: () -> Unit, onConf
                         .clickable(onClickLabel = item.name) { scope.launch { pager.animateScrollToPage(index) } }
                         .semantics { contentDescription = item.name }) {
                         AsyncImage(coil.request.ImageRequest.Builder(context).data(item.uri).size(160).build(), null,
-                            Modifier.fillMaxSize().alpha(if (item.id in selected) 1f else .3f), contentScale = ContentScale.Crop)
-                        if (item.id in selected) Icon(LumaIcons.CheckCircle, null, Modifier.align(Alignment.TopEnd).padding(2.dp).size(16.dp), tint = tone)
+                            Modifier.fillMaxSize().alpha(if (item.id in selectedSet) 1f else .3f), contentScale = ContentScale.Crop)
+                        if (item.id in selectedSet) Icon(LumaIcons.CheckCircle, null, Modifier.align(Alignment.TopEnd).padding(2.dp).size(16.dp), tint = tone)
                     }
                 }
             }
