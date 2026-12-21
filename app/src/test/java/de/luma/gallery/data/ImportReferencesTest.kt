@@ -50,10 +50,39 @@ class ImportReferencesTest {
         file.delete()
     }
 
+    @Test fun reloadingWhileASlowProviderIsStillReadWaitsForTheRunningScan():Unit=runBlocking {
+        val app=RuntimeEnvironment.getApplication()
+        app.getSharedPreferences("luma",0).edit().clear().commit()
+        val file=File(app.cacheDir,"slow-import.png").apply {writeBytes(byteArrayOf(1,2,3,4))}
+        val provider=SourceProvider(file)
+        ShadowContentResolver.registerProviderInternal("slow.test",provider)
+        val repository=GalleryRepository(app)
+        repository.registerGranted((1..3).map {Uri.parse("content://slow.test/$it")})
+        // Jede Datei braucht jetzt 1,2 s, ein Durchlauf also länger als die 3 s, die das Laden wartet
+        provider.delay=1200;provider.calls.set(0)
+        repository.loadLibrary();repository.loadLibrary()
+        val until=System.currentTimeMillis()+10_000
+        while(provider.calls.get()<3 && System.currentTimeMillis()<until) Thread.sleep(100)
+        Thread.sleep(1500)
+        assertEquals(1,provider.most.get())
+        assertEquals(3,provider.calls.get())
+        file.delete()
+    }
+
     private class SourceProvider(private val file:File):ContentProvider() {
+        @Volatile var delay=0L
+        val calls=java.util.concurrent.atomic.AtomicInteger()
+        val active=java.util.concurrent.atomic.AtomicInteger()
+        val most=java.util.concurrent.atomic.AtomicInteger()
         var deletes=0
         override fun onCreate()=true
-        override fun getType(uri:Uri)="image/png"
+        override fun getType(uri:Uri):String {
+            if(delay>0) {
+                calls.incrementAndGet();most.accumulateAndGet(active.incrementAndGet(),::maxOf)
+                try {Thread.sleep(delay)} finally {active.decrementAndGet()}
+            }
+            return "image/png"
+        }
         override fun query(uri:Uri,projection:Array<out String>?,selection:String?,selectionArgs:Array<out String>?,sortOrder:String?):Cursor =
             MatrixCursor(arrayOf("_display_name","_size")).apply {addRow(arrayOf<Any>("Original.png",file.length()))}
         override fun openFile(uri:Uri,mode:String)=ParcelFileDescriptor.open(file,ParcelFileDescriptor.MODE_READ_ONLY)

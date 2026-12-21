@@ -103,13 +103,22 @@ class GalleryRepository(private val context: Context, private val projectDatabas
             } catch (_: SecurityException) {   }
         }
         val imports = prefs.getStringSet("imports", emptySet())!!.toSet()
-        val described = java.util.concurrent.ConcurrentHashMap<String, Result<GalleryMedia>>()
-        val copies = java.util.concurrent.ConcurrentHashMap<String, String>()
-        val job = describeScope.launch { imports.forEach { value ->
-            mediaStoreCopy(value.toUri())?.let { copies[value] = mediaKey(it) }
-            described[value] = runCatching { describe(value.toUri(), cachedImport(value)) }
-        } }
-        withTimeoutOrNull(IMPORT_DESCRIBE_TIMEOUT_MS) { job.join() }
+        // Läuft das Einlesen vom letzten Laden noch (langsamer Anbieter), darauf weiter warten statt einen
+        // zweiten Durchlauf zu starten: sonst stapeln sich bei häufigem Neuladen volle Durchläufe
+        val scan = synchronized(scanLock) {
+            importScan?.takeIf { it.job.isActive && it.imports == imports } ?: run {
+                importScan?.job?.cancel()
+                val described = java.util.concurrent.ConcurrentHashMap<String, Result<GalleryMedia>>()
+                val copies = java.util.concurrent.ConcurrentHashMap<String, String>()
+                ImportScan(imports, described, copies, describeScope.launch { imports.forEach { value ->
+                    ensureActive()
+                    mediaStoreCopy(value.toUri())?.let { copies[value] = mediaKey(it) }
+                    described[value] = runCatching { describe(value.toUri(), cachedImport(value)) }
+                } }).also { importScan = it }
+            }
+        }
+        val described = scan.described; val copies = scan.copies
+        withTimeoutOrNull(IMPORT_DESCRIBE_TIMEOUT_MS) { scan.job.join() }
         val known = items.mapTo(HashSet()) { it.uri }
         val libraryKeys = items.mapTo(HashSet()) { mediaKey(it.uri) }
         imports.forEach { value ->
@@ -374,7 +383,11 @@ class GalleryRepository(private val context: Context, private val projectDatabas
             throw error
         }
     }
+    private class ImportScan(val imports: Set<String>, val described: Map<String, Result<GalleryMedia>>,
+        val copies: Map<String, String>, val job: kotlinx.coroutines.Job)
     private companion object {
+        val scanLock=Any()
+        @Volatile var importScan: ImportScan?=null
         val importsMutex=Mutex()
         val describeScope=kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob()+Dispatchers.IO)
         const val IMPORT_META="importMeta:"
