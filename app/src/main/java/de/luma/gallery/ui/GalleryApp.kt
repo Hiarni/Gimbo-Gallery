@@ -56,6 +56,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -93,6 +94,8 @@ fun GalleryApp(vm: GalleryViewModel) {
     val context = LocalContext.current
     val activity = androidx.activity.compose.LocalActivity.current
     val snackbar = remember { SnackbarHostState() }
+    val snackbarClearance = remember { SnackbarClearance() }
+    var bottomBarHeight by remember { mutableIntStateOf(0) }
     var page by rememberSaveable { mutableIntStateOf(0) }
     var filesOpen by rememberSaveable { mutableStateOf(false) }
     var settingsOpen by rememberSaveable { mutableStateOf(false) }
@@ -572,16 +575,20 @@ fun GalleryApp(vm: GalleryViewModel) {
         }
 
         state.sourceReplacement?.let { SourceReplacementDialog(it, state.replacingSource, vm::cancelSourceReplacement, vm::confirmSourceReplacement) }
-        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { CompositionLocalProvider(LocalSnackbarClearance provides snackbarClearance) {
             // Ab 600 dp (Tablet, aufgeklapptes Falt-Handy) Seitenleiste statt unterer Leiste
             val wide=androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp>=600
             val navShown=!vaultOpen && !duplicatesOpen && !creativeOpen && collageIds==null && reviewIds==null && !settingsOpen && !projectsOpen && !trashOpen && !filesOpen && opened == null
             Scaffold(
                 contentWindowInsets = WindowInsets(0, 0, 0, 0),
-                snackbarHost = { SnackbarHost(snackbar) },
+                snackbarHost = {
+                    // Über Systemleiste, Tastatur und den unteren Leisten der offenen Seite; der Scaffold hebt nur um die eigene untere Leiste an
+                    val lift = maxOf(WindowInsets.navigationBars.union(WindowInsets.ime).getBottom(LocalDensity.current), snackbarClearance.lift) - bottomBarHeight
+                    SnackbarHost(snackbar, Modifier.padding(bottom = with(LocalDensity.current) { lift.coerceAtLeast(0).toDp() }))
+                },
                 bottomBar = {
                     // Ohne untere Navigation übernimmt die Leiste selbst den Abstand zu den Systemtasten
-                    Column(if(wide) Modifier.navigationBarsPadding() else Modifier) {
+                    Column((if(wide) Modifier.navigationBarsPadding() else Modifier).onSizeChanged { bottomBarHeight = it.height }) {
                     if(!filesOpen && !vaultOpen && !duplicatesOpen && !creativeOpen && opened==null && reviewIds==null && collageIds==null) GalleryTasks(state,transfer,vm,
                         onFiles={filesOpen=true},onDuplicates={duplicatesOpen=true},onMoods={creativeOpen=true},onVault={vaultSources=emptyList();vaultOpen=true},onCloud={trashOpen=false;if(projectsOpen) {projectsOpen=false;vm.closeEditor()};settingsOpen=true})
                     if (navShown) Column {
@@ -667,7 +674,9 @@ fun GalleryApp(vm: GalleryViewModel) {
                             state.trashAccessLimited || !hasFullAccess, Build.VERSION.SDK_INT >= 30,
                             state.pendingMediaAction != null, onBack = { trashOpen = false },
                             onRefresh = vm::refreshTrash, onAccess = requestAccess,
-                            onAction = { action, items -> requestMediaAction(PendingMediaAction(action, items)) })
+                            onAction = { action, items -> requestMediaAction(PendingMediaAction(action, items)) },
+                            columns = state.settings.trashColumns, sort = state.settings.trashSort, pinch = state.settings.pinchColumns,
+                            onView = { c, s -> vm.settings(state.settings.copy(trashColumns = c, trashSort = s)) })
                         filesOpen -> FileToolsScreen(onBack = { filesOpen = false;managedFolder=null;managedFolderAction=null }, onChanged = vm::refresh,requestedFolder=managedFolder,requestedAction=managedFolderAction)
                         settingsOpen -> SettingsScreen(state, onPermissions = { permissionSetup = true }, onCancelBackup = vm::cancelBackup, onSaveArchive = { saveArchive() }, onReadArchive = { archiveReader.launch(arrayOf("application/zip", "application/octet-stream")) }, onBack = { settingsOpen = false }, onSettings = vm::settings,
                             onImport = { importLauncher.launch(arrayOf("image/*", "video/*")) },
@@ -878,7 +887,7 @@ fun GalleryApp(vm: GalleryViewModel) {
                     }
                 }
             }) }
-        }
+        }}
     }
 }
 

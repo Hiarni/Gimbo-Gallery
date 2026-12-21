@@ -310,7 +310,6 @@
     <string name="trash_android_10_hint">Android 10 bietet keinen Systempapierkorb. Diese App löscht deine Medien hier nicht dauerhaft.</string>
     <string name="trash_empty_hint">Der Papierkorb ist leer oder die vorhandenen Medien sind für diese App nicht freigegeben.</string>
     <string name="trash_empty_title">Keine Einträge sichtbar</string>
-    <string name="trash_intro">Hier siehst du zugängliche Fotos und Videos im Android-Papierkorb. Android kann sie nach Ablauf der Aufbewahrung automatisch entfernen.</string>
     <string name="trash_load_failed">Papierkorb konnte nicht geladen werden. Bitte Zugriff prüfen und erneut laden.</string>
     <string name="trash_min_android">Ab Android 11 verfügbar</string>
     <string name="trash_platform_unavailable">Der Systempapierkorb ist ab Android 11 verfügbar.</string>
@@ -1179,4 +1178,22 @@
     <string name="notice_cloud_summary">Letzte Sicherung fehlgeschlagen</string>
     <string name="notice_access_summary">Zugriff auf Fotos oder Benachrichtigungen fehlt</string>
     <string name="settings_attention">Bitte prüfen</string>
+    <string name="trash_view">Ansicht</string>
+    <string name="trash_view_list">Liste</string>
+    <string name="trash_view_large">Groß</string>
+    <string name="trash_view_medium">Mittel</string>
+    <string name="trash_view_small">Klein</string>
+    <string name="trash_view_tiny">Sehr klein</string>
+    <string name="trash_sort">Sortieren</string>
+    <string name="trash_sort_expires">Läuft bald ab</string>
+    <string name="trash_sort_recent">Zuletzt gelöscht</string>
+    <string name="trash_sort_largest">Größte zuerst</string>
+    <string name="trash_sort_name">Name</string>
+    <string name="trash_restore_all">Alle wiederherstellen</string>
+    <string name="trash_empty_all">Papierkorb leeren</string>
+    <string name="trash_today">Heute</string>
+    <plurals name="trash_days_left">
+        <item quantity="one">noch 1 Tag</item>
+        <item quantity="other">noch %1$d Tage</item>
+    </plurals>
 </resources>

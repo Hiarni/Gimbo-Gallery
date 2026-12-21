@@ -23,7 +23,7 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
     val values: Flow<StoredSettings> = store.data.map(::decode)
 
     suspend fun saveAppearance(value: AppSettings) {
-        requireMessage(value.columns in 2..8 && value.albumColumns in 2..6 && value.trashDays in 0..30 && value.accent in 0xFF000000L..0xFFFFFFFFL, R.string.invalid_settings)
+        requireMessage(value.columns in 2..8 && value.albumColumns in 2..6 && value.trashColumns in 1..5 && value.trashDays in 0..30 && value.accent in 0xFF000000L..0xFFFFFFFFL, R.string.invalid_settings)
         store.edit {
             it[THEME] = value.theme.name; it[ACCENT] = value.accent
             requireMessage(value.toolOrder.size == DEFAULT_PHOTO_TOOLS.size && value.toolOrder.toSet() == DEFAULT_PHOTO_TOOLS.toSet(), R.string.invalid_settings)
@@ -37,7 +37,7 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
             it[REVIEW_SOUND] = value.reviewSound; it[ALBUM_SORT] = value.albumSort.name; it[TEXT_SIZE] = value.textSize.name; it[NAV_LABELS] = value.navLabels
             it[SWIPE_UP] = value.swipeUp.name; it[SWIPE_DOWN] = value.swipeDown.name; it[DOUBLE_TAP] = value.doubleTap.name
             it[PINCH] = value.pinchColumns; it[DRAG_SELECT] = value.dragSelect; it[REVIEW_UP] = value.reviewUp.name
-            it[SHARE_SIZE] = value.shareSize.name
+            it[SHARE_SIZE] = value.shareSize.name; it[TRASH_COLUMNS] = value.trashColumns; it[TRASH_SORT] = value.trashSort.name
             it[ALBUM_COVERS] = org.json.JSONObject(value.albumCovers.entries.take(5000).associate { e -> e.key to e.value }).toString()
         }
     }
@@ -81,7 +81,9 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
             doubleTap = gesture(raw[DOUBLE_TAP], ViewerGesture.taps) ?: ViewerGesture.ZOOM,
             pinchColumns = raw[PINCH] as? Boolean ?: true, dragSelect = raw[DRAG_SELECT] as? Boolean ?: true,
             reviewUp = (raw[REVIEW_UP] as? String)?.let { runCatching { ReviewAction.valueOf(it) }.getOrNull() } ?: ReviewAction.FAVORITE,
-            shareSize = (raw[SHARE_SIZE] as? String)?.let { runCatching { ShareSize.valueOf(it) }.getOrNull() } ?: ShareSize.ORIGINAL), PhotoExportOptions(format, size, quality, metadata))
+            shareSize = (raw[SHARE_SIZE] as? String)?.let { runCatching { ShareSize.valueOf(it) }.getOrNull() } ?: ShareSize.ORIGINAL,
+            trashColumns = (raw[TRASH_COLUMNS] as? Int)?.coerceIn(1, 5) ?: 3,
+            trashSort = (raw[TRASH_SORT] as? String)?.let { runCatching { TrashSort.valueOf(it) }.getOrNull() } ?: TrashSort.EXPIRES), PhotoExportOptions(format, size, quality, metadata))
     }
     private companion object {
         val SORT=stringPreferencesKey("mediaSort"); val GROUP=booleanPreferencesKey("groupByDay"); val ALBUM_ORDER=stringPreferencesKey("albumOrder")
@@ -96,7 +98,7 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
         val TEXT_SIZE = stringPreferencesKey("textSize"); val NAV_LABELS = booleanPreferencesKey("navLabels")
         val SWIPE_UP = stringPreferencesKey("swipeUp"); val SWIPE_DOWN = stringPreferencesKey("swipeDown"); val DOUBLE_TAP = stringPreferencesKey("doubleTap")
         val PINCH = booleanPreferencesKey("pinchColumns"); val DRAG_SELECT = booleanPreferencesKey("dragSelect"); val REVIEW_UP = stringPreferencesKey("reviewUp")
-        val SHARE_SIZE = stringPreferencesKey("shareSize")
+        val SHARE_SIZE = stringPreferencesKey("shareSize"); val TRASH_COLUMNS = intPreferencesKey("trashColumns"); val TRASH_SORT = stringPreferencesKey("trashSort")
         // Nur Werte, die an dieser Stelle erlaubt sind (z. B. kein Zoomen beim Wischen)
         fun gesture(raw: Any?, allowed: List<ViewerGesture>) = allowed.firstOrNull { it.name == raw }
         val ALBUM_COLUMNS = intPreferencesKey("albumColumns")

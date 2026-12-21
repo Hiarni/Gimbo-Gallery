@@ -137,7 +137,7 @@ fun DuplicatesScreen(state:GalleryState,selection:Set<String>,onSelection:(Set<S
                 }
             }
         }
-        if(selection.isNotEmpty()) Surface(color=MaterialTheme.colorScheme.surfaceContainerHigh) {
+        if(selection.isNotEmpty()) Surface(Modifier.snackbarClearance(),color=MaterialTheme.colorScheme.surfaceContainerHigh) {
             Column(Modifier.fillMaxWidth().padding(12.dp)) {
                 Text(strings.getQuantityString(R.plurals.media_count,selection.size,selection.size))
                 Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {

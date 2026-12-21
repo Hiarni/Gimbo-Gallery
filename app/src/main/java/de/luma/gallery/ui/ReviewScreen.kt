@@ -436,7 +436,7 @@ private fun ReviewActionBar(left:ReviewAction,right:ReviewAction,enabled:Boolean
         // Quer ohne Platz für Beschriftungen wird die Leiste schmaler, die Karte gewinnt die Breite
         if(vertical) Column(Modifier.fillMaxHeight().width(if(labels) 124.dp else 88.dp).verticalScroll(rememberScrollState()).padding(vertical=6.dp).testTag("review_directions"),
             horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(if(labels) 0.dp else 8.dp,Alignment.CenterVertically)) {Buttons(Modifier)}
-        else Row(Modifier.fillMaxWidth().wrapContentWidth().widthIn(max=520.dp).padding(start=8.dp,end=8.dp,top=6.dp,bottom=10.dp).testTag("review_directions"),verticalAlignment=Alignment.Bottom) {Buttons(Modifier.weight(1f))}
+        else Row(Modifier.fillMaxWidth().wrapContentWidth().widthIn(max=520.dp).padding(start=8.dp,end=8.dp,top=6.dp,bottom=10.dp).snackbarClearance().testTag("review_directions"),verticalAlignment=Alignment.Bottom) {Buttons(Modifier.weight(1f))}
     }
 }
 

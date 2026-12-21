@@ -44,6 +44,10 @@ enum class ViewerGesture(val labelRes: Int) {
     }
 }
 
+enum class TrashSort(val labelRes: Int) {
+    EXPIRES(R.string.trash_sort_expires), RECENT(R.string.trash_sort_recent), LARGEST(R.string.trash_sort_largest), NAME(R.string.trash_sort_name)
+}
+
 enum class AlbumSort(val labelRes: Int) {
     NEWEST(R.string.album_sort_newest), NAME(R.string.album_sort_name), COUNT(R.string.album_sort_count), MANUAL(R.string.album_sort_manual)
 }
@@ -110,6 +114,9 @@ data class AppSettings(
     val dragSelect:Boolean = true,
     val reviewUp:ReviewAction = ReviewAction.FAVORITE,
     val shareSize:ShareSize = ShareSize.ORIGINAL,
+    // 1 = Liste, 2 bis 5 = Spalten im Raster
+    val trashColumns:Int = 3,
+    val trashSort:TrashSort = TrashSort.EXPIRES,
 )
 
 val DEFAULT_SHORTCUTS = listOf("favorites","review","vault","trash","archive","screenshots","creative","duplicates")

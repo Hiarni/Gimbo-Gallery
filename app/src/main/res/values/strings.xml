@@ -318,7 +318,6 @@
     <string name="trash_android_10_hint">Android 10 has no system trash. This app does not permanently delete your media here.</string>
     <string name="trash_empty_hint">Trash is empty, or its items have not been shared with this app.</string>
     <string name="trash_empty_title">No visible items</string>
-    <string name="trash_intro">Accessible photos and videos in Android trash appear here. Android may automatically remove them when their retention period expires.</string>
     <string name="trash_load_failed">Trash could not be loaded. Check access and reload.</string>
     <string name="trash_min_android">Available on Android 11 or later</string>
     <string name="trash_platform_unavailable">System trash is available on Android 11 or later.</string>
@@ -1188,4 +1187,22 @@
     <string name="notice_cloud_summary">Last backup failed</string>
     <string name="notice_access_summary">Photo access or notifications missing</string>
     <string name="settings_attention">Please check</string>
+    <string name="trash_view">View</string>
+    <string name="trash_view_list">List</string>
+    <string name="trash_view_large">Large</string>
+    <string name="trash_view_medium">Medium</string>
+    <string name="trash_view_small">Small</string>
+    <string name="trash_view_tiny">Extra small</string>
+    <string name="trash_sort">Sort</string>
+    <string name="trash_sort_expires">Expiring soon</string>
+    <string name="trash_sort_recent">Recently deleted</string>
+    <string name="trash_sort_largest">Largest first</string>
+    <string name="trash_sort_name">Name</string>
+    <string name="trash_restore_all">Restore all</string>
+    <string name="trash_empty_all">Empty trash</string>
+    <string name="trash_today">Today</string>
+    <plurals name="trash_days_left">
+        <item quantity="one">1 day left</item>
+        <item quantity="other">%1$d days left</item>
+    </plurals>
 </resources>
