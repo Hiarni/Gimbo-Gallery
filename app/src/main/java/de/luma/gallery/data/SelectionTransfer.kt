@@ -54,13 +54,14 @@ internal class SelectionTransfer(private val context:Context) {
         val children=listing.map { it.uri.toString() }.toSet()
         val names=listing.mapTo(mutableSetOf()) { it.name.lowercase(java.util.Locale.ROOT) }
         val existing=listing.associateBy { it.name.lowercase(java.util.Locale.ROOT) }
-        requireMessage(listing.size<5000,R.string.folder_too_large)
         if(!task.move) task=task.copy(copies=task.copies.map { if(it.target!=null && it.target !in children) it.copy(target=null,size=-1,hash=null) else it })
         else task.copies.filter { it.target!=null }.forEach { n ->
             requireMessage(n.target in children,R.string.copy_verification_failed)
             requireMessage(tools.fingerprint(Uri.parse(n.target))==DocumentTools.Fingerprint(n.size,n.hash!!),R.string.copy_verification_failed)
             requireMessage(tools.fingerprint(n.media.uri,true)==DocumentTools.Fingerprint(n.size,n.hash),R.string.copy_source_changed)
         }
+        // Geplante Kopien mitzählen: sonst wüchse der Ordner über die Grenze und Prüfung oder Fortsetzen scheiterten erst danach
+        requireMessage(listing.size+task.copies.count { it.target==null }<5000,R.string.folder_too_large)
         var saved=android.os.SystemClock.elapsedRealtime();var dirty=false
         try {
             task.copies.indices.forEach { i ->

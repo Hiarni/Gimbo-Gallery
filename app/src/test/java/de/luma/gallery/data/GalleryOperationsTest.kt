@@ -52,6 +52,14 @@ open class GalleryOperationsTest {
         assertEquals(setOf("Photo-1.jpg","Photo-2.jpg"),children.map {it.name}.toSet())
         assertArrayEquals(byteArrayOf(1,2,3),originals.files.getValue(1).readBytes());assertNull(SelectionJournal(app).read())
     }
+    // Fast voller Zielordner: die geplanten Kopien zählen mit, sonst scheiterten Prüfung und Fortsetzen erst danach
+    @Test fun aSelectionThatWouldOverfillTheFolderIsRefusedBeforeCopying()=runBlocking {
+        repeat(4999) {docs.add("full-$it","target","Old-$it.jpg",byteArrayOf(0))}
+        val initial=task();SelectionJournal(app).write(initial)
+        val refused=runCatching {SelectionTransfer(app).run(initial) {}}.exceptionOrNull() as de.luma.gallery.localization.ResourceFailure
+        assertEquals(de.luma.gallery.R.string.folder_too_large,refused.messageRes)
+        assertEquals(4999,DocumentTools(app).children(DocumentTools(app).root(tree),limit=6000).size)
+    }
     // Prozessende vor dem nächsten Journal-Schreiben: die schon fertige Kopie wird übernommen, keine „Photo-1 (2).jpg“
     @Test fun copiesMadeAfterTheLastJournalWriteAreAdoptedInsteadOfDuplicated()=runBlocking {
         val initial=task();SelectionJournal(app).write(initial)
