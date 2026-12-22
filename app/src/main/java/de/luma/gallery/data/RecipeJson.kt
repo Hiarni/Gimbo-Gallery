@@ -110,12 +110,14 @@ object RecipeJson {
         return PhotoCurves(curve("rgb"), curve("red"), curve("green"), curve("blue"))
     }
 
+    private const val MAX_DURATION = 604_800_000L
+    // Beschädigte Videos melden mitunter unsinnige Werte: begrenzt schreiben, sonst lehnt das Lesen die ganze Aufgabe ab
     fun media(source: GalleryMedia) = JSONObject().put("id", source.id).put("uri", source.uri.toString()).put("name", source.name)
-        .put("album", source.album).put("timestamp", source.timestamp).put("video", source.isVideo).put("duration", source.durationMs).put("size", source.size).put("demo", source.isDemo).put("imported",source.isImported)
+        .put("album", source.album).put("timestamp", source.timestamp).put("video", source.isVideo).put("duration", source.durationMs.coerceIn(0, MAX_DURATION)).put("size", source.size.coerceAtLeast(0)).put("demo", source.isDemo).put("imported",source.isImported)
     fun readMedia(json: JSONObject): GalleryMedia {
         val uri = android.net.Uri.parse(json.getString("uri"))
         requireMessage(uri.scheme in listOf("content", "file") && json.getString("id").length in 1..4096 && json.getString("name").length <= 4096 &&
-            json.getString("album").length <= 4096 && json.getLong("duration") in 0..604_800_000 && json.getLong("size") >= 0, R.string.invalid_media_reference)
+            json.getString("album").length <= 4096 && json.getLong("duration") in 0..MAX_DURATION && json.getLong("size") >= 0, R.string.invalid_media_reference)
         return GalleryMedia(json.getString("id"), uri, json.getString("name"), json.getString("album"), json.getLong("timestamp"), json.getBoolean("video"), json.getLong("duration"), json.getLong("size"), json.getBoolean("demo"),json.optBoolean("imported",false))
     }
     fun video(recipe: VideoRecipe): String = JSONObject().put("version", 4).put("start", recipe.startMs).put("end", recipe.endMs).put("mute", recipe.mute)

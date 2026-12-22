@@ -41,6 +41,12 @@ class MediaArchive(private val context: Context, private val backups: ProjectBac
         requireMessage(mime.startsWith("image/") || mime.startsWith("video/") || mime.startsWith("audio/"), R.string.backup_invalid)
         return try { mime to open(source) } catch (_: FileNotFoundException) { null } catch (_: SecurityException) { null }
     }
+    // Lesefehler der Quelle von Schreibfehlern des Ziels unterscheiden: nur jene überspringen eine Datei
+    private class SourceFailure(cause: IOException) : IOException(cause)
+    private class SourceStream(input: InputStream) : FilterInputStream(input) {
+        override fun read(): Int = try { super.read() } catch (e: IOException) { throw SourceFailure(e) }
+        override fun read(b: ByteArray, off: Int, len: Int): Int = try { super.read(b, off, len) } catch (e: IOException) { throw SourceFailure(e) }
+    }
     private suspend fun writeArchive(uri: Uri, library: List<GalleryMedia>,snapshot:String?,progress:(Int,Int)->Unit): ArchiveWriteResult = withContext(Dispatchers.IO) {
         val projectsJson = snapshot ?: backups.snapshot()
         val review = ProjectBackup.decode(projectsJson)
@@ -59,15 +65,19 @@ class MediaArchive(private val context: Context, private val backups: ProjectBac
         var skipped = 0
         var total = 0L
         val entries = mutableListOf<ArchiveMedia>()
+        // Angefangene Einträge nicht lesbarer Dateien lassen sich aus der ZIP nicht zurücknehmen: im Verzeichnis als unvollständig vermerkt
+        val incomplete = mutableListOf<String>()
         val projects = resolver.openOutputStream(uri, "wt")?.use { raw -> ZipOutputStream(BufferedOutputStream(raw)).use { zip ->
             zip.setLevel(0)
             for ((index, source) in sources.withIndex()) {
                 ensureActive()
                 val opened = readable(source)
                 if (opened == null) { if (source.uri.toString() in needed) missing += source.uri.toString() else skipped++; progress(index+1,sources.size); continue }
-                val entry = "media/${entries.size}"
-                val result = opened.second.use { input -> zip.putNextEntry(ZipEntry(entry)); copy(input, zip, MAX_FILE) }
-                zip.closeEntry(); total += result.first
+                val entry = "media/${entries.size + incomplete.size}"
+                val result = try { opened.second.use { input -> zip.putNextEntry(ZipEntry(entry)); copy(SourceStream(input), zip, MAX_FILE) } } catch (_: SourceFailure) { null }
+                zip.closeEntry()
+                if (result == null) { incomplete += entry; if (source.uri.toString() in needed) missing += source.uri.toString() else skipped++; progress(index+1,sources.size); continue }
+                total += result.first
                 requireMessage(total <= MAX_TOTAL, R.string.backup_too_large)
                 entries += ArchiveMedia(source, entry, opened.first, result.first, result.second)
                 progress(index+1,sources.size)
@@ -82,7 +92,9 @@ class MediaArchive(private val context: Context, private val backups: ProjectBac
             manifest.write(",\"media\":[".toByteArray())
             entries.forEachIndexed { i, e -> ensureActive(); if (i > 0) manifest.write(','.code)
                 manifest.write(JSONObject().put("source", RecipeJson.media(e.source)).put("entry", e.entry).put("mime", e.mime).put("bytes", e.bytes).put("sha256", e.hash).toString().toByteArray()) }
-            manifest.write("]}".toByteArray())
+            manifest.write("]".toByteArray())
+            if (incomplete.isNotEmpty()) manifest.write(",\"incomplete\":${JSONArray(incomplete)}".toByteArray())
+            manifest.write("}".toByteArray())
             zip.closeEntry()
             kept.size
         } } ?: throw IOException()
@@ -115,13 +127,16 @@ class MediaArchive(private val context: Context, private val backups: ProjectBac
             val json = JSONObject(bytes.toString(Charsets.UTF_8))
             requireMessage(json.getString("format") == "luma-media" && json.getInt("version") == 1, R.string.backup_invalid)
             val backup = ProjectBackup.decode(json.getJSONObject("backup").toString())
-            val media = json.getJSONArray("media"); requireMessage(media.length() <= MAX_READ_FILES && names.size == media.length() + 1, R.string.backup_invalid)
+            val media = json.getJSONArray("media"); val incomplete = json.optJSONArray("incomplete")?.let { a -> (0 until a.length()).mapTo(HashSet()) { a.getString(it) } }.orEmpty()
+            requireMessage(media.length() <= MAX_READ_FILES && names.size == media.length() + incomplete.size + 1 && names.containsAll(incomplete), R.string.backup_invalid)
+            val listed = (0 until media.length()).mapTo(HashSet()) { media.getJSONObject(it).getString("entry") }
+            requireMessage(listed.size == media.length() && listed.none { it in incomplete }, R.string.backup_invalid)
             var total = 0L
             val entries = (0 until media.length()).map { index ->
                 ensureActive()
                 val m = media.getJSONObject(index); val entry = m.getString("entry")
                 val size = m.getLong("bytes"); val hash = m.getString("sha256"); val mime = m.getString("mime")
-                requireMessage(entry == "media/$index" && size in 0..MAX_FILE && hash.matches(Regex("[a-f0-9]{64}")) && mime.length <= 256 &&
+                requireMessage(entry.startsWith("media/") && size in 0..MAX_FILE && hash.matches(Regex("[a-f0-9]{64}")) && mime.length <= 256 &&
                     (mime.startsWith("image/") || mime.startsWith("video/") || mime.startsWith("audio/")), R.string.backup_invalid)
                 total += size; requireMessage(total <= MAX_TOTAL, R.string.backup_invalid)
                 val stored = requireNotNull(zip.getEntry(entry))

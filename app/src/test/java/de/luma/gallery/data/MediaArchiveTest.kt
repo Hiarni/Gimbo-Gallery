@@ -105,6 +105,25 @@ class MediaArchiveTest {
         assertEquals(setOf(restored.single().toString()),album.mediaIds)
     }
 
+    // Lesefehler mitten in einer Datei (defekte Karte, abgerissener Cloud-Strom) und unsinnige Dauer: übersprungen bzw. begrenzt, der Rest ist gesichert
+    @Test fun aFileThatBreaksWhileReadingIsSkippedAndTheRestIsArchived()=runBlocking {
+        provider.add("broken","root","Broken.jpg",ByteArray(10));provider.add("last","root","Last.jpg",byteArrayOf(5,6,7))
+        org.robolectric.Shadows.shadowOf(context.contentResolver).registerInputStreamSupplier(uri("broken")) {object:InputStream() {
+            var left=100_000
+            override fun read():Int=if(left-->0) 7 else throw IOException("EIO")
+        }}
+        val odd=GalleryMedia("last",uri("last"),"Last.jpg","Album",0,durationMs=Long.MAX_VALUE,size=3)
+        val target=DocumentsContract.createDocument(context.contentResolver,uri("target"),"application/zip","Partly.zip")!!
+        val result=archive.write(target,listOf(source,GalleryMedia("broken",uri("broken"),"Broken.jpg","Album",0,size=10),odd))
+        assertEquals(1,result.skipped)
+        val review=read(target);assertEquals(listOf("Photo.jpg","Last.jpg"),review.media.map {it.source.name})
+        val restored=restore(review);assertEquals(2,restored.size)
+        assertArrayEquals(byteArrayOf(5,6,7),context.contentResolver.openInputStream(restored.last())!!.use {it.readBytes()})
+        // Nicht vermerkte zusätzliche Einträge bleiben ein Fehler
+        val unlisted=mutate(review.file) {name,bytes->name to if(name=="manifest.json") bytes.toString(Charsets.UTF_8).replace(",\"incomplete\":[\"media\\/1\"]","").toByteArray() else bytes}
+        assertTrue(runCatching {archive.validate(unlisted)}.isFailure)
+    }
+
     @Test fun failedArchiveWriteEmptiesTheDestinationForResume()=runBlocking {
         val broken=listOf(source,GalleryMedia("folder",uri("target"),"Folder","",0))
         val target=DocumentsContract.createDocument(context.contentResolver,uri("target"),"application/zip","Broken.zip")!!
