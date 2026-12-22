@@ -75,15 +75,11 @@ internal class TiledPhotoExporter(private val context: Context, private val regi
                 check();val current=requireNotNull(raster)
                 val text=recipe.texts.find{"text:${it.id}"==key};val mark=recipe.markups.find{"mark:${it.id}"==key}
                 if(text?.let{!it.visible || it.opacity==0f}==true || mark?.let{!it.visible || it.opacity==0f}==true)continue
-                val file=File.createTempFile("luma_tile_",".argb",context.cacheDir);files+=file
-                val next=DiskRaster(file,current.width,current.height)
-                try {
-                    val blockAverages = mutableMapOf<Long, Int>()
-                    // Ebene trifft meist nur wenige Kacheln: alles kopieren und nur die betroffenen neu schreiben
-                    current.file.inputStream().use{input->file.outputStream().use{out->val buffer=ByteArray(65536);while(true){check();val n=input.read(buffer);if(n<0)break;out.write(buffer,0,n)}}}
-                    val frame=text?.let{PhotoTextRenderer.bounds(current.width,current.height,it)}
-                    if(mark?.kind==MarkupKind.INPAINT) DiskPhotoLayers.inpaint(current,next,mark,check)
-                    else for(y in 0 until current.height step DiskRaster.TILE)for(x in 0 until current.width step DiskRaster.TILE) {
+                val frame=text?.let{PhotoTextRenderer.bounds(current.width,current.height,it)}
+                val blockAverages = mutableMapOf<Long, Int>()
+                // Nur betroffene Kacheln lesen, zeichnen und nach target schreiben
+                fun paint(target:DiskRaster) {
+                    for(y in 0 until current.height step DiskRaster.TILE)for(x in 0 until current.width step DiskRaster.TILE) {
                         check();val w=minOf(DiskRaster.TILE,current.width-x);val h=minOf(DiskRaster.TILE,current.height-y)
                         val hit=if(text!=null) requireNotNull(frame).intersects(x.toFloat(),y.toFloat(),(x+w).toFloat(),(y+h).toFloat()) else mark!=null && DiskPhotoLayers.touches(current.width,current.height,mark,x,y,w,h)
                         if(!hit)continue
@@ -91,9 +87,18 @@ internal class TiledPhotoExporter(private val context: Context, private val regi
                         try {
                             if(text!=null)PhotoTextRenderer.draw(tile,listOf(text),check,current.width,current.height,x,y)
                             else DiskPhotoLayers.draw(current,tile,requireNotNull(mark),x,y,check,blockAverages)
-                            next.write(tile,x,y)
+                            target.write(tile,x,y)
                         } finally {tile.recycle()}
                     }
+                }
+                // Text und Zeichnungen lesen nur ihre eigene Kachel: direkt hineinschreiben statt die ganze Datei je Ebene zu kopieren (50 MP: 200 MB)
+                if(text!=null || mark!!.kind !in listOf(MarkupKind.PIXELATE,MarkupKind.CLONE,MarkupKind.HEAL,MarkupKind.INPAINT)) {paint(current);continue}
+                // Verpixeln, Klonen, Heilen und Füllen lesen Nachbarpixel aus dem unveränderten Stand: in eine Kopie schreiben
+                val file=File.createTempFile("luma_tile_",".argb",context.cacheDir);files+=file
+                val next=DiskRaster(file,current.width,current.height)
+                try {
+                    current.file.inputStream().use{input->file.outputStream().use{out->val buffer=ByteArray(65536);while(true){check();val n=input.read(buffer);if(n<0)break;out.write(buffer,0,n)}}}
+                    if(mark.kind==MarkupKind.INPAINT) DiskPhotoLayers.inpaint(current,next,mark,check) else paint(next)
                 } catch(e: Throwable){next.close();throw e}
                 current.close();current.file.delete();raster=next
             }
