@@ -136,6 +136,8 @@ fun VideoEditor(item: GalleryMedia, vm: GalleryViewModel, session: EditorSession
     // Gespeichert: Androids Rückfrage zum Überschreiben liefert ihr Ergebnis nach dem Drehen nur an einen noch vorhandenen Knopf
     var confirm by rememberSaveable { mutableStateOf(false) }; var projectDialog by remember { mutableStateOf(false) }
     var preciseTrim by rememberSaveable {mutableStateOf(false)}
+    // Kennung gespeichert: das Ergebnis des Dateiauswählers kommt nach dem Drehen sonst ins Leere
+    var replacingClipId by rememberSaveable { mutableStateOf<String?>(null) }
     var replacingClip by remember { mutableStateOf<VideoClip?>(null) }
     var clipReplacement by remember { mutableStateOf<VideoClip?>(null) }
     var captionDialog by remember { mutableStateOf(false) }; var importing by remember { mutableStateOf(false) }
@@ -174,7 +176,8 @@ fun VideoEditor(item: GalleryMedia, vm: GalleryViewModel, session: EditorSession
         }
     }
     val replaceClipPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        val previous = replacingClip
+        val previous = draft.extraClips.find { it.id == replacingClipId }
+        replacingClip = previous; replacingClipId = null
         if (uri != null && previous != null) scope.launch {
             try {
                 VideoGrants.take(context, uri)
@@ -241,7 +244,7 @@ fun VideoEditor(item: GalleryMedia, vm: GalleryViewModel, session: EditorSession
                     TextButton(onClick = { val order = clips.map { it.id }.toMutableList(); java.util.Collections.swap(order, index, index + 1); commit(draft.copy(clipOrder = order)) }, enabled = index < clips.lastIndex) { Text(strings.getString(R.string.move_down)) }
                     TextButton(onClick={if(draft.additionalClipCapacity(item)>0) commit(draft.duplicateClip(item,clip.id))},enabled=draft.additionalClipCapacity(item)>0) {Text(strings.getString(R.string.duplicate_clip))}
                     TextButton(onClick={if(draft.additionalClipCapacity(item)>0) commit(draft.splitClip(item,clip.id,(clip.startMs+clip.endMs)/2))},enabled=draft.additionalClipCapacity(item)>0 && clip.endMs-clip.startMs>=1000) {Text(strings.getString(R.string.split_clip_middle))}
-                    if (clip.id != "primary") TextButton(onClick = { replacingClip = clip; replaceClipPicker.launch(arrayOf("video/*")) }) {
+                    if (clip.id != "primary") TextButton(onClick = { replacingClipId = clip.id; replaceClipPicker.launch(arrayOf("video/*")) }) {
                         Text(strings.getString(R.string.replace_clip))
                     }
                     TextButton(onClick = { commit(if (clip.id == "primary") draft.copy(includeSource = false) else draft.copy(extraClips = draft.extraClips.filter { it.id != clip.id })) }, enabled = clips.size > 1,
