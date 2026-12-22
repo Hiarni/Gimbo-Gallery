@@ -102,19 +102,13 @@ internal class ResumableTransfer(private val context: Context, private val check
                 checkSource(task, node)
 
                 // Prüfsumme der Quelle beim Kopieren bilden, wie DocumentTools.copyVerified: ein Lesedurchgang weniger
-                val digest = java.security.MessageDigest.getInstance("SHA-256")
-                var size = 0L
-                resolver.openInputStream(Uri.parse(node.source))?.use { input ->
-                    resolver.openOutputStream(target, "wt")?.use { output ->
-                        val buffer = ByteArray(65536)
-                        while (true) { ensureActive(); val n = input.read(buffer); if (n < 0) break; output.write(buffer, 0, n); digest.update(buffer, 0, n); size += n }
-                    } ?: throw java.io.IOException()
+                val expected = resolver.openInputStream(Uri.parse(node.source))?.use { input ->
+                    resolver.openOutputStream(target, "wt")?.use { output -> hashWhileActive(input, output) } ?: throw java.io.IOException()
                 } ?: throw java.io.IOException()
-                val expected = DocumentTools.Fingerprint(size, digest.digest().joinToString("") { "%02x".format(it) })
                 requireMessage(tools.fingerprint(target) == expected, R.string.copy_verification_failed)
                 // Wuchs oder schrumpfte die Quelle während des Lesens, wäre die Kopie ein Zwischenstand; beim Fortsetzen wird neu kopiert
                 val now = tools.describe(Uri.parse(node.source)).size
-                requireMessage(now < 0 || now == size, R.string.copy_source_changed)
+                requireMessage(now < 0 || now == expected.size, R.string.copy_source_changed)
                 node.size = expected.size; node.hash = expected.sha256
                 fresh += index
                 withContext(NonCancellable) { save(task, false) }

@@ -212,9 +212,7 @@ class CloudBackup(private val context:Context) {
     // Prüfsumme der Fassung ohne Standort, wie sie ohne Freigabe gesichert wurde
     private suspend fun redactedHash(uri:Uri):String? = withContext(Dispatchers.IO) {
         runCatching {
-            val digest=java.security.MessageDigest.getInstance("SHA-256")
-            context.contentResolver.openInputStream(uri)!!.use {input->val buffer=ByteArray(65536);while(true) {currentCoroutineContext().ensureActive();val n=input.read(buffer);if(n<0) break;digest.update(buffer,0,n)}}
-            digest.digest().joinToString("") {"%02x".format(it)}
+            context.contentResolver.openInputStream(uri)!!.use {hashWhileActive(it).sha256}
         }.getOrElse {if(it is CancellationException) throw it;null}
     }
     private suspend fun candidates(records:List<CloudRecord>):List<CloudRecord> = withContext(Dispatchers.IO) {

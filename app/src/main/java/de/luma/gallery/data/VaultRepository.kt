@@ -146,9 +146,7 @@ class VaultRepository(context:Context) {
     private fun mediaKey(key:ByteArray,id:String)=javax.crypto.Mac.getInstance("HmacSHA256").apply {init(SecretKeySpec(key,"HmacSHA256"))}.doFinal("Gimbo-vault-media:$id".toByteArray(Charsets.UTF_8))
     internal fun dataSource(key:ByteArray,item:VaultItem,check:()->Unit={})=VaultDataSource(this,mediaKey(key,item.id),item,File(directory,"${item.id}.media"),check)
     private suspend fun originalHash(media:GalleryMedia):String? = try {
-        val digest=java.security.MessageDigest.getInstance("SHA-256")
-        OriginalStreams.open(context,media.uri,strict=true,denied=de.luma.gallery.R.string.vault_location_required).use {input->val buffer=ByteArray(65536);while(true) {currentCoroutineContext().ensureActive();val count=input.read(buffer);if(count<0) break;digest.update(buffer,0,count)}}
-        hex(digest.digest())
+        OriginalStreams.open(context,media.uri,strict=true,denied=de.luma.gallery.R.string.vault_location_required).use {hashWhileActive(it).sha256}
     // Fehlende Standort-Freigabe heißt nicht "Original geändert": sonst gälten alle als verändert
     } catch(e:CancellationException) {throw e} catch(e:Exception) {if(e is de.luma.gallery.localization.ResourceFailure) throw e;null}
     private suspend fun copyMatches(key:ByteArray,item:VaultItem,check:()->Unit):Boolean = try {

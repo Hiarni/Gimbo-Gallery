@@ -10,7 +10,6 @@ import android.graphics.Rect
 import androidx.core.content.ContextCompat
 import de.luma.gallery.model.*
 import kotlinx.coroutines.*
-import java.security.MessageDigest
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
@@ -20,12 +19,9 @@ object DuplicateScanner {
     internal data class Visual(val hash:Long,val ratio:Float,val pixels:IntArray)
     fun originals(context:Context)=ContextCompat.checkSelfPermission(context,Manifest.permission.ACCESS_MEDIA_LOCATION)==PackageManager.PERMISSION_GRANTED
     suspend fun hash(context:Context,media:GalleryMedia,original:Boolean=originals(context)):Pair<String,Long> = withContext(Dispatchers.IO) {
-        val digest=MessageDigest.getInstance("SHA-256");val buffer=ByteArray(64*1024);var size=0L
-        (if(original) OriginalStreams.open(context,media.uri) else context.contentResolver.openInputStream(media.uri))?.use {input->
-            while(true) {ensureActive();val count=input.read(buffer);if(count<0) break;if(count>0) {digest.update(buffer,0,count);size+=count}}
-        } ?: error("Source unavailable")
-        require(size>0)
-        digest.digest().joinToString("") {"%02x".format(it.toInt() and 255)} to size
+        val print=(if(original) OriginalStreams.open(context,media.uri) else context.contentResolver.openInputStream(media.uri))?.use {hashWhileActive(it)} ?: error("Source unavailable")
+        require(print.size>0)
+        print.sha256 to print.size
     }
     internal interface Checkpoints {
         fun file(media:GalleryMedia,original:Boolean):Pair<Boolean,DuplicateFile?>

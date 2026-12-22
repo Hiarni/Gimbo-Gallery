@@ -10,7 +10,6 @@ import de.luma.gallery.localization.requireMessage
 import kotlinx.coroutines.*
 import org.json.JSONObject
 import java.io.File
-import java.security.MessageDigest
 
 internal class SafeReplacement(private val context:Context,private val clearDraft:suspend (String)->Unit={id->GalleryRepository(context).clearDraft(id)},
     private val mountedVolumes:()->Set<String>?={runCatching {android.provider.MediaStore.getExternalVolumeNames(context)}.getOrNull()}) {
@@ -203,8 +202,4 @@ internal class SafeReplacement(private val context:Context,private val clearDraf
 }
 
 // SHA-256 als Hex; gemeinsam für Überschreiben und Projektschutz, die dieselben Hashes vergleichen
-internal fun sha256Hex(input:java.io.InputStream):String {
-    val digest=MessageDigest.getInstance("SHA-256");val buffer=ByteArray(65536)
-    while(true) {val n=input.read(buffer);if(n<0) break;digest.update(buffer,0,n)}
-    return digest.digest().joinToString("") {"%02x".format(it)}
-}
+internal fun sha256Hex(input:java.io.InputStream):String=hashStream(input).sha256

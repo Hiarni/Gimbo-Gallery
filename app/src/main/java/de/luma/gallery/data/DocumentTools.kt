@@ -34,6 +34,16 @@ internal fun permissionKey(value: String?): String? = value?.takeIf { it.isNotBl
 // Ordner, die „Dateien“ gerade zeigt (Wurzel und Ziel): eine fertige Übertragung gibt deren Freigabe sonst zurück, und das Weiterblättern scheitert
 internal val openFolders: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
 // ignoreOpen: „Dateien“ gibt einen Ordner ab, den es selbst gerade verlassen hat
+// SHA-256 eines Datenstroms, wahlweise zugleich nach copyTo kopiert; check läuft nach jedem gelesenen Block mit der Größe bis dahin (Abbruch, Obergrenze)
+internal fun hashStream(input: java.io.InputStream, copyTo: java.io.OutputStream? = null, check: (Long) -> Unit = {}): DocumentTools.Fingerprint {
+    val digest = MessageDigest.getInstance("SHA-256"); val buffer = ByteArray(65536); var size = 0L
+    while (true) { val n = input.read(buffer); if (n < 0) break; size += n; check(size); copyTo?.write(buffer, 0, n); digest.update(buffer, 0, n) }
+    return DocumentTools.Fingerprint(size, digest.digest().joinToString("") { "%02x".format(it) })
+}
+// Dasselbe in einer Coroutine: bricht zwischen den Blöcken ab
+internal suspend fun hashWhileActive(input: java.io.InputStream, copyTo: java.io.OutputStream? = null): DocumentTools.Fingerprint {
+    val job = currentCoroutineContext(); return hashStream(input, copyTo) { job.ensureActive() }
+}
 internal fun releaseUnusedPermission(context: Context, uri: Uri?, ignoreOpen: Boolean = false) {
     if (uri == null || uri.scheme != "content") return
     val resolver = context.contentResolver
@@ -109,20 +119,7 @@ class DocumentTools(context: Context) {
 
     internal data class VerifiedCopy(val uri: Uri, val fingerprint: Fingerprint)
     internal data class Fingerprint(val size: Long, val sha256: String)
-    internal suspend fun fingerprint(uri: Uri, strict: Boolean = false): Fingerprint {
-        val digest = MessageDigest.getInstance("SHA-256")
-        var size = 0L
-        OriginalStreams.open(context, uri, strict).use { input ->
-            val buffer = ByteArray(64 * 1024)
-            while (true) {
-                currentCoroutineContext().ensureActive()
-                val count = input.read(buffer)
-                if (count < 0) break
-                digest.update(buffer, 0, count); size += count
-            }
-        }
-        return Fingerprint(size, digest.digest().joinToString("") { "%02x".format(it) })
-    }
+    internal suspend fun fingerprint(uri: Uri, strict: Boolean = false): Fingerprint = OriginalStreams.open(context, uri, strict).use { hashWhileActive(it) }
 
     // existing: kleingeschriebene Namen im Ziel, die der Aufrufer schon einmal gelesen hat; neue Namen kommen dazu
     internal suspend fun copyVerified(source: DocumentEntry, target: Uri, existing: MutableSet<String>, strict: Boolean = false, fixed: String? = null): VerifiedCopy {
@@ -132,20 +129,9 @@ class DocumentTools(context: Context) {
         existing += name.lowercase(java.util.Locale.ROOT)
         var verified = false
         try {
-            val digest = MessageDigest.getInstance("SHA-256")
-            var size = 0L
-            OriginalStreams.open(context, source.uri, strict).use { input ->
-                resolver.openOutputStream(created, "wt")?.use { output ->
-                    val buffer = ByteArray(64 * 1024)
-                    while (true) {
-                        currentCoroutineContext().ensureActive()
-                        val count = input.read(buffer)
-                        if (count < 0) break
-                        output.write(buffer, 0, count); digest.update(buffer, 0, count); size += count
-                    }
-                } ?: throw java.io.IOException()
+            val expected = OriginalStreams.open(context, source.uri, strict).use { input ->
+                resolver.openOutputStream(created, "wt")?.use { output -> hashWhileActive(input, output) } ?: throw java.io.IOException()
             }
-            val expected = Fingerprint(size, digest.digest().joinToString("") { "%02x".format(it) })
             requireMessage(expected == fingerprint(created, strict), R.string.copy_verification_failed)
             currentCoroutineContext().ensureActive()
             verified = true

@@ -10,7 +10,6 @@ import kotlinx.coroutines.*
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.*
-import java.security.MessageDigest
 import java.util.zip.*
 
 data class ArchiveMedia(val source: GalleryMedia, val entry: String, val mime: String, val bytes: Long, val hash: String)
@@ -227,10 +226,8 @@ class MediaArchive(private val context: Context, private val backups: ProjectBac
     } catch (_: Exception) { null }
     private fun open(source: GalleryMedia): InputStream = PhotoEngine.openDemo(context, source) ?: OriginalStreams.open(context, source.uri)
     private suspend fun copy(input: InputStream, output: OutputStream?, limit: Long): Pair<Long, String> {
-        val digest = MessageDigest.getInstance("SHA-256"); val buffer = ByteArray(65536); var total = 0L
-        while (true) { currentCoroutineContext().ensureActive(); val count = input.read(buffer); if (count < 0) break
-            total += count; requireMessage(total <= limit, R.string.backup_invalid); output?.write(buffer, 0, count); digest.update(buffer, 0, count) }
-        return total to digest.digest().joinToString("") { "%02x".format(it) }
+        val job = currentCoroutineContext()
+        return hashStream(input, output) { total -> job.ensureActive(); requireMessage(total <= limit, R.string.backup_invalid) }.let { it.size to it.sha256 }
     }
     private suspend fun boundedBytes(input: InputStream, limit: Int): ByteArray { val out = ByteArrayOutputStream(); copy(input, out, limit.toLong()); return out.toByteArray() }
     companion object {
