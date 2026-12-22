@@ -416,6 +416,8 @@ class GalleryViewModel @JvmOverloads constructor(application: Application,
     }
     // Beim Zurückkehren oder nach einer Änderungsmeldung nur neu laden, wenn sich die Mediathek oder der Zugriff seit dem letzten Laden geändert hat
     fun refreshIfChanged(access: Boolean) {
+        // Markierungen einer anderen Instanz übernehmen (billig, eine Einstellungsdatei im Speicher)
+        repository.favorites().let { f -> repository.archived().let { a -> if (f != state.value.favorites || a != state.value.archived) mutableState.update { it.copy(favorites = f, archived = a) } } }
         val key = libraryKey(access)
         if (key != null && key == resumeKey) return
         reloadLibrary()
@@ -567,12 +569,13 @@ class GalleryViewModel @JvmOverloads constructor(application: Application,
         preferenceWrites.trySend(PreferenceWrite(appearance = settings))
     }
 
+    // Vom gespeicherten Stand ausgehen: eine zweite Instanz („Öffnen mit“ in fremder App) kann ihn inzwischen geändert haben
     fun archive(ids: Set<String>, archived: Boolean) {
-        val value = if(archived) state.value.archived + ids else state.value.archived - ids
+        val stored = repository.archived(); val value = if(archived) stored + ids else stored - ids
         repository.saveArchived(value); mutableState.update { it.copy(archived = value) }
     }
     fun favoriteAll(ids: Set<String>) {
-        val value = if(ids.all { it in state.value.favorites }) state.value.favorites - ids else state.value.favorites + ids
+        val stored = repository.favorites(); val value = if(ids.all { it in stored }) stored - ids else stored + ids
         repository.saveFavorites(value); mutableState.update { it.copy(favorites=value) }
     }
     // Bilanz des Aussortierens; ein Schreibfehler darf das bestätigte Löschen nicht trüben
@@ -596,7 +599,7 @@ class GalleryViewModel @JvmOverloads constructor(application: Application,
         catch(e: Exception) { if(e is CancellationException) throw e; mutableMessages.emit(e.userMessage(strings,R.string.file_action_failed)) }
     }
     fun favorite(id: String) {
-        val favorites = state.value.favorites.let { if (id in it) it - id else it + id }
+        val favorites = repository.favorites().let { if (id in it) it - id else it + id }
         repository.saveFavorites(favorites)
         mutableState.update { it.copy(favorites = favorites) }
     }

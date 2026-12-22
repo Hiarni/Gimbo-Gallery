@@ -52,6 +52,18 @@ class TrashViewModelTest {
     }
 
     // Die Rückkehr direkt nach dem Start (ON_RESUME) darf die eben geladene Bibliothek nicht ein zweites Mal ganz lesen
+    // Eine zweite App-Instanz („Öffnen mit“) hat inzwischen markiert: deren Änderung darf nicht überschrieben werden
+    @Test fun favoritesAndArchiveKeepChangesMadeByAnotherInstance() {
+        val prefs = RuntimeEnvironment.getApplication().getSharedPreferences("luma", 0)
+        prefs.edit().putStringSet("favorites", setOf("other")).putStringSet("archived", setOf("hidden")).commit()
+        vm.favorite("mine")
+        vm.favoriteAll(setOf("both"))
+        vm.archive(setOf("old"), true)
+        assertEquals(setOf("other", "mine", "both"), prefs.getStringSet("favorites", null))
+        assertEquals(setOf("hidden", "old"), prefs.getStringSet("archived", null))
+        assertEquals(setOf("other", "mine", "both"), vm.state.value.favorites)
+    }
+
     @Test fun returningRightAfterTheStartDoesNotLoadTheLibraryAgain() = runBlocking {
         provider.rows += TrashRepositoryTest.Row(1, trashed = false)
         await { !vm.state.value.loading }
