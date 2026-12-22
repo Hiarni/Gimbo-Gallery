@@ -55,4 +55,10 @@ class IdListRotationTest {
         Toggle.shown!!.value = true; frames()
         assertEquals(emptyList<String>(), Toggle.held!!.value)
     }
+    // Tresor-Import: bis 2000 Einträge auch im gespeicherten Zustand
+    @Test fun vaultImportsKeepUpTo2000IdsInSavedState() {
+        val scope = object : androidx.compose.runtime.saveable.SaverScope { override fun canBeSaved(value: Any) = true }
+        assertEquals(1500, with(boundedVaultIds) { scope.save(List(1500) { "id-$it" }) }!!.size)
+        assertEquals(null, with(boundedVaultIds) { scope.save(List(2001) { "id-$it" }) })
+    }
 }

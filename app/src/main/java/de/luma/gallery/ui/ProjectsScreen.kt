@@ -37,8 +37,11 @@ fun ProjectsScreen(projects: List<EditorProject>, loading: Boolean, error: Strin
         .memoryCache { MemoryCache.Builder(context.applicationContext).maxSizeBytes(8 * 1024 * 1024).build() }
         .diskCache(null).build() }
     DisposableEffect(imageLoader) { onDispose { imageLoader.shutdown() } }
-    var renaming by remember { mutableStateOf<EditorProject?>(null) }
-    var deleting by remember { mutableStateOf<EditorProject?>(null) }
+    // Rückfragen bleiben beim Drehen offen: gemerkt wird die ID, das Projekt kommt aus der Liste
+    var renamingId by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
+    var deletingId by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
+    val renaming = projects.firstOrNull { it.id == renamingId }
+    val deleting = projects.firstOrNull { it.id == deletingId }
     val locale = strings.appLocale
     val date = remember(locale) { java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT, locale) }
     Column(Modifier.fillMaxSize()) {
@@ -74,8 +77,8 @@ fun ProjectsScreen(projects: List<EditorProject>, loading: Boolean, error: Strin
                                 IconButton(onClick = { menu = true }) { Icon(LumaIcons.More, strings.getString(R.string.project_actions, project.name)) }
                                 DropdownMenu(menu, { menu = false }) {
                                     DropdownMenuItem(text = { Text(strings.getString(R.string.replace_source)) }, onClick = { menu = false; onReplace(project) })
-                                    DropdownMenuItem(text = { Text(strings.getString(R.string.rename)) }, onClick = { menu = false; renaming = project })
-                                    DropdownMenuItem(text = { Text(strings.getString(R.string.remove_project)) }, onClick = { menu = false; deleting = project },
+                                    DropdownMenuItem(text = { Text(strings.getString(R.string.rename)) }, onClick = { menu = false; renamingId = project.id })
+                                    DropdownMenuItem(text = { Text(strings.getString(R.string.remove_project)) }, onClick = { menu = false; deletingId = project.id },
                                         colors = MenuDefaults.itemColors(textColor = MaterialTheme.colorScheme.error))
                                 }
                             }
@@ -86,9 +89,9 @@ fun ProjectsScreen(projects: List<EditorProject>, loading: Boolean, error: Strin
         }
         }
     }
-    renaming?.let { project -> RenameProjectDialog(project.name, { renaming = null }, { name -> onRename(project.id, name); renaming = null }) }
-    deleting?.let { project -> AlertDialog(onDismissRequest = { deleting = null }, title = { Text(strings.getString(R.string.remove_project_title)) },
+    renaming?.let { project -> RenameProjectDialog(project.name, { renamingId = null }, { name -> onRename(project.id, name); renamingId = null }) }
+    deleting?.let { project -> AlertDialog(onDismissRequest = { deletingId = null }, title = { Text(strings.getString(R.string.remove_project_title)) },
         text = { Text(strings.getString(R.string.remove_project_hint, project.name)) },
-        confirmButton = { TextButton(onClick = { onDelete(project.id); deleting = null }, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) { Text(strings.getString(R.string.remove_project)) } },
-        dismissButton = { TextButton(onClick = { deleting = null }) { Text(strings.getString(R.string.cancel)) } }) }
+        confirmButton = { TextButton(onClick = { onDelete(project.id); deletingId = null }, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) { Text(strings.getString(R.string.remove_project)) } },
+        dismissButton = { TextButton(onClick = { deletingId = null }) { Text(strings.getString(R.string.cancel)) } }) }
 }

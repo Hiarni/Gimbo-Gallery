@@ -63,7 +63,7 @@ fun AlbumsScreen(albums: List<VirtualAlbum>, library: List<GalleryMedia>, loadin
     var arranging by rememberSaveable { mutableStateOf(false) }
     var selection by rememberIdList(boundedSelection) {emptySet()}
     androidx.activity.compose.BackHandler(enabled=selection.isNotEmpty()) {selection=emptySet()}
-    var removeMany by remember {mutableStateOf(false)}
+    var removeMany by rememberSaveable {mutableStateOf(false)}
     var choosingFolder by remember {mutableStateOf(false)}
     val grid=rememberLazyGridState()
     val scope=rememberCoroutineScope()

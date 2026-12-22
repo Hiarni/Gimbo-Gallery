@@ -176,7 +176,8 @@ fun GalleryApp(vm: GalleryViewModel) {
     val extrasLibrary=remember(state.media,state.archived) {state.media.filter {it.id !in state.archived}}
     var album by rememberSaveable { mutableStateOf<String?>(null) }
     var importsOpen by rememberSaveable {mutableStateOf(false)}
-    var importsToRemove by remember {mutableStateOf<Set<String>?>(null)}
+    // Rückfragen bleiben beim Drehen offen
+    var importsToRemove by rememberIdList(boundedIdSet) {null}
     var virtualAlbumId by rememberSaveable { mutableStateOf<String?>(null) }
     var managedFolder by rememberSaveable {mutableStateOf<String?>(null)}
     var managedFolderAction by rememberSaveable {mutableStateOf<FolderAction?>(null)}
@@ -223,7 +224,7 @@ fun GalleryApp(vm: GalleryViewModel) {
     var batchIds by rememberSaveable { mutableStateOf<List<String>?>(null) }
     // Der Dialog „Zu Album hinzufügen“ übersteht das Drehen; sehr große Auswahlen werden nicht gespeichert (Grenze des Zustands-Bundles)
     var albumPickerIds by rememberIdList<Set<String>?>(boundedIdSet) { null }
-    var removeAlbumIds by remember { mutableStateOf<Set<String>?>(null) }
+    var removeAlbumIds by rememberIdList(boundedIdSet) { null }
     fun startCollage(photos:List<GalleryMedia>,background:Long) {collageIds=photos.map {it.id};collageBackground=background;selection=emptySet()}
     // Zurück aus Archiv, Favoriten, Screenshots oder Kreativ-Sammlung führt zur Seite, von der die erste davon geöffnet wurde
     fun keepBackPage() {if(!archivedOpen && creativeIds==null && filter!=MediaFilter.FAVORITES && filter!=MediaFilter.SCREENSHOTS) backPage=page}
@@ -514,7 +515,7 @@ fun GalleryApp(vm: GalleryViewModel) {
             else -> navigate(0)
         }
     }
-    var reviewReplace by remember {mutableStateOf<ReviewSession?>(null)}
+    var reviewReplace by rememberIdList(retainedOnly<ReviewSession?>()) {null}
     fun beginReview(fresh:ReviewSession,replace:Boolean) {
         if(fresh.ids.isEmpty()) uiScope.launch {snackbar.showSnackbar(strings.getString(R.string.review_no_files))}
         else if(!replace && reviewDraft.read()?.decisions?.isNotEmpty()==true) reviewReplace=fresh
@@ -950,8 +951,12 @@ internal fun pickResult(context: android.content.Context, items: List<GalleryMed
 internal const val PICK_LIMIT = 1000
 internal const val SAVED_ID_LIMIT = 1000
 // ID-Listen im gespeicherten Zustand: über SAVED_ID_LIMIT nichts speichern, sonst sprengt das Bundle die Größengrenze und die App stürzt ab
-private fun <T:Collection<String>?> boundedSaver(restore:(ArrayList<String>)->T)=
-    androidx.compose.runtime.saveable.Saver<T,ArrayList<String>>(save={ids->ids?.takeIf {it.size<=SAVED_ID_LIMIT}?.let {ArrayList(it)}},restore=restore)
+private fun <T:Collection<String>?> boundedSaver(limit:Int=SAVED_ID_LIMIT,restore:(ArrayList<String>)->T)=
+    androidx.compose.runtime.saveable.Saver<T,ArrayList<String>>(save={ids->ids?.takeIf {it.size<=limit}?.let {ArrayList(it)}},restore=restore)
+// Tresor-Import: bis 2000 Einträge auch nach einem Prozessende (kurze Inhalts-IDs)
+internal val boundedVaultIds = boundedSaver<List<String>>(2000) {it}
+// Nur fürs Drehen (über rememberIdList im ViewModel), nicht im gespeicherten Zustand
+internal fun <T> retainedOnly() = androidx.compose.runtime.saveable.Saver<T,ArrayList<String>>(save={null},restore={null})
 internal val boundedIds = boundedSaver<List<String>?> {it}
 internal val boundedTransferIds = boundedSaver<List<String>> {it}
 private val boundedIdSet = boundedSaver<Set<String>?> {it.toSet()}

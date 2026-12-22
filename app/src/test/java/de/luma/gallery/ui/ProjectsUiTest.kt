@@ -48,6 +48,15 @@ class ProjectsUiTest {
         compose.runOnIdle { assertEquals("id" to "Neue Idee", renamed) }
     }
 
+    // Drehen bei offener Rückfrage: sie bleibt offen
+    @Test fun theDeleteQuestionSurvivesRotation() {
+        val restore = androidx.compose.ui.test.junit4.StateRestorationTester(compose)
+        restore.setContent { MaterialTheme { ProjectsScreen(listOf(project), false, null, {}, {}, { _, _ -> }, {}) } }
+        compose.onNodeWithContentDescription("Aktionen für Urlaub").performClick()
+        compose.onNodeWithText("Projekt entfernen").performClick()
+        restore.emulateSavedInstanceStateRestore()
+        compose.onNodeWithText("Projekt entfernen?").assertExists()
+    }
     @Test fun deletingProjectRequiresConfirmationAndCancelLeavesItAlone() {
         var deleted: String? = null
         compose.setContent { MaterialTheme { ProjectsScreen(listOf(project), false, null, {}, {}, { _, _ -> }, { deleted = it }) } }

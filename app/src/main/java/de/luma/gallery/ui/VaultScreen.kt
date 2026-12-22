@@ -50,7 +50,7 @@ fun VaultScreen(library:List<GalleryMedia>,initialSources:List<GalleryMedia>,onB
     var error by remember {mutableStateOf<String?>(null)}
     var opening by remember {mutableStateOf(false)}
     val known=rememberMemo("vault.known",initialSources,library) {(initialSources+library).associateBy {it.id}}
-    var importIds by rememberIdList(boundedTransferIds,initialSources) {initialSources.map {it.id}}
+    var importIds by rememberIdList(boundedVaultIds,initialSources) {initialSources.map {it.id}}
     val imports=remember(importIds,known) {importIds.mapNotNull {known[it]}}
     fun setImports(items:List<GalleryMedia>) {importIds=items.map {it.id}}
     var locating by rememberIdList(boundedTransferIds) {emptyList()}
