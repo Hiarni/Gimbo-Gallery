@@ -132,9 +132,11 @@ class AnalysisWorker(context:Context,params:WorkerParameters):CoroutineWorker(co
                 if(budget.exceeded) throw AnalysisYield()
                 if(task.comparing && !comparing) return
                 val completed=if(task.comparing==comparing) maxOf(task.done,done) else done
-                store.progress(task,comparing,completed,total)
+                val phase=task.comparing!=comparing
                 task=task.copy(comparing=comparing,done=completed,total=total)
-                if(SystemClock.elapsedRealtime()-lastNotice>=250 || done==total) {
+                // Höchstens alle 250 ms in die Datenbank (vorher je Foto ein Schreibvorgang); Fortsetzen nutzt ohnehin die Zwischenstände
+                if(phase || SystemClock.elapsedRealtime()-lastNotice>=250 || done==total) {
+                    store.progress(task,comparing,completed,total)
                     AnalysisController.changed();lastNotice=SystemClock.elapsedRealtime()
                 }
             }

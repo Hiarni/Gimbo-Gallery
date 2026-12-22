@@ -62,6 +62,20 @@ class AlbumCleanupTest {
         assertTrue(repository.canForgetMissing(library.take(1), 211 * day, both))
     }
 
+    // Jedes Neuladen fragt nach: die gemerkten Speicher nur neu schreiben, wenn einer neu ist oder sein Stand einen Tag alt
+    @Test fun volumesAreOnlyRewrittenWhenSomethingChanged() {
+        val repository = GalleryRepository(context)
+        val prefs = context.getSharedPreferences("luma", 0)
+        val library = listOf(item(1, "external_primary"))
+        shadowOf(context).grantPermissions(Manifest.permission.READ_EXTERNAL_STORAGE)
+        repository.canForgetMissing(library, 0, setOf("external_primary"))
+        val first = prefs.getString("mediaVolumesSeen", null)
+        repository.canForgetMissing(library, 60_000, setOf("external_primary"))
+        assertEquals(first, prefs.getString("mediaVolumesSeen", null))
+        repository.canForgetMissing(library + item(2, "1234-abcd"), 120_000, setOf("external_primary", "1234-abcd"))
+        assertTrue(prefs.getString("mediaVolumesSeen", null)!!.contains("1234-abcd"))
+    }
+
     @Test fun trashDeadlinesWaitForRecentlySeenStorageThatIsNotMounted() {
         val repository = GalleryRepository(context)
         val day = 24L * 60 * 60 * 1000

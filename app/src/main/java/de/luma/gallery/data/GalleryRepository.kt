@@ -152,8 +152,10 @@ class GalleryRepository(private val context: Context, private val projectDatabas
         stored?.keys()?.forEach { volume -> stored.optLong(volume).takeIf { now - it <= VOLUME_MEMORY_MS }?.let { seen[volume] = it } }
         val blocked = seen.any { (volume, _) -> volume !in attached && volume !in present }
         // Nur Speicher mit Medien merken: ein kurz gesteckter Stick ohne Fotos hielte das Aufräumen sonst lange an
-        present.forEach { seen[it] = now }
-        prefs.edit { putString(MEDIA_VOLUMES, org.json.JSONObject(seen).toString()) }
+        // Schreiben nur, wenn ein Speicher neu ist, abgelaufen oder sein Stand einen Tag alt: jedes Neuladen kommt hier vorbei
+        val stale = present.any { volume -> seen[volume]?.let { now - it >= VOLUME_REFRESH_MS } ?: true } || stored?.length() != seen.size
+        present.forEach { volume -> if (seen[volume]?.let { now - it >= VOLUME_REFRESH_MS } != false) seen[volume] = now }
+        if (stale) prefs.edit { putString(MEDIA_VOLUMES, org.json.JSONObject(seen).toString()) }
         return stored != null && !blocked
     }
 
@@ -413,6 +415,7 @@ class GalleryRepository(private val context: Context, private val projectDatabas
         const val LEGACY_MEDIA_VOLUMES="mediaVolumes"
         const val MEDIA_VOLUMES="mediaVolumesSeen"
         const val VOLUME_MEMORY_MS=180L*24*60*60*1000
+        private const val VOLUME_REFRESH_MS=24L*60*60*1000
         const val MISSING_GRACE_MS=30L*24*60*60*1000
         const val MISSING_CHECKS=3
         // Größere Seiten sparen Abfragen bei großen Bibliotheken; ein Cursor-Fenster fasst sie noch ganz
