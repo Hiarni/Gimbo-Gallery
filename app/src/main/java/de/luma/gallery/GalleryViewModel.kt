@@ -331,7 +331,12 @@ class GalleryViewModel @JvmOverloads constructor(application: Application,
         }
     }
 
-    fun saveMediaArchive(uri:Uri) = backupTask {de.luma.gallery.data.BackupController.start(getApplication(),de.luma.gallery.data.BackupOperation.ARCHIVE_WRITE,uri,state.value.media)}
+    // Nach Prozessende im Dateiwähler lädt die Bibliothek noch (leere Liste): erst warten, sonst entstünde ein leeres Archiv, das als Sicherung gilt
+    fun saveMediaArchive(uri:Uri) = backupTask {
+        val library=state.first {!it.loading}
+        requireMessage(library.error==null,R.string.media_load_failed)
+        de.luma.gallery.data.BackupController.start(getApplication(),de.luma.gallery.data.BackupOperation.ARCHIVE_WRITE,uri,library.media)
+    }
     fun readMediaArchive(uri:Uri) = backupTask {de.luma.gallery.data.BackupController.start(getApplication(),de.luma.gallery.data.BackupOperation.ARCHIVE_READ,uri)}
     // Nach Prozessende im Ordnerwähler ist die Prüfung noch nicht geladen: erst aus dem Journal holen, statt die Wahl zu verwerfen
     private suspend fun pendingReview() = de.luma.gallery.data.BackupController.let { it.recover(getApplication()); it.state.value }

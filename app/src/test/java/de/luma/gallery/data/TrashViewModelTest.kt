@@ -54,6 +54,28 @@ class TrashViewModelTest {
     }
 
     // Die Rückkehr direkt nach dem Start (ON_RESUME) darf die eben geladene Bibliothek nicht ein zweites Mal ganz lesen
+    // Prozessende im Dateiwähler: das Archiv wartet auf die Bibliothek statt eine leere Liste zu sichern
+    @Test fun anArchiveChosenWhileTheLibraryLoadsContainsTheLibrary() = runBlocking {
+        val app = RuntimeEnvironment.getApplication()
+        BackupController.update(BackupSnapshot())
+        provider.rows += TrashRepositoryTest.Row(1, trashed = false)
+        // Neue Instanz wie nach dem Prozessende: ihre Bibliothek lädt noch, wenn das Ergebnis des Wählers eintrifft
+        val fresh = ViewModelStore()
+        val restarted = ViewModelProvider(fresh, object : ViewModelProvider.Factory {
+            @Suppress("UNCHECKED_CAST") override fun <T : androidx.lifecycle.ViewModel> create(modelClass: Class<T>): T =
+                GalleryViewModel(app, ProjectRepository(database)) as T
+        })[GalleryViewModel::class.java]
+        try {
+            assertTrue(restarted.state.value.loading)
+            restarted.saveMediaArchive(Uri.parse("content://luma.test.docs/document/Backup.zip"))
+            await { BackupController.read(app)?.optString("operation") == BackupOperation.ARCHIVE_WRITE.name }
+            assertEquals(1, BackupController.read(app)!!.getJSONArray("media").length())
+        } finally {
+            TestPlatform.clearViewModels(fresh, restarted)
+            BackupController.update(BackupSnapshot()); java.io.File(app.filesDir, "gimbo-backup-task.json").delete()
+        }
+    }
+
     // Prozessende im Ordnerwähler: die Prüfung steht nur im Journal, die Wahl des Nutzers darf trotzdem nicht ins Leere gehen
     @Test fun aRestoreChosenBeforeTheReviewIsReloadedStillStarts() = runBlocking {
         val app = RuntimeEnvironment.getApplication()
