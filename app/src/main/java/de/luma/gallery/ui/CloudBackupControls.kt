@@ -33,7 +33,7 @@ fun CloudBackupControls() {
     val picker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) {uri->if(uri!=null) run {repository.choose(uri)}}
     // Ohne diese Freigabe liefert Android die Fotos ohne Standort; wie beim ZIP-Archiv einmal fragen, eine Ablehnung gilt
     val location=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {picker.launch(state.tree?.let(android.net.Uri::parse))}
-    fun choose()=if(android.os.Build.VERSION.SDK_INT>=29 && androidx.core.content.ContextCompat.checkSelfPermission(context,android.Manifest.permission.ACCESS_MEDIA_LOCATION)!=android.content.pm.PackageManager.PERMISSION_GRANTED)
+    fun choose()=if(androidx.core.content.ContextCompat.checkSelfPermission(context,android.Manifest.permission.ACCESS_MEDIA_LOCATION)!=android.content.pm.PackageManager.PERMISSION_GRANTED)
         location.launch(android.Manifest.permission.ACCESS_MEDIA_LOCATION) else picker.launch(state.tree?.let(android.net.Uri::parse))
     Column(verticalArrangement=Arrangement.spacedBy(10.dp)) {
         Text(strings.getString(R.string.cloud_title),style=MaterialTheme.typography.titleMedium)

@@ -122,7 +122,7 @@ class CloudBackup(private val context:Context) {
     suspend fun synchronize(progress:suspend(Int,Int,String)->Unit={_,_,_->})=mutex.withLock {
         val config=status();requireMessage(config.tree!=null,R.string.cloud_choose_folder)
         val tools=DocumentTools(context);val folder=root();var records=records()
-        val located=Build.VERSION.SDK_INT<29 || ContextCompat.checkSelfPermission(context,Manifest.permission.ACCESS_MEDIA_LOCATION)==PackageManager.PERMISSION_GRANTED
+        val located=ContextCompat.checkSelfPermission(context,Manifest.permission.ACCESS_MEDIA_LOCATION)==PackageManager.PERMISSION_GRANTED
         val media=GalleryRepository(context).loadLibrary().filter {if(it.isVideo) config.videos else config.photos}
         val listing=tools.children(folder,MAX_LEDGER+LIMIT)
         val currentTargets=listing.associateBy {it.uri.toString()}
