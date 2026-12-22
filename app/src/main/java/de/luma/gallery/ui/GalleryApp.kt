@@ -672,7 +672,7 @@ fun GalleryApp(vm: GalleryViewModel) {
                         }
                         collageIds!=null -> {
                             val sources=collageIds.orEmpty().mapNotNull {id->mediaIndex[id]?.value}
-                            if(sources.size==collageIds.orEmpty().size) CollageEditor(sources,extrasLibrary,collageBackground,state.exporting,{collageIds=null}) {photos,spec,options->vm.exportCollage(photos,spec,options);collageIds=null}
+                            if(sources.size==collageIds.orEmpty().size) CollageEditor(sources,extrasLibrary,collageBackground,state.exporting || !state.settingsReady,{collageIds=null}) {photos,spec,options->vm.exportCollage(photos,spec,options) {collageIds=null}}
                             else EmptyState(LumaIcons.Info,strings.getString(R.string.image_open_failed),strings.getString(R.string.review_source_missing),strings.getString(R.string.back),{collageIds=null})
                         }
                         reviewIds!=null -> CompositionLocalProvider(LocalReviewDraft provides reviewDraft) {

@@ -660,9 +660,10 @@ class GalleryViewModel @JvmOverloads constructor(application: Application,
         preferenceWrites.trySend(PreferenceWrite(export = options))
         exportOperation { de.luma.gallery.data.ExportController.start(getApplication(), de.luma.gallery.data.ExportRequest(items = items, photo = recipe, options = options,overwrite=overwrite)) }
     }
-    fun exportCollage(items:List<GalleryMedia>,spec:de.luma.gallery.model.CollageSpec,options:PhotoExportOptions) {
+    // onStarted nur, wenn der Export wirklich läuft: sonst bliebe von der Collage nichts übrig
+    fun exportCollage(items:List<GalleryMedia>,spec:de.luma.gallery.model.CollageSpec,options:PhotoExportOptions,onStarted:()->Unit) {
         if(!state.value.settingsReady || state.value.exporting) return
-        exportOperation {de.luma.gallery.data.ExportController.start(getApplication(),de.luma.gallery.data.ExportRequest(items=items,options=options.copy(metadata=de.luma.gallery.model.MetadataMode.NONE),collage=spec))}
+        exportOperation {de.luma.gallery.data.ExportController.start(getApplication(),de.luma.gallery.data.ExportRequest(items=items,options=options.copy(metadata=de.luma.gallery.model.MetadataMode.NONE),collage=spec));onStarted()}
     }
     fun overwritePhoto(item:GalleryMedia,recipe:PhotoRecipe,options:PhotoExportOptions) = startPhotoExport(listOf(item),recipe,options,true)
     fun overwriteVideo(item:GalleryMedia,recipe:VideoRecipe) = exportOperation {de.luma.gallery.data.ExportController.start(getApplication(),de.luma.gallery.data.ExportRequest(items=listOf(item),video=recipe,overwrite=true))}

@@ -56,6 +56,25 @@ class SettingsViewModelTest {
         assertEquals(false, fake.value.value[booleanPreferencesKey("newestFirst")])
     }
 
+    // Ein noch offener Export sperrt neue: die Collage muss dann offen bleiben, statt verworfen zu werden
+    @Test fun aCollageOnlyClosesOnceItsExportHasReallyStarted()=runBlocking {
+        val app=RuntimeEnvironment.getApplication()
+        val photos=(1..2).map {GalleryMedia("c$it",android.net.Uri.parse("content://media/external/images/media/$it"),"C$it.jpg","Camera",0)}
+        val spec=CollageSpec(tiles=photos.map {CollageTile()})
+        var closed=0
+        try {
+            withTimeout(5000) {vm.state.first {it.settingsReady}}
+            ExportController.update(ExportSnapshot(interrupted=true))
+            vm.exportCollage(photos,spec,PhotoExportOptions(PhotoFormat.JPEG,1920,95)) {closed++}
+            delay(200)
+            assertEquals(0,closed)
+            ExportController.update(ExportSnapshot());ExportController.remove(app)
+            vm.exportCollage(photos,spec,PhotoExportOptions(PhotoFormat.JPEG,1920,95)) {closed++}
+            withTimeout(5000) {ExportController.state.first {it.running}}
+            withTimeout(5000) {while(closed==0) delay(20)}
+            assertEquals(1,closed)
+        } finally {ExportController.remove(app);ExportController.update(ExportSnapshot())}
+    }
     @Test fun overwritingRemembersExportChoicesForTheNextEdit()=runBlocking {
         val app=RuntimeEnvironment.getApplication()
         ExportController.update(ExportSnapshot());ExportController.remove(app)
