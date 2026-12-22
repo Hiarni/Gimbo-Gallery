@@ -93,12 +93,13 @@ internal class TiledPhotoExporter(private val context: Context, private val regi
                 }
                 // Text und Zeichnungen lesen nur ihre eigene Kachel: direkt hineinschreiben statt die ganze Datei je Ebene zu kopieren (50 MP: 200 MB)
                 if(text!=null || mark!!.kind !in listOf(MarkupKind.PIXELATE,MarkupKind.CLONE,MarkupKind.HEAL,MarkupKind.INPAINT)) {paint(current);continue}
-                // Verpixeln, Klonen, Heilen und Füllen lesen Nachbarpixel aus dem unveränderten Stand: in eine Kopie schreiben
+                if(mark.kind==MarkupKind.INPAINT) {DiskPhotoLayers.inpaint(current,mark,check);continue}
+                // Verpixeln, Klonen und Heilen lesen Nachbarpixel aus dem unveränderten Stand: in eine Kopie schreiben
                 val file=File.createTempFile("luma_tile_",".argb",context.cacheDir);files+=file
                 val next=DiskRaster(file,current.width,current.height)
                 try {
                     current.file.inputStream().use{input->file.outputStream().use{out->val buffer=ByteArray(65536);while(true){check();val n=input.read(buffer);if(n<0)break;out.write(buffer,0,n)}}}
-                    if(mark.kind==MarkupKind.INPAINT) DiskPhotoLayers.inpaint(current,next,mark,check) else paint(next)
+                    paint(next)
                 } catch(e: Throwable){next.close();throw e}
                 current.close();current.file.delete();raster=next
             }
