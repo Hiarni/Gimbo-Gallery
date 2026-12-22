@@ -111,6 +111,8 @@ internal fun MediaChoiceDialog(media:List<GalleryMedia>,minimum:Int,maximum:Int,
     val strings=appStrings()
     // Bis zu 5.000 IDs (Tresor): über SAVED_ID_LIMIT nicht speichern, sonst stürzt die App beim Wechsel in den Hintergrund ab
     var selected by rememberIdList(boundedTransferIds) {emptyList()}
+    // Nur was noch da ist zählt (Prozessende vor dem Laden, anderswo gelöscht): sonst bekäme die Collage zu wenige Fotos
+    val chosen=remember(selected,media) {val byId=media.associateBy {it.id};selected.mapNotNull(byId::get)}
     androidx.compose.ui.window.Dialog(onDismissRequest=onDismiss) {
         Surface(shape=RoundedCornerShape(28.dp)) {
             Column(Modifier.fillMaxWidth().heightIn(max=620.dp).padding(16.dp)) {
@@ -127,7 +129,7 @@ internal fun MediaChoiceDialog(media:List<GalleryMedia>,minimum:Int,maximum:Int,
                 }
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.End) {
                     TextButton(onClick=onDismiss) {Text(strings.getString(R.string.cancel))}
-                    Button(onClick={val byId=media.associateBy {it.id};onChoose(selected.mapNotNull(byId::get))},enabled=selected.size in minimum..maximum) {Text(strings.getString(R.string.continue_action))}
+                    Button(onClick={onChoose(chosen)},enabled=chosen.size in minimum..maximum) {Text(strings.getString(R.string.continue_action))}
                 }
             }
         }

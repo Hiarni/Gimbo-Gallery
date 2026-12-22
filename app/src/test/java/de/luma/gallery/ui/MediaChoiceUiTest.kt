@@ -22,6 +22,17 @@ class MediaChoiceUiTest {
     private fun text(id: Int, vararg args: Any) = RuntimeEnvironment.getApplication().getString(id, *args)
     private val media = List(1500) { GalleryMedia("m$it", Uri.parse("content://media/external/images/media/$it"), "IMG_$it.jpg", "Camera", it.toLong()) }
 
+    // Fällt ein gewähltes Foto weg, darf „Weiter“ nicht zu wenige Fotos liefern (Collage verlangt mindestens 2)
+    @Test fun aChoiceThatLostAPhotoCannotContinueBelowTheMinimum() {
+        val shown = androidx.compose.runtime.mutableStateOf(media.take(3))
+        var chosen: List<GalleryMedia>? = null
+        compose.setContent { MaterialTheme { MediaChoiceDialog(shown.value, 2, 9, "Collage", {}) { chosen = it } } }
+        compose.onNodeWithText(text(R.string.select_all)).performClick()
+        compose.runOnIdle { shown.value = media.take(1) }
+        compose.onNodeWithText(text(R.string.continue_action)).assertIsNotEnabled().performClick()
+        compose.runOnIdle { assertEquals(null, chosen) }
+    }
+
     // Tresor wählt bis zu 5.000 auf einmal: so viele IDs dürfen nicht in den gespeicherten Zustand (Absturz beim Wechsel in den Hintergrund)
     @Test fun aHugeChoiceIsNotKeptInSavedState() {
         var chosen: List<GalleryMedia>? = null
