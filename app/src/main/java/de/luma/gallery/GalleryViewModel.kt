@@ -457,9 +457,16 @@ class GalleryViewModel @JvmOverloads constructor(application: Application,
         try { if (repository.canForgetMissing(library)) albumMutex.withLock {
             val known = HashSet<String>(library.size * 2).apply { library.forEach { add(it.id); add(it.uri.toString()) } }
             val drafts = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { repository.draftIds() }.filterTo(HashSet()) { it !in known }
+            // Favoriten und Archiv gelöschter Medien mit derselben Wartezeit vergessen, sonst wachsen die Listen ohne Ende
+            val marks = (repository.favorites() + repository.archived()).filterTo(HashSet()) { it !in known }
             var due = emptySet<String>()
-            albumRepository.forgetMissing(library) { ids -> repository.longMissing(ids + drafts).also { due = it } }
+            albumRepository.forgetMissing(library) { ids -> repository.longMissing(ids + drafts + marks).also { due = it } }
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { repository.clearDrafts(due.filter { it in drafts }) }
+            if (due.any { it in marks }) {
+                val favorites = repository.favorites() - due; val archived = repository.archived() - due
+                repository.saveFavorites(favorites); repository.saveArchived(archived)
+                mutableState.update { it.copy(favorites = favorites, archived = archived) }
+            }
         } }
         catch (error: Exception) { if (error is CancellationException) throw error }
     }
