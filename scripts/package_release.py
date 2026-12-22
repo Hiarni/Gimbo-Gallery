@@ -38,8 +38,16 @@ if not apk.is_file():
 release = root / "release"
 release.mkdir(exist_ok=True)
 output = release / f"Gimbo-Gallery-{version.replace(' ', '-')}.apk"
+# Eine liegengebliebene APK eines älteren Baus darf nicht unter der neuen Versionsnummer erscheinen
+signer = apksigner()
+aapt2 = signer.parent / ("aapt2.exe" if os.name == "nt" else "aapt2")
+badging = subprocess.run([str(aapt2), "dump", "badging", str(apk)], capture_output=True, text=True)
+built = re.search(r"versionName='([^']*)'", badging.stdout)
+if badging.returncode != 0 or not built or built.group(1) != version:
+    raise SystemExit(f"APK hat Version {built.group(1) if built else '?'}, erwartet {version}: zuerst ./gradlew assembleRelease ausführen.\n"
+                     + badging.stderr.strip())
 shutil.copy2(apk, output)
-check = subprocess.run([str(apksigner()), "verify", "--print-certs", str(output)], capture_output=True, text=True)
+check = subprocess.run([str(signer), "verify", "--print-certs", str(output)], capture_output=True, text=True)
 digest = re.search(r"Signer #1 certificate SHA-256 digest: ([0-9a-f]+)", check.stdout)
 if check.returncode != 0 or not digest or digest.group(1) != GIMBO_CERT:
     output.unlink()
