@@ -1,6 +1,7 @@
 package de.luma.gallery.ui
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -12,7 +13,7 @@ import de.luma.gallery.model.*
 fun MediaSortDialog(settings:AppSettings,onDismiss:()->Unit,onChange:(AppSettings)->Unit) {
     val strings=appStrings()
     AlertDialog(onDismissRequest=onDismiss,title={Text(strings.getString(R.string.sort_media))},text={
-        Column {
+        Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState())) {
             MediaSort.entries.forEach {sort->
                 TextButton(onClick={onChange(settings.copy(sort=sort,newestFirst=if(sort==settings.sort) settings.newestFirst else sort in listOf(MediaSort.DATE,MediaSort.SIZE,MediaSort.DURATION)));onDismiss()},modifier=Modifier.fillMaxWidth()) {
                     RadioButton(settings.sort==sort,onClick=null)

@@ -10,6 +10,7 @@ import androidx.compose.foundation.lazy.grid.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -322,7 +323,7 @@ fun AlbumPickerDialog(albums: List<VirtualAlbum>, count: Int, loading: Boolean, 
     var name by rememberSaveable { mutableStateOf("") }
     val valid = runCatching { albumNameKey(name) !in albums.map { albumNameKey(it.name) } }.getOrDefault(false)
     AlertDialog(onDismissRequest = onDismiss, title = { Text(strings.getString(R.string.add_to_album)) }, text = {
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(strings.getQuantityString(R.plurals.selection_location_hint, count, count))
             when {
                 loading -> LinearProgressIndicator(Modifier.fillMaxWidth())

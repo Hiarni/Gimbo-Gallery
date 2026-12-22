@@ -1232,9 +1232,9 @@ private fun DateScrubber(grid:androidx.compose.foundation.lazy.grid.LazyGridStat
 }
 
 @Composable
-private fun Welcome(onAccess: () -> Unit, onImport: () -> Unit) {
+internal fun Welcome(onAccess: () -> Unit, onImport: () -> Unit) {
     val strings = appStrings()
-    Column(Modifier.fillMaxSize().padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+    Column(Modifier.fillMaxSize().verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
         Surface(shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.primaryContainer) {
             Icon(LumaIcons.PhotoLibrary, null, Modifier.padding(26.dp).size(42.dp), tint = MaterialTheme.colorScheme.primary)
         }
@@ -1251,7 +1251,7 @@ private fun Welcome(onAccess: () -> Unit, onImport: () -> Unit) {
 
 @Composable
 fun EmptyState(icon: ImageVector, title: String, detail: String, action: String? = null, onAction: () -> Unit = {}) {
-    Column(Modifier.fillMaxSize().padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+    Column(Modifier.fillMaxSize().verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
         Icon(icon, null, Modifier.size(44.dp), tint = MaterialTheme.colorScheme.primary)
         Spacer(Modifier.height(18.dp))
         Text(title, style = MaterialTheme.typography.titleLarge)

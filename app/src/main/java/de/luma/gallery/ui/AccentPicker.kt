@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -44,7 +45,7 @@ fun AccentPicker(settings: AppSettings, enabled: Boolean, systemOption: Boolean 
         var hue by remember { mutableFloatStateOf(hsv[0]) };var saturation by remember { mutableFloatStateOf(hsv[1]) };var value by remember { mutableFloatStateOf(hsv[2]) }
         val color=android.graphics.Color.HSVToColor(floatArrayOf(hue,saturation,value)).toLong() and 0xFFFFFFFFL
         var advanced by remember { mutableStateOf(false) };var hex by remember(color) { mutableStateOf("%06X".format(Locale.ROOT,color and 0xFFFFFF)) }
-        AlertDialog(onDismissRequest={custom=false},title={Text(strings.getString(R.string.create_color))},text={ Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
+        AlertDialog(onDismissRequest={custom=false},title={Text(strings.getString(R.string.create_color))},text={ Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)) {
             Surface(Modifier.fillMaxWidth().height(64.dp),color=Color(color),shape=RoundedCornerShape(18.dp)) {
                 Box(contentAlignment=Alignment.Center) { Text(strings.getString(R.string.color_preview),color=Color(textOnAccent(color.toInt()))) }
             }
