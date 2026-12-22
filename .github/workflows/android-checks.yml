@@ -51,6 +51,8 @@ jobs:
   release:
     # Signierschlüssel nur bei Pushes auf main und Versions-Tags, nie für Pull Requests
     if: github.event_name == 'push'
+    # Erst wenn Tests und Lint grün sind: ein Tag legt sonst einen Entwurf mit fehlerhaftem Stand an
+    needs: verify
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
