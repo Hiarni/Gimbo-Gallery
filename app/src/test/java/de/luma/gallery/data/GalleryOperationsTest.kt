@@ -136,11 +136,14 @@ open class GalleryOperationsTest {
         fun active(id:Long)=cloud.records().single {!it.superseded && it.source==media(id).uri.toString()}
         assertTrue(active(1).redacted);assertEquals(3L,active(1).size)
         cloud.synchronize();assertEquals(2,cloud.records().size)
-        // Nach der Freigabe einmal mit Standort neu sichern; ein Foto ohne Standort bleibt, wie es ist
+        // Nach der Freigabe einmal mit Standort neu sichern; die Kopie ohne Standort wird ersetzt, nicht als Dublette behalten.
+        // Ein Foto ohne Standort bleibt, wie es ist
+        val old=active(1).target
         shadowOf(app).grantPermissions(android.Manifest.permission.ACCESS_MEDIA_LOCATION)
         cloud.synchronize()
         assertFalse(active(1).redacted);assertEquals(4L,active(1).size)
-        assertFalse(active(2).redacted);assertEquals(3,cloud.records().size)
+        assertFalse(active(2).redacted);assertEquals(2,cloud.records().size)
+        assertNull(DocumentTools(app).find(Uri.parse(old)))
     }
     @Test fun aBackupFolderInsideAVeryFullParentStillWorks()=runBlocking {
         repeat(5001) {docs.addFolder("full-$it","target","Ordner $it")}

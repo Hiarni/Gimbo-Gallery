@@ -158,8 +158,10 @@ class CloudBackup(private val context:Context) {
                         replace(previous,previous.copy(modified=state?.takeIf {it.size==hash.size}?.modified,volume=state?.volume ?: previous.volume,redacted=previous.redacted && !located))
                         return@forEachIndexed
                     }
-                    if(records.size>=MAX_LEDGER && !config.mirror) records.firstOrNull {it.source !in keys}?.let {old->records=records-old;dirty=true}
-                    if(records.size>=MAX_LEDGER) {skipped++;return@forEachIndexed}
+                    // Unterscheidet nur der fehlende Standort die alte Kopie, wird sie ersetzt statt als alte Fassung behalten: sonst lägen nach der Freigabe alle Fotos doppelt in der Cloud
+                    val upgrade=intact && hash!=null && previous!!.redacted && located && previous.name==m.name && redactedHash(m.uri)==previous.hash
+                    if(records.size>=MAX_LEDGER && !config.mirror && !upgrade) records.firstOrNull {it.source !in keys}?.let {old->records=records-old;dirty=true}
+                    if(records.size>=MAX_LEDGER && !upgrade) {skipped++;return@forEachIndexed}
                     val adopted=if(hash==null) null else adoptable.firstOrNull {it.size==hash.size && tools.fingerprint(it.uri)==hash}
                     val created=if(adopted!=null) adopted.uri to hash!! else {
                         val mime=context.contentResolver.getType(m.uri).orEmpty();requireMessage(mime.startsWith("image/")||mime.startsWith("video/"),R.string.not_media_file)
@@ -173,7 +175,8 @@ class CloudBackup(private val context:Context) {
                     }
                     val record=CloudRecord(UUID.randomUUID().toString(),key,created.first.toString(),m.name,created.second.sha256,created.second.size,cloudName=adopted?.name ?: tools.describe(created.first).name,
                         modified=state?.takeIf {it.size==created.second.size}?.modified,volume=state?.volume,redacted=!located && OriginalStreams.eligible(m.uri))
-                    records=records.mapNotNull {if(it.id==previous?.id) it.takeIf {intact && config.mirror}?.copy(superseded=true) else it}+record
+                    val replaced=upgrade && withContext(NonCancellable) {runCatching {DocumentsContract.deleteDocument(context.contentResolver,Uri.parse(previous!!.target))}.getOrDefault(false)}
+                    records=records.mapNotNull {if(it.id==previous?.id) it.takeIf {intact && config.mirror && !replaced}?.copy(superseded=true) else it}+record
                     active[key]=record;referenced+=record.target;dirty=true;save(false)
                 } catch(e:CancellationException) {throw e} catch(e:Exception) {
                     // Eine unlesbare Quelle (veralteter MediaStore-Eintrag) überspringen; fehlender Zielordner und volles Verzeichnis bleiben endgültig
@@ -192,6 +195,14 @@ class CloudBackup(private val context:Context) {
     private fun fullAccess(video:Boolean):Boolean {
         val permission=if(Build.VERSION.SDK_INT>=33) {if(video) Manifest.permission.READ_MEDIA_VIDEO else Manifest.permission.READ_MEDIA_IMAGES} else Manifest.permission.READ_EXTERNAL_STORAGE
         return ContextCompat.checkSelfPermission(context,permission)==PackageManager.PERMISSION_GRANTED
+    }
+    // Prüfsumme der Fassung ohne Standort, wie sie ohne Freigabe gesichert wurde
+    private suspend fun redactedHash(uri:Uri):String? = withContext(Dispatchers.IO) {
+        runCatching {
+            val digest=java.security.MessageDigest.getInstance("SHA-256")
+            context.contentResolver.openInputStream(uri)!!.use {input->val buffer=ByteArray(65536);while(true) {currentCoroutineContext().ensureActive();val n=input.read(buffer);if(n<0) break;digest.update(buffer,0,n)}}
+            digest.digest().joinToString("") {"%02x".format(it)}
+        }.getOrElse {if(it is CancellationException) throw it;null}
     }
     private suspend fun candidates(records:List<CloudRecord>):List<CloudRecord> = withContext(Dispatchers.IO) {
         if(!status().mirror) return@withContext emptyList()
