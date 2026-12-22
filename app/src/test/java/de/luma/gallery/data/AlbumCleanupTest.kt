@@ -74,6 +74,10 @@ class AlbumCleanupTest {
         assertEquals(first, prefs.getString("mediaVolumesSeen", null))
         repository.canForgetMissing(library + item(2, "1234-abcd"), 120_000, setOf("external_primary", "1234-abcd"))
         assertTrue(prefs.getString("mediaVolumesSeen", null)!!.contains("1234-abcd"))
+        // Uhr ging einmal ein Jahr vor: der Stand wird beim nächsten Laden ersetzt
+        prefs.edit().putString("mediaVolumesSeen", "{\"external_primary\":${400L * 24 * 60 * 60 * 1000}}").commit()
+        repository.canForgetMissing(library, 180_000, setOf("external_primary"))
+        assertEquals("{\"external_primary\":180000}", prefs.getString("mediaVolumesSeen", null))
     }
 
     @Test fun trashDeadlinesWaitForRecentlySeenStorageThatIsNotMounted() {

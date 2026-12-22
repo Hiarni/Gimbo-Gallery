@@ -153,8 +153,10 @@ class GalleryRepository(private val context: Context, private val projectDatabas
         val blocked = seen.any { (volume, _) -> volume !in attached && volume !in present }
         // Nur Speicher mit Medien merken: ein kurz gesteckter Stick ohne Fotos hielte das Aufräumen sonst lange an
         // Schreiben nur, wenn ein Speicher neu ist, abgelaufen oder sein Stand einen Tag alt: jedes Neuladen kommt hier vorbei
-        val stale = present.any { volume -> seen[volume]?.let { now - it >= VOLUME_REFRESH_MS } ?: true } || stored?.length() != seen.size
-        present.forEach { volume -> if (seen[volume]?.let { now - it >= VOLUME_REFRESH_MS } != false) seen[volume] = now }
+        // Auch ein Stand in der Zukunft (Uhr ging einmal vor) wird ersetzt, sonst hielte er das Aufräumen bis weit danach an
+        fun old(volume: String) = seen[volume]?.let { now - it >= VOLUME_REFRESH_MS || it > now } ?: true
+        val stale = present.any(::old) || stored?.length() != seen.size
+        present.filter(::old).forEach { seen[it] = now }
         if (stale) prefs.edit { putString(MEDIA_VOLUMES, org.json.JSONObject(seen).toString()) }
         return stored != null && !blocked
     }
