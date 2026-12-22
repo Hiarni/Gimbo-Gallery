@@ -39,8 +39,6 @@ fun DuplicatesScreen(state:GalleryState,selection:Set<String>,onSelection:(Set<S
     onScan:(Boolean,Boolean)->Unit,onCancel:()->Unit,onReset:()->Unit,onPreview:(DuplicateGroup,GalleryMedia)->Unit,onRemove:(Set<String>)->Unit,checking:Boolean=false,onResume:()->Unit={}) {
     val strings=appStrings()
     val scanTask=state.duplicateTask;val scanning=scanTask?.active==true;val scanDone=scanTask?.done?:0;val scanTotal=scanTask?.total?:0
-    // Wie Galerie, Alben und Papierkorb: Zurück hebt zuerst die Auswahl auf
-    androidx.activity.compose.BackHandler(selection.isNotEmpty()) {onSelection(emptySet())}
     var similar by rememberSaveable {mutableStateOf(true)}
     var archived by rememberSaveable {mutableStateOf(false)}
     LaunchedEffect(state.duplicateTask?.id) {state.duplicateTask?.let {similar=it.similar;archived=it.archived}}
@@ -48,6 +46,8 @@ fun DuplicatesScreen(state:GalleryState,selection:Set<String>,onSelection:(Set<S
     val report=state.duplicateReport
     // Entfernt wird nur, was der Filter zeigt: Ausgeblendete Markierungen bleiben erhalten und gelten wieder unter „Alle“
     val shown=remember(selection,filter,report) {if(filter==null) selection else report?.groups.orEmpty().filter {it.kind==filter}.flatMap {g->g.files.map {it.media.id}}.toSet().let {ids->selection.filterTo(LinkedHashSet()) {it in ids}}}
+    // Wie Galerie, Alben und Papierkorb: Zurück hebt zuerst die sichtbare Auswahl auf, ausgeblendete Markierungen bleiben
+    androidx.activity.compose.BackHandler(shown.isNotEmpty()) {onSelection(selection-shown)}
     val currentReport by rememberUpdatedState(report)
     val context=LocalContext.current
     val scope=rememberCoroutineScope()
@@ -146,7 +146,7 @@ fun DuplicatesScreen(state:GalleryState,selection:Set<String>,onSelection:(Set<S
             Column(Modifier.fillMaxWidth().padding(12.dp)) {
                 Text(strings.getQuantityString(R.plurals.media_count,shown.size,shown.size))
                 Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                    TextButton(onClick={onSelection(emptySet())},enabled=!checking) {Text(strings.getString(R.string.clear_selection))}
+                    TextButton(onClick={onSelection(selection-shown)},enabled=!checking) {Text(strings.getString(R.string.clear_selection))}
                     Button(onClick={onRemove(shown)},enabled=!checking) {Text(strings.getString(R.string.duplicates_review_title))}
                 }
                 if(checking) LinearProgressIndicator(Modifier.fillMaxWidth())

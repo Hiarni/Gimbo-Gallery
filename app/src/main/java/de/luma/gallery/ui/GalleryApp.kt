@@ -392,13 +392,18 @@ fun GalleryApp(vm: GalleryViewModel) {
             if (kept.size != selection.size) selection = kept
         }
     }
+    // Neue Bibliothek: zwischengespeicherte Ableitungen der alten freigeben, sonst lägen zwei Bibliotheken im Speicher
+    val memos = androidx.lifecycle.viewmodel.compose.viewModel<Memos>()
+    if (memos.library !== state.media) { memos.slots.clear(); memos.library = state.media }
     LaunchedEffect(external) {
         val request = external ?: return@LaunchedEffect
         if (request === vm.handledExternal) return@LaunchedEffect
         vm.handledExternal = request
         val item = request.item
         // Ein offener Editor gehört zum bisherigen Bild: erst schließen, sonst liefe er mit dem neuen Bild und den alten Bearbeitungen weiter
+        // Auch den Tresor schließen (er ist nach dem Verlassen ohnehin gesperrt): sonst läge das Foto unsichtbar dahinter
         if (item != null) { if (state.editor != null) { editing = false; vm.closeEditor() }
+            if (vaultOpen) { vaultOpen = false; discardInbox(); vaultSources = emptyList() }
             openedId = item.id; if (request.kind == de.luma.gallery.ExternalKind.EDIT) { vm.beginEditor(item); editing = true } }
         else { filter = pickFilter(request.mime); page = if (filter == MediaFilter.VIDEOS) 1 else 0; album = null; virtualAlbumId = null; selection = emptySet() }
     }
@@ -988,7 +993,7 @@ internal fun <T> rememberIdList(saver: androidx.compose.runtime.saveable.Saver<T
 }
 
 // Teure Ableitungen der ganzen Bibliothek (Gruppieren, Tabellen) überleben das Verlassen eines Reiters: beim nächsten Besuch nur neu, wenn sich die Eingaben geändert haben
-internal class Memos : androidx.lifecycle.ViewModel() { val slots = HashMap<String, Pair<List<Any?>, Any?>>() }
+internal class Memos : androidx.lifecycle.ViewModel() { val slots = HashMap<String, Pair<List<Any?>, Any?>>(); var library: Any? = null }
 @Composable
 internal fun <T> rememberMemo(name: String, vararg inputs: Any?, compute: () -> T): T {
     val memos = androidx.lifecycle.viewmodel.compose.viewModel<Memos>()

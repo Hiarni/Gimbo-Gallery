@@ -32,5 +32,7 @@ class WidgetRefreshTest {
         val intent = viewIntent(context, android.net.Uri.parse("content://media/external/images/media/1"))
         assertEquals(0, intent.flags and (android.content.Intent.FLAG_ACTIVITY_NEW_DOCUMENT or android.content.Intent.FLAG_ACTIVITY_MULTIPLE_TASK))
         assertEquals(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION, intent.flags and android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        // Kennzeichen „aus der eigenen App“: Zurück führt dann in die laufende Galerie
+        assertEquals(true, intent.getBooleanExtra(de.luma.gallery.EXTRA_IN_APP, false))
     }
 }

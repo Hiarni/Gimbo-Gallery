@@ -39,6 +39,12 @@ class ResumableTransferTest {
         engine().run(task()){}
         assertNotNull(TransferJournal(context).read()?.nodes?.single()?.hash ?: DocumentTools(context).children(uri("target")).single())
     }
+    // Verschieben mit abweichender Länge: die Quelle wird danach gelöscht, also nur mit vollständig gelesener Datei
+    @Test fun aMoveWithAWrongReportedSizeIsNotFinished()=runBlocking {
+        provider.reportedSizes["source"]=999_999
+        assertTrue(runCatching {engine().run(task(move=true)){} }.isFailure)
+        assertTrue("source" in provider.records)
+    }
     @Test fun aFreshCopyReadsSourceAndTargetOnlyOnce()=runBlocking {
         engine().run(task()){}
         // Quelle beim Kopieren gehasht, Ziel einmal geprüft: große Ordner von langsamen Speichern nicht mehrfach lesen

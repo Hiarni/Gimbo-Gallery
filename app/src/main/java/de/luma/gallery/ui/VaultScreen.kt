@@ -72,8 +72,12 @@ fun VaultScreen(library:List<GalleryMedia>,initialSources:List<GalleryMedia>,onB
         opening=true;invalidated=false;operation {try {VaultController.unlock(context)} finally {opening=false}}}
     fun secure(sources:List<GalleryMedia>) {operation {VaultController.start(context,sources)}}
     // Ohne Freigabe liefert Android die Fotos ohne Standort; danach würden die Originale mit Standort gelöscht
-    val location=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {granted->val ids=locating;locating=emptyList()
-        if(granted) ids.mapNotNull {known[it]}.takeIf {it.isNotEmpty()}?.let(::secure) else error=strings.getString(R.string.vault_location_required)}
+    // Fortsetzen eines Imports braucht dieselbe Freigabe: ohne sie hielte die Aufgabe sofort wieder an
+    var resuming by androidx.compose.runtime.saveable.rememberSaveable {mutableStateOf(false)}
+    val location=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {granted->val ids=locating;locating=emptyList();val resume=resuming;resuming=false
+        if(!granted) error=strings.getString(R.string.vault_location_required)
+        else if(resume) operation {VaultController.resume(context)}
+        else ids.mapNotNull {known[it]}.takeIf {it.isNotEmpty()}?.let(::secure)}
     val credential=rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {result->if(result.resultCode==android.app.Activity.RESULT_OK) unlock()}
     val keyguard=context.getSystemService(KeyguardManager::class.java)
     DisposableEffect(Unit) {onDispose {authenticating?.cancel();if(activity?.isChangingConfigurations!=true) VaultController.lock(context)}}
@@ -157,7 +161,11 @@ fun VaultScreen(library:List<GalleryMedia>,initialSources:List<GalleryMedia>,onB
                 Text(strings.getString(R.string.review_progress,state.done,state.total))
                 TextButton(onClick={VaultController.pause(context)}) {Text(strings.getString(R.string.background_pause))}
             } else if(state.pending) Row(Modifier.padding(horizontal=8.dp)) {
-                TextButton(onClick={operation {VaultController.resume(context)}}) {Text(strings.getString(R.string.background_resume))}
+                TextButton(onClick={
+                    val missing=state.operation=="IMPORT" && androidx.core.content.ContextCompat.checkSelfPermission(context,android.Manifest.permission.ACCESS_MEDIA_LOCATION)!=android.content.pm.PackageManager.PERMISSION_GRANTED
+                    if(!missing) operation {VaultController.resume(context)}
+                    else {resuming=true;try {location.launch(android.Manifest.permission.ACCESS_MEDIA_LOCATION)} catch(_:Exception) {resuming=false;error=strings.getString(R.string.vault_location_required)}}
+                }) {Text(strings.getString(R.string.background_resume))}
                 TextButton(onClick={operation {VaultController.discard(context)}}) {Text(strings.getString(R.string.vault_discard_task))}
             }
             (error?:state.error)?.let {Text(it,Modifier.padding(16.dp),color=MaterialTheme.colorScheme.error)}

@@ -110,6 +110,8 @@ internal class ResumableTransfer(private val context: Context, private val check
                 // Verglichen wird gemeldete mit gemeldeter Größe: manche Anbieter melden dauerhaft eine andere Größe als den Inhalt
                 val now = tools.describe(Uri.parse(node.source)).size
                 requireMessage(now < 0 || reported < 0 || now == reported, R.string.copy_source_changed)
+                // Beim Verschieben wird danach die Quelle gelöscht: dort muss auch die gelesene Länge passen, sonst ginge ein abgeschnittener Rest verloren
+                requireMessage(!task.move || now < 0 || now == expected.size, R.string.copy_source_changed)
                 node.size = expected.size; node.hash = expected.sha256
                 fresh += index
                 withContext(NonCancellable) { save(task, false) }

@@ -244,7 +244,7 @@ fun AlbumsScreen(albums: List<VirtualAlbum>, library: List<GalleryMedia>, loadin
         AlbumCoverDialog(card.name,card.items,covers[key],revision,{coverKey=null}) {id->onCover(key,id);coverKey=null}
     }}
     if(arranging) AlbumArrangeDialog(orderedAlbums,folders,{arranging=false}) {a,f->onArrange(albumOrderOf(a,f,order));arranging=false}
-    if(removeMany) AlertDialog(onDismissRequest={removeMany=false},title={Text(strings.getString(R.string.remove_album_title))},
+    if(removeMany && virtualSelection.isNotEmpty()) AlertDialog(onDismissRequest={removeMany=false},title={Text(strings.getString(R.string.remove_album_title))},
         text={Text(strings.getString(R.string.remove_selected_albums_hint))},confirmButton={TextButton(onClick={onDeleteAlbums(virtualSelection);selection=selection.filterNot {it.startsWith("virtual:")}.toSet();removeMany=false},enabled=!busy) {Text(strings.getString(R.string.remove_album))}},
         dismissButton={TextButton(onClick={removeMany=false}) {Text(strings.getString(R.string.cancel))}})
     if (creating) AlbumNameDialog("", false, albums.map { albumNameKey(it.name) }.toSet(), busy,

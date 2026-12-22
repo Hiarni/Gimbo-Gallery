@@ -20,4 +20,4 @@ fun refreshWidgets(context: Context) {
 
 // Tipp aufs Foto: läuft die Galerie schon, kommt er per onNewIntent als Anfrage aus der App, Zurück führt dann in die Galerie zurück
 internal fun viewIntent(context: Context, uri: Uri) = Intent(Intent.ACTION_VIEW, uri).setClass(context, MainActivity::class.java)
-    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION).putExtra(de.luma.gallery.EXTRA_IN_APP, true)

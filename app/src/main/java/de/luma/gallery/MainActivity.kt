@@ -65,7 +65,8 @@ class MainActivity : AppCompatActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        launchRequest(intent, inApp = true)
+        // Nur eigene Widgets kennzeichnen sich: ein „Öffnen mit“ anderer Apps bleibt deren Ablauf, auch wenn es hier per onNewIntent ankommt
+        launchRequest(intent, inApp = intent.getBooleanExtra(EXTRA_IN_APP, false))
     }
     private companion object {
         // Je Prozess; null nach Prozessende, damit die Startarbeit auch bei wiederhergestellter Activity läuft
@@ -90,6 +91,8 @@ class MainActivity : AppCompatActivity() {
         }
     }
 }
+
+internal const val EXTRA_IN_APP = "gimbo.inApp"
 
 // Mehrere erlaubte Typen stehen in EXTRA_MIME_TYPES, der Haupttyp ist dann oft nur „*/*“
 internal fun pickMime(type: String?, extra: Array<String>?, dataType: String?) =

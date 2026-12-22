@@ -53,6 +53,15 @@ class DuplicatesUiTest {
         compose.onNodeWithText("Entfernen prüfen").assertDoesNotExist()
         assertNull(removal);assertEquals(setOf("2"),selected)
     }
+    // Zurück bei ausgeblendeter Auswahl: Markierungen bleiben für „Alle“ erhalten
+    @Test fun backKeepsMarksTheFilterHides() {
+        var selected by mutableStateOf(setOf("2"))
+        compose.setContent {LumaTheme(AppSettings()) {DuplicatesScreen(GalleryState(media=photos,duplicateReport=report(DuplicateKind.SIMILAR)),selected,{selected=it},{},{_,_->},{},{},{_,_->},{})}}
+        compose.onNodeWithText("Identische Dateien").performClick()
+        compose.waitForIdle()
+        compose.runOnUiThread {compose.activity.onBackPressedDispatcher.onBackPressed()}
+        compose.runOnIdle {assertEquals(setOf("2"),selected)}
+    }
     @Test fun backClearsTheSelectionBeforeLeaving() {
         var selected by mutableStateOf(setOf("2"))
         var left=0
