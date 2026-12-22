@@ -185,6 +185,18 @@ open class GalleryOperationsTest {
         cloud.deleteConfirmed(review.map {it.first}.toSet())
         assertTrue(docs.records.containsKey("foreign"));assertEquals(1,cloud.records().size)
     }
+    // Prozessende mitten in einer Cloud-Kopie (Neustart, Update): die halbe Datei wird beim nächsten Lauf ersetzt statt als Leiche neben „(2)“ zu bleiben
+    @Test fun aCloudCopyCutOffByProcessDeathIsReplaced()=runBlocking {
+        val cloud=cloud();cloud.synchronize()
+        val root=Uri.parse(app.getSharedPreferences("luma-cloud",0).getString("root",null))
+        originals.add(3,byteArrayOf(7,8,9))
+        docs.add("cut",DocumentsContract.getDocumentId(root),"Photo-3.jpg",byteArrayOf(7))
+        app.getSharedPreferences("luma-cloud",0).edit().putString("inflight","Photo-3.jpg").commit()
+        cloud.synchronize()
+        assertEquals(setOf("Photo-1.jpg","Photo-2.jpg","Photo-3.jpg"),DocumentTools(app).children(root).map {it.name}.toSet())
+        assertFalse(docs.records.containsKey("cut"))
+        assertNull(app.getSharedPreferences("luma-cloud",0).getString("inflight",null))
+    }
     @Test fun externallyChangedOrRenamedCloudCopiesAreProtected()=runBlocking {
         val cloud=cloud();cloud.synchronize();originals.files.getValue(1).writeBytes(byteArrayOf(8,8,8));cloud.synchronize()
         val old=cloud.records().first {it.superseded}

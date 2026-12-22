@@ -130,7 +130,13 @@ class CloudBackup(private val context:Context) {
         val listing=tools.children(folder,MAX_LEDGER+LIMIT)
         val currentTargets=listing.associateBy {it.uri.toString()}
         val names=listing.mapTo(mutableSetOf()) {it.name.lowercase(java.util.Locale.ROOT)}
-        val byName=listing.filter {!it.directory && it.size>=0}.groupBy {it.name}
+        // Eine Kopie, die ein Prozessende (Neustart, Update) mitten im Schreiben traf, ohne Eintrag wegräumen: sonst bliebe sie für immer liegen
+        val cutOff=prefs.getString("inflight",null)?.let {name->
+            listing.firstOrNull {it.name==name && it.uri.toString() !in records.mapTo(HashSet()) {r->r.target}}
+                ?.takeIf {runCatching {DocumentsContract.deleteDocument(context.contentResolver,it.uri)}.getOrDefault(false)}
+                ?.also {names-=name.lowercase(java.util.Locale.ROOT)}
+                .also {prefs.edit().remove("inflight").commit()}}
+        val byName=listing.filter {!it.directory && it.size>=0 && it!=cutOff}.groupBy {it.name}
         val states=withContext(Dispatchers.IO) {local(media)};val keys=media.mapTo(HashSet()) {it.uri.toString()}
         var dirty=false
         if(!config.mirror && records.any {it.superseded}) {records=records.filter {!it.superseded};dirty=true}
@@ -168,7 +174,9 @@ class CloudBackup(private val context:Context) {
                     val adopted=if(hash==null) null else adoptable.firstOrNull {it.size==hash.size && tools.fingerprint(it.uri)==hash}
                     val created=if(adopted!=null) adopted.uri to hash!! else {
                         val mime=context.contentResolver.getType(m.uri).orEmpty();requireMessage(mime.startsWith("image/")||mime.startsWith("video/"),R.string.not_media_file)
-                        val copy=tools.copyVerified(DocumentEntry(m.uri,m.name,mime,0),folder,names)
+                        val planned=DocumentTools.freeName(m.name,names)
+                        requireMessage(prefs.edit().putString("inflight",planned).commit(),R.string.storage_unavailable)
+                        val copy=try {tools.copyVerified(DocumentEntry(m.uri,m.name,mime,0),folder,names,fixed=planned)} finally {prefs.edit().remove("inflight").commit()}
                         if(hash!=null && copy.fingerprint!=hash) {
                             // Quelle hat sich beim Kopieren geändert: Kopie ohne Eintrag nicht liegen lassen, sonst legte jeder Lauf eine weitere an
                             withContext(NonCancellable) {runCatching {DocumentsContract.deleteDocument(context.contentResolver,copy.uri)}}
@@ -264,5 +272,8 @@ class CloudBackup(private val context:Context) {
     companion object {
         // Für Aufgaben, die nicht mit der Oberfläche enden dürfen (bestätigtes Löschen)
         internal val detached=kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob()+Dispatchers.IO)
-        private val mutex=Mutex();const val LIMIT=20_000;const val MAX_LEDGER=30_000;private const val MAX_BYTES=24*1024*1024}
+        private val mutex=Mutex()
+        // Läuft gerade eine Sicherung? Das Update wartet dann, statt sie mitten in einer Datei abzubrechen
+        internal val running get()=mutex.isLocked
+        const val LIMIT=20_000;const val MAX_LEDGER=30_000;private const val MAX_BYTES=24*1024*1024}
 }

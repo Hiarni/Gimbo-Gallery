@@ -87,7 +87,7 @@ object Updater {
     private val running = java.util.concurrent.atomic.AtomicBoolean()
     // Arbeit, die ein Neustart der App abbräche und die man von Hand fortsetzen müsste
     private fun busy() = de.luma.gallery.data.ExportController.state.value.running || de.luma.gallery.data.TransferController.state.value.running ||
-        de.luma.gallery.data.BackupController.state.value.running || de.luma.gallery.data.VaultController.state.value.running
+        de.luma.gallery.data.BackupController.state.value.running || de.luma.gallery.data.VaultController.state.value.running || de.luma.gallery.data.CloudBackup.running
     private inline fun exclusive(block: () -> Unit) {
         if (!running.compareAndSet(false, true)) return
         try { block() } finally { running.set(false) }
