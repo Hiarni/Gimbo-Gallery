@@ -41,12 +41,13 @@ internal fun openNotificationSettings(context: android.content.Context) {
 
 // Vor einer Hintergrundaufgabe einmal nach Benachrichtigungen fragen, sonst bleibt der Fortschritt unsichtbar; die Aufgabe startet in jedem Fall
 @Composable
-internal fun rememberWithNotifications(): (() -> Unit) -> Unit {
+internal fun rememberWithNotifications(action: () -> Unit): () -> Unit {
     val context = LocalContext.current
-    var pending by remember { mutableStateOf<(() -> Unit)?>(null) }
-    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { pending?.invoke(); pending = null }
-    return { action ->
-        if (Build.VERSION.SDK_INT < 33 || ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) action()
-        else { pending = action; permission.launch(Manifest.permission.POST_NOTIFICATIONS) }
+    // Beim Drehen während der Frage entsteht die Seite neu: dann startet deren Aufgabe
+    val current by rememberUpdatedState(action)
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { current() }
+    return {
+        if (Build.VERSION.SDK_INT < 33 || ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) current()
+        else permission.launch(Manifest.permission.POST_NOTIFICATIONS)
     }
 }

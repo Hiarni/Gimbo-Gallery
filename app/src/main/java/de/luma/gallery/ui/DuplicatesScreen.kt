@@ -60,7 +60,7 @@ fun DuplicatesScreen(state:GalleryState,selection:Set<String>,onSelection:(Set<S
         val own=report.groups.filter {it.kind==kind}.flatMapTo(HashSet()) {g->g.files.map {it.media.id}}
         onSelection((ids+(currentSelection-own)).take(MEDIA_ACTION_LIMIT).toSet())
     }
-    val withNotifications=rememberWithNotifications()
+    val scan=rememberWithNotifications {onScan(similar,archived)}
     Column(Modifier.fillMaxSize().safeDrawingPadding()) {
         Row(Modifier.fillMaxWidth().padding(horizontal=8.dp),verticalAlignment=Alignment.CenterVertically) {
             IconButton(onClick=onBack) {Icon(LumaIcons.ArrowBack,strings.getString(R.string.back))}
@@ -82,7 +82,7 @@ fun DuplicatesScreen(state:GalleryState,selection:Set<String>,onSelection:(Set<S
                             Text(strings.getString(R.string.review_progress,scanDone,scanTotal))
                             Text(strings.getString(R.string.background_continues),style=MaterialTheme.typography.bodySmall)
                             OutlinedButton(onClick=onCancel,modifier=Modifier.fillMaxWidth()) {Text(strings.getString(R.string.background_pause))}
-                        } else Button(onClick={onSelection(emptySet());withNotifications {onScan(similar,archived)}},enabled=!checking && state.media.any {!it.isVideo && !it.isImported && canManageMedia(it)},modifier=Modifier.fillMaxWidth()) {Text(strings.getString(R.string.duplicates_scan))}
+                        } else Button(onClick={onSelection(emptySet());scan()},enabled=!checking && state.media.any {!it.isVideo && !it.isImported && canManageMedia(it)},modifier=Modifier.fillMaxWidth()) {Text(strings.getString(R.string.duplicates_scan))}
                         if(state.duplicateTask?.status in listOf(de.luma.gallery.data.AnalysisStatus.PAUSED,de.luma.gallery.data.AnalysisStatus.FAILED)) {
                             OutlinedButton(onClick=onResume,modifier=Modifier.fillMaxWidth()) {Text(strings.getString(R.string.background_resume))}
                             Text(strings.getString(R.string.review_progress,scanDone,scanTotal),style=MaterialTheme.typography.bodySmall)

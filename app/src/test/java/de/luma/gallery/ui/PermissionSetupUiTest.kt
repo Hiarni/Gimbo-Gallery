@@ -14,6 +14,24 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "de")
 class PermissionSetupUiTest {
+    // Drehen, während Android nach Benachrichtigungen fragt: die Aufgabe startet danach trotzdem
+    @Test fun aTaskStartsAfterRotatingDuringTheNotificationQuestion() {
+        var launched: Int? = null; var answer = false; var started = 0; var start: () -> Unit = {}
+        val registry = object : androidx.activity.result.ActivityResultRegistry() {
+            override fun <I, O> onLaunch(requestCode: Int, contract: androidx.activity.result.contract.ActivityResultContract<I, O>, input: I, options: androidx.core.app.ActivityOptionsCompat?) { launched = requestCode }
+        }
+        val owner = object : androidx.activity.result.ActivityResultRegistryOwner { override val activityResultRegistry = registry }
+        val restore = androidx.compose.ui.test.junit4.StateRestorationTester(compose)
+        restore.setContent {
+            // Wie im echten Ablauf liegt die Antwort schon bereit, wenn die Seite neu entsteht
+            androidx.compose.runtime.remember { if (answer) registry.dispatchResult(launched!!, android.app.Activity.RESULT_OK, android.content.Intent()) }
+            androidx.compose.runtime.CompositionLocalProvider(androidx.activity.compose.LocalActivityResultRegistryOwner provides owner) { start = rememberWithNotifications { started++ } }
+        }
+        compose.runOnIdle { start() }
+        compose.runOnIdle { org.junit.Assert.assertNotNull(launched); org.junit.Assert.assertEquals(0, started); answer = true }
+        restore.emulateSavedInstanceStateRestore()
+        compose.runOnIdle { org.junit.Assert.assertEquals(1, started) }
+    }
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
 
     @Test fun listsMissingPermissionsAndLaterMarksSetupAsDone() {

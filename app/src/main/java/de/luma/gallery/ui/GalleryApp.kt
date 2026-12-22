@@ -86,7 +86,6 @@ import kotlinx.coroutines.launch
 @Composable
 fun GalleryApp(vm: GalleryViewModel) {
     val strings = appStrings()
-    val withNotifications = rememberWithNotifications()
     val transfer by de.luma.gallery.data.TransferController.state.collectAsStateWithLifecycle()
     val state by vm.state.collectAsStateWithLifecycle()
     LaunchedEffect(strings.configuration.locales.toLanguageTags()) { vm.refreshLocalizedErrors() }
@@ -175,6 +174,7 @@ fun GalleryApp(vm: GalleryViewModel) {
     var savedReview by remember {mutableStateOf(reviewDraft.read())}
     var reviewIds by rememberSaveable {mutableStateOf<List<String>?>(null)}
     val extrasLibrary=remember(state.media,state.archived) {state.media.filter {it.id !in state.archived}}
+    val scanMoods=rememberWithNotifications {vm.scanMoods(extrasLibrary)}
     var album by rememberSaveable { mutableStateOf<String?>(null) }
     var importsOpen by rememberSaveable {mutableStateOf(false)}
     // Rückfragen bleiben beim Drehen offen
@@ -727,7 +727,7 @@ fun GalleryApp(vm: GalleryViewModel) {
                                 duplicateChecking=true
                                 uiScope.launch {try {vm.verifyDuplicateRemoval(ids)?.let {items->requestMediaAction(PendingMediaAction(removalAction(),items),ActionOrigin.DUPLICATES)}} finally {duplicateChecking=false}}
                             })
-                        creativeOpen -> CreativeScreen(extrasLibrary,{creativeOpen=false},::startCollage,state.moodAnalysis,{withNotifications {vm.scanMoods(extrasLibrary)}},vm::pauseMoods,vm::resumeMoods) {media,title->
+                        creativeOpen -> CreativeScreen(extrasLibrary,{creativeOpen=false},::startCollage,state.moodAnalysis,scanMoods,vm::pauseMoods,vm::resumeMoods) {media,title->
                             // Über Einstellungen, Papierkorb, Dateien oder Projekten geöffnet: die Sammlung läge sonst dahinter
                             trashOpen=false;settingsOpen=false;filesOpen=false;managedFolder=null;managedFolderAction=null;if(projectsOpen) {projectsOpen=false;vm.closeEditor()}
                             keepBackPage();creativeIds=media.map {it.id};creativeTitle=title;creativeOpen=false;selection=emptySet();page=0;filter=MediaFilter.ALL;album=null;virtualAlbumId=null;importsOpen=false;archivedOpen=false;headerOffset=0f
