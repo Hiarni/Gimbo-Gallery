@@ -65,6 +65,35 @@ class SharePrivacyTest {
         }
     }
 
+    // Am PC umgewandelte PNGs tragen EXIF-Werte oft als Textblöcke; ExifInterface übernimmt sie unverändert
+    @Test fun stripRemovesTextChunksOfAPngAndKeepsThePicture() {
+        fun chunk(type: String, data: ByteArray): ByteArray {
+            val body = type.toByteArray() + data; val crc = java.util.zip.CRC32().apply { update(body) }.value.toInt()
+            return java.nio.ByteBuffer.allocate(body.size + 8).putInt(data.size).put(body).putInt(crc).array()
+        }
+        val plain = java.io.ByteArrayOutputStream().also { out -> android.graphics.Bitmap.createBitmap(3, 2, android.graphics.Bitmap.Config.ARGB_8888).compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out) }.toByteArray()
+        val head = 8 + 25 // Kennung und IHDR
+        val text = chunk("tEXt", "exif:GPSLatitude\u000048/1".toByteArray()) + chunk("iTXt", "XML:com.adobe.xmp\u0000\u0000\u0000de\u0000\u0000exif:GPSLatitude".toByteArray()) + chunk("zTXt", "GPSLatitude\u0000\u0000x".toByteArray())
+        val file = folder.newFile("converted.png").apply { writeBytes(plain.copyOf(head) + text + chunk("gAMA", byteArrayOf(0, 0, -79, -113)) + plain.copyOfRange(head, plain.size)) }
+        SharePrivacy.strip(file)
+        val result = String(file.readBytes(), Charsets.ISO_8859_1)
+        assertFalse(result.contains("GPSLatitude")); assertTrue(result.contains("gAMA")); assertTrue(result.contains("IEND"))
+        val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        android.graphics.BitmapFactory.decodeFile(file.path, bounds)
+        assertEquals(3 to 2, bounds.outWidth to bounds.outHeight)
+    }
+
+    // Umbenannte Downloads: der gemeldete Typ stammt aus der Endung, der Inhalt ist ein anderer
+    @Test fun aGifNamedJpegIsSharedAsGifWithoutXmp() {
+        val context = org.robolectric.RuntimeEnvironment.getApplication(); val output = folder.newFolder("share")
+        val (tagged, expected) = animatedGif(withXmp = true)
+        val source = folder.newFile("fun.jpg").apply { writeBytes(tagged) }
+        val item = de.luma.gallery.model.GalleryMedia("fun", android.net.Uri.fromFile(source), "fun.jpg", "Download", 0, size = source.length())
+        val copy = SharePrivacy.strippedCopy(context, item, output, "image/jpeg", 0)
+        assertTrue(copy.name.endsWith("-fun.gif")); assertArrayEquals(expected, copy.readBytes())
+        assertEquals(listOf(copy), output.listFiles()!!.toList())
+    }
+
     @Test fun scaledSizeKeepsAspectAndNeverEnlarges() {
         assertEquals(2560 to 1920, SharePrivacy.scaledSize(4000, 3000, 2560))
         assertEquals(960 to 1280, SharePrivacy.scaledSize(3000, 4000, 1280))

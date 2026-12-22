@@ -25,6 +25,7 @@ object SharePrivacy {
         ExifInterface.TAG_GPS_DEST_DISTANCE,ExifInterface.TAG_GPS_PROCESSING_METHOD,ExifInterface.TAG_GPS_AREA_INFORMATION,ExifInterface.TAG_GPS_DIFFERENTIAL,
         ExifInterface.TAG_GPS_H_POSITIONING_ERROR)
     private val WRITABLE = setOf("image/jpeg","image/png","image/webp")
+    private val PNG_TEXT = setOf("tEXt","zTXt","iTXt")
     private val SHRINKABLE = setOf("image/jpeg","image/heic","image/heif")
     // Aufnahmezeit bleibt erhalten, damit die empfangende App das Foto richtig einsortiert
     private val KEPT = listOf(ExifInterface.TAG_DATETIME,ExifInterface.TAG_DATETIME_ORIGINAL,ExifInterface.TAG_DATETIME_DIGITIZED,
@@ -111,12 +112,16 @@ object SharePrivacy {
     /** Kopie ohne Standort: JPEG, PNG und WebP unverändert bis auf die Metadaten, andere Formate neu als JPEG kodiert. */
     internal fun strippedCopy(context:Context,item:GalleryMedia,folder:File,mime:String,edge:Int):File {
         val base=item.name.substringBeforeLast('.').ifBlank {"photo"}.replace(Regex("[^A-Za-z0-9._ -]"),"_")
-        if(mime in WRITABLE) return File(folder,"${System.nanoTime()}-$base.${item.name.substringAfterLast('.',"jpg")}").also {file->
-            OriginalStreams.open(context,item.uri).use {input->file.outputStream().use {input.copyTo(it)}}
-            strip(file)
+        if(mime in WRITABLE) {
+            val file=File(folder,"${System.nanoTime()}-$base.${item.name.substringAfterLast('.',"jpg")}")
+            try {
+                OriginalStreams.open(context,item.uri).use {input->file.outputStream().use {input.copyTo(it)}}
+                strip(file);return file
+            // Der Typ stammt aus der Dateiendung: ist es in Wahrheit HEIC oder GIF, unten weiter wie bei diesen
+            } catch(e:Exception) {file.delete()}
         }
         // GIF mit XMP-Block (Photoshop, After Effects): nur den Block entfernen, Animation und Transparenz bleiben
-        if(mime=="image/gif") {
+        if(mime=="image/gif" || mime in WRITABLE) {
             val gif=File(folder,"${System.nanoTime()}-$base.gif")
             val copied=try {OriginalStreams.open(context,item.uri).use {input->gif.outputStream().use {copyGifWithoutXmp(input,it)}}} catch(e:Exception) {gif.delete();throw e}
             if(copied) return gif
@@ -169,16 +174,34 @@ object SharePrivacy {
         val head=ByteArray(12)
         if(data.length()<head.size) return@use
         data.readFully(head)
-        fun size(offset:Int)=(0..3).sumOf {(head[offset+it].toLong() and 255) shl 8*it}
-        fun name(offset:Int)=String(head,offset,4,Charsets.ISO_8859_1)
-        if(name(0)!="RIFF" || name(8)!="WEBP") return@use
-        val end=minOf(data.length(),size(4)+8);val buffer=ByteArray(65536)
-        var from=12L;var to=12L;var flags=-1L
+        if(chunkName(head,0)!="RIFF" || chunkName(head,8)!="WEBP") return@use
+        fun size()=(0..3).sumOf {(head[4+it].toLong() and 255) shl 8*it}
+        val end=minOf(data.length(),size()+8);var flags=-1L
+        val to=dropChunks(data,12,end,head,{val length=size();8+length+(length and 1)}) {at->
+            if(chunkName(head,0)=="VP8X") flags=at+8
+            chunkName(head,0)=="XMP "
+        }
+        if(to==end) return@use
+        data.setLength(to);data.seek(4);data.writeInt(Integer.reverseBytes((to-8).toInt()))
+        if(flags>=0) {data.seek(flags);val value=data.read();data.seek(flags);data.write(value and 0x04.inv())}
+    }
+    // PNG-Textblöcke können Koordinaten im Klartext tragen (etwa nach dem Umwandeln am PC), ExifInterface übernimmt sie unverändert
+    private fun dropPngText(file:File)=java.io.RandomAccessFile(file,"rw").use {data->
+        val head=ByteArray(8)
+        if(data.length()<head.size) return@use
+        data.readFully(head)
+        if(!head.contentEquals(byteArrayOf(0x89.toByte(),0x50,0x4E,0x47,0x0D,0x0A,0x1A,0x0A))) return@use
+        val to=dropChunks(data,8,data.length(),head,{12+(0..3).fold(0L) {sum,i->(sum shl 8) or (head[i].toLong() and 255)}}) {chunkName(head,4) in PNG_TEXT}
+        if(to<data.length()) data.setLength(to)
+    }
+    private fun chunkName(head:ByteArray,offset:Int)=String(head,offset,4,Charsets.ISO_8859_1)
+    // Rückt die behaltenen Blöcke auf und liefert das neue Ende; length und drop lesen den Blockkopf aus head, drop bekommt dessen neue Stelle
+    private fun dropChunks(data:java.io.RandomAccessFile,start:Long,end:Long,head:ByteArray,length:()->Long,drop:(Long)->Boolean):Long {
+        val buffer=ByteArray(65536);var from=start;var to=start
         while(from+8<=end) {
             data.seek(from);data.readFully(head,0,8)
-            val length=size(4);val next=minOf(end,from+8+length+(length and 1))
-            if(name(0)=="VP8X") flags=to+8
-            if(name(0)!="XMP ") {
+            val next=minOf(end,from+length())
+            if(!drop(to)) {
                 if(from==to) to=next else while(from<next) {
                     val n=minOf(buffer.size.toLong(),next-from).toInt()
                     data.seek(from);data.readFully(buffer,0,n);data.seek(to);data.write(buffer,0,n);from+=n;to+=n
@@ -186,12 +209,10 @@ object SharePrivacy {
             }
             from=next
         }
-        if(from==to) return@use
-        data.setLength(to);data.seek(4);data.writeInt(Integer.reverseBytes((to-8).toInt()))
-        if(flags>=0) {data.seek(flags);val value=data.read();data.seek(flags);data.write(value and 0x04.inv())}
+        return if(from==to) end else to
     }
     fun strip(file:File) {
-        dropWebpXmp(file)
+        dropWebpXmp(file);dropPngText(file)
         val exif=ExifInterface(file)
         GPS.forEach {exif.setAttribute(it,null)}
         // Bearbeitete Fotos (Lightroom, Snapseed) tragen den Standort oft zusätzlich im XMP
