@@ -25,12 +25,13 @@ class PhotoAdjustmentRulesTest {
         // Vergleich mit der vollen Abstandsrechnung ohne Rahmen
         fun reference(mask: PhotoMask, px: Float, py: Float): Float {
             val tx = (px - mask.x) / mask.width + .5f; val ty = (py - mask.y) / mask.height + .5f
+            val ratio = mask.width / mask.height; val sx = maxOf(ratio, 1f); val sy = maxOf(1f / ratio, 1f)
             var nearest = Float.MAX_VALUE; var inside = false
             for (i in stroke.indices) {
                 val a = stroke[i]; val b = stroke[if (mask.shape == MaskShape.FREEHAND) (i + 1) % stroke.size else minOf(i + 1, stroke.lastIndex)]
-                val dx = b.x - a.x; val dy = b.y - a.y
-                val t = if (dx * dx + dy * dy == 0f) 0f else (((tx - a.x) * dx + (ty - a.y) * dy) / (dx * dx + dy * dy)).coerceIn(0f, 1f)
-                nearest = minOf(nearest, kotlin.math.hypot(tx - a.x - t * dx, ty - a.y - t * dy))
+                val dx = (b.x - a.x) * sx; val dy = (b.y - a.y) * sy; val qx = (tx - a.x) * sx; val qy = (ty - a.y) * sy
+                val t = if (dx * dx + dy * dy == 0f) 0f else ((qx * dx + qy * dy) / (dx * dx + dy * dy)).coerceIn(0f, 1f)
+                nearest = minOf(nearest, kotlin.math.hypot(qx - t * dx, qy - t * dy))
                 if ((a.y > ty) != (b.y > ty) && tx < (b.x - a.x) * (ty - a.y) / (b.y - a.y) + a.x) inside = !inside
             }
             if (mask.shape == MaskShape.FREEHAND) return if (!inside) 0f else (nearest / (mask.feather * .05f)).coerceIn(0f, 1f)
@@ -54,5 +55,16 @@ class PhotoAdjustmentRulesTest {
         assertEquals(1f, brush.weight(.5f, .59f, aspect = 2f), 0f)
         assertEquals(1f, brush.weight(.545f, .5f, aspect = 2f), 0f)
         assertEquals(0f, brush.weight(.59f, .5f, aspect = 2f), 0f)
+    }
+    // Zuschneiden 4:3 → 1:1 skaliert Breite und Höhe der Maske verschieden: der Pinsel trifft danach dieselben Bildpunkte wie vorher
+    @Test fun cropKeepsBrushMasksOnTheSamePixels() {
+        val stroke = listOf(MarkupPoint(.5f, .5f))
+        val before = PhotoMask("crop", MaskShape.BRUSH, width = 1f, height = 1f, feather = 0f, points = stroke, brushSize = .2f)
+        // Mittiger 1:1-Ausschnitt eines 4:3-Bilds: Breite der Maske wird 4/3, Bildformat 1
+        val after = before.copy(width = 4f / 3f)
+        // Punkt 0,09 der kurzen Seite rechts vom Mittelpunkt: vorher im Bild x = .5 + .09·3/4, nachher .5 + .09
+        assertEquals(before.weight(.5f + .09f * .75f, .5f, aspect = 4f / 3f), after.weight(.59f, .5f, aspect = 1f), 0f)
+        assertEquals(before.weight(.5f + .11f * .75f, .5f, aspect = 4f / 3f), after.weight(.61f, .5f, aspect = 1f), 0f)
+        assertEquals(1f, after.weight(.59f, .5f, aspect = 1f), 0f); assertEquals(0f, after.weight(.61f, .5f, aspect = 1f), 0f)
     }
 }

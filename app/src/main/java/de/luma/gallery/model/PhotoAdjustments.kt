@@ -49,8 +49,11 @@ data class PhotoMask(val id: String, val shape: MaskShape = MaskShape.ELLIPSE, v
             val tx = (px - x) / width + .5f; val ty = (py - y) / height + .5f
             val box = pointBounds
             if (tx < box[0] || ty < box[1] || tx > box[2] || ty > box[3]) return 0f
-            // Bereichs- und Rechteckfilter bleiben in Bildanteilen: die kurze Seite ist nie größer, sie sind also nur großzügiger
-            val sx = if (aspect >= 1f) aspect else 1f; val sy = if (aspect >= 1f) 1f else 1f / aspect
+            // Maskeneinheiten in Bildpixel umrechnen (Maskenbreite/-höhe und Bildformat), gemessen an der kürzeren Achse: so bleibt
+            // der Pinsel rund, auch nachdem Zuschneiden Breite und Höhe der Maske verschieden skaliert hat.
+            // Bereichs- und Rechteckfilter bleiben in Maskeneinheiten: der Faktor ist nie kleiner als 1, sie sind also nur großzügiger
+            val ratio = aspect * width / height
+            val sx = if (ratio >= 1f) ratio else 1f; val sy = if (ratio >= 1f) 1f else 1f / ratio
             fun distance(a: MarkupPoint, b: MarkupPoint): Float {
                 val dx = (b.x - a.x) * sx; val dy = (b.y - a.y) * sy; val qx = (tx - a.x) * sx; val qy = (ty - a.y) * sy
                 val t = if (dx * dx + dy * dy == 0f) 0f else ((qx * dx + qy * dy) / (dx * dx + dy * dy)).coerceIn(0f, 1f)
