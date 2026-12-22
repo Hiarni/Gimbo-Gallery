@@ -47,7 +47,7 @@ class PhotoConsistencyHostTest {
             PhotoMarkup("heal",MarkupKind.HEAL,listOf(MarkupPoint(.6f,.7f),MarkupPoint(.75f,.75f)),width=.1f,opacity=.8f,sample=MarkupPoint(.2f,.7f))))
         val expected=PhotoEngine.render(bitmap,recipe);val output=ByteArrayOutputStream()
         try {
-            TiledPhotoExporter(context,::nativeRegions).render(GalleryMedia("source",Uri.fromFile(file),"Test.png","",0),recipe,PhotoExportOptions(PhotoFormat.PNG,8192),output)
+            TiledPhotoExporter(context,::nativeRegions,block=128).render(GalleryMedia("source",Uri.fromFile(file),"Test.png","",0),recipe,PhotoExportOptions(PhotoFormat.PNG,8192),output)
             val actual=BitmapFactory.decodeByteArray(output.toByteArray(),0,output.size())
             try {
                 var changed=0

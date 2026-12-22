@@ -12,7 +12,8 @@ import java.io.OutputStream
 import kotlin.math.*
 
 
-internal class TiledPhotoExporter(private val context: Context, private val regions: (File) -> PhotoRegions? = { PlatformPhotoRegions.open(it) }) {
+// block: Kantenlänge eines Dekodier-Schritts; Tests nehmen kleine Werte, um die Nahtstellen zu prüfen
+internal class TiledPhotoExporter(private val context: Context, private val regions: (File) -> PhotoRegions? = { PlatformPhotoRegions.open(it) }, private val block: Int = 1024) {
     suspend fun render(item: GalleryMedia, recipe: PhotoRecipe, options: PhotoExportOptions, output: OutputStream): Pair<Int,Int> = withContext(Dispatchers.IO) {
         val source=File.createTempFile("luma_tile_source_",".bin",context.cacheDir)
         val files=mutableListOf(source)
@@ -47,8 +48,9 @@ internal class TiledPhotoExporter(private val context: Context, private val regi
                 val file=File.createTempFile("luma_tile_",".argb",context.cacheDir);files+=file
                 val initial=DiskRaster(file,crop.width,crop.height);raster=initial
                 var sample=1;while(sample*2 <= 1/scale)sample*=2
-                for(y in 0 until crop.height step DiskRaster.TILE)for(x in 0 until crop.width step DiskRaster.TILE) {
-                    check();val w=minOf(DiskRaster.TILE,crop.width-x);val h=minOf(DiskRaster.TILE,crop.height-y)
+                // JPEG und PNG lassen sich nicht anspringen: jede Region dekodiert ab Bildanfang. Große Blöcke statt 128-px-Kacheln halten das fast linear
+                for(y in 0 until crop.height step block)for(x in 0 until crop.width step block) {
+                    check();val w=minOf(block,crop.width-x);val h=minOf(block,crop.height-y)
                     val left=maxOf(0,x-pad);val top=maxOf(0,y-pad);val right=minOf(crop.width,x+w+pad);val bottom=minOf(crop.height,y+h+pad)
                     val bitmap=Bitmap.createBitmap(right-left,bottom-top,Bitmap.Config.ARGB_8888)
                     try {

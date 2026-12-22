@@ -62,7 +62,7 @@ class PhotoAdvancedHostTest {
             masks=listOf(PhotoMask("mask",exposure=.5f)),texts=listOf(PhotoText("caption","Across tiles",size=.12f)))
         val expected=PhotoEngine.render(bitmap,recipe)
         val output=ByteArrayOutputStream()
-        try {TiledPhotoExporter(context, ::nativeRegions).render(source,recipe,PhotoExportOptions(PhotoFormat.PNG,8192),output)
+        try {TiledPhotoExporter(context, ::nativeRegions, block=128).render(source,recipe,PhotoExportOptions(PhotoFormat.PNG,8192),output)
             val actual=BitmapFactory.decodeByteArray(output.toByteArray(),0,output.size())
             try {assertEquals(expected.width,actual.width);assertEquals(expected.height,actual.height)
                 for(y in listOf(0,20,126,127,128,129,250,320))for(x in listOf(0,20,126,127,128,129,250)){if(x>=actual.width || y>=actual.height)continue;val a=actual.getPixel(x,y);val e=expected.getPixel(x,y)
@@ -79,7 +79,7 @@ class PhotoAdvancedHostTest {
         val source=GalleryMedia("source",Uri.fromFile(file),"Test.png","",0)
         val recipe=PhotoRecipe(markups=listOf(PhotoMarkup("repair",MarkupKind.INPAINT,listOf(MarkupPoint(128/300f,.5f)),width=.08f)))
         val output=ByteArrayOutputStream()
-        try{TiledPhotoExporter(context, ::nativeRegions).render(source,recipe,PhotoExportOptions(PhotoFormat.PNG,8192),output)
+        try{TiledPhotoExporter(context, ::nativeRegions, block=128).render(source,recipe,PhotoExportOptions(PhotoFormat.PNG,8192),output)
             val actual=BitmapFactory.decodeByteArray(output.toByteArray(),0,output.size());try{assertEquals(Color.GREEN,actual.getPixel(128,100));assertEquals(Color.GREEN,actual.getPixel(127,100));assertEquals(Color.GREEN,actual.getPixel(129,100))}finally{actual.recycle()}
         }finally{file.delete();bitmap.recycle()}
     }
@@ -92,7 +92,7 @@ class PhotoAdvancedHostTest {
             markups=listOf(PhotoMarkup("pixel",MarkupKind.PIXELATE,listOf(MarkupPoint(.35f,.3f),MarkupPoint(.55f,.7f)),blockSize=.05f),
                 PhotoMarkup("box",MarkupKind.RECTANGLE,listOf(MarkupPoint(.854f,.85f),MarkupPoint(.97f,1f)),width=.02f)))
         val expected=PhotoEngine.render(bitmap,recipe);val output=ByteArrayOutputStream()
-        try{TiledPhotoExporter(context, ::nativeRegions).render(GalleryMedia("source",Uri.fromFile(file),"Test.png","",0),recipe,PhotoExportOptions(PhotoFormat.PNG,8192),output)
+        try{TiledPhotoExporter(context, ::nativeRegions, block=128).render(GalleryMedia("source",Uri.fromFile(file),"Test.png","",0),recipe,PhotoExportOptions(PhotoFormat.PNG,8192),output)
             val actual=BitmapFactory.decodeByteArray(output.toByteArray(),0,output.size())
             try{var changed=0
                 for(y in 0 until 200)for(x in 0 until 300){val a=actual.getPixel(x,y);val e=expected.getPixel(x,y);if(e!=bitmap.getPixel(x,y))changed++
@@ -150,7 +150,7 @@ class PhotoAdvancedHostTest {
             val block=expected.getPixel(0,20);for(y in 20 until 80)for(x in 0 until 60)assertEquals("$x,$y",block,expected.getPixel(x,y))
             assertNotEquals(block,expected.getPixel(0,19))
             assertEquals(0xFFFF5252.toInt(),expected.getPixel(299,0))
-            TiledPhotoExporter(context, ::nativeRegions).render(GalleryMedia("source",Uri.fromFile(file),"Test.png","",0),recipe,PhotoExportOptions(PhotoFormat.PNG,8192),output)
+            TiledPhotoExporter(context, ::nativeRegions, block=128).render(GalleryMedia("source",Uri.fromFile(file),"Test.png","",0),recipe,PhotoExportOptions(PhotoFormat.PNG,8192),output)
             val actual=BitmapFactory.decodeByteArray(output.toByteArray(),0,output.size())
             try{for(y in 0 until 200)for(x in 0 until 300){val a=actual.getPixel(x,y);val e=expected.getPixel(x,y)
                 assertTrue("$x,$y: ${Integer.toHexString(a)} / ${Integer.toHexString(e)}",abs(Color.red(a)-Color.red(e))<=3 && abs(Color.green(a)-Color.green(e))<=3 && abs(Color.blue(a)-Color.blue(e))<=3)}
@@ -180,6 +180,18 @@ class PhotoAdvancedHostTest {
                 assertTrue("$x,$y: ${Integer.toHexString(a)} / ${Integer.toHexString(e)}",abs(Color.red(a)-Color.red(e))<=3 && abs(Color.green(a)-Color.green(e))<=3 && abs(Color.blue(a)-Color.blue(e))<=3)}
             }finally{tiled.recycle()}
         }finally{file.delete();expected.recycle();actual.recycle();bitmap.recycle()}
+    }
+    // Große Fotos: jeder Dekodier-Schritt liest das Bild ab dem Anfang, also wenige große Blöcke statt hunderter Kacheln
+    @Test fun largeExportsDecodeInFewBlocks():Unit=kotlinx.coroutines.runBlocking {
+        val context=RuntimeEnvironment.getApplication()
+        val large=Bitmap.createBitmap(2700,1800,Bitmap.Config.ARGB_8888).apply {eraseColor(Color.GRAY)}
+        val file=File.createTempFile("tile-count",".png",context.cacheDir);file.outputStream().use {large.compress(Bitmap.CompressFormat.PNG,100,it)};large.recycle()
+        var decodes=0
+        val counting={f:File->nativeRegions(f).let {inner->object:PhotoRegions {override val width=inner.width;override val height=inner.height
+            override fun decode(bounds:Rect,sample:Int):Bitmap? {decodes++;return inner.decode(bounds,sample)};override fun close()=inner.close()}}}
+        try {TiledPhotoExporter(context,counting).render(GalleryMedia("source",Uri.fromFile(file),"Large.png","",0),PhotoRecipe(exposure=.1f),PhotoExportOptions(PhotoFormat.PNG,8192),ByteArrayOutputStream())
+            assertTrue("$decodes",decodes<=6)
+        } finally {file.delete()}
     }
     private fun nativeRegions(file: File): PhotoRegions {
         val source=BitmapFactory.decodeFile(file.path)
