@@ -536,7 +536,7 @@ fun GalleryApp(vm: GalleryViewModel) {
         else if(!replace && reviewDraft.read()?.decisions?.isNotEmpty()==true) reviewReplace=fresh
         else {reviewDraft.save(fresh);savedReview=reviewDraft.read();reviewIds=fresh.ids;selection=emptySet()}
     }
-    fun startReview(items:List<GalleryMedia>,replace:Boolean=false)=beginReview(ReviewSession(items.filter(::canManageMedia).take(MEDIA_ACTION_LIMIT).map {it.id}),replace)
+    fun startReview(items:List<GalleryMedia>,replace:Boolean=false)=beginReview(ReviewSession(items.asSequence().filter(::canManageMedia).take(MEDIA_ACTION_LIMIT).map {it.id}.toList()),replace)
     fun startSeriesReview(series:List<List<GalleryMedia>>)=beginReview(seriesSession(series.map {card->card.filter(::canManageMedia).map {it.id}}),false)
     fun resumeReview() {reviewDraft.read()?.let {draft->savedReview=draft;reviewIds=draft.ids;selection=emptySet()}}
     fun openReview() {if(reviewDraft.read()!=null) resumeReview() else startReview(extrasLibrary)}
