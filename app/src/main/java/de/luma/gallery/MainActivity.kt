@@ -16,11 +16,12 @@ import de.luma.gallery.ui.GalleryApp
 // Eigene Schriftgröße als Faktor auf die System-Schriftgröße; wirkt in allen Fenstern und behält Androids nichtlineare Skalierung
 internal object TextScale {
     private fun prefs(c: android.content.Context) = c.getSharedPreferences("display", android.content.Context.MODE_PRIVATE)
+    // Nur die Schriftgröße überschreiben: eine Kopie der ganzen Konfiguration hielte auch Hell/Dunkel fest (uiMode wechselt ohne Neustart)
+    internal fun override(base: android.content.Context, scale: Float) = android.content.res.Configuration().apply { fontScale = base.resources.configuration.fontScale * scale }
     fun wrap(base: android.content.Context): android.content.Context {
         val scale = prefs(base).getFloat("textScale", 1f)
         if (scale == 1f) return base
-        val config = android.content.res.Configuration(base.resources.configuration).apply { fontScale *= scale }
-        return base.createConfigurationContext(config)
+        return base.createConfigurationContext(override(base, scale))
     }
     /** true, wenn sich der Faktor geändert hat und die Activity neu aufgebaut werden muss */
     fun store(c: android.content.Context, scale: Float): Boolean {
