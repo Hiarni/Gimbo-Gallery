@@ -133,6 +133,8 @@ fun VideoEditor(item: GalleryMedia, vm: GalleryViewModel, session: EditorSession
     LaunchedEffect(history) { VideoEditorHistory.save(session.token, history) }
     LaunchedEffect(Unit) { try { VideoGrants.sweep(context) } catch (e: Exception) { if (e is CancellationException) throw e } }
     var draft by remember(history.present) { mutableStateOf(history.present) }
+    // Für die Dateiauswahl: das Einlesen läuft weiter, während der Nutzer schneidet
+    val current by rememberUpdatedState(draft)
     var selected by rememberSaveable(session.token) { mutableStateOf("primary") }
     var page by rememberSaveable(session.token) { mutableStateOf(VideoToolPage.CLIPS) }
     var timelinePreview by rememberSaveable(session.token) { mutableStateOf(true) }
@@ -168,13 +170,14 @@ fun VideoEditor(item: GalleryMedia, vm: GalleryViewModel, session: EditorSession
             scope.launch {
                 val granted = mutableListOf<android.net.Uri>()
                 try {
-                    require(uris.size <= draft.additionalClipCapacity(item))
+                    require(uris.size <= current.additionalClipCapacity(item))
                     val additions = uris.map { uri ->
                         VideoGrants.take(context, uri); granted += uri
                         val source = vm.repository.inspectSource(uri); require(source.isVideo && source.durationMs in 500..604_800_000)
                         VideoClip(UUID.randomUUID().toString(), source)
                     }
-                    commit(draft.copy(extraClips = draft.extraClips + additions))
+                    require(additions.size <= current.additionalClipCapacity(item))
+                    commit(current.copy(extraClips = current.extraClips + additions))
                 } catch (e: Exception) { if (e is CancellationException) throw e; error = e.userMessage(strings, R.string.video_import_failed); granted.forEach { VideoGrants.releaseIfUnused(context, it) } }
                 finally { importing = false }
             }
@@ -201,7 +204,7 @@ fun VideoEditor(item: GalleryMedia, vm: GalleryViewModel, session: EditorSession
             try {
                 VideoGrants.take(context, uri)
                 val music = importMusic(context, uri, strings.getString(R.string.music))
-                commit(draft.copy(music = music))
+                commit(current.copy(music = music))
             } catch (e: Exception) { if (e is CancellationException) throw e; error = e.userMessage(strings, R.string.video_import_failed); VideoGrants.releaseIfUnused(context, uri) }
         }
     }

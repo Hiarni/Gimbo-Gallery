@@ -85,9 +85,46 @@ class VideoEditorFlowTest {
         }
     }
 
+    // Während die Musik noch eingelesen wird, geht der Schnitt weiter: beides muss danach im Projekt sein
+    @Test fun editsMadeWhileMusicIsImportedAreKept() {
+        val app = RuntimeEnvironment.getApplication(); val uri = Uri.parse("content://gimbo.test.music/song")
+        val provider = MusicProvider().apply { attachInfo(app, android.content.pm.ProviderInfo().apply { authority = "gimbo.test.music" }) }
+        org.robolectric.shadows.ShadowContentResolver.registerProviderInternal("gimbo.test.music", provider)
+        ShadowMediaMetadataRetriever.addMetadata(DataSource.toDataSource(app, uri), MediaMetadataRetriever.METADATA_KEY_DURATION, "5000")
+        val registry = object : androidx.activity.result.ActivityResultRegistry() {
+            override fun <I, O> onLaunch(requestCode: Int, contract: androidx.activity.result.contract.ActivityResultContract<I, O>, input: I, options: androidx.core.app.ActivityOptionsCompat?) {
+                dispatchResult(requestCode, android.app.Activity.RESULT_OK, android.content.Intent().setData(uri))
+            }
+        }
+        withEditor(registry = registry) { vm, _, _ ->
+            try {
+                val tool = { name: String -> compose.onNodeWithContentDescription("Videowerkzeuge").performScrollToNode(hasText(name) or hasContentDescription(name)); compose.onNode((hasText(name) or hasContentDescription(name)) and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)).performClick() }
+                tool("Ton")
+                compose.onNodeWithText("Musik hinzufügen").performScrollTo().performClick()
+                compose.waitForIdle()
+                tool("Clips")
+                compose.onNodeWithText("Ton entfernen").performScrollTo().performClick()
+                compose.runOnIdle { Assert.assertTrue(vm.state.value.editor!!.video!!.mute); Assert.assertNull(vm.state.value.editor!!.video!!.music) }
+            } finally { provider.gate.countDown() }
+            compose.waitUntil(10_000) { vm.state.value.editor!!.video!!.music != null }
+            compose.runOnIdle { Assert.assertTrue(vm.state.value.editor!!.video!!.mute) }
+        }
+    }
+    class MusicProvider : android.content.ContentProvider() {
+        val gate = java.util.concurrent.CountDownLatch(1)
+        override fun onCreate() = true
+        override fun getType(uri: Uri): String { gate.await(20, java.util.concurrent.TimeUnit.SECONDS); return "audio/mpeg" }
+        override fun query(uri: Uri, projection: Array<out String>?, selection: String?, args: Array<out String>?, order: String?): android.database.Cursor? = null
+        override fun insert(uri: Uri, values: android.content.ContentValues?): Uri? = null
+        override fun update(uri: Uri, values: android.content.ContentValues?, selection: String?, args: Array<out String>?) = 0
+        override fun delete(uri: Uri, selection: String?, args: Array<out String>?) = 0
+    }
+
     private fun withEditor(missing: Boolean = false, duration: Long = 3000,
         restore: androidx.compose.ui.test.junit4.StateRestorationTester? = null,
+        registry: androidx.activity.result.ActivityResultRegistry = compose.activity.activityResultRegistry,
         action: (GalleryViewModel, GalleryMedia, File) -> Unit) {
+        val owner = object : androidx.activity.result.ActivityResultRegistryOwner { override val activityResultRegistry = registry }
         val app = RuntimeEnvironment.getApplication()
         app.getSharedPreferences("luma", 0).edit().clear().commit()
         val database = Room.inMemoryDatabaseBuilder(app, ProjectDatabase::class.java).build()
@@ -105,7 +142,7 @@ class VideoEditorFlowTest {
             val content: @androidx.compose.runtime.Composable () -> Unit = {
                 val state by vm.state.collectAsState()
                 LumaTheme(state.settings) { Surface {
-                    state.editor?.let { VideoEditor(source, vm, it, vm::closeEditor) }
+                    CompositionLocalProvider(androidx.activity.compose.LocalActivityResultRegistryOwner provides owner) { state.editor?.let { VideoEditor(source, vm, it, vm::closeEditor) } }
                 } }
             }
             if (restore != null) restore.setContent(content) else compose.setContent(content)
