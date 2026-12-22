@@ -68,13 +68,17 @@ class RandomPhotoWidget : AppWidgetProvider() {
         Intent(context, RandomPhotoWidget::class.java).setAction(AppWidgetManager.ACTION_APPWIDGET_UPDATE).putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, ids),
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
 
-    private fun render(context: Context, id: Int, force: Boolean): RemoteViews {
+    internal fun render(context: Context, id: Int, force: Boolean): RemoteViews {
         val views = RemoteViews(context.packageName, R.layout.widget_random_photo)
         views.setOnClickPendingIntent(R.id.widget_root, PendingIntent.getActivity(context, 0,
             Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
         // App-Sprache statt Systemsprache (Android 10-12 kennen keine Sprache je App)
         val strings = de.luma.gallery.localization.localizedResources(context)
-        fun empty(text: Int) = views.apply { setTextViewText(R.id.widget_title, strings.getString(text)) }
+        fun empty(text: Int) = views.withoutPhoto().apply {
+            setTextViewText(R.id.widget_title, strings.getString(text))
+            setViewVisibility(R.id.widget_caption, View.VISIBLE)
+            setViewVisibility(R.id.widget_shuffle, View.GONE)
+        }
         if (!hasWidgetMediaAccess(context)) return empty(R.string.widget_on_this_day_permission)
         val prefs = prefs(context)
         val now = System.currentTimeMillis()
@@ -98,7 +102,7 @@ class RandomPhotoWidget : AppWidgetProvider() {
             setViewVisibility(R.id.widget_icon, View.GONE)
             setViewVisibility(R.id.widget_shuffle, View.VISIBLE)
             if (photo.timestamp > 0) setTextViewText(R.id.widget_title, DateFormat.getDateInstance(DateFormat.LONG, strings.appLocale).format(Date(photo.timestamp)))
-            else setViewVisibility(R.id.widget_caption, View.GONE)
+            setViewVisibility(R.id.widget_caption, if (photo.timestamp > 0) View.VISIBLE else View.GONE)
             setOnClickPendingIntent(R.id.widget_root, PendingIntent.getActivity(context, id,
                 viewIntent(context, photo.uri),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))

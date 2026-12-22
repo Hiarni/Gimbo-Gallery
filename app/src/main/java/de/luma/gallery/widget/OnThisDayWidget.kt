@@ -63,7 +63,10 @@ class OnThisDayWidget : AppWidgetProvider() {
             Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
         // App-Sprache statt Systemsprache (Android 10-12 kennen keine Sprache je App)
         val strings = de.luma.gallery.localization.localizedResources(context)
-        fun empty(text: Int) = views.apply { setTextViewText(R.id.widget_title, strings.getString(text)) }
+        fun empty(text: Int) = views.withoutPhoto().apply {
+            setTextViewText(R.id.widget_title, strings.getString(text))
+            setViewVisibility(R.id.widget_subtitle, View.GONE)
+        }
         if (!hasWidgetMediaAccess(context)) return empty(R.string.widget_on_this_day_permission)
         val today = Calendar.getInstance()
         val (uri, timestamp) = runCatching { pickForDay(onThisDayCandidates(context, today), today) }.getOrNull()
