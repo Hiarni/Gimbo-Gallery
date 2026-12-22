@@ -48,7 +48,16 @@ class ProjectBackupTest {
             val private = json.replace("android_asset", "data").also { assertNotEquals(json, it) }
             assertTrue(runCatching { ProjectBackup.decode(private) }.isFailure)
             assertTrue(runCatching { ProjectBackup.decode(private.replace("\"demo\":true", "\"demo\":false")) }.isFailure)
-            assertTrue(runCatching { RecipeJson.readMedia(RecipeJson.media(GalleryMedia("x", Uri.parse("file:///sdcard/x.jpg"), "x.jpg", "", 0))) }.isFailure)
+            val clip = GalleryMedia("clip", Uri.parse("content://media/external/video/media/2"), "b.mp4", "", 0, isVideo = true, durationMs = 2000)
+            val video = GalleryMedia("video", Uri.parse("content://media/external/video/media/1"), "a.mp4", "", 0, isVideo = true, durationMs = 2000)
+            projects.save(video, "Film", video = VideoRecipe(0, 2000, extraClips = listOf(VideoClip("c", clip))))
+            val withClip = ProjectBackup(database).snapshot()
+            assertEquals(2, ProjectBackup.decode(withClip).projects.size)
+            // Nur den Ort des Zusatzclips tauschen (das Rezept steht als Text in der Sicherung)
+            val edited = org.json.JSONObject(withClip)
+            val film = edited.getJSONArray("projects").let { a -> (0 until a.length()).map { a.getJSONObject(it) }.single { it.getString("name") == "Film" } }
+            film.put("recipe", org.json.JSONObject(film.getString("recipe")).apply { getJSONArray("clips").getJSONObject(0).getJSONObject("source").put("uri", "file:///data/x.mp4") }.toString())
+            assertTrue(runCatching { ProjectBackup.decode(edited.toString()) }.isFailure)
         } finally { database.close() }
     }
     @Test fun invalidBackupCannotPartiallyImportProjects() = runBlocking {

@@ -112,6 +112,8 @@ class ProjectBackup(private val database: ProjectDatabase) {
                 val photo = if (source.isVideo) null else RecipeJson.readPhoto(p.getString("recipe"))
                 val video = if (source.isVideo) RecipeJson.readVideo(p.getString("recipe")) else null
                 requireMessage(video == null || video.isValid(source.durationMs), R.string.backup_invalid)
+                // Zusatzclips ebenso (Musik und Overlays lassen ohnehin nur content:// zu)
+                requireMessage(video?.extraClips.orEmpty().all { it.source.uri.scheme == "content" }, R.string.backup_invalid)
                 EditorProject(UUID.randomUUID().toString(), projectName(p.getString("name")), source, photo, video, 0, 0)
             }, (0 until albums.length()).map { index ->
                 val a = albums.getJSONObject(index); val members = a.getJSONArray("members")

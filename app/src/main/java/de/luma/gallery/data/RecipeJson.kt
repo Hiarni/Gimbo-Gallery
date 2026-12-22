@@ -114,7 +114,7 @@ object RecipeJson {
         .put("album", source.album).put("timestamp", source.timestamp).put("video", source.isVideo).put("duration", source.durationMs).put("size", source.size).put("demo", source.isDemo).put("imported",source.isImported)
     fun readMedia(json: JSONObject): GalleryMedia {
         val uri = android.net.Uri.parse(json.getString("uri"))
-        requireMessage((uri.scheme == "content" || uri.toString().startsWith("file:///android_asset/")) && json.getString("id").length in 1..4096 && json.getString("name").length <= 4096 &&
+        requireMessage(uri.scheme in listOf("content", "file") && json.getString("id").length in 1..4096 && json.getString("name").length <= 4096 &&
             json.getString("album").length <= 4096 && json.getLong("duration") in 0..604_800_000 && json.getLong("size") >= 0, R.string.invalid_media_reference)
         return GalleryMedia(json.getString("id"), uri, json.getString("name"), json.getString("album"), json.getLong("timestamp"), json.getBoolean("video"), json.getLong("duration"), json.getLong("size"), json.getBoolean("demo"),json.optBoolean("imported",false))
     }
