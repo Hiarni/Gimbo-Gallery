@@ -38,7 +38,7 @@ class TransferService : Service() {
         wake.acquire()
         TransferController.update(TransferController.state.value.copy(running=true,interrupted=false))
         job = scope.launch {
-            var success = false
+            var success = false; var skipped = 0
             var message = strings.getString(R.string.transfer_interrupted)
             try {
                 val progress: suspend (DocumentTransferProgress) -> Unit = { p ->
@@ -50,16 +50,17 @@ class TransferService : Service() {
                 val document=withContext(Dispatchers.IO) {DocumentActionJournal(this@TransferService).read()}
                 if(document!=null) DocumentActionJournal(this@TransferService).run(this@TransferService,document)
                 else if (selected != null) {
-                    val sources = SelectionTransfer(this@TransferService).run(selected, progress)
+                    val transfer = SelectionTransfer(this@TransferService)
+                    val sources = transfer.run(selected, progress); skipped = transfer.skipped
                     TransferController.update(TransferController.state.value.copy(moveSources=sources))
-                    if (!selected.move) withContext(Dispatchers.IO) { releaseUnusedPermission(this@TransferService, android.net.Uri.parse(selected.tree)) }
+                    if (!selected.move || sources.isEmpty()) withContext(Dispatchers.IO) { releaseUnusedPermission(this@TransferService, android.net.Uri.parse(selected.tree)) }
                 } else {
                     val journal = TransferJournal(this@TransferService)
                     val task = withContext(Dispatchers.IO) { requireNotNull(journal.read()) }
                     ResumableTransfer(this@TransferService) { checkpoint -> withContext(Dispatchers.IO) { journal.write(checkpoint) } }.run(task, progress)
                     withContext(Dispatchers.IO) { journal.delete(); releaseTransferTarget(this@TransferService, task) }
                 }
-                success = true; message = strings.getString(R.string.file_action_done)
+                success = true; message = if (skipped > 0) strings.getQuantityString(R.plurals.transfer_skipped, skipped, skipped) else strings.getString(R.string.file_action_done)
             } catch (e: CancellationException) { throw e }
             catch (e: Exception) { TaskRecovery.automatic(this@TransferService,"transfer",false); message = e.userMessage(strings, R.string.file_action_failed) }
             catch (e:OutOfMemoryError) {TaskRecovery.automatic(this@TransferService,"transfer",false);message=strings.getString(R.string.image_memory_limit)}

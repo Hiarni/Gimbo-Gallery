@@ -88,6 +88,16 @@ open class GalleryOperationsTest {
         assertEquals(setOf("Photo-1.jpg","Photo-2.jpg"),children.map {it.name}.toSet())
         assertArrayEquals(byteArrayOf(1,2,3),app.contentResolver.openInputStream(children.first { it.name=="Photo-1.jpg" }.uri)!!.use { it.readBytes() })
     }
+    // Eine während des Laufs gelöschte Quelle wird übersprungen und aus dem Journal genommen, statt jedes Fortsetzen zu blockieren
+    @Test fun aSourceDeletedDuringTheRunIsSkipped()=runBlocking {
+        originals.broken+=2
+        val initial=task();SelectionJournal(app).write(initial)
+        val transfer=SelectionTransfer(app)
+        transfer.run(initial) {}
+        assertEquals(1,transfer.skipped)
+        assertEquals(setOf("Photo-1.jpg"),DocumentTools(app).children(DocumentTools(app).root(tree)).map {it.name}.toSet())
+        assertNull(SelectionJournal(app).read())
+    }
     // Verwerfen räumt die halbe Kopie weg; eine fremde, größere Datei unter dem Namen bleibt
     @Test fun discardingRemovesOnlyCutOffCopies()=runBlocking {
         val initial=task().let { t -> t.copy(copies=t.copies.map { it.copy(planned=it.media.name) }) }

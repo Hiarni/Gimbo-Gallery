@@ -48,6 +48,9 @@ internal class SelectionJournal(context: Context) {
     fun delete()=file.delete()
 }
 internal class SelectionTransfer(private val context:Context) {
+    // Während des Laufs verschwundene Quellen (von einer anderen App gelöscht): übersprungen statt die Aufgabe für immer zu blockieren
+    var skipped=0; private set
+    private fun gone(uri:Uri)=runCatching { context.contentResolver.openFileDescriptor(uri,"r")?.close() ?: return true;false }.getOrDefault(true)
     suspend fun run(initial:SelectionTask,progress:suspend(DocumentTransferProgress)->Unit):List<GalleryMedia> = withContext(Dispatchers.IO) {
         val journal=SelectionJournal(context);val tools=DocumentTools(context);val root=tools.root(Uri.parse(initial.tree))
         var task=initial
@@ -71,7 +74,7 @@ internal class SelectionTransfer(private val context:Context) {
             withContext(NonCancellable) { journal.write(task) }
         }
         task.copies.forEach { c -> c.planned?.let { names+=it.lowercase(java.util.Locale.ROOT) } }
-        var saved=android.os.SystemClock.elapsedRealtime();var dirty=false
+        var saved=android.os.SystemClock.elapsedRealtime();var dirty=false;val missing=HashSet<Int>()
         try {
             task.copies.indices.forEach { i ->
                 currentCoroutineContext().ensureActive()
@@ -84,8 +87,9 @@ internal class SelectionTransfer(private val context:Context) {
                     task=task.copy(copies=task.copies.toMutableList().also { it[i]=n.copy(target=same.first.uri.toString(),size=same.second.size,hash=same.second.sha256) })
                     dirty=true
                 } else if(n.target==null) {
-                    val mime=context.contentResolver.getType(n.media.uri).orEmpty()
-                    requireMessage(mime.startsWith("image/")||mime.startsWith("video/"),R.string.not_media_file)
+                    val mime=runCatching { context.contentResolver.getType(n.media.uri) }.getOrNull()
+                    if(mime==null && gone(n.media.uri)) { missing+=i;return@forEach }
+                    requireMessage(mime.orEmpty().let { it.startsWith("image/")||it.startsWith("video/") },R.string.not_media_file)
                     var name=n.planned
                     n.planned?.let { existing[it.lowercase(java.util.Locale.ROOT)] }?.let { left ->
                         val source=tools.fingerprint(n.media.uri,task.move);val found=runCatching { tools.fingerprint(left.uri) }.getOrNull()
@@ -97,7 +101,9 @@ internal class SelectionTransfer(private val context:Context) {
                         val removed=found!=null && found.size<source.size && runCatching { android.provider.DocumentsContract.deleteDocument(context.contentResolver,left.uri) }.getOrDefault(false)
                         if(!removed) name=null
                     }
-                    val copy=tools.copyVerified(DocumentEntry(n.media.uri,n.media.name,mime,0),root,names,task.move,name)
+                    // Ein Fehler beim Öffnen zählt nur als übersprungen, wenn die Quelle wirklich fort ist (sonst z. B. Ziel weg: Abbruch wie bisher)
+                    val copy=try { tools.copyVerified(DocumentEntry(n.media.uri,n.media.name,mime!!,0),root,names,task.move,name) }
+                        catch(e:java.io.FileNotFoundException) { if(gone(n.media.uri)) { missing+=i;return@forEach } else throw e }
                     if(task.move) requireMessage(tools.fingerprint(n.media.uri,true)==copy.fingerprint,R.string.copy_source_changed)
                     task=task.copy(copies=task.copies.toMutableList().also { it[i]=n.copy(target=copy.uri.toString(),size=copy.fingerprint.size,hash=copy.fingerprint.sha256) })
                     dirty=true
@@ -106,6 +112,9 @@ internal class SelectionTransfer(private val context:Context) {
                 }
             }
         } finally { if(dirty) withContext(NonCancellable) { runCatching { journal.write(task) } } }
+        skipped=missing.size
+        if(missing.isNotEmpty()) task=task.copy(copies=task.copies.filterIndexed { i,_ -> i !in missing })
+        if(task.copies.isEmpty()) { journal.delete();return@withContext emptyList() }
         // Kopie und Quelle prüft verifyMove() direkt vor dem Löschen noch einmal: hier nicht ein weiteres Mal alles lesen
         if(task.move) { journal.write(task.copy(waiting=true)); task.copies.map { it.media } }
         else { journal.delete();emptyList() }
