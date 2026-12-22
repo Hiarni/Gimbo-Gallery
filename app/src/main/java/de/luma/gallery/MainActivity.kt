@@ -48,12 +48,8 @@ class MainActivity : AppCompatActivity() {
         if(savedInstanceState==null || startedLanguage!=language) {
             startedLanguage=language
             kotlin.concurrent.thread {runCatching {Notices.channels(applicationContext)};Updater.cleanup(applicationContext);Notices.schedule(applicationContext);Notices.settle(applicationContext);Updater.checkIfDue(applicationContext)}
-            // Widgets sofort neu zeichnen, etwa nachdem die Medienfreigabe erteilt wurde (sonst erst beim täglichen Lauf); das Zufallsfoto wechselt dabei nicht
-            listOf(de.luma.gallery.widget.OnThisDayWidget::class.java,de.luma.gallery.widget.RandomPhotoWidget::class.java).forEach {widget->
-                android.appwidget.AppWidgetManager.getInstance(this).getAppWidgetIds(android.content.ComponentName(this,widget))
-                    .takeIf {it.isNotEmpty()}?.let {ids->sendBroadcast(Intent(android.appwidget.AppWidgetManager.ACTION_APPWIDGET_UPDATE).setClass(this,widget)
-                        .putExtra(android.appwidget.AppWidgetManager.EXTRA_APPWIDGET_IDS,ids))}
-            }
+            // Etwa nachdem die Medienfreigabe erteilt wurde (sonst erst beim täglichen Lauf)
+            de.luma.gallery.widget.refreshWidgets(this)
             de.luma.gallery.data.CloudScheduler.trash(this)
         }
         lifecycleScope.launch {

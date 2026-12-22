@@ -152,7 +152,8 @@ class GalleryViewModel @JvmOverloads constructor(application: Application,
 
     private var libraryObserver: de.luma.gallery.data.LibraryObserver? = null
     init {
-        libraryObserver = de.luma.gallery.data.LibraryObserver(application) { if (libraryVisible) refreshIfChanged(de.luma.gallery.ui.PermissionSetup.media(application)) }
+        // Widgets auch bei verdeckter Galerie: gelöscht, in den Papierkorb oder den Tresor verschoben soll nicht auf dem Startbildschirm bleiben
+        libraryObserver = de.luma.gallery.data.LibraryObserver(application) { de.luma.gallery.widget.refreshWidgets(application); if (libraryVisible) refreshIfChanged(de.luma.gallery.ui.PermissionSetup.media(application)) }
         reloadSettings()
         viewModelScope.launch {
             for (write in preferenceWrites) {

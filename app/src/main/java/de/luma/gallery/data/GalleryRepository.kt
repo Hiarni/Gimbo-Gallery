@@ -55,7 +55,7 @@ class GalleryRepository internal constructor(private val context: Context, priva
 
     private val marks = markPreferences(context)
     fun archived(): Set<String> = marks.getStringSet("archived", emptySet())!!.toSet()
-    fun saveArchived(value: Set<String>) { marks.edit { putStringSet("archived", value) } }
+    fun saveArchived(value: Set<String>) { marks.edit { putStringSet("archived", value) }; de.luma.gallery.widget.refreshWidgets(context) }
     fun favorites(): Set<String> = marks.getStringSet("favorites", emptySet())!!.toSet()
     fun saveFavorites(value: Set<String>) { marks.edit { putStringSet("favorites", value) } }
 
