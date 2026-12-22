@@ -404,9 +404,13 @@ class GalleryViewModel @JvmOverloads constructor(application: Application,
 
     fun refresh() = reloadLibrary()
     // Stand der Mediathek und des Zugriffs; jeder Ladevorgang merkt ihn sich zu Beginn, Android 10 kennt keinen Stand (null)
+    // Je eingehängtem Speicher dessen Generation: eine ausgeworfene oder eingesteckte SD-Karte ändert sonst keine Zahl
     private fun libraryKey(access: Boolean): String? {
-        val generation = if (android.os.Build.VERSION.SDK_INT >= 30) runCatching { android.provider.MediaStore.getGeneration(getApplication(), android.provider.MediaStore.VOLUME_EXTERNAL) }.getOrNull() else null
-        return generation?.let { "$it:$access" }
+        if (android.os.Build.VERSION.SDK_INT < 30) return null
+        val app = getApplication<Application>()
+        val volumes = runCatching { android.provider.MediaStore.getExternalVolumeNames(app).sorted() }.getOrNull() ?: return null
+        val parts = volumes.map { volume -> "$volume=" + (runCatching { android.provider.MediaStore.getGeneration(app, volume) }.getOrNull() ?: return null) }
+        return parts.joinToString(",") + ":$access"
     }
     // Beim Zurückkehren oder nach einer Änderungsmeldung nur neu laden, wenn sich die Mediathek oder der Zugriff seit dem letzten Laden geändert hat
     fun refreshIfChanged(access: Boolean) {
