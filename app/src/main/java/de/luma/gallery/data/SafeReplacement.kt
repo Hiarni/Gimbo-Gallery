@@ -105,13 +105,11 @@ internal class SafeReplacement(private val context:Context,private val clearDraf
         val saved=JSONObject().put("uri",item.uri.toString()).put("original",old.name).put("originalHash",originalHash)
             .put("editedHash",editedHash).put("phase","WRITING").put("draftId",item.id).put("draft",draftSnapshot(item.id)).put("name",item.name).put("volume",volume(item.uri))
         // Ab dem Umleiten der Projekte kein Abbruch mehr, sonst zeigten sie auf eine versteckte Kopie und das Original bliebe.
-        // Auch nicht beim Rücksprung aus protect: Room hätte schon festgeschrieben, withContext meldete trotzdem den Abbruch
+        // Ein einziger Block: withContext meldet einen Abbruch beim Rücksprung, zwischen zwei Blöcken wären die Projekte umgeleitet, das Original aber nie ersetzt
         withContext(NonCancellable) {
             // Erneut lesen nur, wenn umgeleitet wurde (das dauert); sonst liegt die Prüfung oben nur Augenblicke zurück
             if(ProjectSourceProtection(context).protect(item,old,task.id,originalHash)) requireMessage(hash(item.uri)==originalHash,R.string.copy_source_changed)
             write(journal,saved)
-        }
-        withContext(NonCancellable) {
             try {
                 copy(edited,item.uri)
                 requireMessage(hash(item.uri)==editedHash,R.string.copy_verify_failed)
