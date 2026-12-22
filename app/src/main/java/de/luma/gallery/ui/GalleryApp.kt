@@ -465,9 +465,11 @@ fun GalleryApp(vm: GalleryViewModel) {
     LaunchedEffect(launchRequest) {
         val request = launchRequest ?: return@LaunchedEffect
         vm.launchRequest.value = null
-        // Schnelleinstellung „Aussortieren“: Unterseiten schließen; Editor, Tresor und ein laufendes Aussortieren bleiben offen
+        // Schnelleinstellung „Aussortieren“: Unterseiten schließen; Editor, Collage, Tresor und ein laufendes Aussortieren bleiben offen
+        // Pausiertes Aussortieren: Fortschritt wie beim Pausieren übernehmen, sonst zeigt „Fortsetzen“ den alten Stand
+        fun pauseReview() { if (reviewIds != null) { reviewIds = null; savedReview = reviewDraft.read() } }
         if (request == de.luma.gallery.Notices.OPEN_SETTINGS) {
-            collageIds = null; reviewIds = null
+            pauseReview()
             if (!editing) { openedId = null; if (projectsOpen) { projectsOpen = false; vm.closeEditor() } }
             duplicatesOpen = false; duplicatePreviewIds = null; creativeOpen = false; trashOpen = false
             filesOpen = false; managedFolder = null; managedFolderAction = null
@@ -475,17 +477,16 @@ fun GalleryApp(vm: GalleryViewModel) {
             return@LaunchedEffect
         }
         if (request == de.luma.gallery.OPEN_REVIEW) {
-            collageIds = null
             if (!editing) { openedId = null; if (projectsOpen) { projectsOpen = false; vm.closeEditor() } }
             duplicatesOpen = false; duplicatePreviewIds = null; creativeOpen = false; settingsOpen = false; trashOpen = false
             filesOpen = false; managedFolder = null; managedFolderAction = null
             navigate(5)
             return@LaunchedEffect
         }
-        collageIds = null; reviewIds = null
+        pauseReview()
         if (!editing) openedId = null
         if (request == "MOODS") { duplicatesOpen = false; duplicatePreviewIds = null; creativeOpen = true } else duplicatesOpen = true
-        if (editing || vaultOpen) uiScope.launch { snackbar.showSnackbar(strings.getString(R.string.analysis_results_waiting)) }
+        if (editing || vaultOpen || collageIds != null) uiScope.launch { snackbar.showSnackbar(strings.getString(R.string.analysis_results_waiting)) }
     }
     LaunchedEffect(Unit) { vm.refreshTrash() }
     BackHandler(enabled = vaultOpen || duplicatesOpen || creativeOpen || collageIds!=null || reviewIds!=null || creativeIds!=null || (filter==MediaFilter.SCREENSHOTS || filter==MediaFilter.FAVORITES) || importsOpen || archivedOpen || filesOpen || settingsOpen || projectsOpen || trashOpen || opened != null || (album != null || virtualAlbumId != null) || selection.isNotEmpty() || page>1) {

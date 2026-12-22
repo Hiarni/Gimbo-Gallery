@@ -134,6 +134,22 @@ class GallerySelectionFlowTest {
         compose.runOnIdle { assertEquals(emptySet<String>(), vm.gallerySelection) }
     }
 
+    // Eine Benachrichtigung (Duplikate, Stimmungen, Einstellungen, Kachel) darf eine offene Collage nicht ohne Rückfrage verwerfen
+    @Test fun aNotificationKeepsAnOpenCollage() {
+        compose.setContent { GalleryApp(vm) }
+        loaded()
+        compose.onNodeWithContentDescription("Strand.jpg").performScrollTo().performTouchInput { longClick() }
+        compose.onNodeWithContentDescription("Berge.jpg").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Auswahlaktionen").performScrollToNode(hasText("Collage erstellen"))
+        compose.onNodeWithText("Collage erstellen").performClick()
+        compose.waitUntil(10_000) { compose.onAllNodesWithContentDescription("Collagevorschau").fetchSemanticsNodes().isNotEmpty() }
+        for (request in listOf("MOODS", de.luma.gallery.Notices.OPEN_SETTINGS, de.luma.gallery.OPEN_REVIEW)) {
+            compose.runOnIdle { vm.launchRequest.value = request }
+            compose.waitForIdle()
+            compose.onNodeWithContentDescription("Collagevorschau").assertExists()
+        }
+    }
+
     // Eine App will ein Video: der Videos-Reiter ist gewählt, nicht „Fotos“ über einer Videoliste
     @Test fun aVideoRequestSelectsTheVideosTab() {
         vm.external.value = ExternalRequest(ExternalKind.PICK, mime = "video/*")
