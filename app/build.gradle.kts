@@ -108,6 +108,7 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.14.1")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.8.1")
+    testImplementation("androidx.work:work-testing:2.10.1")
     robolectricSdk29("org.robolectric:android-all-instrumented:10-robolectric-5803371-i7")
     robolectricSdk35("org.robolectric:android-all-instrumented:15-robolectric-12650502-i7")
     testImplementation("androidx.compose.ui:ui-test-junit4")
