@@ -21,7 +21,7 @@ data class ExportRequest(val id: String = UUID.randomUUID().toString(), val item
     }
     fun json(): String = JSONObject().put("version", 1).put("id", id).put("items", JSONArray(items.map(RecipeJson::media)))
         .put("photo", photo?.let(RecipeJson::photo)).put("video", video?.let(RecipeJson::video)).put("completed", completed).put("skipped", skipped)
-        .put("outputPrefix",OUTPUT_PREFIX).put("collage",collage?.let(CollageEngine::json)).put("overwrite",overwrite).put("format", options.format.name).put("edge", options.maxEdge).put("quality", options.quality).put("metadata", options.metadata.name).toString()
+        .put("collage",collage?.let(CollageEngine::json)).put("overwrite",overwrite).put("format", options.format.name).put("edge", options.maxEdge).put("quality", options.quality).put("metadata", options.metadata.name).toString()
     companion object {
         // Dateiname der Ergebnisse; sie werden über ihn nach einem Abbruch wiedergefunden
         const val OUTPUT_PREFIX = "Gimbo-Galerie"

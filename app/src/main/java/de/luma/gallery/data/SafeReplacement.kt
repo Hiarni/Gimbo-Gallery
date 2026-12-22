@@ -36,13 +36,8 @@ internal class SafeReplacement(private val context:Context,private val clearDraf
         return overwriteOptions(chosen,bounds.outWidth,bounds.outHeight)
     }
     private fun directory(id:String)=File(context.filesDir,"luma-replacement-$id").also {require(java.util.UUID.fromString(id).toString()==id)}
-    private fun hash(file:File)=file.inputStream().use {digest(it)}
-    private fun hash(uri:Uri)=requireNotNull(resolver.openInputStream(android.provider.MediaStore.setRequireOriginal(uri))).use {digest(it)}
-    private fun digest(input:java.io.InputStream):String {
-        val digest=MessageDigest.getInstance("SHA-256");val buffer=ByteArray(65536)
-        while(true) {val n=input.read(buffer);if(n<0) break;digest.update(buffer,0,n)}
-        return digest.digest().joinToString("") {"%02x".format(it)}
-    }
+    private fun hash(file:File)=file.inputStream().use(::sha256Hex)
+    private fun hash(uri:Uri)=requireNotNull(resolver.openInputStream(android.provider.MediaStore.setRequireOriginal(uri))).use(::sha256Hex)
     private fun write(file:AtomicFile,json:JSONObject) {
         val stream=file.startWrite()
         try {stream.write(json.toString().toByteArray());file.finishWrite(stream)} catch(e:Throwable) {file.failWrite(stream);throw e}
@@ -205,4 +200,11 @@ internal class SafeReplacement(private val context:Context,private val clearDraf
             ?: throw de.luma.gallery.localization.MessageArgumentException(R.string.overwrite_full_quality_hint),
             metadata=if(chosen.format==PhotoFormat.JPEG) MetadataMode.CAMERA_AND_LOCATION else MetadataMode.NONE)
     }
+}
+
+// SHA-256 als Hex; gemeinsam für Überschreiben und Projektschutz, die dieselben Hashes vergleichen
+internal fun sha256Hex(input:java.io.InputStream):String {
+    val digest=MessageDigest.getInstance("SHA-256");val buffer=ByteArray(65536)
+    while(true) {val n=input.read(buffer);if(n<0) break;digest.update(buffer,0,n)}
+    return digest.digest().joinToString("") {"%02x".format(it)}
 }

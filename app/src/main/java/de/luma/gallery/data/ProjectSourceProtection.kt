@@ -33,11 +33,7 @@ internal class ProjectSourceProtection(private val context:Context,private val d
         }
         return changed
     }
-    private fun hash(file:File):String {
-        val digest=java.security.MessageDigest.getInstance("SHA-256")
-        file.inputStream().use {input->val bytes=ByteArray(65536);while(true) {val n=input.read(bytes);if(n<0) break;digest.update(bytes,0,n)}}
-        return digest.digest().joinToString("") {"%02x".format(it)}
-    }
+    private fun hash(file:File)=file.inputStream().use(::sha256Hex)
     // originalHash: schon bekannter Hash des Originals (SafeReplacement), spart einen ganzen Lesedurchgang
     // true, wenn Projekte oder Entwürfe umgeleitet wurden
     suspend fun protect(item:GalleryMedia,original:File,taskId:String,originalHash:String?=null):Boolean=withContext(Dispatchers.IO) {files.withLock {
