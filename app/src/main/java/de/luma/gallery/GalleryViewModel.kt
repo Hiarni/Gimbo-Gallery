@@ -105,6 +105,8 @@ class GalleryViewModel @JvmOverloads constructor(application: Application,
     // Originale, die nach der Standort-Freigabe gelöscht werden: übersteht das Drehen während der Systemabfrage
     internal var vaultLocationPending: List<de.luma.gallery.data.VaultItem>? = null
     var vaultSources: List<GalleryMedia> = emptyList()
+    // Offene Rückfrage „Sicherung ersetzen?“: übersteht das Drehen; die Schreibfreigabe der gewählten Datei gilt nur in diesem Prozess
+    var backupReplace: Pair<Boolean, Uri>? = null
     var handledLegacyEvent = 0L
     val legacySender = MutableStateFlow<android.content.IntentSender?>(null)
     val legacyEvent = MutableStateFlow(0L)

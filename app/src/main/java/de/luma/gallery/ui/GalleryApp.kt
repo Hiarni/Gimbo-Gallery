@@ -284,7 +284,8 @@ fun GalleryApp(vm: GalleryViewModel) {
         replaceProjectId = null
         if (uri != null && id != null) vm.prepareSourceReplacement(id, uri)
     }
-    var backupReplace by remember { mutableStateOf<Pair<Boolean,Uri>?>(null) }
+    var backupReplace by remember { mutableStateOf(vm.backupReplace) }
+    SideEffect { vm.backupReplace = backupReplace }
     fun saveBackupFile(archive: Boolean, uri: Uri) = uiScope.launch {
         val existing = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { de.luma.gallery.data.BackupController.existingBytes(context, uri) }
         if (existing > 0) backupReplace = archive to uri else if (archive) vm.saveMediaArchive(uri) else vm.saveBackup(uri)

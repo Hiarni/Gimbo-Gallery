@@ -192,6 +192,16 @@ class GallerySelectionFlowTest {
         compose.runOnIdle { assertEquals(emptySet<String>(), vm.gallerySelection) }
     }
 
+    // Gedreht während der Rückfrage „Sicherung ersetzen?“: die Rückfrage bleibt, sonst ist die gewählte Datei angelegt, aber nie beschrieben
+    @Test fun theBackupReplacePromptSurvivesRotation() {
+        val restore = androidx.compose.ui.test.junit4.StateRestorationTester(compose)
+        restore.setContent { GalleryApp(vm) }
+        loaded()
+        compose.runOnIdle { vm.backupReplace = false to android.net.Uri.parse("content://luma.test.docs/document/backup") }
+        restore.emulateSavedInstanceStateRestore()
+        compose.onNodeWithText(RuntimeEnvironment.getApplication().getString(de.luma.gallery.R.string.backup_replace_title)).assertExists()
+    }
+
     // Eine Benachrichtigung (Duplikate, Stimmungen, Einstellungen, Kachel) darf eine offene Collage nicht ohne Rückfrage verwerfen
     @Test fun aNotificationKeepsAnOpenCollage() {
         compose.setContent { GalleryApp(vm) }
