@@ -35,7 +35,7 @@ object Updater {
     private fun prefs(ctx: Context) = ctx.getSharedPreferences("updates", Context.MODE_PRIVATE)
 
     var state by mutableStateOf<UpdateState>(UpdateState.Idle)
-        private set
+        internal set
 
     fun automatic(ctx: Context) = prefs(ctx).getBoolean("automatic", true)
     fun lastChecked(ctx: Context) = prefs(ctx).getLong("checked", 0)
@@ -81,6 +81,9 @@ object Updater {
     private val busy get() = state is UpdateState.Checking || state is UpdateState.Downloading || state is UpdateState.Installing
     // Doppeltes Tippen startet sonst zwei Läufe in dieselbe Datei; der zweite kehrt sofort zurück statt zu warten
     private val running = java.util.concurrent.atomic.AtomicBoolean()
+    // Arbeit, die ein Neustart der App abbräche und die man von Hand fortsetzen müsste
+    private fun busy() = de.luma.gallery.data.ExportController.state.value.running || de.luma.gallery.data.TransferController.state.value.running ||
+        de.luma.gallery.data.BackupController.state.value.running || de.luma.gallery.data.VaultController.state.value.running
     private inline fun exclusive(block: () -> Unit) {
         if (!running.compareAndSet(false, true)) return
         try { block() } finally { running.set(false) }
@@ -112,6 +115,8 @@ object Updater {
     fun install(ctx: Context) = exclusive {
         val info = infoOf(state) ?: return@exclusive
         if (state is UpdateState.Downloading || state is UpdateState.Installing) return@exclusive
+        // Das stille Update beendet die App: laufende Arbeit erst fertig werden lassen, „Installieren“ bleibt für später
+        if (busy()) { state = UpdateState.Failed(R.string.update_wait_for_tasks, info); return@exclusive }
         confirmRequested = false
         val app = ctx.applicationContext
         val file = File(folder(app).apply { mkdirs(); listFiles()?.forEach { it.delete() } }, "Gimbo-Gallery.apk")
