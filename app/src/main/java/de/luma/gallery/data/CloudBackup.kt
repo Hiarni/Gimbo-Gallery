@@ -31,6 +31,8 @@ internal data class CloudLocal(val size:Long,val modified:String?,val volume:Str
 internal fun cloudUnchanged(previous:CloudRecord?,local:CloudLocal?,name:String,listed:DocumentEntry?,located:Boolean=false)=previous!=null && !previous.superseded && local!=null && listed!=null && previous.modified!=null &&
     previous.modified==local.modified && previous.size==local.size && previous.name==name && listed.name==previous.cloudName && (listed.size<0 || listed.size==previous.size) && !(previous.redacted && located)
 internal fun cloudPriority(previous:CloudRecord?,unchanged:Boolean)=if(unchanged) 2 else if(previous==null) 0 else 1
+// Bei gleicher Dringlichkeit kleine Dateien zuerst: ein großes Video am Anfang fräße sonst jedes Zeitfenster im Hintergrund und alles danach bliebe ungesichert
+internal fun cloudOrder(ranked:List<Pair<de.luma.gallery.model.GalleryMedia,Int>>)=ranked.sortedWith(compareBy({it.second},{it.first.size}))
 internal fun cloudKeepsVolume(volume:String?,mounted:Set<String>)=volume!=null && mounted.isNotEmpty() && volume !in mounted && volume!=android.provider.MediaStore.VOLUME_EXTERNAL
 data class CloudStatus(val tree:String?=null,val automatic:Boolean=false,val wifi:Boolean=true,val charging:Boolean=false,
     val mirror:Boolean=true,val hours:Int=24,val photos:Boolean=true,val videos:Boolean=true,val lastSync:Long=0,
@@ -135,7 +137,7 @@ class CloudBackup(private val context:Context) {
         records.filter {it.target !in currentTargets && (it.superseded || it.source !in keys)}.takeIf {it.isNotEmpty()}?.let {gone->records=records-gone.toSet();dirty=true}
         val active=records.filter {!it.superseded}.associateBy {it.source}.toMutableMap()
         val referenced=records.mapTo(mutableSetOf()) {it.target}
-        val ranked=media.map {m->val previous=active[m.uri.toString()];m to cloudPriority(previous,cloudUnchanged(previous,states[m.uri.toString()],m.name,previous?.let {currentTargets[it.target]},located))}.sortedBy {it.second}
+        val ranked=media.map {m->val previous=active[m.uri.toString()];m to cloudPriority(previous,cloudUnchanged(previous,states[m.uri.toString()],m.name,previous?.let {currentTargets[it.target]},located))}.let(::cloudOrder)
         // Über dem Limit Neues und Geändertes zuerst sichern; der Rest folgt im nächsten Lauf
         val ordered=ranked.take(LIMIT).map {it.first};val deferred=ranked.drop(LIMIT).count {it.second<2};var skipped=0;var failed=0
         var saved=android.os.SystemClock.elapsedRealtime()

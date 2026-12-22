@@ -63,6 +63,8 @@ class BackupTransferRulesTest {
         assertFalse(cloudUnchanged(record.copy(modified=null),CloudLocal(10,null),"Photo.jpg",listed))
         assertFalse(cloudUnchanged(record,CloudLocal(10,"m:5"),"Photo.jpg",null))
         assertEquals(listOf(0,1,2),listOf(cloudPriority(null,false),cloudPriority(record,false),cloudPriority(record,true)))
+        val video=GalleryMedia("v",android.net.Uri.parse("content://media/v"),"V.mp4","",0,true,size=4_000_000_000);val photo=video.copy(id="p",isVideo=false,size=3_000_000);val old=photo.copy(id="o",size=10)
+        assertEquals(listOf("p","v","o"),cloudOrder(listOf(video to 0,old to 2,photo to 0)).map {it.first.id})
     }
 
     @Test fun recordsOnUnmountedVolumesAreNeverOfferedForDeletion() {
