@@ -120,6 +120,14 @@ class DocumentTools(context: Context) {
     internal data class VerifiedCopy(val uri: Uri, val fingerprint: Fingerprint)
     internal data class Fingerprint(val size: Long, val sha256: String)
     internal suspend fun fingerprint(uri: Uri, strict: Boolean = false): Fingerprint = OriginalStreams.open(context, uri, strict).use { hashWhileActive(it) }
+    // Beginnt die Quelle genau mit diesen Bytes? Nur dann ist eine kleinere gleichnamige Datei die halbe Kopie eines abgebrochenen Laufs
+    internal suspend fun startsWith(source: Uri, part: Fingerprint, strict: Boolean = false): Boolean = OriginalStreams.open(context, source, strict).use { input ->
+        var left = part.size
+        val head = object : java.io.FilterInputStream(input) {
+            override fun read(b: ByteArray, off: Int, len: Int): Int { if (left <= 0) return -1; val n = super.read(b, off, minOf(len.toLong(), left).toInt()); if (n > 0) left -= n; return n }
+        }
+        hashWhileActive(head) == part
+    }
 
     // existing: kleingeschriebene Namen im Ziel, die der Aufrufer schon einmal gelesen hat; neue Namen kommen dazu
     internal suspend fun copyVerified(source: DocumentEntry, target: Uri, existing: MutableSet<String>, strict: Boolean = false, fixed: String? = null): VerifiedCopy {

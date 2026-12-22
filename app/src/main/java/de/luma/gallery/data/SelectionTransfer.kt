@@ -99,8 +99,9 @@ internal class SelectionTransfer(private val context:Context) {
                             task=task.copy(copies=task.copies.toMutableList().also { it[i]=n.copy(target=left.uri.toString(),size=source.size,hash=source.sha256) })
                             dirty=true;return@forEach
                         }
-                        // Kleiner als die Quelle: die halbe Kopie des abgebrochenen Laufs. Sonst gehört die Datei nicht uns und bleibt
-                        val removed=found!=null && found.size<source.size && runCatching { android.provider.DocumentsContract.deleteDocument(context.contentResolver,left.uri) }.getOrDefault(false)
+                        // Kleiner als die Quelle und beginnt wie sie: die halbe Kopie des abgebrochenen Laufs. Sonst gehört die Datei nicht uns und bleibt
+                        val ours=found!=null && found.size<source.size && runCatching { tools.startsWith(n.media.uri,found,task.move) }.getOrDefault(false)
+                        val removed=ours && runCatching { android.provider.DocumentsContract.deleteDocument(context.contentResolver,left.uri) }.getOrDefault(false)
                         if(!removed) name=null
                     }
                     // Ein Fehler beim Öffnen zählt nur als übersprungen, wenn die Quelle wirklich fort ist (sonst z. B. Ziel weg: Abbruch wie bisher)
@@ -127,7 +128,10 @@ internal class SelectionTransfer(private val context:Context) {
         val tools=DocumentTools(context)
         val byName=runCatching { tools.children(tools.root(Uri.parse(task.tree))) }.getOrNull()?.associateBy { it.name.lowercase(java.util.Locale.ROOT) } ?: return@withContext
         pending.forEach { n -> val left=byName[n.planned!!.lowercase(java.util.Locale.ROOT)] ?: return@forEach
-            if(left.size in 0 until BackupController.existingBytes(context,n.media.uri)) runCatching { android.provider.DocumentsContract.deleteDocument(context.contentResolver,left.uri) }
+            if(left.size !in 0 until BackupController.existingBytes(context,n.media.uri)) return@forEach
+            // Gleichnamige Datei des Nutzers (in der Pause abgelegt) bleibt: gelöscht wird nur, was wie die Quelle beginnt
+            val ours=runCatching { tools.startsWith(n.media.uri,tools.fingerprint(left.uri),task.move) }.getOrDefault(false)
+            if(ours) runCatching { android.provider.DocumentsContract.deleteDocument(context.contentResolver,left.uri) }
         }
     }
     // Neue Bibliotheks-IDs der verschobenen Kopien (alte ID → neue); nicht gefundene fehlen, z. B. noch nicht eingelesen

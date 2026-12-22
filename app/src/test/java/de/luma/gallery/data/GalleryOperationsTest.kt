@@ -89,6 +89,18 @@ open class GalleryOperationsTest {
         assertEquals(setOf("Photo-1.jpg","Photo-2.jpg"),children.map {it.name}.toSet())
         assertArrayEquals(byteArrayOf(1,2,3),app.contentResolver.openInputStream(children.first { it.name=="Photo-1.jpg" }.uri)!!.use { it.readBytes() })
     }
+    // Gleichnamige, kleinere Datei des Nutzers im Ziel (in der Pause abgelegt): weder Fortsetzen noch Verwerfen löscht sie
+    @Test fun aSmallerFileOfTheUserUnderThePlannedNameSurvives()=runBlocking {
+        org.robolectric.Shadows.shadowOf(app).grantPermissions(android.Manifest.permission.ACCESS_MEDIA_LOCATION)
+        val initial=task(true).let { t -> t.copy(copies=t.copies.map { it.copy(planned=it.media.name) }) }
+        docs.add("mine","target","Photo-1.jpg",byteArrayOf(7))
+        SelectionTransfer(app).dropPartials(initial)
+        suspend fun mine()=DocumentTools(app).children(DocumentTools(app).root(tree)).firstOrNull { it.name=="Photo-1.jpg" }
+        assertArrayEquals(byteArrayOf(7),app.contentResolver.openInputStream(mine()!!.uri)!!.use { it.readBytes() })
+        SelectionJournal(app).write(initial)
+        SelectionTransfer(app).run(SelectionJournal(app).read()!!) {}
+        assertArrayEquals(byteArrayOf(7),app.contentResolver.openInputStream(mine()!!.uri)!!.use { it.readBytes() })
+    }
     // Eine während des Laufs gelöschte Quelle wird übersprungen und aus dem Journal genommen, statt jedes Fortsetzen zu blockieren
     @Test fun aSourceDeletedDuringTheRunIsSkipped()=runBlocking {
         originals.broken+=2;originals.files.remove(2L)
