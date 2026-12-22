@@ -207,7 +207,10 @@ fun FileToolsScreen(onBack: () -> Unit, onChanged: () -> Unit,requestedFolder:St
         }, enabled = runCatching { documentName(name) }.isSuccess) { Text(strings.getString(R.string.save)) } },
         dismissButton = { TextButton(onClick = { naming = false }) { Text(strings.getString(R.string.cancel)) } })
     val selected = source; val target = destination
-    if (selected != null && target != null) AlertDialog(onDismissRequest = { destination = null; source = null },
+    // Abgebrochen: das eben erteilte Zielrecht wieder abgeben, außer es ist der gerade geöffnete Ordner
+    fun dropTarget() { val old = destination; destination = null; source = null
+        old?.takeIf { o -> stack.firstOrNull()?.let { permissionKey(it.toString()) } != permissionKey(o.uri.toString()) }?.let { o -> run { withContext(Dispatchers.IO) { releaseUnusedPermission(context, o.uri) } } } }
+    if (selected != null && target != null) AlertDialog(onDismissRequest = ::dropTarget,
         title = { Text(strings.getString(if (moving) R.string.move_file else R.string.copy_file)) },
         text = { Text(strings.getString(when {
             selected.directory && moving -> R.string.move_folder_review
@@ -221,5 +224,5 @@ fun FileToolsScreen(onBack: () -> Unit, onChanged: () -> Unit,requestedFolder:St
                 TransferController.start(context, selected.uri, target.uri, move, stack.lastOrNull())
             }
         }, enabled = target.directory && target.canCreate) { Text(strings.getString(R.string.confirm)) } },
-        dismissButton = { TextButton(onClick = { destination = null; source = null }) { Text(strings.getString(R.string.cancel)) } })
+        dismissButton = { TextButton(onClick = ::dropTarget) { Text(strings.getString(R.string.cancel)) } })
 }

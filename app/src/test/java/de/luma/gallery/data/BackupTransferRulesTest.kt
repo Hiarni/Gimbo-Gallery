@@ -82,6 +82,19 @@ class BackupTransferRulesTest {
         } finally {resolver.persistedUriPermissions.toList().forEach {resolver.releasePersistableUriPermission(it.uri,flags)}}
     }
 
+    // Verworfene Ordnerübertragung: auch dann geht das Zielrecht zurück, nicht nur nach Erfolg
+    @Test fun discardedFolderTransferGivesBackTheTargetFolderAccess()=runBlocking {
+        val app=RuntimeEnvironment.getApplication();val resolver=app.contentResolver
+        val flags=android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+        val browse=DocumentsContract.buildTreeDocumentUri("luma.test.docs","browse");val target=DocumentsContract.buildTreeDocumentUri("luma.test.docs","target")
+        listOf(browse,target).forEach {resolver.takePersistableUriPermission(it,flags)}
+        try {
+            TransferJournal(app).write(TransferTask(DocumentsContract.buildDocumentUriUsingTree(browse,"browse/Urlaub").toString(),DocumentsContract.buildDocumentUriUsingTree(target,"target").toString(),false,verified=true))
+            TransferController.update(TransferSnapshot(interrupted=true))
+            TransferController.discard(app)
+            assertEquals(listOf(browse),resolver.persistedUriPermissions.map {it.uri})
+        } finally {resolver.persistedUriPermissions.toList().forEach {resolver.releasePersistableUriPermission(it.uri,flags)};TransferJournal(app).delete();TransferController.update(TransferSnapshot())}
+    }
     @Test fun recordsOnUnmountedVolumesAreNeverOfferedForDeletion() {
         assertTrue(cloudKeepsVolume("1234-5678",setOf("external_primary")))
         assertFalse(cloudKeepsVolume("1234-5678",setOf("external_primary","1234-5678")))

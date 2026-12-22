@@ -60,10 +60,13 @@ object TransferController {
         check(!state.value.running)
         TaskRecovery.automatic(context,"transfer",false)
         withContext(Dispatchers.IO) {
-            runCatching { TransferJournal(context).read() }.getOrNull()?.let { task -> if (!task.verified) partialTargets(context, task).forEach { runCatching { DocumentsContract.deleteDocument(context.contentResolver, Uri.parse(it)) } } }
+            val folder = runCatching { TransferJournal(context).read() }.getOrNull()
+            folder?.let { task -> if (!task.verified) partialTargets(context, task).forEach { runCatching { DocumentsContract.deleteDocument(context.contentResolver, Uri.parse(it)) } } }
             val tree = runCatching { SelectionJournal(context).read()?.tree }.getOrNull()
             TransferJournal(context).delete(); SelectionJournal(context).delete();DocumentActionJournal(context).delete()
             tree?.let { releaseUnusedPermission(context, Uri.parse(it)) }
+            // Auch verworfen gibt die Ordnerübertragung ihr Zielrecht zurück, sonst kostet jede einen Platz im Importbudget
+            folder?.let { releaseTransferTarget(context, it) }
         }
         update(state.value.copy(interrupted = false, progress = null, moveSources = emptyList()))
     }
