@@ -175,6 +175,15 @@ class SafeReplacementTest {
         assertArrayEquals(before,provider.file.readBytes())
         assertFalse(File(app.filesDir,"luma-replacement-${task.id}").exists())
     }
+    // Sicherung beschädigt (Prüfsumme passt nicht): Wiederherstellen scheitert, die Sicherung bleibt für einen weiteren Versuch liegen
+    @Test fun aFailedRecoveryOfAnUnreadableExportKeepsTheBackup()=runBlocking {
+        provider.failWrites=2
+        assertTrue(runCatching {SafeReplacement(app).replace(task)}.isFailure)
+        val dir=File(app.filesDir,"luma-replacement-${task.id}")
+        dir.listFiles {f->f.name.startsWith("original.")}!!.single().appendBytes(byteArrayOf(1))
+        assertTrue(runCatching {SafeReplacement(app).recoverAll()}.isFailure)
+        assertTrue(dir.exists())
+    }
     // Unlesbarer Auftrag und kein Schreibrecht: die Meldung sagt, dass die unvollständige Datei noch da ist
     @Test fun discardingAnUnreadableExportWithoutWriteAccessSaysTheFileIsStillThere()=runBlocking {
         provider.failWrites=2
