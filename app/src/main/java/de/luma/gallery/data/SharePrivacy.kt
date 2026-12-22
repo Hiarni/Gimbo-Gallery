@@ -123,11 +123,12 @@ object SharePrivacy {
             // Kein GIF-Inhalt, nur die Endung: wie andere Formate neu kodieren
             gif.delete()
         }
-        // HEIC und andere Formate kann ExifInterface nicht schreiben: neu kodiert und damit ohne jede Metadaten
+        // HEIC und andere Formate kann ExifInterface nicht schreiben: neu als JPEG kodiert, Aufnahmezeit und Kamera kommen ohne Standort mit
         val file=File(folder,"${System.nanoTime()}-$base.jpg")
         val budget=PhotoEngine.bitmapBudget(context)
         val image=PhotoEngine.decode(context,item.uri) {w,h->decodeEdge(w,h,edge,budget)}
         try {file.outputStream().use {image.compress(Bitmap.CompressFormat.JPEG,95,it)}} catch(e:Exception) {file.delete();throw e} finally {image.recycle()}
+        copyKept(context,item,file,stripLocation=true)
         return file
     }
     /** Längste Kante der neu kodierten Kopie: gewählte Größe bzw. Originalgröße, bei zu wenig Speicher das Größte, was noch hineinpasst. */
@@ -145,19 +146,23 @@ object SharePrivacy {
         val bounds=BitmapFactory.Options().apply {inJustDecodeBounds=true}
         context.contentResolver.openInputStream(item.uri)?.use {BitmapFactory.decodeStream(it,null,bounds)}
         if(bounds.outWidth>0 && scaledSize(bounds.outWidth,bounds.outHeight,edge)==null) return null
-        // Ohne ACCESS_MEDIA_LOCATION wäre der Standort geschwärzt; er bleibt nur, wenn er geteilt werden darf
-        val source=runCatching {OriginalStreams.open(context,item.uri).use {ExifInterface(it)}}.getOrNull()
         // ImageDecoder dreht die Pixel nach der EXIF-Ausrichtung, die Kopie braucht daher keine Ausrichtungsangabe
         val image=PhotoEngine.decode(context,item.uri,edge)
         val base=item.name.substringBeforeLast('.').ifBlank {"photo"}.replace(Regex("[^A-Za-z0-9._ -]"),"_")
         val file=File(folder,"${System.nanoTime()}-$base.jpg")
         try {file.outputStream().use {image.compress(Bitmap.CompressFormat.JPEG,90,it)}} catch(e:Exception) {file.delete();throw e} finally {image.recycle()}
-        if(source!=null) runCatching {
+        copyKept(context,item,file,stripLocation)
+        return file
+    }
+    // Neu kodierte Kopien: Aufnahmezeit und Kamera übernehmen, damit Empfänger richtig sortieren; den Standort nur, wenn er geteilt werden darf.
+    // Ohne ACCESS_MEDIA_LOCATION wäre er ohnehin geschwärzt
+    private fun copyKept(context:Context,item:GalleryMedia,file:File,stripLocation:Boolean) {
+        val source=runCatching {OriginalStreams.open(context,item.uri).use {ExifInterface(it)}}.getOrNull() ?: return
+        runCatching {
             val target=ExifInterface(file)
             (if(stripLocation) KEPT else KEPT+GPS).forEach {tag->source.getAttribute(tag)?.let {target.setAttribute(tag,it)}}
             target.saveAttributes()
         }
-        return file
     }
     fun strip(file:File) {
         val exif=ExifInterface(file)

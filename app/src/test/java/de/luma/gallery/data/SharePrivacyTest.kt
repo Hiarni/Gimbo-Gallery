@@ -169,6 +169,8 @@ class SharePrivacyTest {
         val copy = SharePrivacy.strippedCopy(context, item, folder.newFolder("share"), "image/gif", 0)
         assertTrue(copy.name.endsWith("-disguised.jpg"))
         assertNull(ExifInterface(copy).latLong)
+        // Neu kodiert (wie HEIC): die Aufnahmezeit bleibt, sonst landet das Foto beim Empfänger unter „heute“
+        assertEquals("2024:07:14 18:30:05", ExifInterface(copy).getAttribute(ExifInterface.TAG_DATETIME_ORIGINAL))
     }
 
     @Test fun prepareSharesGifUnchangedAndReencodesOtherFormatsInFullSize() {
