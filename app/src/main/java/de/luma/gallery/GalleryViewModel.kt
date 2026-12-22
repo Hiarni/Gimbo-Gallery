@@ -427,8 +427,11 @@ class GalleryViewModel @JvmOverloads constructor(application: Application,
                 mutableState.update { it.copy(loading = true, error = null) }
                 try {
                     val library = repository.loadLibrary()
-                    // Gleiche Liste behalten: sonst rechnen alle remember(state.media) bei jedem Neuladen neu
-                    mutableState.update { val same = library == it.media; it.copy(media = if(same) it.media else library, importedReferences=repository.importedReferences(),loading = false, libraryRevision = it.libraryRevision + if(same) 0 else 1) }
+                    // Gleiche Liste behalten: sonst rechnen alle remember(state.media) bei jedem Neuladen neu.
+                    // Der Vergleich von 100.000 Einträgen läuft im Hintergrund, nicht im Hauptthread
+                    val previous = state.value.media
+                    val unchanged = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { library == previous }
+                    mutableState.update { val same = unchanged && it.media === previous; it.copy(media = if(same) it.media else library, importedReferences=repository.importedReferences(),loading = false, libraryRevision = it.libraryRevision + if(same) 0 else 1) }
                     forgetMissingAssignments(library)
                 } catch (error: Exception) {
                     if (error is CancellationException) throw error
