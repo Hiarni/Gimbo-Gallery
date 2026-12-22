@@ -23,6 +23,8 @@ fun CloudBackupControls() {
     val state by repository.states.collectAsState(initial=repository.status())
     val jobs by remember {CloudScheduler.observe(context)}.collectAsState(initial=emptyList())
     val running=jobs.firstOrNull {it.state==androidx.work.WorkInfo.State.RUNNING}
+    // Von Hand gestartet, aber noch ohne passende Verbindung: sichtbar warten statt scheinbar nichts zu tun
+    val waiting=running==null && jobs.any {it.state==androidx.work.WorkInfo.State.ENQUEUED && CloudScheduler.MANUAL in it.tags}
     var review by remember {mutableStateOf<List<Pair<String,String>>?>(null)}
     var busy by remember {mutableStateOf(false)}
     var error by remember {mutableStateOf<String?>(null)}
@@ -59,7 +61,8 @@ fun CloudBackupControls() {
             Button(onClick={CloudScheduler.now(context,state)},enabled=!busy&&running==null&&(state.photos||state.videos),modifier=Modifier.fillMaxWidth()) {Text(strings.getString(R.string.cloud_sync_now))}
             if(running!=null) { LinearProgressIndicator(Modifier.fillMaxWidth());val done=running.progress.getInt("done",0);val total=running.progress.getInt("total",0)
                 Text(running.progress.getString("name")?.takeIf {it.isNotBlank()}?.let {strings.getString(R.string.cloud_progress,done,total,it)} ?: "$done / $total") }
-            if(running!=null) TextButton(onClick={CloudScheduler.cancel(context)}) {Text(strings.getString(R.string.cancel))}
+            if(waiting) Text(strings.getString(R.string.cloud_waiting_network),style=MaterialTheme.typography.bodySmall)
+            if(running!=null || waiting) TextButton(onClick={CloudScheduler.cancel(context)}) {Text(strings.getString(R.string.cancel))}
             // Während eines Laufs hält der Abgleich die Sperre: die Prüfung wartete sonst bis zu seinem Ende
             if(state.mirror) OutlinedButton(onClick={run {val list=repository.deletionReview();withContext(Dispatchers.Main) {review=list}}},enabled=!busy&&running==null,modifier=Modifier.fillMaxWidth()) {Text(strings.getString(R.string.cloud_review_deletions))}
             Text(strings.getString(R.string.cloud_restore_hint),style=MaterialTheme.typography.bodySmall)

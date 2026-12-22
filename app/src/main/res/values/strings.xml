@@ -646,6 +646,7 @@
     <string name="cloud_configured">A separate Gimbo Galerie backup folder is connected.</string>
     <string name="cloud_automatic">Automatic backup</string>
     <string name="cloud_wifi">Unmetered connection only</string>
+    <string name="cloud_waiting_network">Waiting for a suitable connection (\"Unmetered connection only\" is on).</string>
     <string name="cloud_charging">Only while charging</string>
     <string name="cloud_interval">Check interval (hours)</string>
     <string name="cloud_mirror">Review local deletions for cloud sync</string>

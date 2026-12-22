@@ -113,6 +113,7 @@ class BackupTransferRulesTest {
         val cloud=local.copy(tree="content://com.google.android.apps.docs.storage/tree/x")
         assertEquals(NetworkType.UNMETERED,CloudScheduler.manualRequest(cloud).workSpec.constraints.requiredNetworkType)
         assertEquals(NetworkType.NOT_REQUIRED,CloudScheduler.manualRequest(local).workSpec.constraints.requiredNetworkType)
+        assertTrue(CloudScheduler.MANUAL in CloudScheduler.manualRequest(cloud).tags)
     }
 
     @Test fun restoredDocumentsMapToTheLibraryUriOfTheirCollection() {

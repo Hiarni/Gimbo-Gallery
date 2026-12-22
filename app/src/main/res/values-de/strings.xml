@@ -637,6 +637,7 @@
     <string name="cloud_configured">Ein eigener Gimbo Galerie-Sicherungsordner ist verbunden.</string>
     <string name="cloud_automatic">Automatische Sicherung</string>
     <string name="cloud_wifi">Nur ungetaktete Verbindung</string>
+    <string name="cloud_waiting_network">Wartet auf eine passende Verbindung („Nur ungetaktete Verbindung“ ist an).</string>
     <string name="cloud_charging">Nur beim Laden</string>
     <string name="cloud_interval">Prüfintervall (Stunden)</string>
     <string name="cloud_mirror">Lokale Löschungen für Cloud-Abgleich prüfen</string>

@@ -15,7 +15,7 @@ import java.util.concurrent.TimeUnit
 
 object CloudScheduler {
     private const val PERIODIC="luma-cloud-periodic"
-    private const val MANUAL="luma-cloud-manual"
+    internal const val MANUAL="luma-cloud-manual"
     private const val LOCAL_AUTHORITY="com.android.externalstorage.documents"
     fun configure(context:Context,config:CloudStatus,delayed:Boolean=false) {
         val manager=WorkManager.getInstance(context)
@@ -29,7 +29,7 @@ object CloudScheduler {
     internal fun network(config:CloudStatus)=if(config.tree?.let {android.net.Uri.parse(it).authority}==LOCAL_AUTHORITY) NetworkType.NOT_REQUIRED else if(config.wifi) NetworkType.UNMETERED else NetworkType.CONNECTED
     internal fun manualPolicy(states:List<WorkInfo.State>)=if(states.any {it==WorkInfo.State.RUNNING}) ExistingWorkPolicy.KEEP else ExistingWorkPolicy.REPLACE
     // Auch von Hand gestartet gilt „Nur ohne Volumenbegrenzung“: sonst gingen Gigabytes über mobile Daten
-    internal fun manualRequest(config:CloudStatus)=OneTimeWorkRequestBuilder<CloudBackupWorker>()
+    internal fun manualRequest(config:CloudStatus)=OneTimeWorkRequestBuilder<CloudBackupWorker>().addTag(MANUAL)
         .setConstraints(Constraints.Builder().setRequiredNetworkType(network(config)).build()).build()
     fun now(context:Context,config:CloudStatus) {
         val manager=WorkManager.getInstance(context);val existing=manager.getWorkInfosForUniqueWork(MANUAL)
