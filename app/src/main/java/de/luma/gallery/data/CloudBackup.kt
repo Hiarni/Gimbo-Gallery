@@ -249,5 +249,8 @@ class CloudBackup(private val context:Context) {
         val left=remaining();write(left,candidates(left).size)
         requireMessage(kept==0,R.string.cloud_conflict)
     }
-    companion object {private val mutex=Mutex();const val LIMIT=20_000;const val MAX_LEDGER=30_000;private const val MAX_BYTES=24*1024*1024}
+    companion object {
+        // Für Aufgaben, die nicht mit der Oberfläche enden dürfen (bestätigtes Löschen)
+        internal val detached=kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob()+Dispatchers.IO)
+        private val mutex=Mutex();const val LIMIT=20_000;const val MAX_LEDGER=30_000;private const val MAX_BYTES=24*1024*1024}
 }

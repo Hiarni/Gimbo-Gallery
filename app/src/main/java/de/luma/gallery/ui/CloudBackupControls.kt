@@ -27,8 +27,9 @@ fun CloudBackupControls() {
     var busy by remember {mutableStateOf(false)}
     var error by remember {mutableStateOf<String?>(null)}
     var consent by remember {mutableStateOf(false)}
-    fun run(action:suspend()->Unit) {busy=true;error=null;scope.launch {
-        try {withContext(Dispatchers.IO) {action()}} catch(e:Exception) {if(e is CancellationException) throw e;error=e.userMessage(strings,R.string.cloud_failed)} finally {busy=false}
+    // detached: läuft im Prozess weiter, wenn die Seite beim Drehen oder Verlassen verschwindet (Löschen soll nicht halb stehen bleiben)
+    fun run(detached:Boolean=false,action:suspend()->Unit) {busy=true;error=null;scope.launch {
+        try {if(detached) CloudBackup.detached.async {action()}.await() else withContext(Dispatchers.IO) {action()}} catch(e:Exception) {if(e is CancellationException) throw e;error=e.userMessage(strings,R.string.cloud_failed)} finally {busy=false}
     } }
     val picker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) {uri->if(uri!=null) run {repository.choose(uri)}}
     // Ohne diese Freigabe liefert Android die Fotos ohne Standort; wie beim ZIP-Archiv einmal fragen, eine Ablehnung gilt
@@ -70,5 +71,5 @@ fun CloudBackupControls() {
         confirmButton={TextButton(onClick={consent=false;choose()}) {Text(strings.getString(R.string.continue_action))}},dismissButton={TextButton(onClick={consent=false}) {Text(strings.getString(R.string.cancel))}})
     review?.let {list->AlertDialog(onDismissRequest={review=null},title={Text(strings.getString(R.string.cloud_review_deletions))},text={
         Text(if(list.isEmpty()) strings.getString(R.string.cloud_no_deletions) else strings.getString(R.string.cloud_delete_review,list.size)+"\n\n"+list.take(6).joinToString("\n") {it.second})
-    },confirmButton={TextButton(onClick={review=null;run {repository.deleteConfirmed(list.map {it.first}.toSet())}},enabled=list.isNotEmpty()) {Text(strings.getString(R.string.permanently_delete))}},dismissButton={TextButton(onClick={review=null}) {Text(strings.getString(R.string.cancel))}})}
+    },confirmButton={TextButton(onClick={review=null;run(detached=true) {repository.deleteConfirmed(list.map {it.first}.toSet())}},enabled=list.isNotEmpty()) {Text(strings.getString(R.string.permanently_delete))}},dismissButton={TextButton(onClick={review=null}) {Text(strings.getString(R.string.cancel))}})}
 }
