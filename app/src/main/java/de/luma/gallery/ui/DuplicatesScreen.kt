@@ -55,10 +55,10 @@ fun DuplicatesScreen(state:GalleryState,selection:Set<String>,onSelection:(Set<S
     // Nach einem Prozessende lädt das Ergebnis erst: bis dahin sagt es nichts über die Markierungen
     LaunchedEffect(report) {if(report!=null) onSelection(selection.intersect(report.groups.flatMap {it.files}.map {it.media.id}.toSet()))}
     val currentSelection by rememberUpdatedState(selection)
-    // Neu markiert wird nur die eigene Art, Markierungen der anderen bleiben
+    // Neu markiert wird nur die eigene Art, Markierungen der anderen bleiben; die neuen zuerst, sonst fielen sie an der Obergrenze weg
     fun mark(kind:DuplicateKind,report:DuplicateReport,ids:Set<String>) {
         val own=report.groups.filter {it.kind==kind}.flatMapTo(HashSet()) {g->g.files.map {it.media.id}}
-        onSelection((currentSelection-own+ids).take(MEDIA_ACTION_LIMIT).toSet())
+        onSelection((ids+(currentSelection-own)).take(MEDIA_ACTION_LIMIT).toSet())
     }
     val withNotifications=rememberWithNotifications()
     Column(Modifier.fillMaxSize().safeDrawingPadding()) {

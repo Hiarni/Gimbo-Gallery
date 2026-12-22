@@ -93,6 +93,15 @@ class DuplicatesUiTest {
         filter("Ähnliche Fotos")
         compose.onNodeWithText("Zusätzliche identische Kopien markieren").assertDoesNotExist();compose.onNodeWithText("Bestes Foto behalten").assertExists()
     }
+    // Obergrenze schon mit der anderen Art ausgeschöpft: der Knopf wirkt trotzdem
+    @Test fun aSelectionButtonStillWorksWhenTheLimitIsReached() {
+        val more=(10..210).map {GalleryMedia("$it",Uri.parse("content://media/external/images/media/$it"),"$it.jpg","Camera",0,size=100)}
+        val mixed=DuplicateReport(report(DuplicateKind.EXACT).groups+DuplicateGroup("similar",DuplicateKind.SIMILAR,more.map {DuplicateFile(it,"h${it.id}",100)}),203,0)
+        var selected by mutableStateOf(more.drop(1).map {it.id}.toSet())
+        compose.setContent {LumaTheme(AppSettings()) {DuplicatesScreen(GalleryState(media=photos+more,duplicateReport=mixed),selected,{selected=it},{},{_,_->},{},{},{_,_->},{})}}
+        compose.onNodeWithText("Zusätzliche identische Kopien markieren").performScrollTo().performClick()
+        compose.runOnIdle {assertTrue("2" in selected);assertEquals(MEDIA_ACTION_LIMIT,selected.size)}
+    }
     @Test fun similarPhotosHaveNoAutomaticExtraCopySelection() {
         var selected by mutableStateOf(emptySet<String>())
         compose.setContent {LumaTheme(AppSettings()) {DuplicatesScreen(GalleryState(media=photos,duplicateReport=report(DuplicateKind.SIMILAR)),selected,{selected=it},{},{_,_->},{},{},{_,_->},{})}}
