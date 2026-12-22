@@ -127,6 +127,8 @@ open class GalleryOperationsTest {
         docs.records.getValue(DocumentsContract.getDocumentId(Uri.parse(old[0].target))).name="Kept by user.jpg"
         val failure=runCatching {cloud.deleteConfirmed(old.map {it.id}.toSet())}.exceptionOrNull() as de.luma.gallery.localization.ResourceFailure
         assertEquals(de.luma.gallery.R.string.cloud_conflict,failure.messageRes)
+        // Auch wenn die Seite beim Drehen verschwunden ist: das Ergebnis steht danach in der Cloud-Karte
+        assertEquals(de.luma.gallery.localization.localizedResources(app).getString(de.luma.gallery.R.string.cloud_conflict),cloud.status().message)
         assertEquals(listOf(old[0].id),cloud.records().filter {it.superseded}.map {it.id})
         assertFalse(docs.records.containsKey(DocumentsContract.getDocumentId(Uri.parse(old[1].target))))
     }

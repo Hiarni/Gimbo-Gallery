@@ -123,6 +123,8 @@ class GalleryViewModel @JvmOverloads constructor(application: Application,
     val external = MutableStateFlow<ExternalRequest?>(null)
     // Schon eingerichtete Anfrage: nach dem Drehen nicht noch einmal Auswahl, Editor oder Ansicht zurücksetzen
     var handledExternal: ExternalRequest? = null
+    // Hinweis aus einer Prüfung, die beim Drehen abbrach: erscheint in der neuen Oberfläche
+    var interruptedNotice: String? = null
     // Suchtexte zur Bibliothek und Sprache, aus der sie gebaut wurden: übersteht Seitenwechsel und Drehen
     var searchTable: Triple<List<GalleryMedia>, java.util.Locale, Map<String, String>>? = null
     // Pro ViewModel nur einmal: nach Prozessende neu, beim Drehen nicht noch einmal

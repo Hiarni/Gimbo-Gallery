@@ -15,6 +15,7 @@ import de.luma.gallery.R
 import de.luma.gallery.model.canManageMedia
 import de.luma.gallery.localization.requireMessage
 import de.luma.gallery.localization.messageError
+import de.luma.gallery.localization.userMessage
 import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.callbackFlow
@@ -226,7 +227,14 @@ class CloudBackup(private val context:Context) {
         }
     }
     suspend fun deletionReview():List<Pair<String,String>> = mutex.withLock {candidates(records()).map {it.id to it.name}}
-    suspend fun deleteConfirmed(ids:Set<String>)=mutex.withLock {
+    // Das Ergebnis bleibt als Meldung der Cloud-Karte gespeichert: das Löschen läuft weiter, wenn die Seite beim Drehen verschwindet
+    suspend fun deleteConfirmed(ids:Set<String>) {
+        try {deleteLocked(ids)} catch(e:Exception) {
+            if(e !is kotlinx.coroutines.CancellationException) message(e.userMessage(de.luma.gallery.localization.localizedResources(context),R.string.cloud_failed))
+            throw e
+        }
+    }
+    private suspend fun deleteLocked(ids:Set<String>)=mutex.withLock {
         val tools=DocumentTools(context);val folder=root();val records=records();val allowed=candidates(records).associateBy {it.id}
         val children=tools.children(folder,MAX_LEDGER+LIMIT).associateBy {it.uri.toString()}
         // Ledger höchstens alle 2 s (plus 1 ms je Eintrag) schreiben; geht ein Stand verloren, fehlt nur das Ziel und synchronize verwirft den Eintrag vor dem nächsten Kopieren

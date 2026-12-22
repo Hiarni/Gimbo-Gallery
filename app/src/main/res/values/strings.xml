@@ -924,6 +924,7 @@
     <string name="backup_space_needed">Not enough free storage to read this archive. Free up space and try again.</string>
     <string name="backup_restore_space">Not enough free storage in the chosen folder to restore this archive. Free up space or choose another folder.</string>
     <string name="backup_restore_device_storage">This archive has too many photos and videos for this folder. From folders outside device storage the gallery can only show a limited number of files (still free: %1$d). Choose a folder on device storage instead.</string>
+    <string name="vault_check_interrupted">The check was interrupted. The originals are still in the gallery.</string>
     <string name="backup_too_large">The library is too large for one media archive (at most 60,000 files and 100 GB).</string>
     <string name="project_limit">You can have at most 1,000 projects. Delete projects you no longer need.</string>
     <string name="backup_projects_too_large">Projects and albums together are too large to back up (at most 8 MB). Delete old projects or albums you no longer need.</string>
