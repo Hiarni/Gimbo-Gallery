@@ -103,4 +103,18 @@ class GallerySelectionFlowTest {
         assertFalse(compose.activity.isFinishing)
         compose.onNodeWithText("Das passt nicht zur Anfrage der anderen App").assertExists()
     }
+
+    // Langes Drücken und Ziehen wählen über onSelection aus: bei einer Fotoanfrage darf so kein Video in die Auswahl kommen
+    @Config(qualifiers = "de-w411dp-h891dp")
+    @Test fun dragSelectingAVideoForAPhotoRequestIsRefused() {
+        vm.external.value = ExternalRequest(ExternalKind.PICK, mime = "image/*", multiple = true)
+        compose.setContent { GalleryApp(vm) }
+        loaded()
+        compose.onAllNodesWithText("Videos").onFirst().performClick()
+        compose.waitForIdle()
+        compose.onNodeWithContentDescription("Clip.mp4").performScrollTo().performTouchInput { longClick() }
+        compose.waitForIdle()
+        compose.runOnIdle { assertEquals(emptySet<String>(), vm.gallerySelection) }
+        compose.onNodeWithText("Das passt nicht zur Anfrage der anderen App").assertExists()
+    }
 }

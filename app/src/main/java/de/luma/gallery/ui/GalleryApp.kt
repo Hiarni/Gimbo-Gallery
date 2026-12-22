@@ -405,7 +405,8 @@ fun GalleryApp(vm: GalleryViewModel) {
     LaunchedEffect(openedId) { if (openedId == null && external?.item != null) { vm.external.value = null; activity?.finish() } }
     // Fragt die andere App nur nach Fotos oder nur nach Videos, darf über die Reiter nichts anderes zurückgehen
     fun pickAccepts(item: GalleryMedia) = picking == null || pickableFor(picking.mime, item)
-    fun refusePick() { uiScope.launch { snackbar.showSnackbar(strings.getString(R.string.pick_wrong_type)) } }
+    // Beim Ziehen kommt die Abweisung je Schritt: nur eine Meldung zeigen, nicht eine Warteschlange
+    fun refusePick() { val text = strings.getString(R.string.pick_wrong_type); if (snackbar.currentSnackbarData?.visuals?.message != text) uiScope.launch { snackbar.showSnackbar(text) } }
     fun deliver(chosen: List<GalleryMedia>) {
         val target = activity ?: return
         val items = chosen.filter { pickAccepts(it) }
@@ -833,7 +834,8 @@ fun GalleryApp(vm: GalleryViewModel) {
                                         LaunchedEffect(sortEpoch) {if(gridEpoch!=sortEpoch) {gridEpoch=sortEpoch;galleryGrid.scrollToItem(0)}}
                                         MediaGrid(visible, sessionColumns, state.favorites, selection,
                                         onColumns = { sessionColumns = it; vm.galleryColumns = it; if (state.settings.rememberGrid) vm.settings(state.settings.copy(columns = it)) },
-                                        onSelection = { selection = it }, animate = state.settings.thumbnailAnimations, revision = state.thumbnailRevision, gridState=galleryGrid, groupByDay = state.settings.groupByDay && state.settings.sort == MediaSort.DATE, monthOverview = state.settings.sort == MediaSort.DATE, tiles = state.settings.tileStyle, videoLength = state.settings.showVideoLength, pinch = state.settings.pinchColumns, scrubberAlways = state.settings.scrubberAlways, dragSelect = state.settings.dragSelect,
+                                        onSelection = { ids -> val kept = if (picking == null) ids else ids.filterTo(mutableSetOf()) { id -> mediaIndex[id]?.value?.let(::pickAccepts) ?: true }
+                                            if (kept.size < ids.size) refusePick(); selection = kept }, animate = state.settings.thumbnailAnimations, revision = state.thumbnailRevision, gridState=galleryGrid, groupByDay = state.settings.groupByDay && state.settings.sort == MediaSort.DATE, monthOverview = state.settings.sort == MediaSort.DATE, tiles = state.settings.tileStyle, videoLength = state.settings.showVideoLength, pinch = state.settings.pinchColumns, scrubberAlways = state.settings.scrubberAlways, dragSelect = state.settings.dragSelect,
                                         onOpen = { item -> when {
                                             picking != null && !pickAccepts(item) -> refusePick()
                                             picking != null && !picking.multiple -> if (!item.isDemo) deliver(listOf(item))
