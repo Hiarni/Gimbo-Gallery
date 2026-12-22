@@ -106,7 +106,7 @@ fun PhotoChoiceDialog(media:List<GalleryMedia>,minimum:Int,maximum:Int,onDismiss
 internal fun MediaChoiceDialog(media:List<GalleryMedia>,minimum:Int,maximum:Int,title:String,onDismiss:()->Unit,hintRes:Int=R.string.media_choice_hint,onChoose:(List<GalleryMedia>)->Unit) {
     val strings=appStrings()
     // Bis zu 5.000 IDs (Tresor): über SAVED_ID_LIMIT nicht speichern, sonst stürzt die App beim Wechsel in den Hintergrund ab
-    var selected by rememberSaveable(stateSaver=boundedTransferIds) {mutableStateOf(emptyList<String>())}
+    var selected by rememberIdList(boundedTransferIds) {emptyList()}
     androidx.compose.ui.window.Dialog(onDismissRequest=onDismiss) {
         Surface(shape=RoundedCornerShape(28.dp)) {
             Column(Modifier.fillMaxWidth().heightIn(max=620.dp).padding(16.dp)) {

@@ -50,15 +50,14 @@ fun VaultScreen(library:List<GalleryMedia>,initialSources:List<GalleryMedia>,onB
     var error by remember {mutableStateOf<String?>(null)}
     var opening by remember {mutableStateOf(false)}
     val known=remember(initialSources,library) {(initialSources+library).associateBy {it.id}}
-    val idSaver=remember {androidx.compose.runtime.saveable.Saver<MutableState<List<String>>,ArrayList<String>>({if(it.value.size<=2000) ArrayList(it.value) else null},{mutableStateOf(it)})}
-    var importIds by androidx.compose.runtime.saveable.rememberSaveable(initialSources,saver=idSaver) {mutableStateOf(initialSources.map {it.id})}
+    var importIds by rememberIdList(boundedTransferIds,initialSources) {initialSources.map {it.id}}
     val imports=remember(importIds,known) {importIds.mapNotNull {known[it]}}
     fun setImports(items:List<GalleryMedia>) {importIds=items.map {it.id}}
-    var locating by androidx.compose.runtime.saveable.rememberSaveable(saver=idSaver) {mutableStateOf(emptyList())}
+    var locating by rememberIdList(boundedTransferIds) {emptyList()}
     var picking by remember {mutableStateOf(false)}
     var pickLibrary by remember {mutableStateOf<List<GalleryMedia>?>(null)}
     var albumMenu by remember {mutableStateOf(false)}
-    var selected by androidx.compose.runtime.saveable.rememberSaveable(stateSaver=boundedSelection) {mutableStateOf(emptySet<String>())}
+    var selected by rememberIdList(boundedSelection) {emptySet()}
     var removing by remember {mutableStateOf(false)}
     var viewedId by androidx.compose.runtime.saveable.rememberSaveable {mutableStateOf<String?>(null)}
     val viewed=state.items.firstOrNull {it.id==viewedId}

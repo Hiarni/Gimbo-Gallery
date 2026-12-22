@@ -61,7 +61,7 @@ fun AlbumsScreen(albums: List<VirtualAlbum>, library: List<GalleryMedia>, loadin
     val deleting=albums.firstOrNull {it.id==deletingId}
     var coverKey by rememberSaveable { mutableStateOf<String?>(null) }
     var arranging by rememberSaveable { mutableStateOf(false) }
-    var selection by rememberSaveable(stateSaver=boundedSelection) {mutableStateOf(emptySet<String>())}
+    var selection by rememberIdList(boundedSelection) {emptySet()}
     androidx.activity.compose.BackHandler(enabled=selection.isNotEmpty()) {selection=emptySet()}
     var removeMany by remember {mutableStateOf(false)}
     var choosingFolder by remember {mutableStateOf(false)}

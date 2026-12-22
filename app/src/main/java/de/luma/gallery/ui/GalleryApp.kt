@@ -166,7 +166,7 @@ fun GalleryApp(vm: GalleryViewModel) {
     var duplicatePreviewIds by rememberSaveable {mutableStateOf<List<String>?>(null)}
     var duplicateSelection by rememberSaveable {mutableStateOf(emptyList<String>())}
     var creativeOpen by rememberSaveable {mutableStateOf(false)}
-    var creativeIds by rememberSaveable(stateSaver=boundedIds) {mutableStateOf<List<String>?>(null)}
+    var creativeIds by rememberIdList<List<String>?>(boundedIds) {null}
     var creativeTitle by rememberSaveable {mutableStateOf("")}
     var collageIds by rememberSaveable {mutableStateOf<List<String>?>(null)}
     var collageBackground by rememberSaveable {mutableLongStateOf(0xFFF8F7FA)}
@@ -208,7 +208,7 @@ fun GalleryApp(vm: GalleryViewModel) {
             }
         }
     }
-    var transferIds by rememberSaveable(stateSaver=boundedTransferIds) { mutableStateOf(emptyList<String>()) }
+    var transferIds by rememberIdList(boundedTransferIds) { emptyList() }
     var transferMove by rememberSaveable { mutableStateOf(false) }
     var transferTargetUri by rememberSaveable { mutableStateOf<String?>(null) }
     var moveKeep by rememberSaveable { mutableStateOf(false) }
@@ -222,7 +222,7 @@ fun GalleryApp(vm: GalleryViewModel) {
     SideEffect {vm.gallerySelection=selection}
     var batchIds by rememberSaveable { mutableStateOf<List<String>?>(null) }
     // Der Dialog „Zu Album hinzufügen“ übersteht das Drehen; sehr große Auswahlen werden nicht gespeichert (Grenze des Zustands-Bundles)
-    var albumPickerIds by rememberSaveable(stateSaver=boundedIdSet) { mutableStateOf<Set<String>?>(null) }
+    var albumPickerIds by rememberIdList<Set<String>?>(boundedIdSet) { null }
     var removeAlbumIds by remember { mutableStateOf<Set<String>?>(null) }
     fun startCollage(photos:List<GalleryMedia>,background:Long) {collageIds=photos.map {it.id};collageBackground=background;selection=emptySet()}
     // Zurück aus Archiv, Favoriten, Screenshots oder Kreativ-Sammlung führt zur Seite, von der die erste davon geöffnet wurde
@@ -949,6 +949,25 @@ private val boundedIds = boundedSaver<List<String>?> {it}
 internal val boundedTransferIds = boundedSaver<List<String>> {it}
 private val boundedIdSet = boundedSaver<Set<String>?> {it.toSet()}
 internal val boundedSelection = boundedSaver<Set<String>> {it.toSet()}
+
+// Lange ID-Listen überstehen das Drehen im ViewModel der Activity (ohne Grenze); der gespeicherte Zustand (bis SAVED_ID_LIMIT) dient nur nach einem Prozessende.
+// Schlüssel ist die Stelle in der Oberfläche; geschlossen (nicht nur gedreht) wird der Eintrag verworfen, damit ein neues Öffnen leer beginnt
+internal class IdLists : androidx.lifecycle.ViewModel() { val values = HashMap<Int, Pair<List<Any?>, MutableState<*>>>() }
+@Composable
+internal fun <T> rememberIdList(saver: androidx.compose.runtime.saveable.Saver<T, ArrayList<String>>, vararg inputs: Any?, initial: () -> T): MutableState<T> {
+    val key = currentCompositeKeyHash
+    val lists = androidx.lifecycle.viewmodel.compose.viewModel<IdLists>()
+    val activity = androidx.activity.compose.LocalActivity.current
+    // Über der Grenze ist im gespeicherten Zustand nichts: dann gilt der Stand von vor dem Drehen
+    @Suppress("UNCHECKED_CAST")
+    val state = rememberSaveable(*inputs, stateSaver = saver) {
+        mutableStateOf(lists.values[key]?.takeIf { it.first == inputs.toList() }?.let { it.second.value as T } ?: initial())
+    }
+    // Das State-Objekt selbst merken: jede Änderung kommt an, auch wenn die Liste nie gezeichnet, nur in Rückrufen gelesen wird
+    remember(state) { lists.values[key] = inputs.toList() to state }
+    DisposableEffect(state) { onDispose { if (activity?.isChangingConfigurations != true && lists.values[key]?.second === state) lists.values.remove(key) } }
+    return state
+}
 
 internal fun applyReviewMarks(vm:GalleryViewModel,session:ReviewSession) {
     val archive=session.selected(ReviewAction.ARCHIVE);if(archive.isNotEmpty()) vm.archive(archive,true)
