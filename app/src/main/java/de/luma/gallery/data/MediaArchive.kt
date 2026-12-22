@@ -53,6 +53,8 @@ class MediaArchive(private val context: Context, private val backups: ProjectBac
         requireMessage(sources.size <= MAX_FILES && sources.sumOf { it.size.coerceAtLeast(0) } <= MAX_TOTAL, R.string.backup_too_large)
         // Das Verzeichnis entsteht erst nach dem Kopieren: was nicht hineinpasst, vorher ablehnen statt nach Stunden
         requireMessage(manifestEstimate(projectsJson, sources) <= MAX_MANIFEST, R.string.backup_too_large)
+        // Auf dem Gerät gespeichert: vorher prüfen, ob es passt, statt das Gerät nach Stunden vollzuschreiben und dann zu scheitern
+        targetFree(uri)?.let { free -> requireMessage(free + BackupController.existingBytes(context, uri) > sources.sumOf { it.size.coerceAtLeast(0) } + 64L * 1024 * 1024, R.string.archive_space_needed) }
         val needed = referenced.mapTo(HashSet()) { it.uri.toString() }
         val missing = mutableSetOf<String>()
         var skipped = 0
@@ -211,6 +213,10 @@ class MediaArchive(private val context: Context, private val backups: ProjectBac
         backups.restore(BackupReview(projects, albums),journal?.id)
         uris
     }
+    // Nur Speicher auf dem Gerät: bei Cloud-Anbietern ist der Dateideskriptor oft eine Pipe ohne aussagekräftigen Platz
+    private fun targetFree(uri: Uri): Long? = if (uri.authority != EXTERNAL_STORAGE && uri.authority != "com.android.providers.downloads.documents") null else try {
+        resolver.openFileDescriptor(uri, "r")?.use { val stat = android.system.Os.fstatvfs(it.fileDescriptor); stat.f_bavail * stat.f_frsize }?.takeIf { it > 0 }
+    } catch (_: Exception) { null }
     private fun freeBytes(tree: Uri): Long? = try {
         if (tree.authority != EXTERNAL_STORAGE) null else {
             val volume = DocumentsContract.getTreeDocumentId(tree).substringBefore(':')
