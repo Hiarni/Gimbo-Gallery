@@ -181,7 +181,8 @@ class GallerySelectionFlowTest {
 
     // Ansicht aus den Favoriten: „Favorit aufheben“ nimmt das offene Bild nicht aus der Liste, Weiterblättern bleibt möglich
     @Test fun unfavoritingInTheViewerKeepsBrowsing() {
-        compose.setContent { GalleryApp(vm) }
+        val rotation = androidx.compose.ui.test.junit4.StateRestorationTester(compose)
+        rotation.setContent { GalleryApp(vm) }
         loaded()
         compose.runOnIdle { vm.favoriteAll(vm.state.value.media.filter { !it.isVideo }.map { it.id }.toSet()) }
         compose.onAllNodesWithText("Alben").onFirst().performClick()
@@ -190,6 +191,10 @@ class GallerySelectionFlowTest {
         compose.waitForIdle()
         compose.onNodeWithContentDescription("Diashow").assertExists()
         compose.onNodeWithContentDescription("Favorit").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithContentDescription("Diashow").assertExists()
+        // Drehen: die Liste der Ansicht bleibt dieselbe
+        rotation.emulateSavedInstanceStateRestore()
         compose.waitForIdle()
         compose.onNodeWithContentDescription("Diashow").assertExists()
     }

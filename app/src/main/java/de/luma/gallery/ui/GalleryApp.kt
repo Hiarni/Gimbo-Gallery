@@ -414,6 +414,7 @@ fun GalleryApp(vm: GalleryViewModel) {
     // Tabelle je Bibliothek: geöffnetes Medium und Auswahl ohne Suche durch die ganze Liste
     val mediaIndex=remember(state.media) {HashMap<String,IndexedValue<GalleryMedia>>(state.media.size*2).also {map->state.media.forEachIndexed {i,item->map[item.id]=IndexedValue(i,item)}}}
     val opened = state.editor?.source?.takeIf { it.id == openedId } ?: openedId?.let { mediaIndex[it]?.value } ?: external?.item?.takeIf { it.id == openedId }
+    LaunchedEffect(openedId == null) { if (openedId == null) vm.viewerIds = null }
     LaunchedEffect(opened == null, state.loading) { if (openedId != null && opened == null && !state.loading) { openedId = null; editing = false } }
     LaunchedEffect(state.editor?.token) {
         state.editor?.let { openedId = it.source.id; editing = true; settingsOpen = false }
@@ -655,9 +656,11 @@ fun GalleryApp(vm: GalleryViewModel) {
                         }
                         opened != null -> {
                             // Liste beim Öffnen festhalten: „Favorit aufheben“ in den Favoriten nähme das Bild sonst heraus und das Blättern endete.
-                            // Gelöschte Medien fallen trotzdem weg
-                            val viewerBase = remember { visibleMedia }
-                            val viewerMedia = remember(viewerBase, state.media) { val ids = state.media.mapTo(HashSet()) { it.id }; viewerBase.filter { it.id in ids } }
+                            // Erst eine Liste, die das Bild enthält (bei „Öffnen mit“ lädt die Bibliothek noch); gelöschte Medien fallen weg
+                            val viewerIds = remember(visibleMedia, opened.id) {
+                                vm.viewerIds?.takeIf { opened.id in it } ?: visibleMedia.map { it.id }.also { ids -> if (opened.id in ids) vm.viewerIds = ids }
+                            }
+                            val viewerMedia = remember(viewerIds, mediaIndex) { viewerIds.mapNotNull { mediaIndex[it]?.value } }
                             // Einmal je Bild suchen statt bei jedem Neuzeichnen mehrfach durch die ganze Bibliothek
                             val openedIndex = remember(viewerMedia, opened.id) { viewerMedia.indexOfFirst { it.id == opened.id } }
                             MediaViewer(opened, state, onBack = { openedId = null; vm.closeEditor() }, strip = viewerMedia,

@@ -119,6 +119,8 @@ class GalleryViewModel @JvmOverloads constructor(application: Application,
     val external = MutableStateFlow<ExternalRequest?>(null)
     // Schon eingerichtete Anfrage: nach dem Drehen nicht noch einmal Auswahl, Editor oder Ansicht zurücksetzen
     var handledExternal: ExternalRequest? = null
+    // Liste der offenen Ansicht (IDs): übersteht Drehen und Editor, null sobald die Ansicht zu ist
+    var viewerIds: List<String>? = null
     // Hinweis aus einer Prüfung, die beim Drehen abbrach: der Abbruch kommt oft erst an, wenn die neue Oberfläche schon steht
     val interruptedNotice = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
     // Suchtexte zur Bibliothek und Sprache, aus der sie gebaut wurden: übersteht Seitenwechsel und Drehen
