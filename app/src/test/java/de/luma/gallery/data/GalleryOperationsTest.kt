@@ -60,6 +60,14 @@ open class GalleryOperationsTest {
         assertEquals(de.luma.gallery.R.string.folder_too_large,refused.messageRes)
         assertEquals(4999,DocumentTools(app).children(DocumentTools(app).root(tree),limit=6000).size)
     }
+    // Erneut in eine volle Sicherung kopieren: schon vorhandene gleiche Dateien belegen keinen zweiten Platz
+    @Test fun copyingAgainIntoAFullFolderCountsAlreadyPresentFilesOnce()=runBlocking {
+        repeat(4997) {docs.add("full-$it","target","Old-$it.jpg",byteArrayOf(0))}
+        docs.add("same-1","target","Photo-1.jpg",byteArrayOf(1,2,3));docs.add("same-2","target","Photo-2.jpg",byteArrayOf(4,5,6))
+        val initial=task();SelectionJournal(app).write(initial)
+        SelectionTransfer(app).run(initial) {}
+        assertEquals(4999,DocumentTools(app).children(DocumentTools(app).root(tree),limit=6000).size)
+    }
     // Prozessende vor dem nächsten Journal-Schreiben: die schon fertige Kopie wird übernommen, keine „Photo-1 (2).jpg“
     @Test fun copiesMadeAfterTheLastJournalWriteAreAdoptedInsteadOfDuplicated()=runBlocking {
         val initial=task();SelectionJournal(app).write(initial)
