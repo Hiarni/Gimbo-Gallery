@@ -77,7 +77,8 @@ class VaultInboxTest {
             assertNull(VaultController.discardInbox(app, listOf(uri(shared))))
             assertTrue(shared.exists())
             pending.delete()
-            kotlinx.coroutines.runBlocking { VaultController.discardInbox(app, listOf(uri(shared)))!!.join() }
+            // Ohne wartenden Auftrag sofort, nicht erst im Hintergrund
+            assertNull(VaultController.discardInbox(app, listOf(uri(shared))))
             assertFalse(shared.exists())
         } finally { vault.deleteRecursively() }
     }
