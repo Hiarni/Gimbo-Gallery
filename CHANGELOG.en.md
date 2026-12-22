@@ -12,7 +12,7 @@
 
 </div>
 
-## 2.50.0
+## 2.50.1
 - Signed updates: the app only installs updates with a valid Gimbo signature and waits until export, copying, backup or vault work is done
 - Much faster: large photo exports many times over, smoother masks and retouching, start, search and grid without stutter even in large libraries
 - Copying, moving and overwriting resume cleanly after an interruption; favourites, archive and albums follow moved files

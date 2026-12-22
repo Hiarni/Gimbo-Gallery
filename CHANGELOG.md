@@ -12,7 +12,7 @@
 
 </div>
 
-## 2.50.0
+## 2.50.1
 - Signierte Updates: die App installiert nur Updates mit gültiger Gimbo-Signatur und wartet, bis Export, Kopieren, Sicherung oder Tresor fertig sind
 - Deutlich schneller: großer Foto-Export um ein Vielfaches, Masken und Retusche flüssiger, Start, Suche und Raster ohne Ruckeln auch bei großen Bibliotheken
 - Kopieren, Verschieben und Überschreiben setzen nach einem Abbruch sauber fort; Favoriten, Archiv und Alben ziehen beim Verschieben mit
