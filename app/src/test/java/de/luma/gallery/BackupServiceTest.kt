@@ -41,6 +41,34 @@ class BackupServiceTest {
         assertEquals(emptyList<Throwable>(),crashes.toList())
         assertFalse(BackupController.state.value.running);assertNotNull(BackupController.state.value.message)
     }
+    // Pause genau beim Fertigwerden: fertig bleibt fertig, sonst löschte „Verwerfen“ die gespeicherte Datei
+    @Test fun pausingAtTheVeryEndKeepsTheFinishedBackup() {
+        Robolectric.setupContentProvider(PauseWhileWriting::class.java,"gimbo.test.pause")
+        BackupController.write(context,JSONObject().put("id",java.util.UUID.randomUUID().toString()).put("operation",BackupOperation.PROJECT_WRITE.name)
+            .put("status","RUNNING").put("uri","content://gimbo.test.pause/backup.json").put("backup","{}"))
+        BackupController.update(BackupSnapshot(running=true))
+        val controller=Robolectric.buildService(BackupService::class.java).create()
+        PauseWhileWriting.pause={controller.get().onStartCommand(android.content.Intent().setAction(BackupService.PAUSE),0,2)}
+        controller.startCommand(0,1)
+        val until=System.currentTimeMillis()+20_000
+        while(BackupController.state.value.running && System.currentTimeMillis()<until) {shadowOf(android.os.Looper.getMainLooper()).idle();Thread.sleep(20)}
+        controller.destroy()
+        assertEquals("COMPLETE",BackupController.read(context)!!.getString("status"))
+        assertFalse(BackupController.state.value.interrupted)
+    }
+    class PauseWhileWriting:android.content.ContentProvider() {
+        override fun onCreate()=true
+        override fun openFile(uri:Uri,mode:String):ParcelFileDescriptor {
+            pause?.invoke()
+            return ParcelFileDescriptor.open(File(context!!.cacheDir,"paused-backup.json"),ParcelFileDescriptor.parseMode("rwt"))
+        }
+        override fun getType(uri:Uri)="application/json"
+        override fun query(uri:Uri,projection:Array<out String>?,selection:String?,args:Array<out String>?,order:String?):android.database.Cursor?=null
+        override fun insert(uri:Uri,values:android.content.ContentValues?):Uri?=null
+        override fun update(uri:Uri,values:android.content.ContentValues?,selection:String?,args:Array<out String>?)=0
+        override fun delete(uri:Uri,selection:String?,args:Array<out String>?)=0
+        companion object {var pause:(()->Unit)?=null}
+    }
     // Ersetzt beim Öffnen das Journal durch einen nicht leeren Ordner: jedes weitere Schreiben scheitert
     class JournalBreaker:android.content.ContentProvider() {
         override fun onCreate()=true

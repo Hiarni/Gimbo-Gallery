@@ -84,7 +84,8 @@ class BackupService:Service() {
                     if(operation==BackupOperation.ARCHIVE_RESTORE) {
                         BackupController.archiveSource(this@BackupService,request)?.delete();ArchiveRestoreJournal(this@BackupService,id).use {it.delete()}
                     }
-                    if(request.getString("status")=="REVIEW") BackupController.loadReview(this@BackupService,request)
+                    // Eingelesen ist es schon: eine Pause in diesem Moment darf die Prüfung nicht verschlucken
+                    if(request.getString("status")=="REVIEW") withContext(NonCancellable) {BackupController.loadReview(this@BackupService,request)}
                     else {
                         BackupController.update(BackupController.state.value.copy(archive=null,backup=null))
                         message=strings.getString(when(operation) {BackupOperation.ARCHIVE_RESTORE->R.string.archive_restored;BackupOperation.PROJECT_RESTORE->R.string.backup_restored
@@ -94,8 +95,10 @@ class BackupService:Service() {
                     }
                 }
             } catch(e:CancellationException) {
-                withContext(NonCancellable+Dispatchers.IO) {task?.let {keep(it,if(paused) "PAUSED" else null)}}
-                if(timedOut) message=strings.getString(R.string.backup_interrupted)
+                // Im selben Moment fertig geworden: das bleibt fertig, „Verwerfen“ löschte sonst die gespeicherte Datei
+                val open=task?.optString("status")=="RUNNING"
+                withContext(NonCancellable+Dispatchers.IO) {task?.let {keep(it,if(paused && open) "PAUSED" else null)}}
+                if(timedOut && open) message=strings.getString(R.string.backup_interrupted)
                 throw e
             } catch(e:Exception) {
                 TaskRecovery.automatic(this@BackupService,"backup",false)
