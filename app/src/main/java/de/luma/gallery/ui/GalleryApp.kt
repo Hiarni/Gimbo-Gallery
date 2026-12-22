@@ -924,7 +924,8 @@ fun GalleryApp(vm: GalleryViewModel) {
                         }
                         if(items!=null && items.isNotEmpty()) {
                             val busy=vm.state.value.exporting || vm.state.value.pendingMediaAction!=null
-                            runningOrigin=origin;runningIds=items.map {it.id};runningBytes=items.sumOf {it.size.coerceAtLeast(0)}
+                            // Läuft schon eine Aktion, gehören Herkunft und IDs ihr; die neue wird ohnehin abgelehnt (Hinweis kommt vom ViewModel)
+                            if(!busy) {runningOrigin=origin;runningIds=items.map {it.id};runningBytes=items.sumOf {it.size.coerceAtLeast(0)}}
                             val started=if(Build.VERSION.SDK_INT==29 && pending.action==MediaAction.DELETE) vm.startLegacyDelete(items)
                             else vm.prepareMediaAction(pending.action, items)?.let { sender ->
                                 try { trashLauncher.launch(IntentSenderRequest.Builder(sender).build()) }
@@ -934,7 +935,8 @@ fun GalleryApp(vm: GalleryViewModel) {
                                 true
                             } ?: false
                             if(started) finishMove=false
-                            else {runningOrigin=ActionOrigin.PLAIN;runningIds=emptyList();if(busy) finishMove=false}
+                            else if(busy) finishMove=false
+                            else {runningOrigin=ActionOrigin.PLAIN;runningIds=emptyList()}
                         }
                     } catch(e: Exception) {
                         if(e is kotlinx.coroutines.CancellationException) {
