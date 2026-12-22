@@ -83,7 +83,7 @@ fun FileToolsScreen(onBack: () -> Unit, onChanged: () -> Unit,requestedFolder:St
     suspend fun reload() {
         stack.lastOrNull()?.let {uri->
             val loadedParent=tools.describe(uri)
-            val loadedEntries=tools.children(uri)
+            val loadedEntries=tools.children(uri,partial=true)
             if(stack.lastOrNull()==uri) {entries=loadedEntries;parent=loadedParent}
         }
     }

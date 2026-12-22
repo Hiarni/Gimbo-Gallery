@@ -41,6 +41,13 @@ class DocumentToolsTest {
     @After fun cleanup() { provider.folder.deleteRecursively() }
     private suspend fun source() = tools.children(tools.root(tree)).first { !it.directory }
 
+    // Cloud-Anbieter liefern zuerst eine unvollständige Liste („lädt noch“): fehlende Einträge dürfen dann nicht als gelöscht gelten
+    @Test fun aListingThatIsStillLoadingIsNotTakenAsComplete() = runBlocking {
+        provider.loading = true
+        assertTrue(runCatching { tools.children(tools.root(tree)) }.isFailure)
+        provider.loading = false
+        assertTrue(tools.children(tools.root(tree)).isNotEmpty())
+    }
     @Test fun copyUsesFreeNameAndVerifiesWithoutOverwritingOriginalOrExistingFile() = runBlocking {
         val item = source(); val original = provider.records.getValue("source").file!!.readBytes()
         provider.add("existing", "target", "Photo.jpg", byteArrayOf(42))
@@ -82,6 +89,7 @@ class DocumentToolsTest {
         val records = linkedMapOf("root" to Record("Root", DocumentsContract.Document.MIME_TYPE_DIR, null, null),
             "target" to Record("Target", DocumentsContract.Document.MIME_TYPE_DIR, "root", null))
         var onOpenDocument: (() -> Unit)? = null
+        var loading = false
         val reads = mutableMapOf<String, Int>()
         var corruptNewReads = false
         var failDeleteSource = false
@@ -114,7 +122,7 @@ class DocumentToolsTest {
         override fun queryDocument(documentId: String, projection: Array<out String>?) = cursor(listOf(documentId), projection)
         override fun queryChildDocuments(parentDocumentId: String, projection: Array<out String>?, sortOrder: String?): Cursor {
             val ids = records.filterValues { it.parent == parentDocumentId }.keys.toMutableList()
-            return cursor(ids, projection)
+            return cursor(ids, projection).apply { if (loading) extras = android.os.Bundle().apply { putBoolean(DocumentsContract.EXTRA_LOADING, true) } }
         }
         override fun openDocument(documentId: String, mode: String, signal: CancellationSignal?): ParcelFileDescriptor {
             onOpenDocument?.invoke()

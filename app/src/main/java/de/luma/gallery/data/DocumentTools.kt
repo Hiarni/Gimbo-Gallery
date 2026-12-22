@@ -62,10 +62,13 @@ class DocumentTools(context: Context) {
         DocumentsContract.isTreeUri(uri) && DocumentsContract.getDocumentId(uri) != DocumentsContract.getTreeDocumentId(uri) &&
             resolver.query(root(uri), COLUMNS, android.os.Bundle(), null)?.use { it.moveToFirst() } == true
     } catch (_: Exception) { false }
-    suspend fun children(parent: Uri, limit: Int = 5000): List<DocumentEntry> = withContext(Dispatchers.IO) {
+    // Cloud-Anbieter liefern zuerst oft eine unvollständige Liste („lädt noch“): fehlende Einträge gälten sonst als gelöscht.
+    // Nur die Ordneransicht darf sie zeigen (partial), alles, was kopiert, sichert oder vergleicht, wartet auf die ganze Liste
+    suspend fun children(parent: Uri, limit: Int = 5000, partial: Boolean = false): List<DocumentEntry> = withContext(Dispatchers.IO) {
         val result = mutableListOf<DocumentEntry>()
         val query = DocumentsContract.buildChildDocumentsUriUsingTree(parent, DocumentsContract.getDocumentId(parent))
         resolver.query(query, COLUMNS, android.os.Bundle(), null)?.use { cursor ->
+            if (!partial && cursor.extras?.getBoolean(DocumentsContract.EXTRA_LOADING) == true) throw java.io.IOException("Listing still loading")
             while (cursor.moveToNext()) {
                 currentCoroutineContext().ensureActive()
                 requireMessage(result.size < limit, R.string.folder_too_large)
