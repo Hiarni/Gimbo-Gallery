@@ -114,11 +114,10 @@ object SharePrivacy {
         val base=item.name.substringBeforeLast('.').ifBlank {"photo"}.replace(Regex("[^A-Za-z0-9._ -]"),"_")
         if(mime in WRITABLE) {
             val file=File(folder,"${System.nanoTime()}-$base.${item.name.substringAfterLast('.',"jpg")}")
-            try {
-                OriginalStreams.open(context,item.uri).use {input->file.outputStream().use {input.copyTo(it)}}
-                strip(file);return file
+            try {OriginalStreams.open(context,item.uri).use {input->file.outputStream().use {input.copyTo(it)}}} catch(e:Exception) {file.delete();throw e}
             // Der Typ stammt aus der Dateiendung: ist es in Wahrheit HEIC oder GIF, unten weiter wie bei diesen
-            } catch(e:Exception) {file.delete()}
+            if(runCatching {strip(file)}.isSuccess) return file
+            file.delete()
         }
         // GIF mit XMP-Block (Photoshop, After Effects): nur den Block entfernen, Animation und Transparenz bleiben
         if(mime=="image/gif" || mime in WRITABLE) {
@@ -132,9 +131,14 @@ object SharePrivacy {
         val file=File(folder,"${System.nanoTime()}-$base.jpg")
         val budget=PhotoEngine.bitmapBudget(context)
         val image=PhotoEngine.decode(context,item.uri) {w,h->decodeEdge(w,h,edge,budget)}
-        try {file.outputStream().use {image.compress(Bitmap.CompressFormat.JPEG,95,it)}} catch(e:Exception) {file.delete();throw e} finally {image.recycle()}
+        writeJpeg(image,95,file)
         copyKept(context,item,file,stripLocation=true)
         return file
+    }
+    // compress meldet vollen Speicher nur über den Rückgabewert: eine halbe Datei darf nicht geteilt werden
+    private fun writeJpeg(image:Bitmap,quality:Int,file:File) {
+        try {if(!file.outputStream().use {image.compress(Bitmap.CompressFormat.JPEG,quality,it)}) throw java.io.IOException("JPEG")}
+        catch(e:Exception) {file.delete();throw e} finally {image.recycle()}
     }
     /** Längste Kante der neu kodierten Kopie: gewählte Größe bzw. Originalgröße, bei zu wenig Speicher das Größte, was noch hineinpasst. */
     internal fun decodeEdge(width:Int,height:Int,edge:Int,budget:Long):Int {
@@ -155,7 +159,7 @@ object SharePrivacy {
         val image=PhotoEngine.decode(context,item.uri,edge)
         val base=item.name.substringBeforeLast('.').ifBlank {"photo"}.replace(Regex("[^A-Za-z0-9._ -]"),"_")
         val file=File(folder,"${System.nanoTime()}-$base.jpg")
-        try {file.outputStream().use {image.compress(Bitmap.CompressFormat.JPEG,90,it)}} catch(e:Exception) {file.delete();throw e} finally {image.recycle()}
+        writeJpeg(image,90,file)
         copyKept(context,item,file,stripLocation)
         return file
     }

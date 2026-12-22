@@ -94,6 +94,18 @@ class SharePrivacyTest {
         assertEquals(listOf(copy), output.listFiles()!!.toList())
     }
 
+    // Voller Speicher oder Lesefehler ist keine falsche Endung: melden statt mit einer neu kodierten Fassung weiterzumachen
+    @Test fun aFailedCopyIsReportedInsteadOfReencoded() {
+        val context = org.robolectric.RuntimeEnvironment.getApplication(); val output = folder.newFolder("share")
+        val uri = android.net.Uri.parse("content://gimbo.test.broken/a.jpg"); var opened = 0
+        org.robolectric.Shadows.shadowOf(context.contentResolver).registerInputStreamSupplier(uri) { opened++
+            object : java.io.InputStream() { var left = 5000; override fun read(): Int = if (left-- > 0) 7 else throw java.io.IOException("write failed: ENOSPC") } }
+        val item = de.luma.gallery.model.GalleryMedia("a", uri, "a.jpg", "Camera", 0, size = 9000)
+        val error = runCatching { SharePrivacy.strippedCopy(context, item, output, "image/jpeg", 0) }.exceptionOrNull()
+        assertTrue("$error", error is java.io.IOException && "ENOSPC" in error.message.orEmpty())
+        assertEquals(1, opened); assertEquals(0, output.listFiles()!!.size)
+    }
+
     @Test fun scaledSizeKeepsAspectAndNeverEnlarges() {
         assertEquals(2560 to 1920, SharePrivacy.scaledSize(4000, 3000, 2560))
         assertEquals(960 to 1280, SharePrivacy.scaledSize(3000, 4000, 1280))
