@@ -1254,7 +1254,8 @@ internal fun share(context: android.content.Context, media: List<GalleryMedia>) 
     de.luma.gallery.data.SharePrivacy.busy = true
     scope.launch { try {
     val uris = try { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { de.luma.gallery.data.SharePrivacy.prepare(context, media) } }
-        catch (e: Exception) { android.widget.Toast.makeText(context, strings.getString(R.string.share_failed), android.widget.Toast.LENGTH_LONG).show(); return@launch }
+        // Drehen beendet die Activity und damit die Vorbereitung: das ist kein Fehlschlag, nichts melden
+        catch (e: Exception) { if (e is kotlinx.coroutines.CancellationException) throw e; android.widget.Toast.makeText(context, strings.getString(R.string.share_failed), android.widget.Toast.LENGTH_LONG).show(); return@launch }
     val mime = when {
         media.none { it.isVideo } -> "image/*"
         media.all { it.isVideo } -> "video/*"
