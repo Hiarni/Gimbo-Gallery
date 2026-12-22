@@ -112,6 +112,23 @@ class SafeReplacementTest {
         assertEquals("N",exif.getAttribute(androidx.exifinterface.media.ExifInterface.TAG_GPS_LATITUDE_REF));assertNotNull(exif.latLong)
         assertEquals("Tester",exif.getAttribute(androidx.exifinterface.media.ExifInterface.TAG_ARTIST))
     }
+    // Der Dialog verspricht Datum, Ort und Kamera für jedes Format, auch beim Rendern in Kacheln (über 4096 px)
+    @Test fun overwritingAPngKeepsItsPhotoData()=runBlocking {
+        for(width in listOf(1500,5000)) {
+            val image=Bitmap.createBitmap(width,30,Bitmap.Config.ARGB_8888).apply {eraseColor(Color.GREEN)}
+            provider.file.outputStream().use {image.compress(Bitmap.CompressFormat.PNG,100,it)};image.recycle();provider.mime="image/png"
+            androidx.exifinterface.media.ExifInterface(provider.file).apply {
+                setAttribute(androidx.exifinterface.media.ExifInterface.TAG_DATETIME_ORIGINAL,"2024:05:01 10:11:12");setAttribute(androidx.exifinterface.media.ExifInterface.TAG_MAKE,"Gimbo");setLatLong(52.5,13.4);saveAttributes()
+            }
+            val png=task.copy(id=java.util.UUID.randomUUID().toString(),items=listOf(task.items.single().copy(size=provider.file.length())),photo=PhotoRecipe(saturation=.5f),options=PhotoExportOptions(format=PhotoFormat.PNG))
+            try {SafeReplacement(app).replace(png)} finally {SafeReplacement(app).cleanup(png.id)}
+            val bounds=android.graphics.BitmapFactory.Options().apply {inJustDecodeBounds=true};android.graphics.BitmapFactory.decodeFile(provider.file.path,bounds)
+            assertEquals("image/png",bounds.outMimeType);assertEquals(width,bounds.outWidth)
+            val exif=androidx.exifinterface.media.ExifInterface(provider.file)
+            assertEquals("2024:05:01 10:11:12",exif.getAttribute(androidx.exifinterface.media.ExifInterface.TAG_DATETIME_ORIGINAL))
+            assertEquals("Gimbo",exif.getAttribute(androidx.exifinterface.media.ExifInterface.TAG_MAKE));assertNotNull(exif.latLong)
+        }
+    }
     @Test fun overwriteOptionsPickTheSmallestSizeThatKeepsEveryPixel() {
         val chosen=PhotoExportOptions(maxEdge=1280,quality=80,metadata=MetadataMode.NONE)
         assertEquals(PhotoExportOptions(maxEdge=4096,quality=80,metadata=MetadataMode.CAMERA_AND_LOCATION),SafeReplacement.overwriteOptions(chosen,4032,3024))
@@ -128,7 +145,7 @@ class SafeReplacementTest {
         assertTrue(runCatching {SafeReplacement.overwriteVideo(video,4320,0)}.isFailure)
         assertTrue(SafeReplacement.lossyXmp("<x GCamera:MotionPhoto=\"1\"/>"));assertTrue(SafeReplacement.lossyXmp("hdrgm:Version=\"1.0\""))
         assertFalse(SafeReplacement.lossyXmp("<x GCamera:MotionPhoto=\"0\"/>"));assertFalse(SafeReplacement.lossyXmp(""))
-        assertEquals(MetadataMode.NONE,SafeReplacement.overwriteOptions(chosen.copy(format=PhotoFormat.PNG),100,100).metadata)
+        assertEquals(MetadataMode.CAMERA_AND_LOCATION,SafeReplacement.overwriteOptions(chosen.copy(format=PhotoFormat.PNG),100,100).metadata)
     }
     @Test fun interruptedCommitAfterTheDraftWasClearedBringsTheDraftBackWithTheOriginal()=runBlocking {
         val before=provider.file.readBytes();GalleryRepository(app).saveRecipe("original",task.photo!!)
@@ -252,7 +269,8 @@ class SafeReplacementTest {
         lateinit var file:File;var onRead:(()->Unit)?=null;var writes=0;var failNextWrite=false;var failWrites=0;var deleted=false;var deleteOnWrite=false;var denyWrites=false;var volume:String?="external_primary"
         val inserted=mutableListOf<ContentValues>();val created=linkedMapOf<String,File>()
         override fun onCreate()=true
-        override fun getType(uri:Uri)="image/jpeg"
+        var mime="image/jpeg"
+        override fun getType(uri:Uri)=mime
         override fun openFile(uri:Uri,mode:String):ParcelFileDescriptor {
             created[uri.path]?.let {return ParcelFileDescriptor.open(it,if(mode.contains('w')) ParcelFileDescriptor.MODE_READ_WRITE or ParcelFileDescriptor.MODE_TRUNCATE else ParcelFileDescriptor.MODE_READ_ONLY)}
             if(deleted) throw java.io.FileNotFoundException(uri.toString())

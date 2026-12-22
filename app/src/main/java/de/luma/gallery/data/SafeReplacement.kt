@@ -79,14 +79,14 @@ internal class SafeReplacement(private val context:Context,private val clearDraf
             val options=overwriteOptions(task.options,old)
             if(options.maxEdge>=8192) {
                 val dimensions=edited.outputStream().use {TiledPhotoExporter(context).render(source,task.photo,options,it)}
-                if(options.format==PhotoFormat.JPEG) PhotoMetadata.copy(context,source,Uri.fromFile(edited),options.metadata,dimensions.first,dimensions.second,true)
+                PhotoMetadata.copy(context,source,Uri.fromFile(edited),options.metadata,dimensions.first,dimensions.second,true)
             } else {
                 val active=currentCoroutineContext()
                 val bitmap=PhotoEngine.decode(context,source.uri,options.maxEdge)
                 val rendered=try {PhotoEngine.render(bitmap,task.photo) {active.ensureActive()}} finally {bitmap.recycle()}
                 try {
                     edited.outputStream().use {PhotoEngine.encode(rendered,options,it)}
-                    if(options.format==PhotoFormat.JPEG) PhotoMetadata.copy(context,source,Uri.fromFile(edited),options.metadata,rendered.width,rendered.height,true)
+                    PhotoMetadata.copy(context,source,Uri.fromFile(edited),options.metadata,rendered.width,rendered.height,true)
                 } finally {rendered.recycle()}
             }
         } else {
@@ -194,7 +194,7 @@ internal class SafeReplacement(private val context:Context,private val clearDraf
         private val edges=listOf(1280,1920,2560,4096,8192,16384)
         internal fun overwriteOptions(chosen:PhotoExportOptions,width:Int,height:Int)=chosen.copy(maxEdge=edges.firstOrNull {it>=maxOf(width,height)}
             ?: throw de.luma.gallery.localization.MessageArgumentException(R.string.overwrite_full_quality_hint),
-            metadata=if(chosen.format==PhotoFormat.JPEG) MetadataMode.CAMERA_AND_LOCATION else MetadataMode.NONE)
+            metadata=MetadataMode.CAMERA_AND_LOCATION)
     }
 }
 
