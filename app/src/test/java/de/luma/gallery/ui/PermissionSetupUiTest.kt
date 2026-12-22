@@ -30,6 +30,24 @@ class PermissionSetupUiTest {
         assertTrue(PermissionSetup.missingRuntime(context).isNotEmpty())
     }
 
+    // Drehen, während Androids Abfrage offen ist: sie läuft weiter, der nächste Schritt kommt erst nach ihrem Ergebnis
+    @Test fun rotationDoesNotAskTheSameStepTwice() {
+        val requests = mutableListOf<Int>()
+        val registry = object : androidx.activity.result.ActivityResultRegistry() {
+            override fun <I, O> onLaunch(requestCode: Int, contract: androidx.activity.result.contract.ActivityResultContract<I, O>, input: I, options: androidx.core.app.ActivityOptionsCompat?) { requests += requestCode }
+        }
+        val owner = object : androidx.activity.result.ActivityResultRegistryOwner { override val activityResultRegistry = registry }
+        val restore = androidx.compose.ui.test.junit4.StateRestorationTester(compose)
+        restore.setContent { androidx.compose.runtime.CompositionLocalProvider(androidx.activity.compose.LocalActivityResultRegistryOwner provides owner) {
+            LumaTheme(AppSettings()) { PermissionSetupDialog(onChanged = {}, onClose = {}) } } }
+        compose.onNodeWithText("Alle erlauben").performClick()
+        compose.runOnIdle { assertEquals(1, requests.size) }
+        restore.emulateSavedInstanceStateRestore()
+        compose.runOnIdle { assertEquals(1, requests.size) }
+        compose.runOnUiThread { registry.dispatchResult(requests[0], android.app.Activity.RESULT_OK, android.content.Intent()) }
+        compose.runOnIdle { assertEquals(2, requests.size) }
+    }
+
     // Erster Start über „Öffnen mit“, Bearbeiten oder Teilen: die Abfrage darf die Anfrage der anderen App nicht verdecken
     @Test fun onlyANormalStartShowsTheSetup() {
         assertTrue(PermissionSetup.showOnStart(false, false, android.content.Intent.ACTION_MAIN))

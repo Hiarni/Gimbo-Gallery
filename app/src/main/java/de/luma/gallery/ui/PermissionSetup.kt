@@ -60,6 +60,8 @@ internal fun PermissionSetupDialog(onChanged: () -> Unit, onClose: () -> Unit) {
     var version by remember { mutableIntStateOf(0) }
     // -1: einzeln; 0..2: „Alle erlauben“ arbeitet Laufzeit-, Medienverwaltungs- und Installationsrecht nacheinander ab
     var step by rememberSaveable { mutableIntStateOf(-1) }
+    // Beim Drehen über der Systemabfrage läuft sie weiter: den Schritt nicht ein zweites Mal starten
+    var launched by rememberSaveable { mutableIntStateOf(-1) }
     fun changed() { version++; onChanged(); if (step >= 0) step++ }
     val runtime = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { changed() }
     val settings = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { changed() }
@@ -72,6 +74,8 @@ internal fun PermissionSetupDialog(onChanged: () -> Unit, onClose: () -> Unit) {
     }
     fun close() { PermissionSetup.markDone(context); onClose() }
     LaunchedEffect(step) {
+        if (step == launched) return@LaunchedEffect
+        launched = step
         when (step) {
             0 -> PermissionSetup.missingRuntime(context).takeIf { it.isNotEmpty() }?.let { runtime.launch(it.toTypedArray()) } ?: step++
             1 -> if (!PermissionSetup.manageMedia(context) && Build.VERSION.SDK_INT >= 31) open(Settings.ACTION_REQUEST_MANAGE_MEDIA) else step++
