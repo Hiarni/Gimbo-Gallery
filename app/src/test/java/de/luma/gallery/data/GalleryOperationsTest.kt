@@ -131,6 +131,10 @@ open class GalleryOperationsTest {
         assertEquals(de.luma.gallery.localization.localizedResources(app).getString(de.luma.gallery.R.string.cloud_conflict),cloud.status().message)
         assertEquals(listOf(old[0].id),cloud.records().filter {it.superseded}.map {it.id})
         assertFalse(docs.records.containsKey(DocumentsContract.getDocumentId(Uri.parse(old[1].target))))
+        // Danach erfolgreich gelöscht: die alte Fehlermeldung verschwindet
+        docs.records.getValue(DocumentsContract.getDocumentId(Uri.parse(old[0].target))).name=old[0].cloudName
+        cloud.deleteConfirmed(setOf(old[0].id))
+        assertEquals(null,cloud.status().message)
     }
     // Volles Cloud-Ziel: einmal „Speicher nicht verfügbar“ statt jede Datei als fehlgeschlagen zu zählen
     @Test fun aFullCloudTargetStopsWithStorageUnavailable()=runBlocking {

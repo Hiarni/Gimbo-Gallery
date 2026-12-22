@@ -228,11 +228,15 @@ class CloudBackup(private val context:Context) {
     }
     suspend fun deletionReview():List<Pair<String,String>> = mutex.withLock {candidates(records()).map {it.id to it.name}}
     // Das Ergebnis bleibt als Meldung der Cloud-Karte gespeichert: das Löschen läuft weiter, wenn die Seite beim Drehen verschwindet
+    // Ein späteres erfolgreiches Löschen nimmt nur die eigene alte Fehlermeldung weg, nicht die Hinweise des Abgleichs
     suspend fun deleteConfirmed(ids:Set<String>) {
         try {deleteLocked(ids)} catch(e:Exception) {
-            if(e !is kotlinx.coroutines.CancellationException) message(e.userMessage(de.luma.gallery.localization.localizedResources(context),R.string.cloud_failed))
+            if(e !is kotlinx.coroutines.CancellationException) e.userMessage(de.luma.gallery.localization.localizedResources(context),R.string.cloud_failed).let {
+                prefs.edit {putString("message",it);putString("deleteMessage",it)}
+            }
             throw e
         }
+        prefs.edit {if(prefs.getString("message",null)==prefs.getString("deleteMessage",null)) remove("message");remove("deleteMessage")}
     }
     private suspend fun deleteLocked(ids:Set<String>)=mutex.withLock {
         val tools=DocumentTools(context);val folder=root();val records=records();val allowed=candidates(records).associateBy {it.id}
