@@ -122,7 +122,11 @@ object BackupController {
         if(operation==BackupOperation.ARCHIVE_READ) {
             val review=MediaArchive(context,ProjectBackup(ProjectDatabase.get(context))).validate(archiveFile(context,task.getString("id")),content=false)
             update(state.value.copy(running=false,interrupted=false,archive=review,backup=null))
-        } else update(state.value.copy(running=false,interrupted=false,backup=ProjectBackup.decode(task.getString("backup")),archive=null))
+        } else {
+            // Bis 8 MB JSON: nicht im Hauptthread dekodieren (der Start ruft das aus lifecycleScope auf)
+            val backup=withContext(Dispatchers.IO) {ProjectBackup.decode(task.getString("backup"))}
+            update(state.value.copy(running=false,interrupted=false,backup=backup,archive=null))
+        }
     }
     suspend fun resume(context:Context)=mutex.withLock {
         check(!state.value.running)
