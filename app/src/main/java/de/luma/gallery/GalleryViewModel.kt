@@ -12,7 +12,10 @@ import de.luma.gallery.data.SourceProbe
 import de.luma.gallery.localization.requireMessage
 import de.luma.gallery.data.SettingsRepository
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
 import de.luma.gallery.data.GalleryRepository
 import de.luma.gallery.data.VideoExporter
 import de.luma.gallery.data.ProjectDatabase
@@ -185,6 +188,12 @@ class GalleryViewModel @JvmOverloads constructor(application: Application,
             try { de.luma.gallery.data.ExportController.inspect(application) } catch (error: Exception) {
                 if (error is CancellationException) throw error
                 mutableMessages.tryEmit(error.userMessage(strings, R.string.export_failed))
+            }
+        }
+        // Auch beim Start: eine Übertragung kann ohne offene App fertig geworden sein
+        viewModelScope.launch {
+            de.luma.gallery.data.TransferController.state.map { it.event }.distinctUntilChanged().collect {
+                try { applyMovedDocuments() } catch (error: Exception) { if (error is CancellationException) throw error }
             }
         }
         viewModelScope.launch {
@@ -636,6 +645,13 @@ class GalleryViewModel @JvmOverloads constructor(application: Application,
     }
     fun favorite(id: String) = favoriteAll(setOf(id))
 
+    private suspend fun applyMovedDocuments() {
+        val moved = de.luma.gallery.data.MovedMedia(getApplication<Application>())
+        val pending = withContext(kotlinx.coroutines.Dispatchers.IO) { moved.pending() }
+        if (pending.isEmpty()) return
+        state.first { !it.settingsLoading } // Titelbilder stehen in den Einstellungen
+        remapMoved(pending); moved.done(pending)
+    }
     // Favoriten, Archiv und Alben hängen an der ID: nach dem Verschieben auf die neue ID der Kopie umschreiben
     internal suspend fun remapMoved(moved: Map<String, String>) {
         if (moved.isEmpty()) return

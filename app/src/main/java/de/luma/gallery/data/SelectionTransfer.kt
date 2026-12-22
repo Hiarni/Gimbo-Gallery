@@ -161,9 +161,7 @@ internal class SelectionTransfer(private val context:Context) {
         val task=SelectionJournal(context).read() ?: return@withContext emptyMap()
         task.copies.mapNotNull { n -> n.target?.let { target ->
             // Eine unlesbare Antwort kostet nur diesen Eintrag, nicht die Zuordnungen aller anderen
-            runCatching { android.provider.MediaStore.getMediaUri(context,Uri.parse(target)) }.getOrNull()?.takeIf { it.authority=="media" }?.lastPathSegment?.toLongOrNull()?.let { found ->
-                val collection=mediaCollection(n.media.isVideo)
-                n.media.id to android.content.ContentUris.withAppendedId(collection,found).toString() } } }.toMap()
+            libraryId(context,Uri.parse(target),n.media.isVideo)?.let { n.media.id to it } } }.toMap()
     }
     // ids: was der Nutzer im Löschdialog bestätigt. Abgewählte bleiben unberührt, und eine inzwischen gelöschte Quelle
     // blockiert nicht den Rest: ihre fertige Kopie bleibt einfach als Kopie

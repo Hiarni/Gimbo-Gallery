@@ -3,6 +3,7 @@ package de.luma.gallery.data
 import android.content.Context
 import android.net.Uri
 import android.util.AtomicFile
+import androidx.core.content.edit
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -10,7 +11,9 @@ import java.io.File
 
 internal data class TransferNode(val source: String, val parent: Int, val name: String, val mime: String,
     val flags: Int, var target: String? = null, var targetName: String? = null,
-    var size: Long = -1, var hash: String? = null, var deleting: Boolean = false, var removed: Boolean = false) {
+    var size: Long = -1, var hash: String? = null, var deleting: Boolean = false, var removed: Boolean = false,
+    // Bibliotheks-ID der Quelle, vor dem Löschen gemerkt: Favoriten, Archiv und Alben hängen daran
+    var media: String? = null) {
     val directory get() = mime == android.provider.DocumentsContract.Document.MIME_TYPE_DIR
 }
 // Nach dem Erfolg braucht nur die Dateiansicht noch den Quellordner; das Recht auf den Zielordner zählte sonst dauerhaft gegen das Import-Budget
@@ -23,7 +26,7 @@ internal data class TransferTask(val source: String, val destination: String, va
         .put("move", move).put("sourceParent", sourceParent).put("verified", verified).put("nodes", JSONArray(nodes.map { n ->
             JSONObject().put("source", n.source).put("parent", n.parent).put("name", n.name).put("mime", n.mime)
                 .put("flags", n.flags).put("target", n.target).put("targetName", n.targetName).put("size", n.size)
-                .put("hash", n.hash).put("deleting", n.deleting).put("removed", n.removed)
+                .put("hash", n.hash).put("deleting", n.deleting).put("removed", n.removed).put("media", n.media)
         })).toString()
     companion object {
         fun read(value: String): TransferTask {
@@ -36,7 +39,8 @@ internal data class TransferTask(val source: String, val destination: String, va
                 val n = a.getJSONObject(i); val parent = n.getInt("parent"); require(parent >= -1 && parent < i && (i == 0) == (parent == -1))
                 val node = TransferNode(uri(n.getString("source")), parent, storedName(n.getString("name")), n.getString("mime"), n.getInt("flags"),
                     if (n.isNull("target")) null else uri(n.getString("target")), if (n.isNull("targetName")) null else storedName(n.getString("targetName")),
-                    n.getLong("size"), if (n.isNull("hash")) null else n.getString("hash"), n.getBoolean("deleting"), n.getBoolean("removed"))
+                    n.getLong("size"), if (n.isNull("hash")) null else n.getString("hash"), n.getBoolean("deleting"), n.getBoolean("removed"),
+                    if (n.isNull("media")) null else n.getString("media"))
                 require(node.mime.length in 1..256 && node.size >= -1 && (node.hash == null || node.hash!!.matches(Regex("[a-f0-9]{64}"))))
                 require(!node.removed || node.deleting); require(!node.deleting || task.verified && task.move)
                 if (parent >= 0) require(task.nodes[parent].directory)
@@ -46,6 +50,21 @@ internal data class TransferTask(val source: String, val destination: String, va
             return task
         }
     }
+}
+// Bibliotheks-ID eines Dokuments wie in GalleryMedia.id; null, wenn es nicht (oder noch nicht) in der Bibliothek steht
+internal fun libraryId(context: Context, document: Uri, video: Boolean): String? =
+    runCatching { android.provider.MediaStore.getMediaUri(context, document) }.getOrNull()?.takeIf { it.authority == "media" }?.lastPathSegment?.toLongOrNull()
+        ?.let { android.content.ContentUris.withAppendedId(mediaCollection(video), it).toString() }
+// Alte → neue ID über „Dateien“ verschobener Medien, bis das ViewModel die Markierungen umgeschrieben hat (die Übertragung läuft auch ohne offene App)
+internal class MovedMedia(context: Context) {
+    private val prefs = context.getSharedPreferences("gimbo-moved", Context.MODE_PRIVATE)
+    fun pending(): Map<String, String> = prefs.all.mapNotNull { (old, new) -> (new as? String)?.let { old to it } }.toMap()
+    fun record(moved: Map<String, String>) {
+        if (moved.isEmpty()) return
+        // Noch nicht umgeschrieben und schon wieder verschoben: gleich auf die neueste ID zeigen
+        prefs.edit(commit = true) { pending().forEach { (old, new) -> moved[new]?.let { putString(old, it) } }; moved.forEach { (old, new) -> putString(old, new) } }
+    }
+    fun done(applied: Map<String, String>) { val now = pending(); prefs.edit { applied.forEach { (old, new) -> if (now[old] == new) remove(old) } } }
 }
 internal class TransferJournal(context: Context) {
     private val file = AtomicFile(File(context.filesDir, "luma-transfer.json"))

@@ -123,6 +123,21 @@ class TrashViewModelTest {
         assertEquals(mapOf("album" to "new-1", "other" to "keep"), vm.state.value.settings.albumCovers)
     }
 
+    // Über „Dateien“ verschoben, der Dienst meldet das Ende: die Markierungen ziehen ohne weiteres Zutun mit
+    @Test fun marksFollowMediaMovedThroughFiles() = runBlocking {
+        val app = RuntimeEnvironment.getApplication(); val prefs = markPreferences(app)
+        prefs.edit().putStringSet("favorites", setOf("old-1", "keep")).putStringSet("archived", setOf("old-2")).commit()
+        await { vm.state.value.settingsReady }
+        MovedMedia(app).record(mapOf("old-1" to "new-1", "old-2" to "new-2"))
+        val before = TransferController.state.value
+        try {
+            TransferController.update(before.copy(event = before.event + 1))
+            await { MovedMedia(app).pending().isEmpty() }
+            assertEquals(setOf("new-1", "keep"), prefs.getStringSet("favorites", null)); assertEquals(setOf("new-2"), prefs.getStringSet("archived", null))
+            assertEquals(setOf("new-2"), vm.state.value.archived)
+        } finally { TransferController.update(before) }
+    }
+
     // Eine zweite App-Instanz („Öffnen mit“) hat inzwischen markiert: deren Änderung darf nicht überschrieben werden
     @Test fun favoritesAndArchiveKeepChangesMadeByAnotherInstance() {
         val prefs = markPreferences(RuntimeEnvironment.getApplication())

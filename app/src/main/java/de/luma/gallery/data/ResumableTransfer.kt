@@ -25,7 +25,18 @@ internal class ResumableTransfer(private val context: Context, private val check
     suspend fun run(task: TransferTask, progress: suspend (DocumentTransferProgress) -> Unit) {
         listings.clear()
         try { transfer(task, progress) } catch (e: Throwable) { if (pending) withContext(NonCancellable) { runCatching { checkpoint(task) } }; throw e }
+        // Auch nach Pause oder Fehler: was schon gelöscht ist, liegt nur noch unter der neuen ID
+        finally { if (task.move) withContext(NonCancellable + Dispatchers.IO) { runCatching { MovedMedia(context).record(movedIds(task)) } } }
         if (pending) save(task, true)
+    }
+    private suspend fun movedIds(task: TransferTask): Map<String, String> {
+        val open = task.nodes.filter { it.removed && it.media != null && it.target != null }.toMutableList(); val moved = HashMap<String, String>()
+        // Eben geschriebene Kopien liest Android kurz verzögert in die Bibliothek ein
+        repeat(5) { round ->
+            if (round > 0 && open.isNotEmpty()) delay(400)
+            open.removeAll { n -> libraryId(context, Uri.parse(n.target), n.mime.startsWith("video/"))?.let { moved[n.media!!] = it } != null }
+        }
+        return moved
     }
     private suspend fun transfer(task: TransferTask, progress: suspend (DocumentTransferProgress) -> Unit) = withContext(Dispatchers.IO) {
         if (task.sourceParent == null) {
@@ -146,7 +157,10 @@ internal class ResumableTransfer(private val context: Context, private val check
         task.verified = true
         // Löschabsicht für alle auf einmal sichern statt vor jeder Datei: fehlt eine Quelle nach einem Abbruch, gilt sie nur
         // als gelöscht, weil ihre Kopie oben schon geprüft wurde
-        if (task.move) task.nodes.forEach { if (!it.removed) it.deleting = true }
+        if (task.move) task.nodes.forEach { if (!it.removed) {
+            it.deleting = true
+            if (it.mime.startsWith("image/") || it.mime.startsWith("video/")) it.media = libraryId(context, Uri.parse(it.source), it.mime.startsWith("video/"))
+        } }
         save(task, true)
         if (task.move) for ((index, node) in task.nodes.withIndex().toList().asReversed()) {
             if (node.removed) continue
