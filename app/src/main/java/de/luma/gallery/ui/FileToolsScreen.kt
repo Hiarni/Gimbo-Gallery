@@ -95,9 +95,11 @@ fun FileToolsScreen(onBack: () -> Unit, onChanged: () -> Unit,requestedFolder:St
             Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION) }
         catch (_: SecurityException) { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
     }
+    val openKeys = listOfNotNull(stack.firstOrNull(), destination?.uri).mapNotNull { runCatching { permissionKey(it.toString()) }.getOrNull() }
+    DisposableEffect(openKeys) { openFolders.addAll(openKeys); onDispose { openFolders.removeAll(openKeys.toSet()) } }
     val treePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null) run { val previous = stack.firstOrNull(); grant(uri); stack = listOf(tools.root(uri)); reload()
-            previous?.takeIf { old -> listOfNotNull(uri, destination?.uri).none { permissionKey(it.toString()) == permissionKey(old.toString()) } }?.let { old -> withContext(Dispatchers.IO) { releaseUnusedPermission(context, old) } } }
+            previous?.takeIf { old -> listOfNotNull(uri, destination?.uri).none { permissionKey(it.toString()) == permissionKey(old.toString()) } }?.let { old -> withContext(Dispatchers.IO) { releaseUnusedPermission(context, old, ignoreOpen = true) } } }
     }
     val targetPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null) run { grant(uri); destination = tools.describe(tools.root(uri)) }
@@ -209,7 +211,7 @@ fun FileToolsScreen(onBack: () -> Unit, onChanged: () -> Unit,requestedFolder:St
     val selected = source; val target = destination
     // Abgebrochen: das eben erteilte Zielrecht wieder abgeben, außer es ist der gerade geöffnete Ordner
     fun dropTarget() { val old = destination; destination = null; source = null
-        old?.takeIf { o -> stack.firstOrNull()?.let { permissionKey(it.toString()) } != permissionKey(o.uri.toString()) }?.let { o -> run { withContext(Dispatchers.IO) { releaseUnusedPermission(context, o.uri) } } } }
+        old?.takeIf { o -> stack.firstOrNull()?.let { permissionKey(it.toString()) } != permissionKey(o.uri.toString()) }?.let { o -> run { withContext(Dispatchers.IO) { releaseUnusedPermission(context, o.uri, ignoreOpen = true) } } } }
     if (selected != null && target != null) AlertDialog(onDismissRequest = ::dropTarget,
         title = { Text(strings.getString(if (moving) R.string.move_file else R.string.copy_file)) },
         text = { Text(strings.getString(when {

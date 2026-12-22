@@ -104,6 +104,22 @@ class BackupDiscardTest {
         } finally {resolver.persistedUriPermissions.toList().forEach {runCatching {resolver.releasePersistableUriPermission(it.uri,flags)}};BackupController.update(BackupSnapshot())}
     }
 
+    // Eine fertige Übertragung gibt den Ordner frei, den sie benutzt hat; zeigt „Dateien“ ihn gerade, bleibt die Freigabe
+    @Test fun aFolderOpenInFilesKeepsItsPermissionAfterATransfer()=kotlinx.coroutines.runBlocking {
+        val resolver=context.contentResolver
+        val flags=android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+        resolver.takePersistableUriPermission(tree,flags)
+        val key=permissionKey(tree.toString())!!
+        try {
+            BackupController.update(BackupSnapshot())
+            openFolders+=key
+            releaseUnusedPermission(context,tree)
+            assertTrue(resolver.persistedUriPermissions.any {it.uri==tree})
+            releaseUnusedPermission(context,tree,ignoreOpen=true)
+            assertFalse(resolver.persistedUriPermissions.any {it.uri==tree})
+        } finally {openFolders-=key;resolver.persistedUriPermissions.toList().forEach {runCatching {resolver.releasePersistableUriPermission(it.uri,flags)}};BackupController.update(BackupSnapshot())}
+    }
+
     // Wiederherstellung aus 2.33.x: ihr Journal ist schon fertig geschrieben, der Ordner nie gemerkt; Verwerfen gibt ihn trotzdem nicht frei
     @Test fun aRestoreFinishedByAnOlderVersionKeepsItsFolder()=kotlinx.coroutines.runBlocking {
         val resolver=context.contentResolver

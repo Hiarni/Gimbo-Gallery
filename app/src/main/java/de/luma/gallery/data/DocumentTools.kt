@@ -31,10 +31,14 @@ fun copyName(value: String): String {
 internal fun storedName(value: String): String = value.also { require(it.isNotBlank() && it.length <= 1024 && '/' !in it) }
 internal fun permissionKey(value: String?): String? = value?.takeIf { it.isNotBlank() }?.let { text -> val uri = Uri.parse(text)
     if (DocumentsContract.isTreeUri(uri)) DocumentsContract.buildTreeDocumentUri(uri.authority.orEmpty(), DocumentsContract.getTreeDocumentId(uri)).toString() else text }
-internal fun releaseUnusedPermission(context: Context, uri: Uri?) {
+// Ordner, die „Dateien“ gerade zeigt (Wurzel und Ziel): eine fertige Übertragung gibt deren Freigabe sonst zurück, und das Weiterblättern scheitert
+internal val openFolders: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+// ignoreOpen: „Dateien“ gibt einen Ordner ab, den es selbst gerade verlassen hat
+internal fun releaseUnusedPermission(context: Context, uri: Uri?, ignoreOpen: Boolean = false) {
     if (uri == null || uri.scheme != "content") return
     val resolver = context.contentResolver
     val key = runCatching { permissionKey(uri.toString()) }.getOrNull() ?: return
+    if (!ignoreOpen && key in openFolders) return
     val held = resolver.persistedUriPermissions.filter { runCatching { permissionKey(it.uri.toString()) }.getOrNull() == key }.takeIf { it.isNotEmpty() } ?: return
     val used = try {
         (listOf(context.getSharedPreferences("luma-cloud", Context.MODE_PRIVATE).getString("tree", null), BackupController.read(context)?.optString("uri"), SelectionJournal(context).read()?.tree) +
