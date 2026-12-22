@@ -61,8 +61,9 @@ internal class MonthKeys(zone: TimeZone, private val keyOf: (Calendar, Long) -> 
         if (time < start || time >= end) {
             cached = keyOf(calendar, time)
             calendar.timeInMillis = time; calendar.set(Calendar.DAY_OF_MONTH, 1)
-            listOf(Calendar.HOUR_OF_DAY, Calendar.MINUTE, Calendar.SECOND, Calendar.MILLISECOND).forEach { calendar.set(it, 0) }
-            start = calendar.timeInMillis; calendar.add(Calendar.MONTH, 1); end = calendar.timeInMillis
+            // Mitternacht neu setzen nach dem Monatsschritt: fiel sie am 1. in eine Zeitumstellung, trüge add() sonst 01:00 weiter
+            fun midnight() = listOf(Calendar.HOUR_OF_DAY, Calendar.MINUTE, Calendar.SECOND, Calendar.MILLISECOND).forEach { calendar.set(it, 0) }
+            midnight(); start = calendar.timeInMillis; calendar.add(Calendar.MONTH, 1); midnight(); end = calendar.timeInMillis
         }
         return cached
     }

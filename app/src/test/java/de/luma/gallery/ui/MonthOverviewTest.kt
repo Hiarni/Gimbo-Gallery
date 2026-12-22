@@ -62,4 +62,14 @@ class MonthOverviewTest {
         assertEquals(expected.values.map { it.size }, tiles.map { it.count })
         assertEquals(tiles.size, calls)
     }
+
+    // Asunción stellte am 1.10.2023 um 00:00 auf Sommerzeit um: Fotos am 1.11. kurz nach Mitternacht gehören trotzdem zum November
+    @Test fun monthBoundaryAfterAMidnightClockChangeStaysAtMidnight() {
+        val asuncion = TimeZone.getTimeZone("America/Asuncion")
+        fun at(month: Int, day: Int, hour: Int, minute: Int) = Calendar.getInstance(asuncion).apply { clear(); set(2023, month - 1, day, hour, minute) }.timeInMillis
+        val media = listOf(item("nov", at(11, 1, 0, 30)), item("oct", at(10, 15, 12, 0))).sortedByDescending { it.timestamp }
+        val keys = MonthKeys(asuncion)
+        assertEquals(listOf("2023-11", "2023-10"), media.reversed().map { keys.of(it.timestamp) }.reversed())
+        assertEquals(listOf("2023-11", "2023-10"), monthTiles(media, asuncion).map { it.key })
+    }
 }
