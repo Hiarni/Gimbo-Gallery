@@ -8,6 +8,7 @@ import android.graphics.Color
 import android.net.Uri
 import android.os.ParcelFileDescriptor
 import de.luma.gallery.model.*
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.*
 import org.junit.Assert.*
@@ -47,6 +48,20 @@ class SafeReplacementTest {
         val nextDraft=PhotoRecipe(saturation=.7f);GalleryRepository(app).saveRecipe("original",nextDraft)
         replacement.replace(ExportRequest.read(task.json()));assertArrayEquals(after,provider.file.readBytes())
         assertEquals(nextDraft,GalleryRepository(app).loadRecipe("original"));assertFalse(replacement.needsRecovery(task.id))
+    }
+    // Sind Projekte schon auf die private Kopie umgeleitet, läuft das Überschreiben zu Ende: sonst zeigten sie für immer auf eine versteckte Kopie
+    @Test fun cancellingAfterProjectsWereRedirectedStillFinishesTheOverwrite()=runBlocking {
+        val recipe=VideoRecipe(0,5000,overlays=listOf(VideoOverlay("overlay",imageUri=task.items.single().uri.toString(),startMs=0,endMs=1000)))
+        app.getSharedPreferences("luma",0).edit().putString("videoRecipe:other",RecipeJson.video(recipe)).commit()
+        val sources=File(app.filesDir,"luma-project-sources")
+        try {
+            val before=provider.file.readBytes()
+            lateinit var job:kotlinx.coroutines.Job
+            provider.onRead={if(sources.list()?.isNotEmpty()==true) job.cancel()}
+            job=kotlinx.coroutines.GlobalScope.launch(kotlinx.coroutines.Dispatchers.IO) {SafeReplacement(app).replace(task)}
+            job.join()
+            assertFalse(before.contentEquals(provider.file.readBytes()))
+        } finally {app.getSharedPreferences("luma",0).edit().clear().commit();sources.deleteRecursively()}
     }
     @Test fun failureAfterTruncationRestoresExactOriginalBytes()=runBlocking {
         val before=provider.file.readBytes();provider.failNextWrite=true
@@ -197,7 +212,7 @@ class SafeReplacementTest {
         assertEquals(1,provider.inserted.size)
     }
     class WritableProvider:ContentProvider() {
-        lateinit var file:File;var writes=0;var failNextWrite=false;var failWrites=0;var deleted=false;var deleteOnWrite=false;var denyWrites=false;var volume:String?="external_primary"
+        lateinit var file:File;var onRead:(()->Unit)?=null;var writes=0;var failNextWrite=false;var failWrites=0;var deleted=false;var deleteOnWrite=false;var denyWrites=false;var volume:String?="external_primary"
         val inserted=mutableListOf<ContentValues>();val created=linkedMapOf<String,File>()
         override fun onCreate()=true
         override fun getType(uri:Uri)="image/jpeg"
@@ -205,6 +220,7 @@ class SafeReplacementTest {
             created[uri.path]?.let {return ParcelFileDescriptor.open(it,if(mode.contains('w')) ParcelFileDescriptor.MODE_READ_WRITE or ParcelFileDescriptor.MODE_TRUNCATE else ParcelFileDescriptor.MODE_READ_ONLY)}
             if(deleted) throw java.io.FileNotFoundException(uri.toString())
             if(denyWrites && mode.contains('w')) throw SecurityException("No write access")
+            if(!mode.contains('w')) onRead?.invoke()
             if(mode.contains('w')) {
                 writes++
                 if(deleteOnWrite) {deleteOnWrite=false;deleted=true;throw java.io.IOException("Deleted elsewhere")}
