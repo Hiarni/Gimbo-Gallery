@@ -90,13 +90,23 @@ open class GalleryOperationsTest {
     }
     // Eine während des Laufs gelöschte Quelle wird übersprungen und aus dem Journal genommen, statt jedes Fortsetzen zu blockieren
     @Test fun aSourceDeletedDuringTheRunIsSkipped()=runBlocking {
-        originals.broken+=2
+        originals.broken+=2;originals.files.remove(2L)
         val initial=task();SelectionJournal(app).write(initial)
         val transfer=SelectionTransfer(app)
         transfer.run(initial) {}
         assertEquals(1,transfer.skipped)
         assertEquals(setOf("Photo-1.jpg"),DocumentTools(app).children(DocumentTools(app).root(tree)).map {it.name}.toSet())
         assertNull(SelectionJournal(app).read())
+    }
+    // Quelle nur gerade nicht lesbar (offline, Karte gezogen), MediaStore kennt sie noch: unterbrochen statt übersprungen, das Fortsetzen holt sie nach
+    @Test fun anUnreadableButStillListedSourceInterruptsInsteadOfBeingSkipped()=runBlocking {
+        originals.broken+=2
+        val initial=task();SelectionJournal(app).write(initial)
+        assertTrue(runCatching { SelectionTransfer(app).run(initial) {} }.isFailure)
+        assertEquals(2,SelectionJournal(app).read()!!.copies.size)
+        originals.broken-=2
+        SelectionTransfer(app).run(SelectionJournal(app).read()!!) {}
+        assertEquals(setOf("Photo-1.jpg","Photo-2.jpg"),DocumentTools(app).children(DocumentTools(app).root(tree)).map {it.name}.toSet())
     }
     // Verwerfen räumt die halbe Kopie weg; eine fremde, größere Datei unter dem Namen bleibt
     @Test fun discardingRemovesOnlyCutOffCopies()=runBlocking {

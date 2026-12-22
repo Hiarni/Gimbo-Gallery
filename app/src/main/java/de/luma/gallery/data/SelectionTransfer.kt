@@ -50,7 +50,10 @@ internal class SelectionJournal(context: Context) {
 internal class SelectionTransfer(private val context:Context) {
     // Während des Laufs verschwundene Quellen (von einer anderen App gelöscht): übersprungen statt die Aufgabe für immer zu blockieren
     var skipped=0; private set
-    private fun gone(uri:Uri)=runCatching { context.contentResolver.openFileDescriptor(uri,"r")?.close() ?: return true;false }.getOrDefault(true)
+    // Fort nur, wenn MediaStore die Zeile nicht mehr kennt und kein Speicher fehlt. Offline, gezogene Karte oder Fehler: unterbrochen
+    // statt übersprungen, sonst fielen die Dateien beim späteren Fortsetzen für immer weg. Dokument-Adressen bleiben im Zweifel unterbrochen
+    private fun gone(uri:Uri)=uri.authority==android.provider.MediaStore.AUTHORITY && !GalleryRepository(context).volumeMissing() &&
+        runCatching { context.contentResolver.query(uri,arrayOf(android.provider.MediaStore.MediaColumns._ID),null,null,null)?.use { it.count==0 } }.getOrNull()==true
     suspend fun run(initial:SelectionTask,progress:suspend(DocumentTransferProgress)->Unit):List<GalleryMedia> = withContext(Dispatchers.IO) {
         val journal=SelectionJournal(context);val tools=DocumentTools(context);val root=tools.root(Uri.parse(initial.tree))
         var task=initial
