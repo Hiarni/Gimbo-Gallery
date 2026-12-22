@@ -35,7 +35,6 @@ internal class SafeReplacement(private val context:Context,private val clearDraf
         return overwriteOptions(chosen,bounds.outWidth,bounds.outHeight)
     }
     private fun directory(id:String)=File(context.filesDir,"luma-replacement-$id").also {require(java.util.UUID.fromString(id).toString()==id)}
-    private fun hash(file:File)=file.inputStream().use(::sha256Hex)
     private fun hash(uri:Uri)=requireNotNull(resolver.openInputStream(android.provider.MediaStore.setRequireOriginal(uri))).use(::sha256Hex)
     private fun write(file:AtomicFile,json:JSONObject)=file.writeJson(json)
     suspend fun replace(task:ExportRequest,progress:(Int?)->Unit={},onCommitted:()->Unit={})=withContext(Dispatchers.IO) {
@@ -48,7 +47,7 @@ internal class SafeReplacement(private val context:Context,private val clearDraf
         val old=File(dir,"original.${if(item.isVideo) "mp4" else task.options.format.extension}")
         val edited=File(dir,"edited.${if(item.isVideo) "mp4" else task.options.format.extension}")
         if(journal.baseFile.exists() || File(journal.baseFile.path+".bak").exists()) {
-            val saved=journal.openRead().use {JSONObject(it.readBytes().toString(Charsets.UTF_8))}
+            val saved=journal.readJson()
             require(saved.getString("uri")==item.uri.toString())
             if(saved.getString("phase")=="DONE") {
                 requireMessage(hash(item.uri)==saved.getString("editedHash"),R.string.copy_source_changed)
@@ -56,7 +55,7 @@ internal class SafeReplacement(private val context:Context,private val clearDraf
             }
             recover(task.id)
             // Die Datei ist fort und ihr Original schon als neue Datei gesichert: nichts mehr zu ersetzen
-            if(journal.openRead().use {JSONObject(it.readBytes().toString(Charsets.UTF_8))}.has("restoredAs")) messageError(R.string.overwrite_restored_as_copy)
+            if(journal.readJson().has("restoredAs")) messageError(R.string.overwrite_restored_as_copy)
             requireMessage(hash(item.uri)==saved.getString("originalHash"),R.string.copy_source_changed)
         }
         // Video vor dem Kopieren prüfen: eine Ablehnung soll nicht erst nach Gigabytes Sicherungskopie kommen
@@ -73,7 +72,7 @@ internal class SafeReplacement(private val context:Context,private val clearDraf
         requireMessage(context.filesDir.usableSpace > (item.size.coerceAtLeast(16_000_000)*3),R.string.storage_unavailable)
         // Sicherungskopie auf den Datenträger zwingen, bevor das Original mit "wt" gekürzt wird
         resolver.openInputStream(android.provider.MediaStore.setRequireOriginal(item.uri))?.use {input->java.io.FileOutputStream(old).use {input.copyTo(it);it.fd.sync()}} ?: throw java.io.IOException()
-        val originalHash=hash(old)
+        val originalHash=sha256Hex(old)
         write(journal,JSONObject().put("uri",item.uri.toString()).put("original",old.name).put("originalHash",originalHash).put("phase","PREPARING"))
         val source=item.copy(uri=Uri.fromFile(old),isDemo=false)
         if(task.photo!=null) {
@@ -96,7 +95,7 @@ internal class SafeReplacement(private val context:Context,private val clearDraf
             try {if(!file.renameTo(edited)) file.inputStream().use {input->edited.outputStream().use {input.copyTo(it)}}} finally {file.delete()}
         }
         require(edited.length()>0)
-        val editedHash=hash(edited)
+        val editedHash=sha256Hex(edited)
         currentCoroutineContext().ensureActive()
         requireMessage(hash(item.uri)==originalHash,R.string.copy_source_changed)
         // Schreibrecht prüfen, bevor Projekte umgeleitet werden („rw“ kürzt nicht): nach einem Neustart fehlt die Freigabe,
@@ -127,7 +126,7 @@ internal class SafeReplacement(private val context:Context,private val clearDraf
     internal suspend fun phase(id:String):String?=withContext(Dispatchers.IO) {
         val journal=AtomicFile(File(directory(id),"journal.json"))
         if(!journal.baseFile.exists() && !File(journal.baseFile.path+".bak").exists()) null
-        else journal.openRead().use {JSONObject(it.readBytes().toString(Charsets.UTF_8)).getString("phase")}
+        else journal.readJson().getString("phase")
     }
     suspend fun hasCommitted(id:String)=phase(id)=="DONE"
     private fun copy(file:File,uri:Uri) {
@@ -141,11 +140,11 @@ internal class SafeReplacement(private val context:Context,private val clearDraf
     suspend fun recover(id:String,force:Boolean=false,onCopy:(Boolean)->Unit={}):Uri?=withContext(Dispatchers.IO+NonCancellable) {
         val dir=directory(id);val journal=AtomicFile(File(dir,"journal.json"))
         if(!journal.baseFile.exists() && !File(journal.baseFile.path+".bak").exists()) return@withContext null
-        val saved=journal.openRead().use {JSONObject(it.readBytes().toString(Charsets.UTF_8))}
+        val saved=journal.readJson()
         if(saved.getString("phase")!="WRITING") return@withContext null
         val name=saved.getString("original");require(name=="original.jpg"||name=="original.png"||name=="original.mp4")
         val original=File(dir,name);val uri=Uri.parse(saved.getString("uri"))
-        requireMessage(hash(original)==saved.getString("originalHash"),R.string.copy_verify_failed)
+        requireMessage(sha256Hex(original)==saved.getString("originalHash"),R.string.copy_verify_failed)
         var restoredAs:Uri?=null
         val target=try {copy(original,uri);uri} catch(e:Exception) {
             // Die halb geschriebene Datei wurde inzwischen gelöscht: das Original als neue Datei zurückbringen, sonst bliebe die Aufgabe für immer offen.
@@ -201,3 +200,4 @@ internal class SafeReplacement(private val context:Context,private val clearDraf
 
 // SHA-256 als Hex; gemeinsam für Überschreiben und Projektschutz, die dieselben Hashes vergleichen
 internal fun sha256Hex(input:java.io.InputStream):String=hashStream(input).sha256
+internal fun sha256Hex(file:File):String=file.inputStream().use(::sha256Hex)

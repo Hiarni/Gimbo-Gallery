@@ -34,6 +34,10 @@ import java.util.Locale
 
 // Favoriten und Archiv in eigener Datei: zehntausende Einträge würden sonst bei jeder Änderung an Importen, Schutz und Entwürfen in „luma“ mitgeschrieben
 private val markMove = Any()
+
+/** Bild- oder Videosammlung des MediaStore, standardmäßig über alle Speicher. */
+internal fun mediaCollection(video: Boolean, volume: String = MediaStore.VOLUME_EXTERNAL): android.net.Uri =
+    if (video) MediaStore.Video.Media.getContentUri(volume) else MediaStore.Images.Media.getContentUri(volume)
 internal fun markPreferences(context: Context): android.content.SharedPreferences {
     val marks = context.getSharedPreferences("gimbo-marks", Context.MODE_PRIVATE)
     if (!marks.getBoolean("moved", false)) synchronized(markMove) {
@@ -63,8 +67,7 @@ class GalleryRepository internal constructor(private val context: Context, priva
     suspend fun loadLibrary(): List<GalleryMedia> = withContext(Dispatchers.IO) {
         val items = mutableListOf<GalleryMedia>()
         for (video in listOf(false, true)) {
-            val collection = if (video) MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL)
-                else MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL)
+            val collection = mediaCollection(video)
             val projection = mutableListOf(
                 MediaStore.MediaColumns._ID, MediaStore.MediaColumns.DISPLAY_NAME,
                 MediaStore.MediaColumns.DATE_ADDED, MediaStore.MediaColumns.SIZE,
@@ -158,9 +161,7 @@ class GalleryRepository internal constructor(private val context: Context, priva
     // Eingehängte (auch leere) Speicher blockieren nie; beim ersten Lauf ist unbekannt, welche dazugehören: dann nur merken.
     internal fun canForgetMissing(library: List<GalleryMedia>, now: Long = System.currentTimeMillis(),
         mounted: Set<String>? = runCatching { MediaStore.getExternalVolumeNames(context) }.getOrNull()): Boolean {
-        val access = (if (Build.VERSION.SDK_INT >= 33) listOf(android.Manifest.permission.READ_MEDIA_IMAGES, android.Manifest.permission.READ_MEDIA_VIDEO)
-            else listOf(android.Manifest.permission.READ_EXTERNAL_STORAGE)).all { androidx.core.content.ContextCompat.checkSelfPermission(context, it) == android.content.pm.PackageManager.PERMISSION_GRANTED }
-        if (!access) return false
+        if (!de.luma.gallery.ui.PermissionSetup.media(context)) return false
         val present = library.mapNotNullTo(HashSet()) { item -> item.folder.substringBefore('/').takeIf { item.uri.authority == MediaStore.AUTHORITY && it.isNotEmpty() } }
         if (present.isEmpty()) return false
         // Ältere Entwicklungsstände speicherten hier eine andere Form
@@ -208,7 +209,7 @@ class GalleryRepository internal constructor(private val context: Context, priva
     internal suspend fun vanished(ids: Collection<String>): Set<String>? = withContext(Dispatchers.IO) {
         val gone = HashSet<String>()
         for (video in listOf(false, true)) {
-            val collection = if (video) MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL) else MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL)
+            val collection = mediaCollection(video)
             val wanted = HashMap<Long, MutableList<String>>()
             ids.forEach { id -> val uri = id.toUri()
                 if (uri.authority == MediaStore.AUTHORITY && uri.pathSegments.getOrNull(1) == (if (video) "video" else "images"))
@@ -389,7 +390,7 @@ class GalleryRepository internal constructor(private val context: Context, priva
     }
 
     suspend fun exportExists(video: Boolean, name: String): Uri? = withContext(Dispatchers.IO) {
-        val collection = if (video) MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY) else MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+        val collection = mediaCollection(video, MediaStore.VOLUME_EXTERNAL_PRIMARY)
         val selection = "${MediaStore.MediaColumns.DISPLAY_NAME} = ? AND ${MediaStore.MediaColumns.RELATIVE_PATH} = ? AND ${MediaStore.MediaColumns.OWNER_PACKAGE_NAME} = ?"
         val path=if(video) "Movies/Gimbo Galerie/" else "Pictures/Gimbo Galerie/"
         run {
@@ -416,8 +417,7 @@ class GalleryRepository internal constructor(private val context: Context, priva
             put(MediaStore.MediaColumns.RELATIVE_PATH, if (video) "Movies/Gimbo Galerie" else "Pictures/Gimbo Galerie")
             put(MediaStore.MediaColumns.IS_PENDING, 1)
         }
-        val collection = if (video) MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
-            else MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+        val collection = mediaCollection(video, MediaStore.VOLUME_EXTERNAL_PRIMARY)
         val uri = resolver.insert(collection, values) ?: messageError(R.string.file_create_failed)
         try {
             write(uri)

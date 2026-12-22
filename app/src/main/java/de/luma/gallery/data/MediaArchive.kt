@@ -23,8 +23,8 @@ internal fun archiveReferences(project: EditorProject): List<String> = listOf(pr
 internal fun libraryUri(media: Uri?, mime: String): Uri? {
     if (media == null || media.authority != android.provider.MediaStore.AUTHORITY) return null
     val id = media.lastPathSegment?.toLongOrNull() ?: return null
-    val collection = if (mime.startsWith("video/")) android.provider.MediaStore.Video.Media.getContentUri(android.provider.MediaStore.VOLUME_EXTERNAL)
-        else if (mime.startsWith("image/")) android.provider.MediaStore.Images.Media.getContentUri(android.provider.MediaStore.VOLUME_EXTERNAL) else return null
+    if (!mime.startsWith("video/") && !mime.startsWith("image/")) return null
+    val collection = mediaCollection(mime.startsWith("video/"))
     return android.content.ContentUris.withAppendedId(collection, id)
 }
 

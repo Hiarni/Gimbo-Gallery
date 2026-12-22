@@ -30,14 +30,16 @@ object VideoEffects {
         if (recipe.saturation != 0f) add(HslAdjustment.Builder().adjustSaturation(recipe.saturation * 100).build())
         if (includeCaption) caption(recipe, if (width != null && height != null) minOf(width, height) else null)?.let(::add)
     }
+    /** Text mit Farbe, Größe (Anteil an edge), Fett und Hintergrund wie im Editor; für Untertitel und Textebenen gleich. */
+    fun styledText(text: PhotoText, edge: Int): SpannableString = SpannableString(text.text).apply {
+        fun span(value: Any) { setSpan(value, 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE) }
+        span(ForegroundColorSpan(text.color.toInt())); span(AbsoluteSizeSpan((text.size * edge).toInt().coerceAtLeast(8)))
+        if (text.bold) span(StyleSpan(android.graphics.Typeface.BOLD))
+        if (text.background) span(BackgroundColorSpan(0xB0000000.toInt()))
+    }
     // edge: kurze Seite des Bilds wie bei Textebenen und Fotos; nach der Höhe wäre er im Hochformat 1,8-mal so groß und abgeschnitten
     fun caption(recipe: VideoRecipe, edge: Int?): Effect? = recipe.caption?.takeIf { it.visible && it.opacity > 0f }?.let { text ->
-        val caption = SpannableString(text.text)
-        fun span(value: Any) { caption.setSpan(value, 0, caption.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE) }
-        span(ForegroundColorSpan(text.color.toInt()))
-        if (text.background) span(BackgroundColorSpan(0xB0000000.toInt()))
-        if (text.bold) span(StyleSpan(android.graphics.Typeface.BOLD))
-        span(AbsoluteSizeSpan((text.size * (edge ?: recipe.outputHeight)).toInt().coerceAtLeast(8)))
+        val caption = styledText(text, edge ?: recipe.outputHeight)
         val settings = StaticOverlaySettings.Builder().setAlphaScale(text.opacity)
             .setBackgroundFrameAnchor(text.x * 2 - 1, 1 - text.y * 2).build()
         OverlayEffect(listOf(TextOverlay.createStaticTextOverlay(caption, settings)))

@@ -8,6 +8,7 @@ import android.util.AtomicFile
 import org.json.JSONObject
 
 internal fun AtomicFile.writeJson(value:JSONObject)=writeAtomically(value.toString().toByteArray(Charsets.UTF_8))
+internal fun AtomicFile.readJson()=openRead().use {JSONObject(it.readBytes().toString(Charsets.UTF_8))}
 internal fun AtomicFile.writeAtomically(bytes:ByteArray) {
     var stream:java.io.FileOutputStream?=null
     try {stream=startWrite();stream.write(bytes);finishWrite(stream)}

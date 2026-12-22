@@ -140,8 +140,7 @@ internal class SelectionTransfer(private val context:Context) {
         task.copies.mapNotNull { n -> n.target?.let { target ->
             // Eine unlesbare Antwort kostet nur diesen Eintrag, nicht die Zuordnungen aller anderen
             runCatching { android.provider.MediaStore.getMediaUri(context,Uri.parse(target)) }.getOrNull()?.takeIf { it.authority=="media" }?.lastPathSegment?.toLongOrNull()?.let { found ->
-                val collection=if(n.media.isVideo) android.provider.MediaStore.Video.Media.getContentUri(android.provider.MediaStore.VOLUME_EXTERNAL)
-                    else android.provider.MediaStore.Images.Media.getContentUri(android.provider.MediaStore.VOLUME_EXTERNAL)
+                val collection=mediaCollection(n.media.isVideo)
                 n.media.id to android.content.ContentUris.withAppendedId(collection,found).toString() } } }.toMap()
     }
     // ids: was der Nutzer im Löschdialog bestätigt. Abgewählte bleiben unberührt, und eine inzwischen gelöschte Quelle

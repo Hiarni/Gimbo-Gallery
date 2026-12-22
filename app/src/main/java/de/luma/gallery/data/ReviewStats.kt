@@ -22,7 +22,7 @@ class ReviewStats(private val file:AtomicFile,private val zone:TimeZone=TimeZone
         if(!file.baseFile.exists() && !File(file.baseFile.path+".bak").exists()) return emptyMap()
         // Beschädigte Datei zählt als leer, die Bilanz ist kein Grund für einen Absturz
         runCatching {
-            val months=JSONObject(file.openRead().use {it.readBytes().toString(Charsets.UTF_8)}).getJSONObject("months")
+            val months=file.readJson().getJSONObject("months")
             months.keys().asSequence().associateWith {key->months.getJSONObject(key).let {ReviewTally(it.optLong("bytes"),it.optInt("count"))}}
         }.getOrDefault(emptyMap())
     }

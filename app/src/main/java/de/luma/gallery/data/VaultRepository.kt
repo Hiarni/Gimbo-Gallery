@@ -74,10 +74,13 @@ class VaultRepository(context:Context) {
         val files=directory.listFiles().orEmpty().filter {it.extension=="meta"}
         val items=files.mapNotNull {file->runCatching {
             val json=unseal(key,file.name)
-            VaultItem(file.nameWithoutExtension,RecipeJson.readMedia(json.getJSONObject("media")),json.getLong("bytes"),json.optString("mime",if(RecipeJson.readMedia(json.getJSONObject("media")).isVideo) "video/mp4" else "image/jpeg"),json.optString("sha256"))
+            item(file.nameWithoutExtension,json)
         }.getOrNull()}
         return items.sortedByDescending {it.media.timestamp} to files.size-items.size
     }
+    // Ältere Einträge ohne Typ: nach der Art der Datei schätzen
+    private fun item(id:String,json:JSONObject):VaultItem {val media=RecipeJson.readMedia(json.getJSONObject("media"))
+        return VaultItem(id,media,json.getLong("bytes"),json.optString("mime",if(media.isVideo) "video/mp4" else "image/jpeg"),json.optString("sha256"))}
     internal fun removeOrphans() {
         val sealed=directory.listFiles().orEmpty().filter {it.extension=="meta"}.map {it.nameWithoutExtension}.toSet()
         directory.listFiles().orEmpty().filter {(it.extension=="media" || it.extension=="part") && it.nameWithoutExtension !in sealed}.forEach {it.delete()}
@@ -85,7 +88,7 @@ class VaultRepository(context:Context) {
     internal suspend fun import(key:ByteArray,id:String,media:GalleryMedia):VaultItem = withContext(Dispatchers.IO) {
         require(id.matches(Regex("[a-f0-9-]{36}")))
         if(File(directory,"$id.meta").isFile) {
-            val json=unseal(key,"$id.meta");return@withContext VaultItem(id,RecipeJson.readMedia(json.getJSONObject("media")),json.getLong("bytes"),json.optString("mime",if(RecipeJson.readMedia(json.getJSONObject("media")).isVideo) "video/mp4" else "image/jpeg"),json.optString("sha256"))
+            val json=unseal(key,"$id.meta");return@withContext item(id,json)
         }
         val target=File(directory,"$id.media");val temporary=File(directory,"$id.part")
         val mediaKey=mediaKey(key,id)
@@ -122,7 +125,7 @@ class VaultRepository(context:Context) {
         val name="${stem}_Gimbo-Galerie_${item.id}.$extension"
         val gallery=GalleryRepository(context)
         for(candidate in listOf(name,"${stem}_Gimbo_${item.id}.$extension")) gallery.exportExists(item.media.isVideo,candidate)?.let {return@withContext it}
-        val collection=if(item.media.isVideo) android.provider.MediaStore.Video.Media.EXTERNAL_CONTENT_URI else android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI
+        val collection=mediaCollection(item.media.isVideo)
         val target=requireNotNull(context.contentResolver.insert(collection,android.content.ContentValues().apply {
             put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME,name);put(android.provider.MediaStore.MediaColumns.MIME_TYPE,mime)
             put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH,if(item.media.isVideo) "Movies/Gimbo Galerie" else "Pictures/Gimbo Galerie")

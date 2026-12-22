@@ -2,8 +2,6 @@ package de.luma.gallery.data
 
 import android.content.Context
 import android.graphics.Bitmap
-import android.text.SpannableString
-import android.text.Spanned
 import android.text.style.*
 import androidx.media3.common.*
 import androidx.media3.common.util.Size
@@ -53,11 +51,7 @@ object VideoTimelineEffects {
             }
             if (o.text != null) {
                 val text=o.text
-                val value=SpannableString(text.text)
-                fun span(s: Any) { value.setSpan(s,0,value.length,Spanned.SPAN_EXCLUSIVE_EXCLUSIVE) }
-                span(ForegroundColorSpan(text.color.toInt())); span(AbsoluteSizeSpan((text.size*minOf(width,height)).toInt().coerceAtLeast(8)))
-                if(text.bold) span(StyleSpan(android.graphics.Typeface.BOLD))
-                if(text.background) span(BackgroundColorSpan(0xB0000000.toInt()))
+                val value=VideoEffects.styledText(text,minOf(width,height))
                 object : TextOverlay() {
                     override fun getText(presentationTimeUs: Long)=value
                     override fun getOverlaySettings(presentationTimeUs: Long)=settings(presentationTimeUs)

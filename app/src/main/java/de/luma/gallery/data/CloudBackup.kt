@@ -93,7 +93,7 @@ class CloudBackup(private val context:Context) {
     private fun local(media:List<de.luma.gallery.model.GalleryMedia>):Map<String,CloudLocal> {
         val wanted=media.mapTo(HashSet()) {it.uri.toString()};val result=HashMap<String,CloudLocal>()
         for(video in listOf(false,true)) {
-            val collection=if(video) MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL) else MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL)
+            val collection=mediaCollection(video)
             try {context.contentResolver.query(collection,arrayOf(MediaStore.MediaColumns._ID,MediaStore.MediaColumns.SIZE,MediaStore.MediaColumns.DATE_MODIFIED,MediaStore.MediaColumns.VOLUME_NAME),null,null,null)?.use { c->
                 while(c.moveToNext()) {
                     val key=android.content.ContentUris.withAppendedId(collection,c.getLong(0)).toString();if(key !in wanted) continue
@@ -219,7 +219,7 @@ class CloudBackup(private val context:Context) {
         if(!status().mirror) return@withContext emptyList()
         val args=Bundle().apply {if(Build.VERSION.SDK_INT>=30) {putInt(MediaStore.QUERY_ARG_MATCH_TRASHED,MediaStore.MATCH_INCLUDE);putInt(MediaStore.QUERY_ARG_MATCH_PENDING,MediaStore.MATCH_INCLUDE)}}
         val existing=listOf(false,true).associateWith {video->
-            val collection=if(video) MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL) else MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL)
+            val collection=mediaCollection(video)
             try {context.contentResolver.query(collection,arrayOf("_id"),args,null)?.use {c->HashSet<String>().apply {while(c.moveToNext()) add(android.content.ContentUris.withAppendedId(collection,c.getLong(0)).toString())}}}
             catch(e:CancellationException) {throw e} catch(_:Exception) {null}
         }

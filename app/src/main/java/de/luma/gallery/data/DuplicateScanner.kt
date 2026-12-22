@@ -29,8 +29,7 @@ object DuplicateScanner {
         fun visual(digest:String):Pair<Boolean,Visual?>
         fun saveVisual(digest:String,visual:Visual?)
     }
-    suspend fun scan(context:Context,media:List<GalleryMedia>,similar:Boolean,progress:(Boolean,Int,Int)->Unit):DuplicateReport = scan(context,media,similar,null,progress)
-    internal suspend fun scan(context:Context,media:List<GalleryMedia>,similar:Boolean,checkpoints:Checkpoints?,progress:(Boolean,Int,Int)->Unit):DuplicateReport=withContext(Dispatchers.IO) {
+    internal suspend fun scan(context:Context,media:List<GalleryMedia>,similar:Boolean,checkpoints:Checkpoints?=null,progress:(Boolean,Int,Int)->Unit):DuplicateReport=withContext(Dispatchers.IO) {
         val original=originals(context)
         val sources=media.filter {!it.isVideo}.distinctBy {it.uri}
         val files=mutableListOf<DuplicateFile>();var unavailable=0;var unique=0

@@ -33,7 +33,6 @@ internal class ProjectSourceProtection(private val context:Context,private val d
         }
         return changed
     }
-    private fun hash(file:File)=file.inputStream().use(::sha256Hex)
     // originalHash: schon bekannter Hash des Originals (SafeReplacement), spart einen ganzen Lesedurchgang
     // true, wenn Projekte oder Entwürfe umgeleitet wurden
     suspend fun protect(item:GalleryMedia,original:File,taskId:String,originalHash:String?=null):Boolean=withContext(Dispatchers.IO) {files.withLock {
@@ -60,11 +59,11 @@ internal class ProjectSourceProtection(private val context:Context,private val d
         // Kopieren und Prüfen außerhalb der Transaktion: ein GB-Video sperrte sonst jedes Speichern von Projekten; Unbenutztes räumt cleanupUnused weg
         folder.mkdirs()
         // Unter Android 10 schreibt AtomicFile direkt in die Zieldatei: eine nach Prozessende unvollständige Kopie neu schreiben statt für immer daran zu scheitern
-        val expected=originalHash ?: hash(original)
-        if(!backup.exists() || hash(backup)!=expected) {
+        val expected=originalHash ?: sha256Hex(original)
+        if(!backup.exists() || sha256Hex(backup)!=expected) {
             val atomic=AtomicFile(backup);val stream=atomic.startWrite()
             try {original.inputStream().use {it.copyTo(stream)};atomic.finishWrite(stream)} catch(e:Throwable) {atomic.failWrite(stream);throw e}
-            require(hash(backup)==expected)
+            require(sha256Hex(backup)==expected)
         }
         database.withTransaction {
             val (changed,drafts)=pending()
@@ -78,7 +77,7 @@ internal class ProjectSourceProtection(private val context:Context,private val d
         database.withTransaction {
             val rows=database.projects().all()
             val references=rows.map {it.sourceUri}+rows.map {it.recipeJson}+prefs.all.filterKeys {it.startsWith("videoRecipe:")}.values.map {it.toString()}+
-                listOf("luma-export.json","luma-export.json.bak").map {File(context.filesDir,it)}.filter {it.isFile}.map {it.readText().replace("\\","")}
+                exportJournalTexts(context)
             // Mit den Resten einer abgebrochenen AtomicFile-Kopie (.new, unter Android 10 .bak); maßgeblich ist der Name der Kopie selbst
             folder.listFiles()?.filter {it.isFile && it.name.matches(Regex("[a-f0-9-]{36}\\.(jpg|png|mp4)(\\.new|\\.bak)?"))}?.forEach {file->
                 val uri=uri(File(folder,file.name.removeSuffix(".new").removeSuffix(".bak")))
@@ -106,7 +105,7 @@ internal object VideoGrants {
         val prefs=prefs(context)
         val rows=try {ProjectDatabase.get(context).projects().all()} catch(e:Exception) {if(e is kotlinx.coroutines.CancellationException) throw e;return@withContext emptyList<String>()}
         val texts=prefs.all.values.filterIsInstance<String>()+rows.flatMap {listOf(it.sourceUri,it.recipeJson)}+
-            listOf("luma-export.json","luma-export.json.bak").map {File(context.filesDir,it)}.filter {it.isFile}.map {it.readText().replace("\\","")}
+            exportJournalTexts(context)
         unused(candidates,texts,prefs.getStringSet("imports",emptySet())!!).onEach {uri->
             runCatching {context.contentResolver.releasePersistableUriPermission(Uri.parse(uri),android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)}
         }
@@ -123,3 +122,6 @@ internal object VideoGrants {
         if(released.isNotEmpty() || gone.isNotEmpty()) record(context) {it-released-gone}
     }
 }
+
+// Ein laufender oder abgebrochener Export verweist auf seine Quellen (Schrägstriche im JSON maskiert)
+private fun exportJournalTexts(context:Context)=listOf("luma-export.json","luma-export.json.bak").map {File(context.filesDir,it)}.filter {it.isFile}.map {it.readText().replace("\\","")}

@@ -12,7 +12,7 @@ class DocumentActionJournal(context:Context) {
     private val file=AtomicFile(File(context.filesDir,"gimbo-document-action.json"))
     fun read():DocumentActionTask? {
         if(!file.baseFile.exists() && !File(file.baseFile.path+".bak").exists()) return null
-        val json=file.openRead().use {JSONObject(it.readBytes().toString(Charsets.UTF_8))}
+        val json=file.readJson()
         val source=json.optJSONObject("source")?.let {DocumentEntry(Uri.parse(it.getString("uri")),it.getString("name"),it.getString("mime"),it.getInt("flags"))}
         return DocumentActionTask(DocumentAction.valueOf(json.getString("action")),Uri.parse(json.getString("parent")),source,json.getString("name"))
     }

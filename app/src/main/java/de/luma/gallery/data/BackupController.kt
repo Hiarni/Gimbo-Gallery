@@ -28,7 +28,7 @@ object BackupController {
     internal fun read(context:Context):JSONObject? {
         val file=journal(context)
         if(!file.baseFile.exists() && !File(file.baseFile.path+".bak").exists()) return null
-        return file.openRead().use {JSONObject(it.readBytes().toString(Charsets.UTF_8))}
+        return file.readJson()
     }
     // Nur das Ziel lesen, ohne das Journal (Medienliste und Projektstand, oft zig MB) ganz einzulesen: die Freigabe-Prüfung läuft nach jeder Übertragung
     internal fun targetUri(context:Context):String? {
