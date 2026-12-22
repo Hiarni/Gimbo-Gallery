@@ -43,6 +43,13 @@ class BackupService:Service() {
         job=scope.launch {
             var task:org.json.JSONObject?=null
             var message:String?=null
+            // Letzter Stand nach Abbruch oder Fehler: scheitert auch das (Speicher voll), gilt der vorige Eintrag, statt dass die App abstürzt
+            fun keep(task:org.json.JSONObject,status:String?) {
+                status?.let {task.put("status",it)}
+                // Eingelesenes liest ein neuer Versuch ohnehin wieder; die Projekte nicht mitschreiben
+                if(status!=null && task.optString("operation")==BackupOperation.PROJECT_READ.name) task.remove("backup")
+                runCatching {BackupController.write(this@BackupService,task)}
+            }
             // Medienarchiv und Projektsicherung haben eigene Meldungen: sonst hieße ein Archiv mit tausenden Fotos „Projektsicherung“
             fun isArchive()=task?.optString("operation")?.startsWith("ARCHIVE_")==true
             try {
@@ -87,16 +94,16 @@ class BackupService:Service() {
                     }
                 }
             } catch(e:CancellationException) {
-                withContext(NonCancellable+Dispatchers.IO) {task?.let {if(paused) it.put("status","PAUSED");BackupController.write(this@BackupService,it)}}
+                withContext(NonCancellable+Dispatchers.IO) {task?.let {keep(it,if(paused) "PAUSED" else null)}}
                 if(timedOut) message=strings.getString(R.string.backup_interrupted)
                 throw e
             } catch(e:Exception) {
                 TaskRecovery.automatic(this@BackupService,"backup",false)
-                withContext(Dispatchers.IO) {task?.let {it.put("status","FAILED");BackupController.write(this@BackupService,it)}}
+                withContext(Dispatchers.IO) {task?.let {keep(it,"FAILED")}}
                 message=e.userMessage(strings,if(isArchive()) R.string.archive_failed else R.string.backup_failed)
             } catch(e:VirtualMachineError) { // auch StackOverflowError aus tief verschachteltem JSON, sonst Absturzschleife über TaskRecovery
                 TaskRecovery.automatic(this@BackupService,"backup",false)
-                withContext(Dispatchers.IO) {task?.let {it.put("status","FAILED");BackupController.write(this@BackupService,it)}}
+                withContext(Dispatchers.IO) {task?.let {keep(it,"FAILED")}}
                 message=strings.getString(if(isArchive()) R.string.archive_failed else R.string.backup_failed)
             } finally {
                 val status=task?.optString("status")
