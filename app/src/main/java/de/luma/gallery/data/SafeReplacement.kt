@@ -31,6 +31,8 @@ internal class SafeReplacement(private val context:Context,private val clearDraf
             ?.let {val hdr=it.hasGainmap();it.recycle();requireMessage(!hdr,R.string.overwrite_full_quality_hint)}
         val xmp=runCatching {androidx.exifinterface.media.ExifInterface(file).getAttribute(androidx.exifinterface.media.ExifInterface.TAG_XMP)}.getOrNull().orEmpty()
         requireMessage(!lossyXmp(xmp),R.string.overwrite_full_quality_hint)
+        // Ältere Samsung-Bewegtfotos tragen das Video nur als Anhang am Dateiende, ohne XMP: dieselbe Erkennung wie der Betrachter
+        requireMessage(MotionPhoto.detect(context,android.net.Uri.fromFile(file),"${file.length()}-${file.lastModified()}")==null,R.string.overwrite_full_quality_hint)
         return overwriteOptions(chosen,bounds.outWidth,bounds.outHeight)
     }
     private fun directory(id:String)=File(context.filesDir,"luma-replacement-$id").also {require(java.util.UUID.fromString(id).toString()==id)}

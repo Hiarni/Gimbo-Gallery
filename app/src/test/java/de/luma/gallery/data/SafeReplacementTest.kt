@@ -67,6 +67,19 @@ class SafeReplacementTest {
         assertTrue(runCatching {SafeReplacement(app).replace(task.copy(options=PhotoExportOptions(format=PhotoFormat.PNG)))}.isFailure)
         assertArrayEquals(before,provider.file.readBytes());assertEquals(0,provider.writes)
     }
+    // Älteres Samsung-Bewegtfoto: Video nur als SEF-Anhang am Ende, kein XMP. Überschreiben würde es still verwerfen
+    @Test fun samsungMotionPhotoWithoutXmpIsNeverOverwritten()=runBlocking {
+        val name="MotionPhoto_Data".toByteArray(Charsets.ISO_8859_1)
+        val mp4=byteArrayOf(0,0,0,24)+"ftypmp42".toByteArray(Charsets.ISO_8859_1)+ByteArray(28)
+        val entry=java.nio.ByteBuffer.allocate(8+name.size+mp4.size).order(java.nio.ByteOrder.LITTLE_ENDIAN).putShort(0).putShort(0x0a30).putInt(name.size).put(name).put(mp4).array()
+        val dir=java.nio.ByteBuffer.allocate(24).order(java.nio.ByteOrder.LITTLE_ENDIAN).put("SEFH".toByteArray()).putInt(107).putInt(1).putShort(0).putShort(0x0a30).putInt(entry.size).putInt(entry.size).array()
+        val end=java.nio.ByteBuffer.allocate(8).order(java.nio.ByteOrder.LITTLE_ENDIAN).putInt(dir.size).put("SEFT".toByteArray()).array()
+        provider.file.appendBytes(entry+dir+end)
+        val before=provider.file.readBytes()
+        val failure=runCatching {SafeReplacement(app).replace(task)}.exceptionOrNull()
+        assertEquals(de.luma.gallery.R.string.overwrite_full_quality_hint,(failure as? de.luma.gallery.localization.ResourceFailure)?.messageRes)
+        assertArrayEquals(before,provider.file.readBytes());assertEquals(0,provider.writes)
+    }
     @Test fun overwriteKeepsFullResolutionAndAllPhotoDataWhateverTheCopyOptionsSay()=runBlocking {
         val image=Bitmap.createBitmap(1500,30,Bitmap.Config.ARGB_8888).apply {eraseColor(Color.GREEN)}
         provider.file.outputStream().use {image.compress(Bitmap.CompressFormat.JPEG,95,it)};image.recycle()
