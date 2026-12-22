@@ -263,6 +263,7 @@ fun GalleryApp(vm: GalleryViewModel) {
         selectMedia(albumLibrary,selectFilter,state.favorites,if(page==4 && !duplicatesOpen && searchKeys!=null) query else "",if(duplicatesOpen) null else album,state.settings.newestFirst,locale,state.settings.sort,searchKeys)
     }
     val scrollStates=rememberSaveableStateHolder()
+    LaunchedEffect(collageIds==null) {if(collageIds==null) scrollStates.removeState("collage")}
     // Jede neue Sortierung beginnt oben: eigener Zähler, ein gleicher Schlüssel stellte sonst die alte Scrollstelle wieder her
     val sortSignature="${state.settings.sort.name}:${state.settings.newestFirst}:${state.settings.groupByDay}"
     var sortEpoch by rememberSaveable {mutableIntStateOf(0)}
@@ -652,7 +653,10 @@ fun GalleryApp(vm: GalleryViewModel) {
                 },
             ) { padding ->
                 val screenKey=when {
-                    vaultOpen || opened!=null || collageIds!=null || reviewIds!=null || filesOpen->null
+                    vaultOpen || opened!=null -> null
+                    // Ein Widget kann ein Bild darüber öffnen: die Collage behält dabei ihren Stand
+                    collageIds!=null->"collage"
+                    reviewIds!=null || filesOpen->null
                     duplicatesOpen->"duplicates"
                     creativeOpen->"creative"
                     trashOpen->"trash"

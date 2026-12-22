@@ -91,6 +91,44 @@ class GallerySelectionFlowTest {
         compose.runOnIdle { assertEquals(null, vm.external.value); assertFalse(compose.activity.isFinishing) }
     }
 
+    // Widget-Tipp bei offener Collage: danach ist sie mit allen Änderungen wieder da, eine neue beginnt trotzdem frisch
+    @Test fun anImageOpenedFromAWidgetKeepsTheOpenCollage() {
+        compose.setContent { GalleryApp(vm) }
+        loaded()
+        fun collage() {
+            compose.onNodeWithContentDescription("Strand.jpg").performScrollTo().performTouchInput { longClick() }
+            compose.onNodeWithContentDescription("Berge.jpg").performClick()
+            compose.onNode(hasScrollToNodeAction() and hasAnyDescendant(hasText("Teilen"))).performScrollToIndex(10)
+            compose.onNodeWithText("Collage erstellen").performClick()
+            compose.onNodeWithText("Hauptbild").assertExists()
+        }
+        fun back() { compose.runOnIdle { compose.activity.onBackPressedDispatcher.onBackPressed() }; compose.waitForIdle() }
+        collage(); compose.onNodeWithText("Hauptbild").performClick()
+        val image = vm.state.value.media.first { it.name == "Stadt.jpg" }
+        compose.runOnIdle { vm.external.value = ExternalRequest(ExternalKind.VIEW, image, inApp = true) }
+        compose.onNodeWithText("Hauptbild").assertDoesNotExist()
+        back(); compose.onNodeWithText("Hauptbild").assertExists()
+        // Geändert, also fragt Zurück nach
+        back(); compose.onNodeWithText("Collage verwerfen?").assertExists()
+        compose.onNodeWithText("Verwerfen").performClick(); compose.onNodeWithText("Hauptbild").assertDoesNotExist()
+        collage(); back(); compose.onNodeWithText("Collage verwerfen?").assertDoesNotExist()
+        compose.onNodeWithText("Hauptbild").assertDoesNotExist()
+    }
+
+    // Aufgabenliste offen, Aufgabe fertig: bei der nächsten springt sie nicht von selbst wieder auf
+    @Test fun theTaskListStaysClosedForTheNextTask() {
+        try {
+            compose.setContent { GalleryApp(vm) }
+            loaded()
+            fun task(open: Boolean) { compose.runOnIdle { BackupController.update(BackupSnapshot(interrupted = open)) }
+                compose.waitUntil(10_000) { shadowOf(android.os.Looper.getMainLooper()).idle(); vm.state.value.backupSnapshot.interrupted == open }; compose.waitForIdle() }
+            val pill = hasContentDescription("Hintergrundaufgaben", substring = true) and hasClickAction()
+            task(true); compose.onNode(pill).performClick(); compose.onNode(hasText("Hintergrundaufgaben") and hasAnyAncestor(isDialog())).assertExists()
+            task(false); task(true)
+            compose.onNode(pill).assertExists(); compose.onNode(hasText("Hintergrundaufgaben") and hasAnyAncestor(isDialog())).assertDoesNotExist()
+        } finally { BackupController.update(BackupSnapshot()) }
+    }
+
     // „Öffnen mit“ für eine Datei außerhalb der Bibliothek: Favorit und Archiv würden nur eine Wegwerf-Adresse speichern
     @Test fun aForeignFileCannotBeFavoritedOrArchived() {
         compose.setContent { GalleryApp(vm) }
