@@ -49,8 +49,10 @@ internal class TiledPhotoExporter(private val context: Context, private val regi
                 val initial=DiskRaster(file,crop.width,crop.height);raster=initial
                 var sample=1;while(sample*2 <= 1/scale)sample*=2
                 // JPEG und PNG lassen sich nicht anspringen: jede Region dekodiert ab Bildanfang. Große Blöcke statt 128-px-Kacheln halten das fast linear
-                for(y in 0 until crop.height step block)for(x in 0 until crop.width step block) {
-                    check();val w=minOf(block,crop.width-x);val h=minOf(block,crop.height-y)
+                // Perspektive dehnt die Quellregion je Block um ein Vielfaches: dort bei kleinen Kacheln bleiben, sonst scheitert die Speichergrenze
+                val step=if(recipe.perspectiveX!=0f || recipe.perspectiveY!=0f) DiskRaster.TILE else block
+                for(y in 0 until crop.height step step)for(x in 0 until crop.width step step) {
+                    check();val w=minOf(step,crop.width-x);val h=minOf(step,crop.height-y)
                     val left=maxOf(0,x-pad);val top=maxOf(0,y-pad);val right=minOf(crop.width,x+w+pad);val bottom=minOf(crop.height,y+h+pad)
                     val bitmap=Bitmap.createBitmap(right-left,bottom-top,Bitmap.Config.ARGB_8888)
                     try {
