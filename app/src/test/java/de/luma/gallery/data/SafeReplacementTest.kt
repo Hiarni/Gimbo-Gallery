@@ -125,7 +125,9 @@ class SafeReplacementTest {
         assertTrue(runCatching {SafeReplacement(app).replace(task)}.isFailure)
         assertTrue(SafeReplacement(app).needsRecovery(task.id))
         provider.deleted=true
-        SafeReplacement(app,mountedVolumes={setOf("external_primary")}).recover(task.id)
+        var noAccess:Boolean?=null
+        SafeReplacement(app,mountedVolumes={setOf("external_primary")}).recover(task.id) {noAccess=it}
+        assertEquals(false,noAccess)
         assertFalse(SafeReplacement(app).needsRecovery(task.id))
         val values=provider.inserted.single()
         assertEquals("Pictures/Gimbo Galerie",values.getAsString(android.provider.MediaStore.MediaColumns.RELATIVE_PATH))
@@ -142,7 +144,10 @@ class SafeReplacementTest {
         assertTrue(runCatching {SafeReplacement(app).replace(task)}.isFailure)
         provider.denyWrites=true
         assertTrue(runCatching {SafeReplacement(app).recover(task.id)}.isFailure)
-        assertNotNull(SafeReplacement(app).recover(task.id,force=true))
+        // Die Meldung muss sagen, dass die unvollständige Datei noch da ist, nicht dass sie gelöscht wurde
+        var noAccess:Boolean?=null
+        assertNotNull(SafeReplacement(app).recover(task.id,force=true) {noAccess=it})
+        assertEquals(true,noAccess)
         assertArrayEquals(before,provider.created.values.single().readBytes())
         assertFalse(SafeReplacement(app).needsRecovery(task.id))
     }

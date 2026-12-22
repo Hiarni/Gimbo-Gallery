@@ -692,6 +692,7 @@
     <string name="overwrite_original">Original überschreiben</string>
     <string name="overwrite_review">„%1$s“ durch die bearbeitete Version ersetzen? Eine lokale Sicherung schützt bei unterbrochenen Schreibvorgängen. Nach Beginn des Ersetzens ist kein Abbruch möglich.</string>
     <string name="overwrite_format_hint">Überschreiben benötigt das Originalformat: JPEG, PNG oder MP4. Andere Formate bitte als Kopie speichern.</string>
+    <string name="overwrite_restored_without_access">Ohne Schreibrecht ließ sich das Original nicht zurückschreiben. Es liegt jetzt als neue Datei im Ordner „Gimbo Galerie“, bitte die unvollständige Datei löschen.</string>
     <string name="overwrite_restored_as_copy">Die Datei wurde während des Ersetzens gelöscht. Ihr Original wurde als neue Datei im Ordner „Gimbo Galerie“ gespeichert.</string>
     <string name="overwrite_full_quality_hint">Dieses Original lässt sich nicht verlustfrei überschreiben (sehr große Auflösung, HDR, Motion Photo oder erweiterter Farbraum). Bitte als Kopie speichern.</string>
     <string name="overwrite_keeps_original">Beim Überschreiben bleiben die volle Auflösung und die Fotodaten (Datum, Ort, Kamera) erhalten. Größe und Metadaten gelten nur für Kopien.</string>

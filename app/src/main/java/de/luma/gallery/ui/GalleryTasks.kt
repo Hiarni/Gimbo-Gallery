@@ -18,6 +18,18 @@ internal fun GalleryTasks(state:GalleryState,transfer:TransferSnapshot,vm:Galler
     val strings=appStrings()
     val context=androidx.compose.ui.platform.LocalContext.current
     val cloudInfos by remember(context) {CloudScheduler.observe(context)}.collectAsState(initial=emptyList())
+    // Ein unterbrochenes Überschreiben braucht nach einem Neustart das Schreibrecht neu: erst anfragen, dann fortsetzen oder verwerfen.
+    // Verwerfen läuft auch bei Ablehnung weiter und legt das Original dann als Kopie ab
+    var afterGrant by remember {mutableStateOf<((Boolean)->Unit)?>(null)}
+    val writeRequest=androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.StartIntentSenderForResult()) {result->
+        afterGrant?.invoke(result.resultCode==android.app.Activity.RESULT_OK);afterGrant=null
+    }
+    fun withWriteAccess(then:(Boolean)->Unit) {
+        val uri=state.exportSnapshot.pendingOverwrite
+        if(uri==null || android.os.Build.VERSION.SDK_INT<30) {then(true);return}
+        try {afterGrant=then;writeRequest.launch(androidx.activity.result.IntentSenderRequest.Builder(android.provider.MediaStore.createWriteRequest(context.contentResolver,listOf(uri)).intentSender).build())}
+        catch(_:Exception) {afterGrant=null;then(false)}
+    }
     val cloud=cloudInfos.firstOrNull {it.state==androidx.work.WorkInfo.State.RUNNING}
     val vault by VaultController.state.collectAsState()
     val duplicate=state.duplicateTask
@@ -68,7 +80,7 @@ internal fun GalleryTasks(state:GalleryState,transfer:TransferSnapshot,vm:Galler
             if(backupPending) TaskCard(strings.getString(R.string.backup_title),state.backupSnapshot.done,state.backupSnapshot.total,state.backupBusy,
                 onPause=if(state.backupBusy) ({vm.cancelBackup();Unit}) else null,onResume=if(state.backupSnapshot.interrupted) ({vm.resumeBackup();Unit}) else null,onDiscard=if(state.backupSnapshot.interrupted) ({vm.dismissBackup();Unit}) else null)
             if(exportPending) TaskCard(strings.getString(R.string.export_notification_title),state.exportSnapshot.completed,state.exportSnapshot.total,state.exporting,
-                onPause=if(state.exporting) ({vm.cancelExport();Unit}) else null,onResume=if(state.exportSnapshot.interrupted) ({vm.resumeExport();Unit}) else null,onDiscard=if(state.exportSnapshot.interrupted) ({vm.discardExport();Unit}) else null,pauseLabel=R.string.cancel)
+                onPause=if(state.exporting) ({vm.cancelExport();Unit}) else null,onResume=if(state.exportSnapshot.interrupted) ({withWriteAccess {granted->if(granted) vm.resumeExport()}}) else null,onDiscard=if(state.exportSnapshot.interrupted) ({withWriteAccess {vm.discardExport()}}) else null,pauseLabel=R.string.cancel)
             if(cloud!=null) TaskCard(strings.getString(R.string.cloud_title),cloud.progress.getInt("done",0),cloud.progress.getInt("total",0),true,onOpen={expanded=false;onCloud()})
             if(vault.running) TaskCard(strings.getString(when(vault.operation) {"DELETE"->R.string.vault_deleting;"EXPORT"->R.string.vault_restoring;else->R.string.vault_importing}),vault.done,vault.total,true,onOpen={expanded=false;onVault()})
         }

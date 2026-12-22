@@ -671,7 +671,7 @@ class GalleryViewModel @JvmOverloads constructor(application: Application,
         exportOperation { de.luma.gallery.data.ExportController.start(getApplication(), de.luma.gallery.data.ExportRequest(items = listOf(item), video = recipe)) }
     }
     fun resumeExport() = exportOperation { de.luma.gallery.data.ExportController.resume(getApplication()) }
-    fun discardExport() = exportOperation { if (de.luma.gallery.data.ExportController.discard(getApplication())) mutableMessages.emit(strings.getString(R.string.overwrite_restored_as_copy)) }
+    fun discardExport() = exportOperation { de.luma.gallery.data.ExportController.discard(getApplication())?.let { mutableMessages.emit(strings.getString(it)) } }
     private fun exportOperation(block: suspend () -> Unit) {
         viewModelScope.launch {
             try { block() } catch (error: Exception) {

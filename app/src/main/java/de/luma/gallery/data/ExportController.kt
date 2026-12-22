@@ -17,7 +17,9 @@ import java.io.File
 
 
 data class ExportSnapshot(val running: Boolean = false, val completed: Int = 0, val total: Int = 0,
-    val percent: Int? = null, val interrupted: Boolean = false, val event: Long = 0, val message: String? = null, val overwriting:Boolean=false,val overwritingSourceId:String?=null,val fileReplaced:Boolean=false)
+    val percent: Int? = null, val interrupted: Boolean = false, val event: Long = 0, val message: String? = null, val overwriting:Boolean=false,val overwritingSourceId:String?=null,val fileReplaced:Boolean=false,
+    // Unterbrochenes Überschreiben: nach einem Neustart fehlt das Schreibrecht, die Oberfläche fragt es vor Fortsetzen/Verwerfen neu an
+    val pendingOverwrite:android.net.Uri?=null)
 object ExportController {
     private val mutable = MutableStateFlow(ExportSnapshot())
     val state = mutable.asStateFlow()
@@ -40,7 +42,8 @@ object ExportController {
     suspend fun inspect(context: Context) = mutex.withLock {
         if (state.value.running) return@withLock
         withContext(Dispatchers.IO) { context.cacheDir.listFiles()?.filter { (it.name.startsWith("luma_export_") && it.extension == "mp4") || it.name.startsWith("luma_tile_") || it.name.startsWith("luma_metadata_") }?.forEach { it.delete() } }
-        try { read(context)?.let { request -> if (!state.value.running) update(state.value.copy(interrupted = true, completed = request.completed, total = request.outputCount)) } }
+        try { read(context)?.let { request -> if (!state.value.running) update(state.value.copy(interrupted = true, completed = request.completed, total = request.outputCount,
+            pendingOverwrite = request.items.singleOrNull()?.uri?.takeIf { request.overwrite })) } }
         catch (error: Exception) { if (!state.value.running) update(state.value.copy(interrupted = true)); throw error }
     }
     internal suspend fun markServiceRunning() = mutex.withLock { update(state.value.copy(running = true, interrupted = false)) }
@@ -61,18 +64,19 @@ object ExportController {
         try { ContextCompat.startForegroundService(context, Intent(context, ExportService::class.java).setAction(ExportService.START)) }
         catch (error: Throwable) { update(state.value.copy(running = false, interrupted = true)); throw error }
     }
-    // true: das Original liegt jetzt als neue Datei im Ordner "Gimbo Galerie"
-    suspend fun discard(context: Context): Boolean = mutex.withLock {
+    // Meldung, wenn das Original jetzt als neue Datei im Ordner "Gimbo Galerie" liegt, sonst null
+    suspend fun discard(context: Context): Int? = mutex.withLock {
         requireMessage(!state.value.running, R.string.export_already_pending)
         val task = try { read(context) } catch (error: Exception) { if (error is kotlinx.coroutines.CancellationException) throw error; null }
-        val restoredAs = if (task?.overwrite == true) SafeReplacement(context).recover(task.id, force = true).also { SafeReplacement(context).cleanup(task.id) }
+        var noAccess = false
+        val restoredAs = if (task?.overwrite == true) SafeReplacement(context).recover(task.id, force = true) { noAccess = it }.also { SafeReplacement(context).cleanup(task.id) }
             else if (task == null) SafeReplacement(context).recoverAll() else null
         // Halb geschriebene Ausgaben der offenen Bilder nicht eine Woche lang liegen lassen; exportExists löscht unfertige Einträge
         if (task != null && !task.overwrite) runCatching { val repository = GalleryRepository(context); val video = task.video != null
             for (index in task.completed until task.outputCount) repository.exportExists(video, "${task.outputName(index)}.${if (video) "mp4" else task.options.format.extension}") }
         TaskRecovery.automatic(context,"export",false)
-        remove(context); update(state.value.copy(interrupted = false, completed = 0, total = 0))
-        restoredAs != null
+        remove(context); update(state.value.copy(interrupted = false, completed = 0, total = 0, pendingOverwrite = null))
+        if (restoredAs == null) null else if (noAccess) R.string.overwrite_restored_without_access else R.string.overwrite_restored_as_copy
     }
     fun cancel(context: Context) {
         TaskRecovery.automatic(context,"export",false)
