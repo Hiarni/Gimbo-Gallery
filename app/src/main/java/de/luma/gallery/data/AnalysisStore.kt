@@ -99,13 +99,25 @@ internal class AnalysisStore(context:Context):SQLiteOpenHelper(context.applicati
     }
     private fun writeGroups(task:AnalysisTask,report:DuplicateReport) {
         writableDatabase.delete("groups_found","job=?",arrayOf(task.id));writableDatabase.delete("members_found","job=?",arrayOf(task.id))
-        report.groups.forEachIndexed {groupIndex,group->
-            writableDatabase.insertOrThrow("groups_found",null,ContentValues().apply {put("job",task.id);put("position",groupIndex);put("id",group.id);put("kind",group.kind.name)})
-            group.files.forEachIndexed {index,file->writableDatabase.insertOrThrow("members_found",null,ContentValues().apply {
-                put("job",task.id);put("group_position",groupIndex);put("position",index)
-                put("value",JSONObject().put("media",RecipeJson.media(file.media)).put("hash",file.sha256).put("bytes",file.bytes).toString())
-            })}
+        report.groups.forEachIndexed {groupIndex,group->writeGroup(task,groupIndex,group)}
+    }
+    private fun writeGroup(task:AnalysisTask,position:Int,group:DuplicateGroup) {
+        writableDatabase.insertOrThrow("groups_found",null,ContentValues().apply {put("job",task.id);put("position",position);put("id",group.id);put("kind",group.kind.name)})
+        group.files.forEachIndexed {index,file->writableDatabase.insertOrThrow("members_found",null,ContentValues().apply {
+            put("job",task.id);put("group_position",position);put("position",index)
+            put("value",JSONObject().put("media",RecipeJson.media(file.media)).put("hash",file.sha256).put("bytes",file.bytes).toString())
+        })}
+    }
+    // Gruppen mit ihrer Position; Lücken in den Positionen (nach dem Entfernen) sind erlaubt, sie bestimmen nur die Reihenfolge
+    private fun readGroups(task:AnalysisTask):List<Pair<Int,DuplicateGroup>> {
+        val members=readableDatabase.query("members_found",arrayOf("group_position","value"),"job=?",arrayOf(task.id),null,null,"group_position, position").use {c->
+            val byGroup=HashMap<Int,MutableList<DuplicateFile>>()
+            while(c.moveToNext()) {val f=JSONObject(c.getString(1));byGroup.getOrPut(c.getInt(0)) {ArrayList()}+=DuplicateFile(RecipeJson.readMedia(f.getJSONObject("media")),f.getString("hash"),f.getLong("bytes"))}
+            byGroup
         }
+        return readableDatabase.query("groups_found",arrayOf("position","id","kind"),"job=?",arrayOf(task.id),null,null,"position").use {c->buildList {
+            while(c.moveToNext()) add(c.getInt(0) to DuplicateGroup(c.getString(1),DuplicateKind.valueOf(c.getString(2)),members[c.getInt(0)].orEmpty()))
+        }}
     }
     private fun result(report:DuplicateReport)=JSONObject().put("checked",report.checked).put("unavailable",report.unavailable).put("original",report.original).toString()
     fun complete(task:AnalysisTask,report:DuplicateReport?=null) = transaction {
@@ -120,17 +132,17 @@ internal class AnalysisStore(context:Context):SQLiteOpenHelper(context.applicati
     fun removeMembers(kind:AnalysisKind,ids:Set<String>):Boolean {
         var changed=false
         transaction {
-            val snapshot=snapshot(kind);val task=snapshot.task;val report=snapshot.report
-            if(task==null || report==null || ids.isEmpty() || report.groups.none {group->group.files.any {it.media.id in ids}}) return@transaction
-            val groups=report.groups.mapNotNull {group->
+            val task=task(kind)?.takeIf {it.status==AnalysisStatus.COMPLETE && kind!=AnalysisKind.MOODS && ids.isNotEmpty()} ?: return@transaction
+            // Nur betroffene Gruppen neu schreiben; ihre Position bleibt, damit die übrigen unangetastet bleiben
+            for((position,group) in readGroups(task)) {
+                if(group.files.none {it.media.id in ids}) continue
                 val files=group.files.filter {it.media.id !in ids}
-                if(files.size<2) null else if(files.size==group.files.size) group
-                else DuplicateGroup(if(files.any {it.media.id==group.id}) group.id else files.first().media.id,if(files.map {it.sha256}.distinct().size==1) DuplicateKind.EXACT else group.kind,files)
+                writableDatabase.delete("groups_found","job=? AND position=?",arrayOf(task.id,position.toString()))
+                writableDatabase.delete("members_found","job=? AND group_position=?",arrayOf(task.id,position.toString()))
+                if(files.size>=2) writeGroup(task,position,DuplicateGroup(if(files.any {it.media.id==group.id}) group.id else files.first().media.id,
+                    if(files.map {it.sha256}.distinct().size==1) DuplicateKind.EXACT else group.kind,files))
+                changed=true
             }
-            val updated=report.copy(groups=groups)
-            writeGroups(task,updated)
-            writableDatabase.update("jobs",ContentValues().apply {put("result",result(updated))},"id=?",arrayOf(task.id))
-            changed=true
         }
         return changed
     }
@@ -140,14 +152,7 @@ internal class AnalysisStore(context:Context):SQLiteOpenHelper(context.applicati
         if(kind==AnalysisKind.MOODS) return AnalysisSnapshot(task,moods=sources(task).mapNotNull {media->
             checkpoint(task,"mood",media.uri.toString()).second?.let {MoodPhoto(media,PhotoMood.valueOf(it.getString("mood")),it.getDouble("score").toFloat())}
         })
-        val groups=readableDatabase.query("groups_found",arrayOf("position","id","kind"),"job=?",arrayOf(task.id),null,null,"position").use {c->buildList {
-            while(c.moveToNext()) {
-                val files=readableDatabase.query("members_found",arrayOf("value"),"job=? AND group_position=?",arrayOf(task.id,c.getInt(0).toString()),null,null,"position").use {members->buildList {
-                    while(members.moveToNext()) {val f=JSONObject(members.getString(0));add(DuplicateFile(RecipeJson.readMedia(f.getJSONObject("media")),f.getString("hash"),f.getLong("bytes")))}
-                }}
-                add(DuplicateGroup(c.getString(1),DuplicateKind.valueOf(c.getString(2)),files))
-            }
-        }}
+        val groups=readGroups(task).map {it.second}
         val result=readableDatabase.query("jobs",arrayOf("result"),"id=?",arrayOf(task.id),null,null,null).use {c->check(c.moveToFirst());JSONObject(c.getString(0))}
         return AnalysisSnapshot(task,DuplicateReport(groups,result.getInt("checked"),result.getInt("unavailable"),result.optBoolean("original",false)))
     }

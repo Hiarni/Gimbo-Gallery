@@ -104,15 +104,17 @@ class AnalysisStoreTest {
         fun file(id:String,hash:String)=DuplicateFile(GalleryMedia(id,Uri.parse("content://media/external/images/media/${id.hashCode() and 0xffff}"),"$id.jpg","Camera",0),hash.repeat(64),10)
         val first=DuplicateGroup("a",DuplicateKind.SIMILAR,listOf(file("a","a"),file("b","b"),file("c","b")))
         val second=DuplicateGroup("d",DuplicateKind.EXACT,listOf(file("d","d"),file("e","d")))
+        val third=DuplicateGroup("f",DuplicateKind.EXACT,listOf(file("f","f"),file("g","f")))
         AnalysisStore(context).use {store->
-            val task=store.create(AnalysisKind.DUPLICATES,(first.files+second.files).map {it.media})
-            store.complete(task,DuplicateReport(listOf(first,second),5,1,true))
+            val task=store.create(AnalysisKind.DUPLICATES,(first.files+second.files+third.files).map {it.media})
+            store.complete(task,DuplicateReport(listOf(first,second,third),5,1,true))
             assertFalse(store.removeMembers(AnalysisKind.DUPLICATES,setOf("unknown")))
             assertTrue(store.removeMembers(AnalysisKind.DUPLICATES,setOf("a","e")))
         }
         AnalysisStore(context).use {store->
             val report=store.snapshot(AnalysisKind.DUPLICATES).report!!
-            assertEquals(listOf(DuplicateGroup("b",DuplicateKind.EXACT,listOf(first.files[1],first.files[2]))),report.groups)
+            // Die mittlere Gruppe fällt weg, die letzte bleibt unverändert dahinter
+            assertEquals(listOf(DuplicateGroup("b",DuplicateKind.EXACT,listOf(first.files[1],first.files[2])),third),report.groups)
             assertEquals(5,report.checked);assertEquals(1,report.unavailable);assertTrue(report.original)
             assertEquals(AnalysisStatus.COMPLETE,store.task(AnalysisKind.DUPLICATES)!!.status)
         }
