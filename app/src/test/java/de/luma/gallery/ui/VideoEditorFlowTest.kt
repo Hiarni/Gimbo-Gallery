@@ -103,11 +103,14 @@ class VideoEditorFlowTest {
                 compose.onNodeWithText("Musik hinzufügen").performScrollTo().performClick()
                 compose.waitForIdle()
                 tool("Clips")
+                // Zwei Schnitte: erst ab dem zweiten arbeitete das Einlesen mit einem veralteten Stand
                 compose.onNodeWithText("Ton entfernen").performScrollTo().performClick()
-                compose.runOnIdle { Assert.assertTrue(vm.state.value.editor!!.video!!.mute); Assert.assertNull(vm.state.value.editor!!.video!!.music) }
+                compose.runOnIdle { Assert.assertTrue(vm.state.value.editor!!.video!!.mute) }
+                compose.onNodeWithText("Ton entfernen").performScrollTo().performClick()
+                compose.runOnIdle { Assert.assertFalse(vm.state.value.editor!!.video!!.mute); Assert.assertNull(vm.state.value.editor!!.video!!.music) }
             } finally { provider.gate.countDown() }
             compose.waitUntil(10_000) { vm.state.value.editor!!.video!!.music != null }
-            compose.runOnIdle { Assert.assertTrue(vm.state.value.editor!!.video!!.mute) }
+            compose.runOnIdle { Assert.assertFalse(vm.state.value.editor!!.video!!.mute) }
         }
     }
     class MusicProvider : android.content.ContentProvider() {
