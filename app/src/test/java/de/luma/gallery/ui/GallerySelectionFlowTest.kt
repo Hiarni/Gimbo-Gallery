@@ -81,10 +81,11 @@ class GallerySelectionFlowTest {
 
     // Aufgaben-Pille im Papierkorb: die Übertragung muss sichtbar aufgehen, nicht verdeckt hinter dem Papierkorb
     @Test fun theTransferPillOpensFileToolsFromTheTrash() {
-        de.luma.gallery.data.TransferController.update(de.luma.gallery.data.TransferSnapshot(interrupted = true))
         try {
             compose.setContent { GalleryApp(vm) }
             loaded()
+            // Erst nach dem Start setzen: die Wiederaufnahme beim Start räumt einen Stand ohne Journal sonst weg
+            compose.runOnIdle { de.luma.gallery.data.TransferController.update(de.luma.gallery.data.TransferSnapshot(interrupted = true)) }
             compose.onNodeWithContentDescription("Alben").performClick()
             compose.onNodeWithText("Papierkorb").performClick()
             compose.onNodeWithText("Dateiübertragungen", substring = true).performClick()
