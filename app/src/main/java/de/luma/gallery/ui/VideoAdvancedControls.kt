@@ -37,7 +37,9 @@ fun VideoAdvancedControls(source: GalleryMedia, recipe: VideoRecipe, onChange: (
     onFinish: () -> Unit, onCommit: (VideoRecipe) -> Unit, onError: (String) -> Unit, onSeek: (Long) -> Unit = {}) {
     val strings=appStrings(); val context=LocalContext.current; val scope=rememberCoroutineScope()
     var keyTime by remember { mutableFloatStateOf(0f) }
-    var frame by remember { mutableStateOf(VideoKeyframe(0)) }
+    // Regler zeigen den Stand des Rezepts: sonst überschriebe Speichern den Keyframe bei 0:00 mit Standardwerten
+    var frame by remember { mutableStateOf(recipe.frameAt(0)) }
+    LaunchedEffect(recipe.keyframes) { frame=recipe.frameAt(frame.timeMs) }
     var trackId by rememberSaveable { mutableStateOf<String?>(null) }
     var overlayId by rememberSaveable { mutableStateOf<String?>(null) }
     var textDialog by remember { mutableStateOf(false) }

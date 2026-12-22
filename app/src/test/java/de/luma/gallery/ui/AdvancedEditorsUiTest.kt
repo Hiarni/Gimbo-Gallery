@@ -54,6 +54,18 @@ class AdvancedEditorsUiTest {
         compose.onNodeWithText("Keyframe speichern").performScrollTo().performClick()
         compose.runOnIdle{assertEquals(listOf(times.first() to 2f),recipe.value.keyframes.map{it.timeMs to it.zoom})}
     }
+    // Die Regler starten mit den gespeicherten Werten, auch nach Rückgängig: Speichern ändert nur, was man bewegt hat
+    @Test fun theFirstKeyframeKeepsItsOtherValues(){
+        val source=GalleryMedia("id",Uri.parse("content://media/video/1"),"A.mp4","",0,true,4000)
+        val recipe=mutableStateOf(VideoRecipe(0,4000,keyframes=listOf(VideoKeyframe(0,zoom=2f))))
+        compose.setContent{MaterialTheme{Column(Modifier.height(700.dp).verticalScroll(rememberScrollState())){VideoAdvancedControls(source,recipe.value,{recipe.value=it},{},{recipe.value=it},{})}}}
+        compose.onNodeWithText("Keyframes").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Helligkeit").performScrollTo().performSemanticsAction(SemanticsActions.SetProgress){it(.5f)}
+        compose.onNodeWithText("Keyframe speichern").performScrollTo().performClick()
+        compose.runOnIdle{assertEquals(listOf(2f to .5f),recipe.value.keyframes.map{it.zoom to it.brightness});recipe.value=recipe.value.copy(keyframes=listOf(VideoKeyframe(0,zoom=3f)))}
+        compose.onNodeWithText("Keyframe speichern").performScrollTo().performClick()
+        compose.runOnIdle{assertEquals(listOf(3f to 0f),recipe.value.keyframes.map{it.zoom to it.brightness})}
+    }
     @Test fun timedTextOverlayIsAddedEditedAndRemovedThroughTheUi(){
         val source=GalleryMedia("id",Uri.parse("content://media/video/1"),"A.mp4","",0,true,4000)
         val recipe=mutableStateOf(VideoRecipe(0,4000))
