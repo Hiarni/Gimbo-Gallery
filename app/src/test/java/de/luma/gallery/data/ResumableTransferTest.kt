@@ -33,6 +33,12 @@ class ResumableTransferTest {
         assertTrue(provider.records.containsKey("source"))
         val restored=TransferJournal(context).read()!!;assertNotNull(restored.nodes.single().hash)
     }
+    // Anbieter meldet dauerhaft eine andere Größe als den Inhalt: die Kopie gelingt, statt bei jedem Versuch „Quelle geändert“
+    @Test fun aSourceWithAWrongReportedSizeStillCopies()=runBlocking {
+        provider.reportedSizes["source"]=999_999
+        engine().run(task()){}
+        assertNotNull(TransferJournal(context).read()?.nodes?.single()?.hash ?: DocumentTools(context).children(uri("target")).single())
+    }
     @Test fun aFreshCopyReadsSourceAndTargetOnlyOnce()=runBlocking {
         engine().run(task()){}
         // Quelle beim Kopieren gehasht, Ziel einmal geprüft: große Ordner von langsamen Speichern nicht mehrfach lesen

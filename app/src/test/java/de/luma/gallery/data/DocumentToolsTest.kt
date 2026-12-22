@@ -97,6 +97,8 @@ class DocumentToolsTest {
         var corruptNewReads = false
         var failDeleteSource = false
         val blockedDeletes = mutableSetOf<String>()
+        // Gemeldete Größe, die vom Inhalt abweicht (manche Anbieter, z. B. Cloud-Platzhalter)
+        val reportedSizes = mutableMapOf<String, Long>()
         val flagOverrides = mutableMapOf<String, Int>()
         init { add("source", "root", "Photo.jpg", ByteArray(200_000) { (it % 251).toByte() }) }
         fun add(id: String, parent: String, name: String, bytes: ByteArray) {
@@ -116,7 +118,7 @@ class DocumentToolsTest {
                     "document_id" -> id; "_display_name" -> record.name; "mime_type" -> record.mime
                     "flags" -> flagOverrides[id] ?: (DocumentsContract.Document.FLAG_SUPPORTS_RENAME or DocumentsContract.Document.FLAG_SUPPORTS_DELETE or
                         (if (record.file == null) DocumentsContract.Document.FLAG_DIR_SUPPORTS_CREATE else 0))
-                    "_size" -> record.file?.length()
+                    "_size" -> reportedSizes[id] ?: record.file?.length()
                     else -> null
                 } }.toTypedArray())
             }

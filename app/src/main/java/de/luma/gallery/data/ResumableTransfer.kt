@@ -99,16 +99,17 @@ internal class ResumableTransfer(private val context: Context, private val check
             requireMessage(current.mime == node.mime && current.name == node.targetName && targets.getOrPut(destination) { tools.children(destination) }.any { it.uri == target }, R.string.copy_verification_failed)
             if (!node.directory && node.hash == null) {
                 requireMessage(!task.verified && !node.deleting, R.string.copy_verification_failed)
-                checkSource(task, node)
+                val reported = checkSource(task, node)
 
                 // Prüfsumme der Quelle beim Kopieren bilden, wie DocumentTools.copyVerified: ein Lesedurchgang weniger
                 val expected = resolver.openInputStream(Uri.parse(node.source))?.use { input ->
                     resolver.openOutputStream(target, "wt")?.use { output -> hashWhileActive(input, output) } ?: throw java.io.IOException()
                 } ?: throw java.io.IOException()
                 requireMessage(tools.fingerprint(target) == expected, R.string.copy_verification_failed)
-                // Wuchs oder schrumpfte die Quelle während des Lesens, wäre die Kopie ein Zwischenstand; beim Fortsetzen wird neu kopiert
+                // Wuchs oder schrumpfte die Quelle während des Lesens, wäre die Kopie ein Zwischenstand; beim Fortsetzen wird neu kopiert.
+                // Verglichen wird gemeldete mit gemeldeter Größe: manche Anbieter melden dauerhaft eine andere Größe als den Inhalt
                 val now = tools.describe(Uri.parse(node.source)).size
-                requireMessage(now < 0 || now == expected.size, R.string.copy_source_changed)
+                requireMessage(now < 0 || reported < 0 || now == reported, R.string.copy_source_changed)
                 node.size = expected.size; node.hash = expected.sha256
                 fresh += index
                 withContext(NonCancellable) { save(task, false) }
@@ -171,10 +172,11 @@ internal class ResumableTransfer(private val context: Context, private val check
     private suspend fun verifySource(node: TransferNode) {
         requireMessage(tools.fingerprint(Uri.parse(node.source)) == DocumentTools.Fingerprint(node.size, requireNotNull(node.hash)), R.string.copy_source_changed)
     }
-    private suspend fun checkSource(task: TransferTask, node: TransferNode) {
+    private suspend fun checkSource(task: TransferTask, node: TransferNode): Long {
         val current = tools.describe(Uri.parse(node.source))
         requireMessage(current.name == node.name && current.mime == node.mime && (!task.move || current.deletable), R.string.copy_source_changed)
         val parent = if (node.parent >= 0) task.nodes[node.parent].source else task.sourceParent
         if (parent != null) requireMessage(DocumentsContract.getDocumentId(current.uri) in childIds(parent), R.string.folder_source_changed)
+        return current.size
     }
 }
