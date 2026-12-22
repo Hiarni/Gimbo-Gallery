@@ -191,4 +191,13 @@ class BackupTransferRulesTest {
         assertEquals(listOf(uri("x").toString()),runBlocking {TransferController.partialTargets(app,partial)})
         assertEquals(partial,TransferTask.read(partial.json()))
     }
+
+    // „Abbrechen“ stoppt nur den Lauf: die automatische Sicherung darf dadurch nicht still ausgehen
+    @Test fun cancellingACloudRunKeepsAutomaticBackupOn() {
+        val app=RuntimeEnvironment.getApplication()
+        app.getSharedPreferences("luma-cloud",0).edit().clear().putString("tree","content://com.android.externalstorage.documents/tree/primary%3ABackup").putBoolean("automatic",true).commit()
+        CloudScheduler.cancel(app)
+        org.robolectric.shadows.ShadowLooper.idleMainLooper()
+        assertTrue(CloudBackup(app).status().automatic)
+    }
 }

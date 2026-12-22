@@ -17,13 +17,14 @@ object CloudScheduler {
     private const val PERIODIC="luma-cloud-periodic"
     private const val MANUAL="luma-cloud-manual"
     private const val LOCAL_AUTHORITY="com.android.externalstorage.documents"
-    fun configure(context:Context,config:CloudStatus) {
+    fun configure(context:Context,config:CloudStatus,delayed:Boolean=false) {
         val manager=WorkManager.getInstance(context)
         if(!config.automatic || config.tree==null) {manager.cancelUniqueWork(PERIODIC);return}
         val constraints=Constraints.Builder().setRequiredNetworkType(network(config))
             .setRequiresCharging(config.charging).setRequiresBatteryNotLow(true).build()
         manager.enqueueUniquePeriodicWork(PERIODIC,ExistingPeriodicWorkPolicy.UPDATE,
-            PeriodicWorkRequestBuilder<CloudBackupWorker>(config.hours.toLong(),TimeUnit.HOURS).setConstraints(constraints).build())
+            PeriodicWorkRequestBuilder<CloudBackupWorker>(config.hours.toLong(),TimeUnit.HOURS).setConstraints(constraints)
+                .apply {if(delayed) setInitialDelay(config.hours.toLong(),TimeUnit.HOURS)}.build())
     }
     internal fun network(config:CloudStatus)=if(config.tree?.let {android.net.Uri.parse(it).authority}==LOCAL_AUTHORITY) NetworkType.NOT_REQUIRED else if(config.wifi) NetworkType.UNMETERED else NetworkType.CONNECTED
     internal fun manualPolicy(states:List<WorkInfo.State>)=if(states.any {it==WorkInfo.State.RUNNING}) ExistingWorkPolicy.KEEP else ExistingWorkPolicy.REPLACE
@@ -34,9 +35,16 @@ object CloudScheduler {
             manager.enqueueUniqueWork(MANUAL,policy,OneTimeWorkRequestBuilder<CloudBackupWorker>().build())
         },Runnable::run)
     }
+    // Bricht nur den laufenden Lauf ab; die automatische Sicherung bleibt eingeschaltet (dafür gibt es den eigenen Schalter)
     fun cancel(context:Context) {
-        WorkManager.getInstance(context).cancelUniqueWork(MANUAL)
-        val repository=CloudBackup(context);repository.save(repository.status().copy(automatic=false))
+        val manager=WorkManager.getInstance(context);manager.cancelUniqueWork(MANUAL)
+        val periodic=manager.getWorkInfosForUniqueWork(PERIODIC)
+        periodic.addListener({
+            // Ein laufender geplanter Lauf endet nur mit seiner Planung: gleich neu planen, erst nach dem Intervall wieder starten
+            if(runCatching {periodic.get()}.getOrDefault(emptyList()).any {it.state==WorkInfo.State.RUNNING}) {
+                manager.cancelUniqueWork(PERIODIC);configure(context,CloudBackup(context).status(),delayed=true)
+            }
+        },Runnable::run)
     }
     fun observe(context:Context)=kotlinx.coroutines.flow.combine(WorkManager.getInstance(context).getWorkInfosForUniqueWorkFlow(MANUAL),
         WorkManager.getInstance(context).getWorkInfosForUniqueWorkFlow(PERIODIC)) { a,b -> a+b }
