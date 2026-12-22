@@ -6,7 +6,28 @@ import kotlin.math.*
 
 
 object PhotoInpaintRenderer {
-    fun draw(bitmap: Bitmap, mark: PhotoMarkup, check: () -> Unit, frameWidth: Int = bitmap.width, frameHeight: Int = bitmap.height, originX: Int = 0, originY: Int = 0) {
+    // Lange, dünne Striche (Stromleitung quer übers Bild) stückweise reparieren: die Speichergrenze gilt dem Rechteck um ein Stück,
+    // nicht dem um den ganzen Strich, das im Export sonst fast das ganze Bild umfasste. Was in einem Stück passt, bleibt unverändert
+    internal fun pieces(mark: PhotoMarkup, frameWidth: Int, frameHeight: Int, budget: Long = (Runtime.getRuntime().maxMemory() * .3 / 40).toLong()): List<PhotoMarkup> {
+        val pad = minOf(frameWidth, frameHeight) * mark.width + 16
+        fun fits(points: List<MarkupPoint>) = ((points.maxOf { it.x } - points.minOf { it.x }) * frameWidth + pad).toDouble() *
+            ((points.maxOf { it.y } - points.minOf { it.y }) * frameHeight + pad) < budget
+        val side = sqrt(budget.toDouble()) - pad
+        if (mark.points.size < 2 || side <= 2 || fits(mark.points)) return listOf(mark)
+        // Lange Teilstrecken unterteilen, damit schon zwei aufeinanderfolgende Punkte sicher in ein Stück passen
+        val dense = ArrayList<MarkupPoint>(mark.points.size); dense += mark.points[0]
+        mark.points.zipWithNext { a, b ->
+            val steps = ceil(hypot((b.x - a.x) * frameWidth, (b.y - a.y) * frameHeight) / (side / 2)).toInt().coerceAtLeast(1)
+            for (k in 1..steps) dense += MarkupPoint(a.x + (b.x - a.x) * k / steps, a.y + (b.y - a.y) * k / steps)
+        }
+        val result = ArrayList<PhotoMarkup>(); var start = 0
+        for (i in 1 until dense.size) if (!fits(dense.subList(start, i + 1))) { result += mark.copy(points = dense.subList(start, i).toList()); start = i - 1 }
+        result += mark.copy(points = dense.subList(start, dense.size).toList())
+        return result
+    }
+    fun draw(bitmap: Bitmap, mark: PhotoMarkup, check: () -> Unit, frameWidth: Int = bitmap.width, frameHeight: Int = bitmap.height, originX: Int = 0, originY: Int = 0) =
+        pieces(mark, frameWidth, frameHeight).forEach { drawPiece(bitmap, it, check, frameWidth, frameHeight, originX, originY) }
+    private fun drawPiece(bitmap: Bitmap, mark: PhotoMarkup, check: () -> Unit, frameWidth: Int, frameHeight: Int, originX: Int, originY: Int) {
         val radius = maxOf(1f, minOf(frameWidth, frameHeight) * mark.width / 2)
         val left = floor(mark.left * frameWidth - originX - radius - 4).toInt().coerceAtLeast(0)
         val top = floor(mark.top * frameHeight - originY - radius - 4).toInt().coerceAtLeast(0)

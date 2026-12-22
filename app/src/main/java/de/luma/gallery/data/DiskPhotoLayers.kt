@@ -51,13 +51,14 @@ internal object DiskPhotoLayers {
             tile.setPixels(row,0,row.size,0,y,row.size,1)
         }
     }
-    fun inpaint(source: DiskRaster,target: DiskRaster,mark: PhotoMarkup,check: ()->Unit) {
+    // Stückweise aus dem Ziel (Kopie des Stands) lesen und zurückschreiben: so baut jedes Stück auf dem vorigen auf wie im Speicher
+    fun inpaint(source: DiskRaster,target: DiskRaster,whole: PhotoMarkup,check: ()->Unit) = PhotoInpaintRenderer.pieces(whole,source.width,source.height).forEach { mark ->
         val radius=minOf(source.width,source.height)*mark.width/2+5
         val left=floor(mark.left*source.width-radius).toInt().coerceAtLeast(0);val top=floor(mark.top*source.height-radius).toInt().coerceAtLeast(0)
         val right=ceil(mark.right*source.width+radius).toInt().coerceAtMost(source.width);val bottom=ceil(mark.bottom*source.height+radius).toInt().coerceAtMost(source.height)
         requireMessage((right-left).toLong()*(bottom-top)*40 < Runtime.getRuntime().maxMemory()*.3,R.string.repair_region_too_large)
-        if(right<=left || bottom<=top)return
-        val region=source.read(left,top,right-left,bottom-top)
+        if(right<=left || bottom<=top)return@forEach
+        val region=target.read(left,top,right-left,bottom-top)
         try {PhotoInpaintRenderer.draw(region,mark,check,source.width,source.height,left,top);target.write(region,left,top)} finally {region.recycle()}
     }
 }

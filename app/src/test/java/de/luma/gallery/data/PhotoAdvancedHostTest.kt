@@ -34,6 +34,19 @@ class PhotoAdvancedHostTest {
         assertEquals(PhotoRecipe(),RecipeJson.readPhoto("{\"version\":6}"))
         assertTrue(runCatching{PhotoMask("bad",points=List(257){MarkupPoint(.5f,.5f)})}.isFailure)
     }
+    // Dünner Reparieren-Strich quer übers Bild: in Stücke geteilt, deren Rechteck in den Speicher passt, lückenlos von Anfang bis Ende
+    @Test fun aLongThinRepairStrokeIsSplitIntoPiecesThatFit() {
+        val mark=PhotoMarkup("line",MarkupKind.INPAINT,listOf(MarkupPoint(.1f,.1f),MarkupPoint(.9f,.9f)),width=.004f)
+        val budget=1_000_000L
+        val pieces=PhotoInpaintRenderer.pieces(mark,4000,3000,budget)
+        assertTrue(pieces.size>1)
+        val pad=3000*mark.width+16
+        pieces.forEach { p -> assertTrue(((p.right-p.left)*4000+pad).toDouble()*((p.bottom-p.top)*3000+pad)<budget) }
+        assertEquals(MarkupPoint(.1f,.1f),pieces.first().points.first());assertEquals(MarkupPoint(.9f,.9f),pieces.last().points.last())
+        pieces.zipWithNext { a,b -> assertEquals(a.points.last(),b.points.first()) }
+        // Was in ein Stück passt, bleibt genau der alte Strich
+        assertEquals(listOf(mark),PhotoInpaintRenderer.pieces(mark,400,300,budget))
+    }
     @Test fun repairUsesTheSurroundingsWithoutSamplePointAndKeepsOtherPixels(){
         val source=Bitmap.createBitmap(160,120,Bitmap.Config.ARGB_8888);source.eraseColor(Color.rgb(30,160,70))
         val canvas=Canvas(source);canvas.drawCircle(80f,60f,3f,Paint().apply{color=Color.RED})
