@@ -53,7 +53,9 @@ object MediaDetails {
             }
         } else {
             runCatching { MediaMetadataRetriever().use { m ->
-                m.setDataSource(context,media.uri)
+                // Ohne setRequireOriginal schwärzt Android den Ort in Videos genauso wie in Fotos; ohne Recht darauf die übrigen Angaben trotzdem zeigen
+                val original = if(location && media.uri.authority == MediaStore.AUTHORITY) runCatching { m.setDataSource(context,MediaStore.setRequireOriginal(media.uri)) }.isSuccess else false
+                if(!original) m.setDataSource(context,media.uri)
                 listOf(MediaMetadataRetriever.METADATA_KEY_BITRATE to R.string.info_bitrate,
                     MediaMetadataRetriever.METADATA_KEY_CAPTURE_FRAMERATE to R.string.info_fps,
                     MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION to R.string.info_rotation,
@@ -63,7 +65,7 @@ object MediaDetails {
                     add(R.string.info_transfer,m.extractMetadata(MediaMetadataRetriever.METADATA_KEY_COLOR_TRANSFER))
                     add(R.string.info_color_space,m.extractMetadata(MediaMetadataRetriever.METADATA_KEY_COLOR_STANDARD))
                 }
-                if(location) add(R.string.info_location,m.extractMetadata(MediaMetadataRetriever.METADATA_KEY_LOCATION))
+                if(original) add(R.string.info_location,m.extractMetadata(MediaMetadataRetriever.METADATA_KEY_LOCATION))
             } }
             add(R.string.info_duration,"%.3f s".format(strings.appLocale,media.durationMs/1000.0))
             val extractor = MediaExtractor()
