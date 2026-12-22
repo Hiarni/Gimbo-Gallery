@@ -89,4 +89,18 @@ class BackupDiscardTest {
             assertTrue(resolver.persistedUriPermissions.any {it.uri==tree})
         } finally {resolver.persistedUriPermissions.toList().forEach {runCatching {resolver.releasePersistableUriPermission(it.uri,flags)}};BackupController.update(BackupSnapshot())}
     }
+
+    // Nach Androids Zeitlimit bleibt der Auftrag auf RUNNING, darf aber nicht automatisch weiter: auch dann nur einmal lesen
+    @Test fun aTimedOutJournalIsReadOnceNotOnEveryReturnToTheApp()=kotlinx.coroutines.runBlocking {
+        BackupController.update(BackupSnapshot())
+        try {
+            TaskRecovery.automatic(context,"backup",false)
+            BackupController.write(context,task(BackupOperation.ARCHIVE_WRITE,"RUNNING",null))
+            BackupController.recover(context)
+            assertTrue(BackupController.state.value.interrupted)
+            java.io.File(context.filesDir,"gimbo-backup-task.json").writeText("{")
+            BackupController.recover(context)
+            assertTrue(BackupController.state.value.interrupted)
+        } finally {java.io.File(context.filesDir,"gimbo-backup-task.json").delete();BackupController.update(BackupSnapshot())}
+    }
 }

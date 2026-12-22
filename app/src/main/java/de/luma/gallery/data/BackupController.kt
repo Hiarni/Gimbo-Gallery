@@ -85,7 +85,8 @@ object BackupController {
         if(state.value.running || (state.value.interrupted && stopped)) return@withLock
         val task=withContext(Dispatchers.IO) {read(context)} ?: return@withLock
         when(task.getString("status")) {
-            "RUNNING"->if(TaskRecovery.eligible(context,"backup")) launch(context) else update(state.value.copy(interrupted=true))
+            // Nicht automatisch fortsetzbar (Zeitlimit, Abbruch): wie Pause nur einmal lesen, Fortsetzen startet launch() und setzt stopped zurück
+            "RUNNING"->if(TaskRecovery.eligible(context,"backup")) launch(context) else {stopped=true;update(state.value.copy(interrupted=true))}
             "REVIEW"->if(state.value.archive?.file!=archiveFile(context,task.getString("id")) && state.value.backup==null) loadReview(context,task)
             "PAUSED","FAILED"->{stopped=true;update(state.value.copy(interrupted=true))}
             // Journale älterer Versionen behalten nach dem Erfolg die ganze Medienliste: einmal verkleinern
