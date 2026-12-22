@@ -188,10 +188,10 @@ internal class SafeReplacement(private val context:Context,private val clearDraf
         }
         // hdrgm steht nur in Ultra-HDR-Fotos
         internal fun lossyXmp(xmp:String)="hdrgm:" in xmp || MotionPhoto.flagged(xmp)
-        // Überschreiben behält Auflösung und Bitrate des Originals, so wie bei Fotos die volle Auflösung
+        // Überschreiben behält Auflösung und Bitrate des Originals, so wie bei Fotos die volle Auflösung; über 24 Mbit/s (z. B. 4K mit 60) ginge Qualität verloren: dann nur als Kopie
         internal fun overwriteVideo(recipe:VideoRecipe,shortSide:Int,sourceBitrate:Int):VideoRecipe {
             val height=listOf(720,1080,1440,2160).firstOrNull {it>=shortSide} ?: throw de.luma.gallery.localization.MessageArgumentException(R.string.overwrite_full_quality_hint)
-            val bitrate=listOf(3_000_000,6_000_000,12_000_000,24_000_000).firstOrNull {it>=sourceBitrate} ?: 24_000_000
+            val bitrate=listOf(3_000_000,6_000_000,12_000_000,24_000_000).firstOrNull {it>=sourceBitrate} ?: throw de.luma.gallery.localization.MessageArgumentException(R.string.overwrite_full_quality_hint)
             return recipe.copy(outputHeight=maxOf(recipe.outputHeight,height),bitrate=maxOf(recipe.bitrate,bitrate))
         }
         private val edges=listOf(1280,1920,2560,4096,8192,16384)

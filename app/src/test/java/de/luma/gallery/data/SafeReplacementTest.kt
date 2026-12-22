@@ -120,8 +120,10 @@ class SafeReplacementTest {
         // Größer als der Editor rendern kann: ablehnen statt das Original zu verkleinern
         assertTrue(runCatching {SafeReplacement.overwriteOptions(chosen,20000,100)}.isFailure)
         val video=VideoRecipe(0,10_000)
-        assertEquals(2160,SafeReplacement.overwriteVideo(video,2160,40_000_000).outputHeight)
-        assertEquals(24_000_000,SafeReplacement.overwriteVideo(video,2160,40_000_000).bitrate)
+        assertEquals(2160,SafeReplacement.overwriteVideo(video,2160,20_000_000).outputHeight)
+        assertEquals(24_000_000,SafeReplacement.overwriteVideo(video,2160,20_000_000).bitrate)
+        // 4K mit 40 Mbit/s: Überschreiben würde die Qualität dauerhaft senken
+        assertTrue(runCatching {SafeReplacement.overwriteVideo(video,2160,40_000_000)}.isFailure)
         assertEquals(1080,SafeReplacement.overwriteVideo(video,720,2_000_000).outputHeight)
         assertTrue(runCatching {SafeReplacement.overwriteVideo(video,4320,0)}.isFailure)
         assertTrue(SafeReplacement.lossyXmp("<x GCamera:MotionPhoto=\"1\"/>"));assertTrue(SafeReplacement.lossyXmp("hdrgm:Version=\"1.0\""))
