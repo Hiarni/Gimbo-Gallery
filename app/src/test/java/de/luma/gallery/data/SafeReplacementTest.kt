@@ -184,6 +184,19 @@ class SafeReplacementTest {
         assertTrue(runCatching {SafeReplacement(app).recoverAll()}.isFailure)
         assertTrue(dir.exists())
     }
+    // BMP, GIF, DNG lassen sich auf Geräten nicht in Ausschnitten lesen (Robolectric kann es): ab 8192 trotzdem exportieren, solange das Bild in den Speicher passt
+    @Test fun aLargeExportOfAFormatWithoutRegionDecodingFallsBackToTheWholeImage()=runBlocking {
+        val width=4;val height=2;val row=(width*3+3)/4*4;val data=row*height
+        val bmp=java.nio.ByteBuffer.allocate(54+data).order(java.nio.ByteOrder.LITTLE_ENDIAN).apply {
+            put('B'.code.toByte());put('M'.code.toByte());putInt(54+data);putInt(0);putInt(54)
+            putInt(40);putInt(width);putInt(height);putShort(1);putShort(24);putInt(0);putInt(data);putInt(2835);putInt(2835);putInt(0);putInt(0)
+            repeat(height) {repeat(width) {put(255.toByte());put(0);put(0)};repeat(row-width*3) {put(0)}}
+        }.array()
+        provider.file.writeBytes(bmp)
+        val item=task.items.single().copy(name="original.bmp",size=bmp.size.toLong())
+        val uri=GalleryRepository(app,null) {null}.exportPhoto(item,PhotoRecipe(),PhotoExportOptions(PhotoFormat.PNG,8192))
+        assertTrue(provider.created.getValue(uri.path!!).length()>0)
+    }
     // Unlesbarer Auftrag und kein Schreibrecht: die Meldung sagt, dass die unvollständige Datei noch da ist
     @Test fun discardingAnUnreadableExportWithoutWriteAccessSaysTheFileIsStillThere()=runBlocking {
         provider.failWrites=2

@@ -32,7 +32,8 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-class GalleryRepository(private val context: Context, private val projectDatabase: ProjectDatabase? = null) {
+class GalleryRepository internal constructor(private val context: Context, private val projectDatabase: ProjectDatabase?, private val regions: (java.io.File) -> PhotoRegions?) {
+    constructor(context: Context, projectDatabase: ProjectDatabase? = null) : this(context, projectDatabase, { PlatformPhotoRegions.open(it) })
     private val resolver = context.contentResolver
     private val strings get() = de.luma.gallery.localization.localizedResources(context)
     private val prefs = context.getSharedPreferences("luma", Context.MODE_PRIVATE)
@@ -323,11 +324,14 @@ class GalleryRepository(private val context: Context, private val projectDatabas
 
     suspend fun exportPhoto(item: GalleryMedia, recipe: PhotoRecipe, options: PhotoExportOptions, outputName: String? = null): Uri = withContext(Dispatchers.IO) {
         outputName?.let { exportExists(false, "$it.${options.format.extension}")?.let { uri -> return@withContext uri } }
-        if (options.maxEdge >= 8192) return@withContext writeMedia(false, options.format.mime, options.format.extension, outputName) { uri ->
-            val size = resolver.openOutputStream(uri)?.use { TiledPhotoExporter(context).render(item, recipe, options, it) }
-                ?: messageError(R.string.storage_unavailable)
-            if (options.format == PhotoFormat.JPEG) PhotoMetadata.copy(context, item, uri, options.metadata, size.first, size.second)
-        }
+        // Formate ohne Ausschnitt-Decoder (DNG, GIF, BMP) passen meist in den Speicher: dann wie sonst im Ganzen, die Grenze prüft bitmapBudget
+        if (options.maxEdge >= 8192) try {
+            return@withContext writeMedia(false, options.format.mime, options.format.extension, outputName) { uri ->
+                val size = resolver.openOutputStream(uri)?.use { TiledPhotoExporter(context, regions).render(item, recipe, options, it) }
+                    ?: messageError(R.string.storage_unavailable)
+                if (options.format == PhotoFormat.JPEG) PhotoMetadata.copy(context, item, uri, options.metadata, size.first, size.second)
+            }
+        } catch (e: Exception) { if ((e as? de.luma.gallery.localization.ResourceFailure)?.messageRes != R.string.large_format_unsupported) throw e }
         val renderContext = currentCoroutineContext()
         val budget = PhotoEngine.bitmapBudget(context)
         val source = PhotoEngine.decode(context, item.uri) { w, h -> PhotoEngine.exportEdge(w, h, recipe, options.maxEdge, budget) }
