@@ -97,6 +97,7 @@ class DocumentToolsTest {
         var corruptNewReads = false
         var failDeleteSource = false
         var blockNewDeletes = false
+        val unreadable = mutableSetOf<String>()
         val blockedDeletes = mutableSetOf<String>()
         // Gemeldete Größe, die vom Inhalt abweicht (manche Anbieter, z. B. Cloud-Platzhalter)
         val reportedSizes = mutableMapOf<String, Long>()
@@ -125,7 +126,10 @@ class DocumentToolsTest {
             }
             return cursor
         }
-        override fun queryDocument(documentId: String, projection: Array<out String>?) = cursor(listOf(documentId), projection)
+        override fun queryDocument(documentId: String, projection: Array<out String>?): Cursor {
+            if (documentId in unreadable) throw java.io.FileNotFoundException()
+            return cursor(listOf(documentId), projection)
+        }
         override fun queryChildDocuments(parentDocumentId: String, projection: Array<out String>?, sortOrder: String?): Cursor {
             val ids = records.filterValues { it.parent == parentDocumentId }.keys.toMutableList()
             return cursor(ids, projection).apply { if (loading > 0) { loading--; extras = android.os.Bundle().apply { putBoolean(DocumentsContract.EXTRA_LOADING, true) } } }

@@ -133,13 +133,15 @@ fun FileToolsScreen(onBack: () -> Unit, onChanged: () -> Unit,requestedFolder:St
             Text(strings.getString(R.string.file_tools), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
         }
         Column(Modifier.weight(1f).pageWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        // Ließ sich der geöffnete Ordner nicht lesen, steht hier noch der vorige: Name und Anlegen gehörten dann zu verschiedenen Ordnern
+        val shownParent = parent?.takeIf { it.uri == stack.lastOrNull() }
         requestedFolder?.let {Text(strings.getString(R.string.folder_parent_grant,folderKeyLabel(it)),style=MaterialTheme.typography.bodyMedium)}
         Text(strings.getString(R.string.file_tools_hint), style = MaterialTheme.typography.bodySmall)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = { treePicker.launch(null) }, enabled = !busy) { Text(strings.getString(R.string.choose_folder)) }
-            OutlinedButton(onClick = { renamed = null; name = ""; naming = true }, enabled = !busy && !documentActionsBlocked && parent?.canCreate == true) { Text(strings.getString(R.string.create_folder)) }
+            OutlinedButton(onClick = { renamed = null; name = ""; naming = true }, enabled = !busy && !documentActionsBlocked && shownParent?.canCreate == true) { Text(strings.getString(R.string.create_folder)) }
         }
-        parent?.let { Text(it.name, style = MaterialTheme.typography.titleMedium) }
+        shownParent?.let { Text(it.name, style = MaterialTheme.typography.titleMedium) }
         if (busy) {
             LinearProgressIndicator(Modifier.fillMaxWidth())
             (transfer.progress ?: progress)?.let { current ->
