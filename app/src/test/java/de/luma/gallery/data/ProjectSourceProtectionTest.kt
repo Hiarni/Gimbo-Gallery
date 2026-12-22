@@ -71,6 +71,19 @@ class ProjectSourceProtectionTest {
     }
 
     // Android 10: AtomicFile schreibt direkt ins Ziel, ein Prozessende hinterlässt eine Teilkopie; Fortsetzen muss sie ersetzen statt immer zu scheitern
+    // Abgebrochene AtomicFile-Kopie (.new, unter Android 10 .bak): ohne Projekt dazu wird auch der Rest aufgeräumt, mit Projekt bleibt er
+    @Test fun leftoversOfAnInterruptedCopyAreCleanedUpWithTheirCopy()=runBlocking {
+        val dir=File(app.filesDir,"luma-project-sources").apply {mkdirs()}
+        val unused=UUID.randomUUID().toString()
+        File(dir,"$unused.jpg.new").writeBytes(byteArrayOf(1));File(dir,"$unused.mp4.bak").writeBytes(byteArrayOf(1))
+        val source=photo();repository.save(source,"One",photo=PhotoRecipe(quarterTurns=1))
+        val kept=UUID.randomUUID().toString()
+        ProjectSourceProtection(app,database).protect(source,original,kept)
+        File(dir,"$kept.jpg.bak").writeBytes(byteArrayOf(1))
+        ProjectSourceProtection(app,database).cleanupUnused()
+        assertEquals(setOf("$kept.jpg","$kept.jpg.bak"),dir.list()!!.toSet())
+    }
+
     @Test fun aPartialCopyFromAnEarlierRunIsReplaced()=runBlocking {
         val source=photo();repository.save(source,"One",photo=PhotoRecipe(quarterTurns=1))
         val taskId=UUID.randomUUID().toString()

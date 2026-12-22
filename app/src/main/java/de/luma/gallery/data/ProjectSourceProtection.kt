@@ -81,8 +81,9 @@ internal class ProjectSourceProtection(private val context:Context,private val d
             val rows=database.projects().all()
             val references=rows.map {it.sourceUri}+rows.map {it.recipeJson}+prefs.all.filterKeys {it.startsWith("videoRecipe:")}.values.map {it.toString()}+
                 listOf("luma-export.json","luma-export.json.bak").map {File(context.filesDir,it)}.filter {it.isFile}.map {it.readText().replace("\\","")}
-            folder.listFiles()?.filter {it.isFile && it.name.matches(Regex("[a-f0-9-]{36}\\.(jpg|png|mp4)"))}?.forEach {file->
-                val uri=uri(file)
+            // Mit den Resten einer abgebrochenen AtomicFile-Kopie (.new, unter Android 10 .bak); maßgeblich ist der Name der Kopie selbst
+            folder.listFiles()?.filter {it.isFile && it.name.matches(Regex("[a-f0-9-]{36}\\.(jpg|png|mp4)(\\.new|\\.bak)?"))}?.forEach {file->
+                val uri=uri(File(folder,file.name.removeSuffix(".new").removeSuffix(".bak")))
                 if(references.none {it==uri || it.contains(uri) || it.contains(uri.replace("/","\\/"))}) file.delete()
             }
         }
