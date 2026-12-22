@@ -38,7 +38,8 @@ internal class ProjectSourceProtection(private val context:Context,private val d
         file.inputStream().use {input->val bytes=ByteArray(65536);while(true) {val n=input.read(bytes);if(n<0) break;digest.update(bytes,0,n)}}
         return digest.digest().joinToString("") {"%02x".format(it)}
     }
-    suspend fun protect(item:GalleryMedia,original:File,taskId:String)=withContext(Dispatchers.IO) {files.withLock {
+    // originalHash: schon bekannter Hash des Originals (SafeReplacement), spart einen ganzen Lesedurchgang
+    suspend fun protect(item:GalleryMedia,original:File,taskId:String,originalHash:String?=null)=withContext(Dispatchers.IO) {files.withLock {
         val backup=File(folder,"$taskId.${original.extension}")
         val target=uri(backup);val id="protected:$taskId"
         suspend fun pending():Pair<List<ProjectEntity>,List<Pair<String,String>>> {
@@ -61,11 +62,13 @@ internal class ProjectSourceProtection(private val context:Context,private val d
         if(pending().let {(changed,drafts)->changed.isEmpty() && drafts.isEmpty()}) return@withLock
         // Kopieren und Prüfen außerhalb der Transaktion: ein GB-Video sperrte sonst jedes Speichern von Projekten; Unbenutztes räumt cleanupUnused weg
         folder.mkdirs()
-        if(!backup.exists()) {
+        // Unter Android 10 schreibt AtomicFile direkt in die Zieldatei: eine nach Prozessende unvollständige Kopie neu schreiben statt für immer daran zu scheitern
+        val expected=originalHash ?: hash(original)
+        if(!backup.exists() || hash(backup)!=expected) {
             val atomic=AtomicFile(backup);val stream=atomic.startWrite()
             try {original.inputStream().use {it.copyTo(stream)};atomic.finishWrite(stream)} catch(e:Throwable) {atomic.failWrite(stream);throw e}
+            require(hash(backup)==expected)
         }
-        require(hash(backup)==hash(original))
         database.withTransaction {
             val (changed,drafts)=pending()
             if(changed.isEmpty() && drafts.isEmpty()) return@withTransaction

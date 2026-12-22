@@ -69,4 +69,13 @@ class ProjectSourceProtectionTest {
         val texts=listOf(RecipeJson.video(VideoRecipe(0,1000,music=VideoMusic("content://docs/music/1","Song",1000))),"""{"items":[{"uri":"content:\/\/docs\/clip\/2"}]}""")
         assertEquals(listOf("content://docs/free/4"),VideoGrants.unused(listOf("content://docs/music/1","content://docs/clip/2","content://docs/import/3","content://docs/free/4"),texts,setOf("content://docs/import/3")))
     }
+
+    // Android 10: AtomicFile schreibt direkt ins Ziel, ein Prozessende hinterlässt eine Teilkopie; Fortsetzen muss sie ersetzen statt immer zu scheitern
+    @Test fun aPartialCopyFromAnEarlierRunIsReplaced()=runBlocking {
+        val source=photo();repository.save(source,"One",photo=PhotoRecipe(quarterTurns=1))
+        val taskId=UUID.randomUUID().toString()
+        File(app.filesDir,"luma-project-sources").mkdirs();File(app.filesDir,"luma-project-sources/$taskId.jpg").writeBytes(byteArrayOf(1,2))
+        ProjectSourceProtection(app,database).protect(source,original,taskId)
+        assertArrayEquals(original.readBytes(),File(app.filesDir,"luma-project-sources/$taskId.jpg").readBytes())
+    }
 }

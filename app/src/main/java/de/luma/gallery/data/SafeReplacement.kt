@@ -110,7 +110,7 @@ internal class SafeReplacement(private val context:Context,private val clearDraf
         requireMessage(hash(item.uri)==originalHash,R.string.copy_source_changed)
         val saved=JSONObject().put("uri",item.uri.toString()).put("original",old.name).put("originalHash",originalHash)
             .put("editedHash",editedHash).put("phase","WRITING").put("draftId",item.id).put("draft",draftSnapshot(item.id)).put("name",item.name).put("volume",volume(item.uri))
-        ProjectSourceProtection(context).protect(item,old,task.id)
+        ProjectSourceProtection(context).protect(item,old,task.id,originalHash)
         requireMessage(hash(item.uri)==originalHash,R.string.copy_source_changed)
         currentCoroutineContext().ensureActive()
         write(journal,saved)
