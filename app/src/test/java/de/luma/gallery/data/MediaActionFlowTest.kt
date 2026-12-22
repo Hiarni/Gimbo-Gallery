@@ -63,6 +63,34 @@ class MediaActionFlowTest {
         assertTrue(vm.lastMediaActionSucceeded)
     }
 
+    // Android 10: das System fragt je Foto; Abbruch beim zweiten lässt das erste gelöscht, die Oberfläche muss es als erledigt kennen
+    @Test @Config(sdk = [29]) fun aLegacyDeleteCancelledHalfwayReportsWhatWasAlreadyDeleted() = runBlocking {
+        provider.rows += TrashRepositoryTest.Row(1, trashed = false)
+        await { !vm.state.value.loading }
+        val app = RuntimeEnvironment.getApplication()
+        val second = item.copy(id = "content://media/external/images/media/2", uri = Uri.parse("content://media/external/images/media/2"))
+        val asking = object : android.content.ContentProvider() {
+            override fun onCreate() = true
+            override fun getType(uri: Uri): String? = "image/jpeg"
+            override fun query(uri: Uri, p: Array<out String>?, s: String?, a: Array<out String>?, o: String?): android.database.Cursor? = null
+            override fun insert(uri: Uri, v: android.content.ContentValues?): Uri? = null
+            override fun update(uri: Uri, v: android.content.ContentValues?, s: String?, a: Array<out String>?) = 0
+            override fun delete(uri: Uri, s: String?, a: Array<out String>?): Int {
+                if (uri.lastPathSegment == "1") return 1
+                val intent = android.app.PendingIntent.getActivity(app, 0, android.content.Intent(), android.app.PendingIntent.FLAG_IMMUTABLE)
+                throw android.app.RecoverableSecurityException(SecurityException("owned by camera"), "Erlauben?",
+                    android.app.RemoteAction(android.graphics.drawable.Icon.createWithBitmap(android.graphics.Bitmap.createBitmap(1, 1, android.graphics.Bitmap.Config.ARGB_8888)), "Erlauben", "Erlauben", intent))
+            }
+        }
+        asking.attachInfo(app, ProviderInfo().apply { authority = "media" })
+        ShadowContentResolver.registerProviderInternal("media", asking)
+        assertTrue(vm.startLegacyDelete(listOf(item, second)))
+        await { vm.legacySender.value != null }
+        vm.continueLegacyDelete(false)
+        assertFalse(vm.lastMediaActionSucceeded)
+        assertEquals(setOf(item.id), vm.legacyDeleted)
+    }
+
     @Test fun legacyDeleteReportsBusyInsteadOfThrowingAndMessagesNeverBlock() = runBlocking {
         provider.rows += TrashRepositoryTest.Row(1, trashed = false)
         await { !vm.state.value.loading }

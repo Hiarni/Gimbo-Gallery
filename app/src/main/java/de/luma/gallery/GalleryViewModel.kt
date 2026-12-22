@@ -496,8 +496,11 @@ class GalleryViewModel @JvmOverloads constructor(application: Application,
         }
     }
 
+    // Android 10 löscht einzeln: was vor einem Abbruch schon gelöscht ist, behandelt die Oberfläche als erledigt (Alben, Favoriten, Verschieben)
+    var legacyDeleted: Set<String> = emptySet(); private set
     fun startLegacyDelete(items: List<GalleryMedia>): Boolean {
         if (!mediaActionAllowed()) return false
+        legacyDeleted = emptySet()
         mutableState.update {it.copy(pendingMediaAction=checkedMediaAction(MediaAction.DELETE,items))}
         runLegacyDelete(); return true
     }
@@ -522,6 +525,7 @@ class GalleryViewModel @JvmOverloads constructor(application: Application,
                 try {
                     val removed=kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {getApplication<Application>().contentResolver.delete(item.uri,null,null)}
                     requireMessage(removed>0,R.string.system_action_unavailable)
+                    legacyDeleted = legacyDeleted + item.id
                     mutableState.update {it.copy(pendingMediaAction=pending.copy(items=pending.items.drop(1)))}
                 } catch(e:android.app.RecoverableSecurityException) {return e.userAction.actionIntent.intentSender}
             }

@@ -362,7 +362,11 @@ fun GalleryApp(vm: GalleryViewModel) {
         }
     }
     val legacyEvent by vm.legacyEvent.collectAsStateWithLifecycle()
-    LaunchedEffect(legacyEvent) { if(legacyEvent>vm.handledLegacyEvent) {vm.handledLegacyEvent=legacyEvent;afterMediaAction(vm.lastMediaActionSucceeded)} }
+    LaunchedEffect(legacyEvent) { if(legacyEvent>vm.handledLegacyEvent) {vm.handledLegacyEvent=legacyEvent
+        // Abbruch mittendrin: die schon gelöschten Originale gelten als erledigt, sonst verlören ihre Kopien Alben, Favorit und Archiv
+        val done=vm.legacyDeleted
+        if(!vm.lastMediaActionSucceeded && done.isNotEmpty()) {runningIds=runningIds.filter {it in done};afterMediaAction(true)}
+        else afterMediaAction(vm.lastMediaActionSucceeded)} }
     val requestAccess: () -> Unit = { permissionLauncher.launch(PermissionSetup.mediaPermissions().toTypedArray()) }
     val hasFullAccess = remember(permissionsVersion) { PermissionSetup.media(context) }
     val owner = LocalLifecycleOwner.current
