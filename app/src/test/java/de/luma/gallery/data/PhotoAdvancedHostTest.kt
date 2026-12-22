@@ -230,16 +230,21 @@ class PhotoAdvancedHostTest {
             assertTrue("$decodes",decodes<=6)
         } finally {file.delete()}
     }
-    // Perspektive dehnt die Quellregion: dort in kleinen Kacheln dekodieren, damit 200-MP-Fotos nicht an der Speichergrenze scheitern
+    // Perspektive dehnt die Quellregion: Blöcke nur so weit verkleinern, wie die Speichergrenze verlangt; mit genug Speicher bleiben sie groß
     @Test fun perspectiveExportsKeepEachDecodedRegionSmall():Unit=kotlinx.coroutines.runBlocking {
         val context=RuntimeEnvironment.getApplication()
         val large=Bitmap.createBitmap(2700,1800,Bitmap.Config.ARGB_8888).apply {eraseColor(Color.GRAY)}
         val file=File.createTempFile("tile-perspective",".png",context.cacheDir);file.outputStream().use {large.compress(Bitmap.CompressFormat.PNG,100,it)};large.recycle()
-        var largest=0
+        var largest=0;var decodes=0
         val measuring={f:File->nativeRegions(f).let {inner->object:PhotoRegions {override val width=inner.width;override val height=inner.height
-            override fun decode(bounds:Rect,sample:Int):Bitmap? {largest=maxOf(largest,bounds.width()*bounds.height()/(sample*sample));return inner.decode(bounds,sample)};override fun close()=inner.close()}}}
-        try {TiledPhotoExporter(context,measuring).render(GalleryMedia("source",Uri.fromFile(file),"Large.png","",0),PhotoRecipe(perspectiveY=.3f),PhotoExportOptions(PhotoFormat.PNG,8192),ByteArrayOutputStream())
-            assertTrue("$largest",largest<1_000_000)
+            override fun decode(bounds:Rect,sample:Int):Bitmap? {decodes++;largest=maxOf(largest,bounds.width()*bounds.height()/(sample*sample));return inner.decode(bounds,sample)};override fun close()=inner.close()}}}
+        suspend fun export(memory:Long) {largest=0;decodes=0
+            TiledPhotoExporter(context,measuring,memory=memory).render(GalleryMedia("source",Uri.fromFile(file),"Large.png","",0),PhotoRecipe(perspectiveY=.3f),PhotoExportOptions(PhotoFormat.PNG,8192),ByteArrayOutputStream())}
+        try {
+            export(4_000_000)
+            assertTrue("$largest",largest*4L<4_000_000)
+            export(Long.MAX_VALUE)
+            assertTrue("$decodes",decodes<=6)
         } finally {file.delete()}
     }
     private fun nativeRegions(file: File): PhotoRegions {

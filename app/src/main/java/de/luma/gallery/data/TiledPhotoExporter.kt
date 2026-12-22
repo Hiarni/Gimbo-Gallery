@@ -12,8 +12,9 @@ import java.io.OutputStream
 import kotlin.math.*
 
 
-// block: Kantenlänge eines Dekodier-Schritts; Tests nehmen kleine Werte, um die Nahtstellen zu prüfen
-internal class TiledPhotoExporter(private val context: Context, private val regions: (File) -> PhotoRegions? = { PlatformPhotoRegions.open(it) }, private val block: Int = 1024) {
+// block: Kantenlänge eines Dekodier-Schritts; Tests nehmen kleine Werte, um die Nahtstellen zu prüfen. memory: Höchstgröße einer dekodierten Region in Byte
+internal class TiledPhotoExporter(private val context: Context, private val regions: (File) -> PhotoRegions? = { PlatformPhotoRegions.open(it) }, private val block: Int = 1024,
+    private val memory: Long = Runtime.getRuntime().maxMemory() / 4) {
     suspend fun render(item: GalleryMedia, recipe: PhotoRecipe, options: PhotoExportOptions, output: OutputStream): Pair<Int,Int> = withContext(Dispatchers.IO) {
         val source=File.createTempFile("luma_tile_source_",".bin",context.cacheDir)
         val files=mutableListOf(source)
@@ -49,17 +50,24 @@ internal class TiledPhotoExporter(private val context: Context, private val regi
                 val initial=DiskRaster(file,crop.width,crop.height);raster=initial
                 var sample=1;while(sample*2 <= 1/scale)sample*=2
                 // JPEG und PNG lassen sich nicht anspringen: jede Region dekodiert ab Bildanfang. Große Blöcke statt 128-px-Kacheln halten das fast linear
-                // Perspektive dehnt die Quellregion je Block um ein Vielfaches: dort bei kleinen Kacheln bleiben, sonst scheitert die Speichergrenze
-                val step=if(recipe.perspectiveX!=0f || recipe.perspectiveY!=0f) DiskRaster.TILE else block
+                fun source(left:Int,top:Int,right:Int,bottom:Int):Rect {
+                    val raw=RectF(left.toFloat(),top.toFloat(),right.toFloat(),bottom.toFloat());inverse.mapRect(raw)
+                    return Rect(floor(raw.left).toInt().coerceIn(0,region.width),floor(raw.top).toInt().coerceIn(0,region.height),ceil(raw.right).toInt().coerceIn(0,region.width),ceil(raw.bottom).toInt().coerceIn(0,region.height))
+                }
+                fun bytes(bounds:Rect)=((bounds.width()+sample-1)/sample).toLong()*((bounds.height()+sample-1)/sample)*4
+                // Perspektive dehnt die Quellregion je Block um ein Vielfaches: Blöcke nur so weit verkleinern, bis jede Region unter die Speichergrenze passt
+                fun fits(step:Int)=(0 until crop.height step step).all {y->(0 until crop.width step step).all {x->
+                    bytes(source(maxOf(0,x-pad),maxOf(0,y-pad),minOf(crop.width,x+step+pad),minOf(crop.height,y+step+pad)))<memory}}
+                var step=block
+                if(recipe.perspectiveX!=0f || recipe.perspectiveY!=0f) while(step>DiskRaster.TILE && !fits(step)) step=maxOf(DiskRaster.TILE,step/2)
                 for(y in 0 until crop.height step step)for(x in 0 until crop.width step step) {
                     check();val w=minOf(step,crop.width-x);val h=minOf(step,crop.height-y)
                     val left=maxOf(0,x-pad);val top=maxOf(0,y-pad);val right=minOf(crop.width,x+w+pad);val bottom=minOf(crop.height,y+h+pad)
                     val bitmap=Bitmap.createBitmap(right-left,bottom-top,Bitmap.Config.ARGB_8888)
                     try {
-                        val raw=RectF(left.toFloat(),top.toFloat(),right.toFloat(),bottom.toFloat());inverse.mapRect(raw)
-                        val bounds=Rect(floor(raw.left).toInt().coerceIn(0,region.width),floor(raw.top).toInt().coerceIn(0,region.height),ceil(raw.right).toInt().coerceIn(0,region.width),ceil(raw.bottom).toInt().coerceIn(0,region.height))
+                        val bounds=source(left,top,right,bottom)
                         if(bounds.width()>0 && bounds.height()>0) {
-                            requireMessage(((bounds.width()+sample-1)/sample).toLong()*((bounds.height()+sample-1)/sample)*4 < Runtime.getRuntime().maxMemory()*.25, R.string.image_memory_limit)
+                            requireMessage(bytes(bounds)<memory, R.string.image_memory_limit)
                             val decoded=requireNotNull(region.decode(bounds,sample))
                             try {
                                 val local=Matrix(matrix);local.preTranslate(bounds.left.toFloat(),bounds.top.toFloat());local.preScale(bounds.width().toFloat()/decoded.width,bounds.height().toFloat()/decoded.height);local.postTranslate(-left.toFloat(),-top.toFloat())
