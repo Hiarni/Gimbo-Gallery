@@ -31,8 +31,12 @@ object BackupController {
         return file.openRead().use {JSONObject(it.readBytes().toString(Charsets.UTF_8))}
     }
     internal fun write(context:Context,task:JSONObject) {
-        if(task.optString("operation")==BackupOperation.ARCHIVE_RESTORE.name && task.optString("status")=="COMPLETE") previousUri(task)?.let {keepRestoreTree(context,it)}
+        keepFinishedRestore(context,task)
         journal(context).writeJson(task)
+    }
+    // Ordner einer fertigen Wiederherstellung merken; auch beim Ersetzen oder Verwerfen, denn Journale älterer Versionen kamen nie durch write
+    private fun keepFinishedRestore(context:Context,task:JSONObject?) {
+        if(task?.optString("operation")==BackupOperation.ARCHIVE_RESTORE.name && task.optString("status")=="COMPLETE") previousUri(task)?.let {keepRestoreTree(context,it)}
     }
     // Nach einer fertigen Wiederherstellung liegen Musik und Tonspuren der Projekte nur in diesem Ordner: die Freigabe bleibt dauerhaft
     private fun restorePrefs(context:Context)=context.getSharedPreferences("luma-backup",Context.MODE_PRIVATE)
@@ -72,7 +76,7 @@ object BackupController {
             val task=JSONObject().put("id",UUID.randomUUID().toString()).put("operation",operation.name).put("uri",uri?.toString())
                 .put("media",JSONArray(media.map(RecipeJson::media))).put("backup",snapshot).put("source",archive?.file?.name).put("status","RUNNING").put("preexisting",preexisting)
             write(context,task)
-            previous?.let {old->runCatching {discard(context,old,archive?.file,uri)};if(previousUri(old)!=uri) releaseUnusedPermission(context,previousUri(old))}
+            previous?.let {old->keepFinishedRestore(context,old);runCatching {discard(context,old,archive?.file,uri)};if(previousUri(old)!=uri) releaseUnusedPermission(context,previousUri(old))}
             cleanOrphans(context,setOfNotNull(archive?.file))
         }
         launch(context)
@@ -116,6 +120,7 @@ object BackupController {
         TaskRecovery.automatic(context,"backup",false)
         withContext(Dispatchers.IO) {
             val task=read(context)
+            keepFinishedRestore(context,task)
             task?.let {discard(context,it)}
             journal(context).delete()
             cleanOrphans(context,emptySet())

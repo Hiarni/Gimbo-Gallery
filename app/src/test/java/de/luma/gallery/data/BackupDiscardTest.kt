@@ -104,6 +104,20 @@ class BackupDiscardTest {
         } finally {resolver.persistedUriPermissions.toList().forEach {runCatching {resolver.releasePersistableUriPermission(it.uri,flags)}};BackupController.update(BackupSnapshot())}
     }
 
+    // Wiederherstellung aus 2.33.x: ihr Journal ist schon fertig geschrieben, der Ordner nie gemerkt; Verwerfen gibt ihn trotzdem nicht frei
+    @Test fun aRestoreFinishedByAnOlderVersionKeepsItsFolder()=kotlinx.coroutines.runBlocking {
+        val resolver=context.contentResolver
+        val flags=android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+        resolver.takePersistableUriPermission(tree,flags)
+        try {
+            BackupController.update(BackupSnapshot())
+            context.getSharedPreferences("luma-backup",0).edit().clear().commit()
+            java.io.File(context.filesDir,"gimbo-backup-task.json").writeText(task(BackupOperation.ARCHIVE_RESTORE,"COMPLETE",null).put("uri",tree.toString()).toString())
+            BackupController.dismiss(context)
+            assertTrue(resolver.persistedUriPermissions.any {it.uri==tree})
+        } finally {resolver.persistedUriPermissions.toList().forEach {runCatching {resolver.releasePersistableUriPermission(it.uri,flags)}};BackupController.update(BackupSnapshot())}
+    }
+
     // Nach Androids Zeitlimit bleibt der Auftrag auf RUNNING, darf aber nicht automatisch weiter: auch dann nur einmal lesen
     @Test fun aTimedOutJournalIsReadOnceNotOnEveryReturnToTheApp()=kotlinx.coroutines.runBlocking {
         BackupController.update(BackupSnapshot())
