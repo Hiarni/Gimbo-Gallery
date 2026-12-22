@@ -135,7 +135,9 @@ class MediaArchive(private val context: Context, private val backups: ProjectBac
         }
     }
     suspend fun restore(review:ArchiveReview,tree:Uri,journal:ArchiveRestoreJournal?=null,progress:(Int,Int)->Unit={_,_->}):List<Uri> = restoreChecked(validate(review.file),tree,journal,progress)
-    internal suspend fun restoreFile(file:File,tree:Uri,journal:ArchiveRestoreJournal,progress:(Int,Int)->Unit):List<Uri> = restoreChecked(validate(file),tree,journal,progress)
+    // Das Archiv liegt nach dem vollständig geprüften Einlesen in den App-Daten und jede Datei wird beim Kopieren geprüft:
+    // Start und jedes Fortsetzen lesen es nicht noch einmal ganz (60 GB wären rund 10 Minuten ohne Fortschritt)
+    internal suspend fun restoreFile(file:File,tree:Uri,journal:ArchiveRestoreJournal,progress:(Int,Int)->Unit):List<Uri> = restoreChecked(validate(file,content=false),tree,journal,progress)
     private suspend fun restoreChecked(checked:ArchiveReview,tree:Uri,journal:ArchiveRestoreJournal?,progress:(Int,Int)->Unit):List<Uri> = withContext(Dispatchers.IO) {
         backups.checkRoom(checked.backup, journal?.id, checked.media.flatMapTo(HashSet()) { listOf(it.source.id, it.source.uri.toString()) })
         // Außerhalb des Gerätespeichers kennt MediaStore die Dateien nicht: jede würde ein Import, und dafür gilt dieselbe Grenze wie beim Importieren
