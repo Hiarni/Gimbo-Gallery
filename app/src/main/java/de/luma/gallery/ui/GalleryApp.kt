@@ -922,7 +922,9 @@ fun GalleryApp(vm: GalleryViewModel) {
                             val started=if(Build.VERSION.SDK_INT==29 && pending.action==MediaAction.DELETE) vm.startLegacyDelete(items)
                             else vm.prepareMediaAction(pending.action, items)?.let { sender ->
                                 try { trashLauncher.launch(IntentSenderRequest.Builder(sender).build()) }
-                                catch (_: Exception) { vm.completeMediaAction(success = false, launchFailed = true);afterMediaAction(false) }
+                                catch (_: Exception) { vm.completeMediaAction(success = false, launchFailed = true)
+                                    // Verschieben: Journal behalten und fragen („Originale behalten?“ oder zurück zum erneuten Versuch), statt still eine Kopie daraus zu machen
+                                    if(origin==ActionOrigin.MOVE) {runningOrigin=ActionOrigin.PLAIN;runningIds=emptyList();runningBytes=0L;moveKeep=true} else afterMediaAction(false) }
                                 true
                             } ?: false
                             if(started) finishMove=false
