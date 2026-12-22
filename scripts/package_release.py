@@ -48,7 +48,8 @@ if badging.returncode != 0 or not built or built.group(1) != version:
                      + badging.stderr.strip())
 shutil.copy2(apk, output)
 check = subprocess.run([str(signer), "verify", "--print-certs", str(output)], capture_output=True, text=True)
-digest = re.search(r"Signer #1 certificate SHA-256 digest: ([0-9a-f]+)", check.stdout)
+# apksigner schreibt je nach Version "Signer #1 certificate" oder "V2 Signer: certificate"
+digest = re.search(r"Signer(?: #1|:) certificate SHA-256 digest: ([0-9a-f]+)", check.stdout)
 if check.returncode != 0 or not digest or digest.group(1) != GIMBO_CERT:
     output.unlink()
     raise SystemExit("APK ist nicht mit dem Gimbo-Schlüssel signiert (etwa Debug-Schlüssel, weil gimboKey fehlt); Release abgebrochen.\n"
