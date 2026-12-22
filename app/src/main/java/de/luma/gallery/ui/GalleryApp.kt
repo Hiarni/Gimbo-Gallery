@@ -943,7 +943,7 @@ internal const val SAVED_ID_LIMIT = 1000
 private fun <T:Collection<String>?> boundedSaver(restore:(ArrayList<String>)->T)=
     androidx.compose.runtime.saveable.Saver<T,ArrayList<String>>(save={ids->ids?.takeIf {it.size<=SAVED_ID_LIMIT}?.let {ArrayList(it)}},restore=restore)
 private val boundedIds = boundedSaver<List<String>?> {it}
-private val boundedTransferIds = boundedSaver<List<String>> {it}
+internal val boundedTransferIds = boundedSaver<List<String>> {it}
 private val boundedIdSet = boundedSaver<Set<String>?> {it.toSet()}
 internal val boundedSelection = boundedSaver<Set<String>> {it.toSet()}
 
