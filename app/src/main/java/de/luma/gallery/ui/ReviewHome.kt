@@ -132,7 +132,7 @@ fun ReviewHome(media:List<GalleryMedia>,settings:AppSettings,resume:ReviewSessio
             when(val kind=cells[index]) {
                 HomeCell.Blurry->SourceTile(LumaIcons.BlurOn,strings.getString(R.string.review_source_blurry),
                     blurProgress?.let {(done,total)->strings.getString(R.string.review_progress,done,total)} ?: strings.getString(if(blurNone) R.string.review_blurry_none else R.string.review_blurry_hint),
-                    cell.testTag("review_source_blurry"),blurProgress) {if(blurProgress==null) findBlurry()}
+                    cell.testTag("review_source_blurry"),blurProgress) {if(blurProgress==null && pools!=null) findBlurry()}
                 HomeCell.Series->SourceTile(LumaIcons.Burst,strings.getString(R.string.review_source_series),
                     strings.getQuantityString(R.plurals.review_series_count,series.size,series.size)+" · "+android.text.format.Formatter.formatShortFileSize(context,pools?.seriesBytes ?: 0L),
                     cell.testTag("review_source_series")) {onStartSeries(series)}
