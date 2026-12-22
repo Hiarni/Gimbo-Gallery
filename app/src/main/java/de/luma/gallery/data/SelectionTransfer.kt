@@ -53,6 +53,7 @@ internal class SelectionTransfer(private val context:Context) {
         val listing=tools.children(root)
         val children=listing.map { it.uri.toString() }.toSet()
         val names=listing.mapTo(mutableSetOf()) { it.name.lowercase(java.util.Locale.ROOT) }
+        val existing=listing.associateBy { it.name.lowercase(java.util.Locale.ROOT) }
         requireMessage(listing.size<5000,R.string.folder_too_large)
         if(!task.move) task=task.copy(copies=task.copies.map { if(it.target!=null && it.target !in children) it.copy(target=null,size=-1,hash=null) else it })
         else task.copies.filter { it.target!=null }.forEach { n ->
@@ -66,7 +67,13 @@ internal class SelectionTransfer(private val context:Context) {
                 currentCoroutineContext().ensureActive()
                 val n=task.copies[i]
                 progress(DocumentTransferProgress(DocumentTransferPhase.COPYING,i,task.copies.size,n.media.name))
-                if(n.target==null) {
+                // Das Journal wird beim Kopieren nur alle 2 s geschrieben: eine nach einem Prozessende schon vorhandene gleiche Datei übernehmen statt „(2)“ anzulegen
+                val same=if(n.target==null && !task.move) existing[n.media.name.lowercase(java.util.Locale.ROOT)]?.let { entry ->
+                    runCatching { tools.fingerprint(entry.uri).takeIf { it==tools.fingerprint(n.media.uri) }?.let { entry to it } }.getOrNull() } else null
+                if(same!=null) {
+                    task=task.copy(copies=task.copies.toMutableList().also { it[i]=n.copy(target=same.first.uri.toString(),size=same.second.size,hash=same.second.sha256) })
+                    dirty=true
+                } else if(n.target==null) {
                     val mime=context.contentResolver.getType(n.media.uri).orEmpty()
                     requireMessage(mime.startsWith("image/")||mime.startsWith("video/"),R.string.not_media_file)
                     val copy=tools.copyVerified(DocumentEntry(n.media.uri,n.media.name,mime,0),root,names,task.move)

@@ -52,6 +52,15 @@ open class GalleryOperationsTest {
         assertEquals(setOf("Photo-1.jpg","Photo-2.jpg"),children.map {it.name}.toSet())
         assertArrayEquals(byteArrayOf(1,2,3),originals.files.getValue(1).readBytes());assertNull(SelectionJournal(app).read())
     }
+    // Prozessende vor dem nächsten Journal-Schreiben: die schon fertige Kopie wird übernommen, keine „Photo-1 (2).jpg“
+    @Test fun copiesMadeAfterTheLastJournalWriteAreAdoptedInsteadOfDuplicated()=runBlocking {
+        val initial=task();SelectionJournal(app).write(initial)
+        try {SelectionTransfer(app).run(initial) {if(it.completed==1) throw CancellationException()};fail()} catch(_:CancellationException) { }
+        SelectionJournal(app).write(initial)
+        SelectionTransfer(app).run(initial) {}
+        val children=DocumentTools(app).children(DocumentTools(app).root(tree))
+        assertEquals(setOf("Photo-1.jpg","Photo-2.jpg"),children.map {it.name}.toSet())
+    }
     @Test fun moveWaitsForSystemDeletionAndRechecksChangedOriginalBeforeRequest()=runBlocking {
         val initial=task(true);SelectionJournal(app).write(initial)
         // Ohne Freigabe für Standortdaten kein stilles Verschieben ohne Standort
