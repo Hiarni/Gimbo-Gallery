@@ -15,6 +15,7 @@ import coil.fetch.SourceResult
 import coil.request.Options
 import coil.size.Dimension
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
 import okio.buffer
 import okio.source
 
@@ -23,9 +24,12 @@ class MediaThumbnailFetcher(private val context: Context, private val uri: Uri, 
     override suspend fun fetch(): FetchResult {
         if (sharp && fromOriginal(context.contentResolver.getType(uri))) return original()
         // Abbrechbar: beim schnellen Scrollen soll Android keine Miniaturen für längst überflogene Kacheln mehr erzeugen
+        // Ein Wächter löst das Signal beim Abbrechen aus; invokeOnCompletion käme erst, wenn der blockierte Aufruf ohnehin fertig ist
         val signal = android.os.CancellationSignal()
-        val handle = kotlin.coroutines.coroutineContext[kotlinx.coroutines.Job]?.invokeOnCompletion { signal.cancel() }
-        val bitmap = try { runCatching { context.contentResolver.loadThumbnail(uri, android.util.Size(width, height), signal) }.getOrNull() } finally { handle?.dispose() }
+        val bitmap = kotlinx.coroutines.coroutineScope {
+            val watcher = launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) { try { kotlinx.coroutines.awaitCancellation() } finally { signal.cancel() } }
+            try { runCatching { context.contentResolver.loadThumbnail(uri, android.util.Size(width, height), signal) }.getOrNull() } finally { watcher.cancel() }
+        }
         kotlin.coroutines.coroutineContext.ensureActive()
         if (bitmap != null) return DrawableResult(BitmapDrawable(context.resources, bitmap), isSampled = true, dataSource = DataSource.DISK)
         // Ohne Miniatur (z. B. gerade erst gespeichert) wie gewohnt aus der Datei

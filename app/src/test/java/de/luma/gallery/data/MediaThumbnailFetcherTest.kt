@@ -5,6 +5,7 @@ import coil.request.Options
 import coil.size.Dimension
 import coil.size.Size
 import coil.request.videoFrameMillis
+import kotlinx.coroutines.launch
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -61,5 +62,27 @@ class MediaThumbnailFetcherTest {
         val video = Uri.parse("content://media/external/video/media/7")
         val options = Options(context, size = Size(240, 128), parameters = coil.request.ImageRequest.Builder(context).data(video).videoFrameMillis(4_000L).build().parameters)
         assertNull(MediaThumbnailFetcher.Factory(context).create(video, options, loader))
+    }
+
+    // Schnell überflogene Kachel: der Abbruch erreicht Androids Miniaturen sofort, nicht erst wenn die Miniatur ohnehin fertig ist
+    @Test fun cancellingATileCancelsTheSystemThumbnail() = kotlinx.coroutines.runBlocking {
+        val cancelled = java.util.concurrent.CountDownLatch(1); val release = java.util.concurrent.CountDownLatch(1)
+        val provider = object : android.content.ContentProvider() {
+            override fun onCreate() = true
+            override fun getType(uri: Uri) = "image/jpeg"
+            override fun openTypedAssetFile(uri: Uri, mimeTypeFilter: String, opts: android.os.Bundle?, signal: android.os.CancellationSignal?): android.content.res.AssetFileDescriptor? {
+                signal?.setOnCancelListener { cancelled.countDown() }
+                release.await(5, java.util.concurrent.TimeUnit.SECONDS); throw android.os.OperationCanceledException()
+            }
+            override fun query(u: Uri, p: Array<out String>?, s: String?, a: Array<out String>?, o: String?) = null
+            override fun insert(u: Uri, v: android.content.ContentValues?) = null
+            override fun delete(u: Uri, s: String?, a: Array<out String>?) = 0
+            override fun update(u: Uri, v: android.content.ContentValues?, s: String?, a: Array<out String>?) = 0
+        }
+        provider.attachInfo(context, android.content.pm.ProviderInfo().apply { authority = "media" })
+        org.robolectric.shadows.ShadowContentResolver.registerProviderInternal("media", provider)
+        val job = launch(kotlinx.coroutines.Dispatchers.IO) { MediaThumbnailFetcher(context, media, 160, 160).fetch() }
+        kotlinx.coroutines.delay(300); job.cancel()
+        try { assertTrue(cancelled.await(3, java.util.concurrent.TimeUnit.SECONDS)) } finally { release.countDown(); job.join() }
     }
 }
