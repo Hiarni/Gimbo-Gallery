@@ -151,7 +151,7 @@ object VaultController {
         val master=keyCopy()
         try {val repo=VaultRepository(context);val task=requireNotNull(repo.pending(master));task.put("paused",false);repo.seal(master,"pending",task);launch(context,master)} finally {master.fill(0)}
     }}
-    private fun launch(context:Context,master:ByteArray) {
+    internal fun launch(context:Context,master:ByteArray) {
         TaskRecovery.automatic(context,"vault",true)
         synchronized(monitor) {processingKey?.fill(0);processingKey=master.copyOf()}
         update {it.copy(running=true,error=null)}

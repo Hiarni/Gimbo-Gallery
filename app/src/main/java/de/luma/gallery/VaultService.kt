@@ -55,7 +55,10 @@ class VaultService:Service() {
                             if(deleting) repository.removeId(source.getString("id"))
                             else if(exporting) repository.restore(master,requireNotNull(vaultItems[source.getString("id")]))
                             else RecipeJson.readMedia(source.getJSONObject("source")).let {media->repository.import(master,source.getString("id"),media);de.luma.gallery.data.VaultInbox.discard(this@VaultService,media.uri)}
-                        } catch(e:Exception) {if(e is CancellationException) throw e;failed++} catch(_:OutOfMemoryError) {failed++}
+                        } catch(e:Exception) {
+                            // Fehlt die Standortfreigabe, scheitert jeder weitere Eintrag genauso: anhalten und den Grund nennen, die Aufgabe bleibt zum Fortsetzen
+                            if(e is CancellationException || (e as? de.luma.gallery.localization.ResourceFailure)?.messageRes==R.string.vault_location_required) throw e;failed++
+                        } catch(_:OutOfMemoryError) {failed++}
                         request.put("done",index+1).put("failed",failed)
                         // Höchstens alle 2 s sichern: Pause sichert den Stand ohnehin, nach einem Absturz sind Import, Löschen und Wiederherstellen wiederholbar
                         if(android.os.SystemClock.elapsedRealtime()-saved>=2000) {repository.seal(master,"pending",request);saved=android.os.SystemClock.elapsedRealtime()}
@@ -70,7 +73,9 @@ class VaultService:Service() {
             } catch(e:CancellationException) {
                 withContext(NonCancellable+Dispatchers.IO) {task?.let {it.put("paused",paused);repository.seal(master,"pending",it)}}
                 throw e
-            } catch(e:Exception) {TaskRecovery.automatic(this@VaultService,"vault",false);VaultController.update {it.copy(error=e.userMessage(strings,R.string.vault_failed))}}
+            } catch(e:Exception) {
+                withContext(NonCancellable+Dispatchers.IO) {task?.let {runCatching {repository.seal(master,"pending",it)}}}
+                TaskRecovery.automatic(this@VaultService,"vault",false);VaultController.update {it.copy(error=e.userMessage(strings,R.string.vault_failed))}}
             catch(e:OutOfMemoryError) {TaskRecovery.automatic(this@VaultService,"vault",false);VaultController.update {it.copy(error=strings.getString(R.string.image_memory_limit))}}
             finally {
                 master.fill(0);wake.release()
