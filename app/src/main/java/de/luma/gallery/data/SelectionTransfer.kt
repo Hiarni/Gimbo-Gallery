@@ -12,7 +12,8 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 
-internal data class SelectionCopy(val media: GalleryMedia, val target: String? = null, val size: Long = -1, val hash: String? = null)
+// planned: vorab geplanter Zielname; nach einem Prozessende liegt dort höchstens eine halbe oder schon fertige Kopie
+internal data class SelectionCopy(val media: GalleryMedia, val target: String? = null, val size: Long = -1, val hash: String? = null, val planned: String? = null)
 internal data class SelectionTask(val tree: String, val move: Boolean, val copies: List<SelectionCopy>, val waiting: Boolean = false)
 internal class SelectionJournal(context: Context) {
     private val file=AtomicFile(File(context.filesDir,"luma-selection-transfer.json"))
@@ -27,7 +28,8 @@ internal class SelectionJournal(context: Context) {
         val copies=(0 until a.length()).map { i -> val n=a.getJSONObject(i)
             val uri=Uri.parse(n.getString("uri"));require(uri.scheme=="content")
             val media=GalleryMedia(n.getString("id"),uri,n.getString("name"),n.getString("album"),n.getLong("time"),n.getBoolean("video"),n.getLong("duration"),n.getLong("bytes"))
-            SelectionCopy(media,n.optString("target").takeIf { it.isNotBlank() },n.optLong("size",-1),n.optString("hash").takeIf { it.isNotBlank() })
+            val planned=n.optString("planned").takeIf { it.isNotBlank() }?.also { require(it.length<=255 && '/' !in it) }
+            SelectionCopy(media,n.optString("target").takeIf { it.isNotBlank() },n.optLong("size",-1),n.optString("hash").takeIf { it.isNotBlank() },planned)
         }
         val tree=o.getString("tree");require(Uri.parse(tree).scheme=="content")
         require(copies.map { it.media.uri }.distinct().size==copies.size)
@@ -37,7 +39,7 @@ internal class SelectionJournal(context: Context) {
     fun write(task: SelectionTask) {
         val a=JSONArray();task.copies.forEach { n -> val m=n.media
             a.put(JSONObject().put("id",m.id).put("uri",m.uri).put("name",m.name).put("album",m.album).put("time",m.timestamp)
-                .put("video",m.isVideo).put("duration",m.durationMs).put("bytes",m.size).put("target",n.target).put("size",n.size).put("hash",n.hash))
+                .put("video",m.isVideo).put("duration",m.durationMs).put("bytes",m.size).put("target",n.target).put("size",n.size).put("hash",n.hash).put("planned",n.planned))
         }
         val o=JSONObject().put("v",1).put("tree",task.tree).put("move",task.move).put("waiting",task.waiting).put("items",a)
         val stream=file.startWrite()
@@ -61,6 +63,14 @@ internal class SelectionTransfer(private val context:Context) {
         // Geplante Kopien mitzählen: sonst wüchse der Ordner über die Grenze und Prüfung oder Fortsetzen scheiterten erst danach.
         // Gleichnamige beim Kopieren nicht: die werden als gleiche Datei übernommen; ein abweichender Inhalt als „(2)“ fängt children() später ab
         requireMessage(listing.size+task.copies.count { it.target==null && (task.move || n(it) !in existing) }<5000,R.string.folder_too_large)
+        // Zielnamen einmal vorab planen und sichern: stirbt der Prozess mitten in einer Datei, findet das Fortsetzen sie unter
+        // diesem Namen wieder, statt eine „(2)“ daneben zu legen und die halbe Datei unter dem echten Namen liegen zu lassen
+        if(task.copies.any { it.target==null && it.planned==null }) {
+            val taken=HashSet(names).apply { task.copies.forEach { c -> c.planned?.let { add(it.lowercase(java.util.Locale.ROOT)) } } }
+            task=task.copy(copies=task.copies.map { c -> if(c.target==null && c.planned==null) c.copy(planned=DocumentTools.freeName(c.media.name,taken).also { taken+=it.lowercase(java.util.Locale.ROOT) }) else c })
+            withContext(NonCancellable) { journal.write(task) }
+        }
+        task.copies.forEach { c -> c.planned?.let { names+=it.lowercase(java.util.Locale.ROOT) } }
         var saved=android.os.SystemClock.elapsedRealtime();var dirty=false
         try {
             task.copies.indices.forEach { i ->
@@ -76,7 +86,18 @@ internal class SelectionTransfer(private val context:Context) {
                 } else if(n.target==null) {
                     val mime=context.contentResolver.getType(n.media.uri).orEmpty()
                     requireMessage(mime.startsWith("image/")||mime.startsWith("video/"),R.string.not_media_file)
-                    val copy=tools.copyVerified(DocumentEntry(n.media.uri,n.media.name,mime,0),root,names,task.move)
+                    var name=n.planned
+                    n.planned?.let { existing[it.lowercase(java.util.Locale.ROOT)] }?.let { left ->
+                        val source=tools.fingerprint(n.media.uri,task.move);val found=runCatching { tools.fingerprint(left.uri) }.getOrNull()
+                        if(found==source) {
+                            task=task.copy(copies=task.copies.toMutableList().also { it[i]=n.copy(target=left.uri.toString(),size=source.size,hash=source.sha256) })
+                            dirty=true;return@forEach
+                        }
+                        // Kleiner als die Quelle: die halbe Kopie des abgebrochenen Laufs. Sonst gehört die Datei nicht uns und bleibt
+                        val removed=found!=null && found.size<source.size && runCatching { android.provider.DocumentsContract.deleteDocument(context.contentResolver,left.uri) }.getOrDefault(false)
+                        if(!removed) name=null
+                    }
+                    val copy=tools.copyVerified(DocumentEntry(n.media.uri,n.media.name,mime,0),root,names,task.move,name)
                     if(task.move) requireMessage(tools.fingerprint(n.media.uri,true)==copy.fingerprint,R.string.copy_source_changed)
                     task=task.copy(copies=task.copies.toMutableList().also { it[i]=n.copy(target=copy.uri.toString(),size=copy.fingerprint.size,hash=copy.fingerprint.sha256) })
                     dirty=true
@@ -88,6 +109,16 @@ internal class SelectionTransfer(private val context:Context) {
         // Kopie und Quelle prüft verifyMove() direkt vor dem Löschen noch einmal: hier nicht ein weiteres Mal alles lesen
         if(task.move) { journal.write(task.copy(waiting=true)); task.copies.map { it.media } }
         else { journal.delete();emptyList() }
+    }
+    // Verwerfen: halbe Kopien eines abgebrochenen Laufs (geplanter Name, kleiner als die Quelle) entfernen; fertige oder fremde Dateien bleiben
+    suspend fun dropPartials(task:SelectionTask) = withContext(Dispatchers.IO) {
+        val pending=task.copies.filter { it.target==null && it.planned!=null }
+        if(pending.isEmpty()) return@withContext
+        val tools=DocumentTools(context)
+        val byName=runCatching { tools.children(tools.root(Uri.parse(task.tree))) }.getOrNull()?.associateBy { it.name.lowercase(java.util.Locale.ROOT) } ?: return@withContext
+        pending.forEach { n -> val left=byName[n.planned!!.lowercase(java.util.Locale.ROOT)] ?: return@forEach
+            if(left.size in 0 until BackupController.existingBytes(context,n.media.uri)) runCatching { android.provider.DocumentsContract.deleteDocument(context.contentResolver,left.uri) }
+        }
     }
     // Neue Bibliotheks-IDs der verschobenen Kopien (alte ID → neue); nicht gefundene fehlen, z. B. noch nicht eingelesen
     suspend fun movedIds():Map<String,String> = withContext(Dispatchers.IO) {

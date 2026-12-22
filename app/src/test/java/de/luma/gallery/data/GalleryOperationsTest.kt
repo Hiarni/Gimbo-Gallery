@@ -77,6 +77,24 @@ open class GalleryOperationsTest {
         val children=DocumentTools(app).children(DocumentTools(app).root(tree))
         assertEquals(setOf("Photo-1.jpg","Photo-2.jpg"),children.map {it.name}.toSet())
     }
+    // Prozessende mitten in einer Datei: das Fortsetzen ersetzt die halbe Kopie unter dem geplanten Namen statt „(2)“ daneben zu legen
+    @Test fun aCopyCutOffByProcessDeathIsReplacedUnderItsPlannedName()=runBlocking {
+        org.robolectric.Shadows.shadowOf(app).grantPermissions(android.Manifest.permission.ACCESS_MEDIA_LOCATION)
+        val initial=task(true).let { t -> t.copy(copies=t.copies.map { it.copy(planned=it.media.name) }) }
+        SelectionJournal(app).write(initial)
+        docs.add("partial","target","Photo-1.jpg",byteArrayOf(1))
+        SelectionTransfer(app).run(SelectionJournal(app).read()!!) {}
+        val children=DocumentTools(app).children(DocumentTools(app).root(tree))
+        assertEquals(setOf("Photo-1.jpg","Photo-2.jpg"),children.map {it.name}.toSet())
+        assertArrayEquals(byteArrayOf(1,2,3),app.contentResolver.openInputStream(children.first { it.name=="Photo-1.jpg" }.uri)!!.use { it.readBytes() })
+    }
+    // Verwerfen räumt die halbe Kopie weg; eine fremde, größere Datei unter dem Namen bleibt
+    @Test fun discardingRemovesOnlyCutOffCopies()=runBlocking {
+        val initial=task().let { t -> t.copy(copies=t.copies.map { it.copy(planned=it.media.name) }) }
+        docs.add("partial","target","Photo-1.jpg",byteArrayOf(1));docs.add("foreign","target","Photo-2.jpg",byteArrayOf(9,9,9,9))
+        SelectionTransfer(app).dropPartials(initial)
+        assertEquals(setOf("Photo-2.jpg"),DocumentTools(app).children(DocumentTools(app).root(tree)).map {it.name}.toSet())
+    }
     // Fortsetzen einer Verschiebung: fertige Kopien nicht noch einmal ganz lesen, verifyMove prüft sie vor dem Löschen
     @Test fun resumingAMoveDoesNotReadFinishedCopiesAgain()=runBlocking {
         org.robolectric.Shadows.shadowOf(app).grantPermissions(android.Manifest.permission.ACCESS_MEDIA_LOCATION)

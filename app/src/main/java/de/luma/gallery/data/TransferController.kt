@@ -62,7 +62,9 @@ object TransferController {
         withContext(Dispatchers.IO) {
             val folder = runCatching { TransferJournal(context).read() }.getOrNull()
             folder?.let { task -> if (!task.verified) partialTargets(context, task).forEach { runCatching { DocumentsContract.deleteDocument(context.contentResolver, Uri.parse(it)) } } }
-            val tree = runCatching { SelectionJournal(context).read()?.tree }.getOrNull()
+            val selection = runCatching { SelectionJournal(context).read() }.getOrNull()
+            selection?.let { runCatching { SelectionTransfer(context).dropPartials(it) } }
+            val tree = selection?.tree
             TransferJournal(context).delete(); SelectionJournal(context).delete();DocumentActionJournal(context).delete()
             tree?.let { releaseUnusedPermission(context, Uri.parse(it)) }
             // Auch verworfen gibt die Ordnerübertragung ihr Zielrecht zurück, sonst kostet jede einen Platz im Importbudget

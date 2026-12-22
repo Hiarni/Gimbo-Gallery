@@ -127,10 +127,10 @@ class DocumentTools(context: Context) {
         requireMessage(entries.size < limit, R.string.folder_too_large)
         return entries.mapTo(mutableSetOf()) { it.name.lowercase(java.util.Locale.ROOT) }
     }
-    internal suspend fun copyVerified(source: DocumentEntry, target: Uri, known: MutableSet<String>? = null, strict: Boolean = false): VerifiedCopy {
+    internal suspend fun copyVerified(source: DocumentEntry, target: Uri, known: MutableSet<String>? = null, strict: Boolean = false, fixed: String? = null): VerifiedCopy {
         requireMessage(source.uri != target, R.string.provider_action_unsupported)
         val existing = known ?: names(target)
-        val name = freeName(source.name, existing)
+        val name = fixed ?: freeName(source.name, existing)
         val created = requireNotNull(DocumentsContract.createDocument(resolver, target, source.mime, name))
         existing += name.lowercase(java.util.Locale.ROOT)
         var verified = false
