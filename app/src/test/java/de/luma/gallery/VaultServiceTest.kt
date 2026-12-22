@@ -54,12 +54,46 @@ class VaultServiceTest {
         val left=VaultRepository(context).pending(key)!!
         assertEquals(1,left.getInt("done"));assertEquals(1,VaultRepository(context).items(key).size)
     }
+    // Speicher voll beim Pausieren: der letzte Stand lässt sich nicht sichern, der vorige bleibt, kein Absturz
+    @Test fun pausingWithoutSpaceForTheTaskDoesNotCrash() {
+        Robolectric.setupContentProvider(PendingBreaker::class.java,"gimbo.test.pending")
+        val task=JSONObject().put("operation","IMPORT").put("done",0).put("paused",false).put("media",JSONArray(listOf(1,2).map {
+            JSONObject().put("id",UUID.randomUUID().toString()).put("source",RecipeJson.media(GalleryMedia("p$it",Uri.parse("content://gimbo.test.pending/$it.jpg"),"p$it.jpg","Camera",0,size=5000)))}))
+        VaultRepository(context).seal(key,"pending",task);VaultController.launch(context,key)
+        val crashes=java.util.Collections.synchronizedList(ArrayList<Throwable>())
+        val previous=Thread.getDefaultUncaughtExceptionHandler();Thread.setDefaultUncaughtExceptionHandler {_,e->crashes+=e}
+        try {
+            val service=Robolectric.buildService(VaultService::class.java).create()
+            PendingBreaker.pause={service.get().onStartCommand(android.content.Intent().setAction(VaultService.PAUSE),0,2)}
+            service.startCommand(0,1)
+            val until=System.currentTimeMillis()+20_000
+            while(VaultController.state.value.running && System.currentTimeMillis()<until) {shadowOf(android.os.Looper.getMainLooper()).idle();Thread.sleep(20)}
+            shadowOf(android.os.Looper.getMainLooper()).idle();service.destroy()
+        } finally {Thread.setDefaultUncaughtExceptionHandler(previous)}
+        assertTrue(File(context.filesDir,"gimbo-vault/pending").isDirectory)
+        assertEquals(emptyList<Throwable>(),crashes.toList());assertFalse(VaultController.state.value.running)
+    }
     @Test fun aMissingLocationPermissionStopsTheTaskWithItsReasonAndKeepsIt() {
         run(listOf(file("a.bin"),GalleryMedia("m",Uri.parse("content://media/external/images/media/5"),"m.jpg","Camera",0),file("c.bin")))
         assertEquals(context.getString(R.string.vault_location_required),VaultController.state.value.error)
         val left=VaultRepository(context).pending(key)!!
         assertEquals(1,left.getInt("done"));assertEquals(1,VaultRepository(context).items(key).size)
     }
+}
+
+// Macht den gespeicherten Auftrag unbeschreibbar und pausiert dann
+class PendingBreaker:android.content.ContentProvider() {
+    override fun onCreate()=true
+    override fun getType(uri:Uri)="image/jpeg"
+    override fun openFile(uri:Uri,mode:String):android.os.ParcelFileDescriptor {
+        val file=File(context!!.filesDir,"gimbo-vault/pending");if(file.isFile) {file.delete();File(file,"x").mkdirs();File(file.path+".bak").writeText("x")}
+        pause?.invoke();throw java.io.FileNotFoundException()
+    }
+    override fun query(uri:Uri,p:Array<out String>?,s:String?,a:Array<out String>?,o:String?):android.database.Cursor?=null
+    override fun insert(uri:Uri,v:android.content.ContentValues?):Uri?=null
+    override fun delete(uri:Uri,s:String?,a:Array<out String>?)=0
+    override fun update(uri:Uri,v:android.content.ContentValues?,s:String?,a:Array<out String>?)=0
+    companion object {var pause:(()->Unit)?=null}
 }
 
 // Liefert beim Lesen „kein Platz“, wie ein volles Gerät mitten im Import

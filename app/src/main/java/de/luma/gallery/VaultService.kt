@@ -74,7 +74,7 @@ class VaultService:Service() {
                     VaultController.update {it.copy(pending=false,error=if(failed>0) strings.getQuantityString(R.plurals.vault_items_failed,failed,failed) else null)};VaultController.refresh(this@VaultService)
                 }
             } catch(e:CancellationException) {
-                withContext(NonCancellable+Dispatchers.IO) {task?.let {it.put("paused",paused);repository.seal(master,"pending",it)}}
+                withContext(NonCancellable+Dispatchers.IO) {task?.let {it.put("paused",paused);runCatching {repository.seal(master,"pending",it)}}}
                 throw e
             } catch(e:Exception) {
                 withContext(NonCancellable+Dispatchers.IO) {task?.let {runCatching {repository.seal(master,"pending",it)}}}
