@@ -120,14 +120,23 @@ object BackupController {
     suspend fun dismiss(context:Context)=mutex.withLock {
         if(state.value.running) return@withLock
         TaskRecovery.automatic(context,"backup",false)
-        withContext(Dispatchers.IO) {
+        val review=withContext(Dispatchers.IO) {
             val task=read(context)
             keepFinishedRestore(context,task)
-            task?.let {discard(context,it)}
+            // Eine unfertige Wiederherstellung verwerfen heißt nicht das eingelesene Archiv verwerfen (oft Stunden): zurück zur Prüfung, dort anderes Ziel oder Abbrechen
+            val copy=task?.takeIf {it.optString("operation")==BackupOperation.ARCHIVE_RESTORE.name && it.optString("status")!="COMPLETE"}?.let {archiveSource(context,it)}?.takeIf {it.isFile}
+            task?.let {discard(context,it,keep=copy)}
             journal(context).delete()
-            cleanOrphans(context,emptySet())
+            val review=copy?.let {file->runCatching {
+                val next=JSONObject().put("id",file.name.removePrefix("gimbo-backup-").removeSuffix(".zip")).put("operation",BackupOperation.ARCHIVE_READ.name).put("status","REVIEW")
+                write(context,next);next
+            }.getOrNull()}
+            cleanOrphans(context,setOfNotNull(copy.takeIf {review!=null}))
             releaseUnusedPermission(context,previousUri(task))
+            review
         }
+        if(review!=null && runCatching {loadReview(context,review)}.isSuccess) return@withLock
+        if(review!=null) withContext(Dispatchers.IO) {journal(context).delete();cleanOrphans(context,emptySet())}
         state.value.archive?.file?.takeIf {it.name.startsWith("gimbo-backup-") && it.parentFile==context.filesDir}?.delete()
         update(BackupSnapshot(event=state.value.event))
     }

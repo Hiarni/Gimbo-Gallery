@@ -47,6 +47,20 @@ class MediaArchiveTest {
         ZipFile(file).use{zip->ZipOutputStream(changed.outputStream()).use{out->for(entry in zip.entries().toList()){val (name,bytes)=transform(entry.name,zip.getInputStream(entry).use{it.readBytes()});out.putNextEntry(ZipEntry(name));out.write(bytes);out.closeEntry()}}}
         return changed
     }
+    // Fehlgeschlagene Wiederherstellung verwerfen (Ziel weg, voll): das eingelesene Archiv bleibt, die Prüfung kommt zurück für ein anderes Ziel
+    @Test fun discardingAFailedRestoreReturnsToTheReviewAndKeepsTheReadArchive()=runBlocking {
+        val id=java.util.UUID.randomUUID().toString();val copy=BackupController.archiveFile(context,id)
+        save().copyTo(copy,true)
+        try {
+            BackupController.update(BackupSnapshot(interrupted=true))
+            BackupController.write(context,org.json.JSONObject().put("id",java.util.UUID.randomUUID().toString()).put("operation",BackupOperation.ARCHIVE_RESTORE.name)
+                .put("status","FAILED").put("source",copy.name).put("uri",tree.toString()))
+            BackupController.dismiss(context)
+            assertTrue(copy.isFile)
+            assertEquals("REVIEW",BackupController.read(context)!!.getString("status"))
+            assertEquals(copy,BackupController.state.value.archive!!.file)
+        } finally {BackupController.update(BackupSnapshot());File(context.filesDir,"gimbo-backup-task.json").delete();copy.delete()}
+    }
     @Test fun originalsAndRecipesArePortableAndAlbumsUseNewUris()=runBlocking {
         val original=provider.records.getValue("source").file!!.readBytes()
         ProjectRepository(database).save(source,"Project",photo=PhotoRecipe(exposure=.5f));AlbumRepository(database).create("Album",setOf(source.id))
