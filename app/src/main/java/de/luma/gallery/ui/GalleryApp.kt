@@ -670,10 +670,7 @@ fun GalleryApp(vm: GalleryViewModel) {
                             val openedIndex = remember(viewerMedia, opened.id) { viewerMedia.indexOfFirst { it.id == opened.id } }
                             MediaViewer(opened, state, onBack = { openedId = null; vm.closeEditor() }, strip = viewerMedia,
                             onEdit = { vm.beginEditor(opened); editing = true }, onFavorite = { vm.favorite(opened.id) },
-                            onMove = { offset ->
-                                val current = viewerMedia.indexOfFirst { it.id == opened.id }
-                                if (current >= 0) viewerMedia.getOrNull(current + offset)?.let { openedId = it.id }
-                            }, onTrash = { requestMediaAction(PendingMediaAction(removalAction(), listOf(opened))) },
+                            onMove = { offset -> if (openedIndex >= 0) viewerMedia.getOrNull(openedIndex + offset)?.let { openedId = it.id } }, onTrash = { requestMediaAction(PendingMediaAction(removalAction(), listOf(opened))) },
                             onArchive = { archiveWithUndo(setOf(opened.id), opened.id !in state.archived); openedId=null },
                             onAlbum = { albumPickerIds = setOf(opened.id) },
                             onRemoveImport=if(opened.id in state.importedReferences) ({importsToRemove=setOf(opened.id)}) else null,
