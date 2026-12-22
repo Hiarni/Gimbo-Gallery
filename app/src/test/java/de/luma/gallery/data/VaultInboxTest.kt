@@ -68,6 +68,20 @@ class VaultInboxTest {
         override fun update(uri: Uri, v: android.content.ContentValues?, s: String?, a: Array<out String>?) = 0
     }
 
+    // Tresor schließen: wartet ein Import, der gerade nicht lesbar ist (gesperrt), bleiben die geteilten Kopien; sonst wären sie die einzigen
+    @Test fun closingTheVaultKeepsSharedCopiesWhileAPausedImportCannotBeRead() {
+        val shared = copy("p.jpg", 0)
+        val vault = File(app.filesDir, "gimbo-vault").apply { mkdirs() }
+        val pending = File(vault, "pending").apply { writeBytes(byteArrayOf(1)) }
+        try {
+            VaultController.discardInbox(app, listOf(uri(shared)))
+            assertTrue(shared.exists())
+            pending.delete()
+            VaultController.discardInbox(app, listOf(uri(shared)))
+            assertFalse(shared.exists())
+        } finally { vault.deleteRecursively() }
+    }
+
     @Test fun pruneKeepsCopiesOfThePendingTaskAndRecentSharesButRemovesOldLeftovers() {
         val needed = copy("a.jpg", 2 * week); val stale = copy("b.jpg", 2 * week); val fresh = copy("c.jpg", 0)
         val task = JSONObject().put("operation", "IMPORT").put("media", JSONArray()
