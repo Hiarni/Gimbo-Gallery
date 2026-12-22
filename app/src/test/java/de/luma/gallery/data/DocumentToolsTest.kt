@@ -98,6 +98,8 @@ class DocumentToolsTest {
         var failDeleteSource = false
         var blockNewDeletes = false
         val unreadable = mutableSetOf<String>()
+        // Manche Anbieter ersetzen Zeichen im gewünschten Namen
+        var storedAs: (String) -> String = { it }
         val blockedDeletes = mutableSetOf<String>()
         // Gemeldete Größe, die vom Inhalt abweicht (manche Anbieter, z. B. Cloud-Platzhalter)
         val reportedSizes = mutableMapOf<String, Long>()
@@ -143,7 +145,7 @@ class DocumentToolsTest {
         }
         override fun createDocument(parentDocumentId: String, mimeType: String, displayName: String): String {
             val id = "new-${UUID.randomUUID()}"
-            records[id] = Record(displayName, mimeType, parentDocumentId,
+            records[id] = Record(storedAs(displayName), mimeType, parentDocumentId,
                 if (mimeType == DocumentsContract.Document.MIME_TYPE_DIR) null else File(folder, id).apply { createNewFile() })
             return id
         }

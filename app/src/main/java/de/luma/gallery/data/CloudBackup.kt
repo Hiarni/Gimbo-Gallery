@@ -124,7 +124,7 @@ class CloudBackup(private val context:Context) {
     }
     private fun leftovers():Set<String> = prefs.getStringSet("leftovers",null).orEmpty().toSet()
     // Beendet zugleich die Vormerkung der laufenden Kopie
-    private fun leftovers(names:Set<String>) {prefs.edit().remove("inflight").apply {if(names.isEmpty()) remove("leftovers") else putStringSet("leftovers",names)}.commit()}
+    private fun leftovers(uris:Set<String>) {prefs.edit().remove("inflight").apply {if(uris.isEmpty()) remove("leftovers") else putStringSet("leftovers",uris)}.commit()}
     suspend fun synchronize(progress:suspend(Int,Int,String)->Unit={_,_,_->})=mutex.withLock {
         val config=status();requireMessage(config.tree!=null,R.string.cloud_choose_folder)
         val tools=DocumentTools(context);val folder=root();var records=records()
@@ -135,12 +135,12 @@ class CloudBackup(private val context:Context) {
         val names=listing.mapTo(mutableSetOf()) {it.name.lowercase(java.util.Locale.ROOT)}
         // Eine Kopie, die ein Prozessende (Neustart, Update) mitten im Schreiben traf, ohne Eintrag wegräumen: sonst bliebe sie für immer liegen
         // Ebenso Reste, die sich nach einem Fehler nicht löschen ließen (Ziel war weg): vorgemerkt, bis das Löschen gelingt
-        val interrupted=leftovers()+listOfNotNull(prefs.getString("inflight",null))
-        val cutOff=if(interrupted.isEmpty()) emptySet() else {
+        val stale=leftovers();val inflight=prefs.getString("inflight",null)
+        val cutOff=if(stale.isEmpty() && inflight==null) emptySet() else {
             val kept=records.mapTo(HashSet()) {it.target}
-            val (removed,stuck)=listing.filter {it.name in interrupted && !it.directory && it.uri.toString() !in kept}.partition {runCatching {DocumentsContract.deleteDocument(context.contentResolver,it.uri)}.getOrDefault(false)}
+            val (removed,stuck)=listing.filter {(it.name==inflight || it.uri.toString() in stale) && !it.directory && it.uri.toString() !in kept}.partition {runCatching {DocumentsContract.deleteDocument(context.contentResolver,it.uri)}.getOrDefault(false)}
             names-=removed.map {it.name.lowercase(java.util.Locale.ROOT)}.toSet()
-            leftovers(stuck.map {it.name}.toSet());removed.toSet()
+            leftovers(stuck.map {it.uri.toString()}.toSet());removed.toSet()
         }
         val byName=listing.filter {!it.directory && it.size>=0 && it !in cutOff}.groupBy {it.name}
         val states=withContext(Dispatchers.IO) {local(media)};val keys=media.mapTo(HashSet()) {it.uri.toString()}
@@ -182,11 +182,11 @@ class CloudBackup(private val context:Context) {
                         val mime=context.contentResolver.getType(m.uri).orEmpty();requireMessage(mime.startsWith("image/")||mime.startsWith("video/"),R.string.not_media_file)
                         val planned=DocumentTools.freeName(m.name,names)
                         requireMessage(prefs.edit().putString("inflight",planned).commit(),R.string.storage_unavailable)
-                        var stuck=false
-                        val copy=try {tools.copyVerified(DocumentEntry(m.uri,m.name,mime,0),folder,names,fixed=planned,onLeftover={stuck=true})} finally {leftovers(if(stuck) leftovers()+planned else leftovers())}
+                        var stuck=emptySet<String>()
+                        val copy=try {tools.copyVerified(DocumentEntry(m.uri,m.name,mime,0),folder,names,fixed=planned,onLeftover={stuck=setOf(it.toString())})} finally {leftovers(leftovers()+stuck)}
                         if(hash!=null && copy.fingerprint!=hash) {
                             // Quelle hat sich beim Kopieren geändert: Kopie ohne Eintrag nicht liegen lassen, sonst legte jeder Lauf eine weitere an
-                            withContext(NonCancellable) {if(!runCatching {DocumentsContract.deleteDocument(context.contentResolver,copy.uri)}.getOrDefault(false)) leftovers(leftovers()+planned)}
+                            withContext(NonCancellable) {if(!runCatching {DocumentsContract.deleteDocument(context.contentResolver,copy.uri)}.getOrDefault(false)) leftovers(leftovers()+copy.uri.toString())}
                             messageError(R.string.copy_source_changed)
                         }
                         copy.uri to copy.fingerprint

@@ -239,10 +239,10 @@ open class GalleryOperationsTest {
     @Test fun aHalfCloudCopyThatCouldNotBeRemovedIsClearedByTheNextRun()=runBlocking {
         val cloud=cloud();cloud.synchronize()
         val root=Uri.parse(app.getSharedPreferences("luma-cloud",0).getString("root",null))
-        originals.add(3,byteArrayOf(7,8,9));docs.corruptNewReads=true;docs.blockNewDeletes=true
+        originals.add(3,byteArrayOf(7,8,9));docs.corruptNewReads=true;docs.blockNewDeletes=true;docs.storedAs={it.replace('-','_')}
         cloud.synchronize()
-        val half=docs.records.filterValues {it.name=="Photo-3.jpg"}.keys.single()
-        docs.corruptNewReads=false
+        val half=docs.records.filterValues {it.name=="Photo_3.jpg"}.keys.single()
+        docs.corruptNewReads=false;docs.storedAs={it}
         // Noch immer nicht löschbar: bleibt vorgemerkt
         docs.records.getValue(half).file!!.writeBytes(byteArrayOf(7));originals.files.remove(3L)!!.delete();cloud.synchronize();assertTrue(docs.records.containsKey(half))
         docs.blockNewDeletes=false;originals.add(3,byteArrayOf(7,8,9));cloud.synchronize()
