@@ -107,7 +107,6 @@ internal class SelectionTransfer(private val context:Context) {
                     // Ein Fehler beim Öffnen zählt nur als übersprungen, wenn die Quelle wirklich fort ist (sonst z. B. Ziel weg: Abbruch wie bisher)
                     val copy=try { tools.copyVerified(DocumentEntry(n.media.uri,n.media.name,mime!!,0),root,names,task.move,name) }
                         catch(e:java.io.FileNotFoundException) { if(gone(n.media.uri)) { missing+=i;return@forEach } else throw e }
-                    if(task.move) requireMessage(tools.fingerprint(n.media.uri,true)==copy.fingerprint,R.string.copy_source_changed)
                     task=task.copy(copies=task.copies.toMutableList().also { it[i]=n.copy(target=copy.uri.toString(),size=copy.fingerprint.size,hash=copy.fingerprint.sha256) })
                     dirty=true
                     val now=android.os.SystemClock.elapsedRealtime()

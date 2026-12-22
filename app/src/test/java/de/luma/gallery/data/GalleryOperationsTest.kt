@@ -129,9 +129,11 @@ open class GalleryOperationsTest {
     @Test fun movingReadsEachCopyOnceBeforeTheDeletionCheck()=runBlocking {
         org.robolectric.Shadows.shadowOf(app).grantPermissions(android.Manifest.permission.ACCESS_MEDIA_LOCATION)
         val initial=task(true);SelectionJournal(app).write(initial)
-        docs.reads.clear()
+        docs.reads.clear();originals.opens=0
         assertEquals(2,SelectionTransfer(app).run(initial) {}.size)
         assertEquals("${docs.reads}",2,docs.reads.values.sum())
+        // Auch jede Quelle nur einmal: verifyMove liest sie vor dem Löschen ohnehin noch einmal
+        assertEquals(2,originals.opens)
     }
     @Test fun moveWaitsForSystemDeletionAndRechecksChangedOriginalBeforeRequest()=runBlocking {
         val initial=task(true);SelectionJournal(app).write(initial)
