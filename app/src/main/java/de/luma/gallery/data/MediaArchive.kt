@@ -50,7 +50,7 @@ class MediaArchive(private val context: Context, private val backups: ProjectBac
             p.video?.audioTracks.orEmpty().map { GalleryMedia(it.music.uri, Uri.parse(it.music.uri), it.music.name, "", 0, durationMs = it.music.durationMs) } +
             p.video?.overlays.orEmpty().mapNotNull { o -> o.imageUri?.let { GalleryMedia(it,Uri.parse(it),"Overlay.png","",0) } } }
         val sources = (library + referenced).distinctBy { it.uri.toString() }
-        requireMessage(sources.size <= MAX_FILES && sources.sumOf { it.size.coerceAtLeast(0) } <= MAX_TOTAL, R.string.backup_too_large)
+        requireMessage(fits(sources), R.string.backup_too_large)
         // Das Verzeichnis entsteht erst nach dem Kopieren: was nicht hineinpasst, vorher ablehnen statt nach Stunden
         requireMessage(manifestEstimate(projectsJson, sources) <= MAX_MANIFEST, R.string.backup_too_large)
         // Auf dem Gerät gespeichert: vorher prüfen, ob es passt, statt das Gerät nach Stunden vollzuschreiben und dann zu scheitern
@@ -240,5 +240,7 @@ class MediaArchive(private val context: Context, private val backups: ProjectBac
             projects.toByteArray(Charsets.UTF_8).size + 64L + sources.sumOf { RecipeJson.media(it).toString().toByteArray(Charsets.UTF_8).size + 200L }
         private const val EXTERNAL_STORAGE = "com.android.externalstorage.documents"
         // Schreiben: so viele Einträge passen mit üblichen Namen sicher ins 32-MB-Verzeichnis; Lesen nimmt auch ältere, größere Archive an
+        // Vor dem Dateiwähler prüfbar: sonst legt der Nutzer erst eine Datei an, und die Sicherung scheitert danach
+        fun fits(media: List<GalleryMedia>) = media.size <= MAX_FILES && media.sumOf { it.size.coerceAtLeast(0) } <= MAX_TOTAL
         const val MAX_FILES = 60_000; const val MAX_READ_FILES = 100_000; const val MAX_MANIFEST = 32 * 1024 * 1024; const val MAX_FILE = 20L * 1024 * 1024 * 1024; const val MAX_TOTAL = 100L * 1024 * 1024 * 1024 }
 }

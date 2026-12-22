@@ -297,8 +297,9 @@ fun GalleryApp(vm: GalleryViewModel) {
     val archiveWriter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri -> if (uri != null) saveBackupFile(true, uri) }
     // Ohne diese Freigabe liefert Android die Fotos ohne Standort, das Archiv wäre still unvollständig
     val archiveLocation = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { archiveWriter.launch("Gimbo-Galerie.zip") }
-    fun saveArchive() = if (ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_MEDIA_LOCATION) != PackageManager.PERMISSION_GRANTED)
-        archiveLocation.launch(Manifest.permission.ACCESS_MEDIA_LOCATION) else archiveWriter.launch("Gimbo-Galerie.zip")
+    fun saveArchive() { if (!state.loading && !de.luma.gallery.data.MediaArchive.fits(state.media)) uiScope.launch { snackbar.showSnackbar(strings.getString(R.string.backup_too_large)) }
+        else if (ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_MEDIA_LOCATION) != PackageManager.PERMISSION_GRANTED)
+        archiveLocation.launch(Manifest.permission.ACCESS_MEDIA_LOCATION) else archiveWriter.launch("Gimbo-Galerie.zip") }
     val archiveReader = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) vm.readMediaArchive(uri) }
     val archiveTarget = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri -> if (uri != null) vm.restoreMediaArchive(uri) }
     val backupWriter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri -> if (uri != null) saveBackupFile(false, uri) }

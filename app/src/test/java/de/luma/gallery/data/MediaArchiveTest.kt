@@ -167,6 +167,8 @@ class MediaArchiveTest {
     @Test fun tooLargeLibraryIsRejectedBeforeTheDestinationIsTouched():Unit=runBlocking {
         val target=DocumentsContract.createDocument(context.contentResolver,uri("target"),"application/zip","Big.zip")!!
         val huge=source.copy(size=MediaArchive.MAX_TOTAL+1)
+        // Schon vor dem Dateiwähler erkennbar
+        assertFalse(MediaArchive.fits(listOf(huge)));assertTrue(MediaArchive.fits(listOf(source)))
         val failure=runCatching{archive.write(target,listOf(huge),discardOnFailure=false)}.exceptionOrNull()
         assertEquals(de.luma.gallery.R.string.backup_too_large,(failure as de.luma.gallery.localization.ResourceFailure).messageRes)
         assertEquals(0L,provider.records.getValue(DocumentsContract.getDocumentId(target)).file!!.length())
