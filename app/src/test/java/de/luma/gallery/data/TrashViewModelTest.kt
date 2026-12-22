@@ -52,6 +52,19 @@ class TrashViewModelTest {
     }
 
     // Die Rückkehr direkt nach dem Start (ON_RESUME) darf die eben geladene Bibliothek nicht ein zweites Mal ganz lesen
+    // Verschoben: die Kopie hat eine neue ID, Favorit, Archiv und Alben ziehen mit (auch wenn die neue ID schon im Album war)
+    @Test fun movedMediaKeepFavoritesArchiveAndAlbums() = runBlocking {
+        val prefs = RuntimeEnvironment.getApplication().getSharedPreferences("luma", 0)
+        prefs.edit().putStringSet("favorites", setOf("old-1", "keep")).putStringSet("archived", setOf("old-2")).commit()
+        val albums = AlbumRepository(database)
+        val first = albums.create("Urlaub", setOf("old-1", "old-2", "keep")); val second = albums.create("Strand", setOf("old-1", "new-1"))
+        vm.remapMoved(mapOf("old-1" to "new-1", "old-2" to "new-2"))
+        assertEquals(setOf("new-1", "keep"), prefs.getStringSet("favorites", null))
+        assertEquals(setOf("new-2"), prefs.getStringSet("archived", null))
+        assertEquals(setOf("new-1", "new-2", "keep"), albums.find(first)!!.mediaIds)
+        assertEquals(setOf("new-1"), albums.find(second)!!.mediaIds)
+    }
+
     // Eine zweite App-Instanz („Öffnen mit“) hat inzwischen markiert: deren Änderung darf nicht überschrieben werden
     @Test fun favoritesAndArchiveKeepChangesMadeByAnotherInstance() {
         val prefs = RuntimeEnvironment.getApplication().getSharedPreferences("luma", 0)

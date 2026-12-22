@@ -31,4 +31,5 @@ interface AlbumDao {
     @Query("SELECT COUNT(*) FROM album_members") suspend fun memberCount(): Int
     @Query("SELECT DISTINCT mediaId FROM album_members") suspend fun memberIds(): List<String>
     @Query("DELETE FROM album_members WHERE mediaId IN (:ids)") suspend fun removeMedia(ids: List<String>): Int
+    @Query("UPDATE OR IGNORE album_members SET mediaId = :new WHERE mediaId = :old") suspend fun replaceMedia(old: String, new: String): Int
 }

@@ -53,6 +53,12 @@ class AlbumRepository(private val database: ProjectDatabase, private val now: ()
     suspend fun deleteMany(ids:Set<String>) = database.withTransaction {ids.forEach {dao.delete(it)}}
     suspend fun delete(id: String) { dao.delete(id) }
 
+    // Verschobene Medien bekommen eine neue ID: die Zuordnung zieht mit; war die neue schon im Album, fällt die alte weg
+    suspend fun replaceMedia(moved: Map<String, String>) = database.withTransaction {
+        moved.forEach { (old, new) -> dao.replaceMedia(old, new) }
+        moved.keys.chunked(500).forEach { dao.removeMedia(it) }
+    }
+
     // Zuordnungen gelöschter Medien entfernen, sonst wachsen sie ohne Ende bis über die Grenze der Sicherung.
     // vanished bestätigt, was wirklich fort ist; hier fehlt es nur in der gerade geladenen Mediathek.
     suspend fun forgetMissing(library: Collection<GalleryMedia>, vanished: suspend (Collection<String>) -> Set<String>): Int {

@@ -337,7 +337,7 @@ fun GalleryApp(vm: GalleryViewModel) {
             duplicateSelection=duplicateSelection-ids;duplicatePreviewIds=duplicatePreviewIds?.minus(ids)
         }
         if(success && origin==ActionOrigin.REVIEW) {reviewDraft.read()?.let {applyReviewMarks(vm,it)};reviewDraft.clear();savedReview=null;vm.recordReview(bytes,ids.size)}
-        if(origin==ActionOrigin.MOVE) vm.finishMove()
+        if(origin==ActionOrigin.MOVE) vm.finishMove(if(success) ids else emptySet())
     }
     val trashLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
         val pending = vm.state.value.pendingMediaAction

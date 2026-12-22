@@ -585,11 +585,16 @@ class GalleryViewModel @JvmOverloads constructor(application: Application,
         }
     }
     val moveFinishing = MutableStateFlow(false)
-    fun finishMove() {
+    // deleted: Originale, die wirklich weg sind; nur deren Markierungen ziehen auf die Kopie um
+    fun finishMove(deleted: Set<String> = emptySet()) {
         if (moveFinishing.value) return
         moveFinishing.value = true
         viewModelScope.launch {
-            try { de.luma.gallery.data.TransferController.finishMove(getApplication()) }
+            try {
+                if (deleted.isNotEmpty()) runCatching { remapMoved(de.luma.gallery.data.SelectionTransfer(getApplication()).movedIds().filterKeys { it in deleted }) }
+                    .onFailure { if (it is CancellationException) throw it }
+                de.luma.gallery.data.TransferController.finishMove(getApplication())
+            }
             catch (e: Exception) { if (e is CancellationException) throw e; mutableMessages.emit(e.userMessage(strings, R.string.file_action_failed)) }
             finally { moveFinishing.value = false }
         }
@@ -602,6 +607,15 @@ class GalleryViewModel @JvmOverloads constructor(application: Application,
         val favorites = repository.favorites().let { if (id in it) it - id else it + id }
         repository.saveFavorites(favorites)
         mutableState.update { it.copy(favorites = favorites) }
+    }
+
+    // Favoriten, Archiv und Alben hängen an der ID: nach dem Verschieben auf die neue ID der Kopie umschreiben
+    internal suspend fun remapMoved(moved: Map<String, String>) {
+        if (moved.isEmpty()) return
+        val favorites = repository.favorites().map { moved[it] ?: it }.toSet(); val archived = repository.archived().map { moved[it] ?: it }.toSet()
+        repository.saveFavorites(favorites); repository.saveArchived(archived)
+        mutableState.update { it.copy(favorites = favorites, archived = archived) }
+        albumRepository.replaceMedia(moved)
     }
 
     fun forgetImportedReferences(ids:Set<String>) {

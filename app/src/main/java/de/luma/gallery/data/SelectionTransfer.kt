@@ -90,6 +90,15 @@ internal class SelectionTransfer(private val context:Context) {
         if(task.move) { journal.write(task.copy(waiting=true)); task.copies.map { it.media } }
         else { journal.delete();emptyList() }
     }
+    // Neue Bibliotheks-IDs der verschobenen Kopien (alte ID → neue); nicht gefundene fehlen, z. B. noch nicht eingelesen
+    suspend fun movedIds():Map<String,String> = withContext(Dispatchers.IO) {
+        val task=SelectionJournal(context).read() ?: return@withContext emptyMap()
+        task.copies.mapNotNull { n -> n.target?.let { target ->
+            runCatching { android.provider.MediaStore.getMediaUri(context,Uri.parse(target)) }.getOrNull()?.takeIf { it.authority=="media" }?.let { found ->
+                val collection=if(n.media.isVideo) android.provider.MediaStore.Video.Media.getContentUri(android.provider.MediaStore.VOLUME_EXTERNAL)
+                    else android.provider.MediaStore.Images.Media.getContentUri(android.provider.MediaStore.VOLUME_EXTERNAL)
+                n.media.id to android.content.ContentUris.withAppendedId(collection,android.content.ContentUris.parseId(found)).toString() } } }.toMap()
+    }
     suspend fun verifyMove():List<GalleryMedia> = withContext(Dispatchers.IO) {
         val task=requireNotNull(SelectionJournal(context).read());require(task.move&&task.waiting)
         val tools=DocumentTools(context);val children=tools.children(tools.root(Uri.parse(task.tree))).map { it.uri.toString() }.toSet()
