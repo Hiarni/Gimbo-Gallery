@@ -36,6 +36,21 @@ class ProjectBackupTest {
             assertEquals(setOf("Trip", "Trip (2)"), albums.albums.first().map { it.name }.toSet())
         } finally { database.close() }
     }
+    // Eine fremde Sicherung darf keine file://-Quelle eintragen (private Dateien der Galerie); Demo-Bilder aus der App bleiben möglich
+    @Test fun backupsAcceptFileSourcesOnlyForBundledDemos() = runBlocking {
+        val database = Room.inMemoryDatabaseBuilder(RuntimeEnvironment.getApplication(), ProjectDatabase::class.java).build()
+        try {
+            val projects = ProjectRepository(database)
+            projects.save(GalleryMedia("demo", Uri.parse("file:///android_asset/demo/a.jpg"), "a.jpg", "", 0, isDemo = true), "Demo", photo = PhotoRecipe())
+            val json = ProjectBackup(database).snapshot()
+            assertEquals(1, ProjectBackup.decode(json).projects.size)
+            // org.json schreibt „\/“: nur den Ordner tauschen, file:///data/demo/a.jpg statt der Demo aus der App
+            val private = json.replace("android_asset", "data").also { assertNotEquals(json, it) }
+            assertTrue(runCatching { ProjectBackup.decode(private) }.isFailure)
+            assertTrue(runCatching { ProjectBackup.decode(private.replace("\"demo\":true", "\"demo\":false")) }.isFailure)
+            assertTrue(runCatching { RecipeJson.readMedia(RecipeJson.media(GalleryMedia("x", Uri.parse("file:///sdcard/x.jpg"), "x.jpg", "", 0))) }.isFailure)
+        } finally { database.close() }
+    }
     @Test fun invalidBackupCannotPartiallyImportProjects() = runBlocking {
         val database = Room.inMemoryDatabaseBuilder(RuntimeEnvironment.getApplication(), ProjectDatabase::class.java).build()
         try {

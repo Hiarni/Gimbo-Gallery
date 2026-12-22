@@ -91,6 +91,13 @@ class TrashViewModelTest {
         } finally { BackupController.update(BackupSnapshot()); java.io.File(app.filesDir, "gimbo-backup-task.json").delete() }
     }
 
+    // Andere Apps dürfen die Galerie nur content:// öffnen lassen: ein file://-Pfad läse mit den Rechten der Galerie, auch ihre privaten Dateien
+    @Test fun otherAppsCannotOpenFilePathsThroughTheGallery() = runBlocking {
+        val private = java.io.File(RuntimeEnvironment.getApplication().filesDir, "secret.jpg").apply { writeBytes(byteArrayOf(1)) }
+        vm.openExternal(de.luma.gallery.ExternalKind.VIEW, android.net.Uri.fromFile(private), "image/jpeg").join()
+        assertNull(vm.external.value)
+    }
+
     // Favoriten und Archiv ziehen einmal aus „luma“ in die eigene Datei; geändert wird danach nur noch dort
     @Test fun marksMoveOutOfTheSharedSettingsOnce() {
         val app = RuntimeEnvironment.getApplication(); val luma = app.getSharedPreferences("luma", 0)

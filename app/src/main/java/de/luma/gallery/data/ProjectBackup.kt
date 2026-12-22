@@ -104,7 +104,8 @@ class ProjectBackup(private val database: ProjectDatabase) {
                 val p = projects.getJSONObject(index); val s = p.getJSONObject("source")
                 val uri = s.getString("uri").toUri()
                 val demo = s.getBoolean("demo")
-                requireMessage(uri.scheme == "content" || uri.scheme == "file" || (demo && uri.toString().startsWith("file:///android_asset/demo/")), R.string.backup_invalid)
+                // file:// nur für die mitgelieferten Demo-Bilder: eine fremde Sicherung könnte sonst private Dateien der Galerie als Quelle eintragen
+                requireMessage(uri.scheme == "content" || (demo && uri.toString().startsWith("file:///android_asset/demo/")), R.string.backup_invalid)
                 fun text(key: String) = s.getString(key).also { requireMessage(it.length <= 4096, R.string.backup_invalid) }
                 val source = GalleryMedia(text("id"), uri, text("name"), text("album"), s.getLong("timestamp"), s.getBoolean("video"), s.getLong("duration"), s.getLong("size"), demo)
                 requireMessage(source.id.isNotBlank() && source.durationMs >= 0 && source.size >= 0, R.string.backup_invalid)
