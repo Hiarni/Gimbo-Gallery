@@ -255,7 +255,8 @@ fun GalleryApp(vm: GalleryViewModel) {
     }
     val selectFilter = if(archivedOpen || duplicatesOpen) MediaFilter.ALL else filter
     val visibleMedia = remember(albumLibrary, selectFilter, archivedOpen, state.favorites.takeIf { selectFilter == MediaFilter.FAVORITES }, page, query, album, state.settings.newestFirst, state.settings.sort, locale,duplicatesOpen,searchKeys) {
-        selectMedia(albumLibrary,selectFilter,state.favorites,if(page==4 && !duplicatesOpen) query else "",if(duplicatesOpen) null else album,state.settings.newestFirst,locale,state.settings.sort,searchKeys)
+        // Bis die Suchtexte fertig sind ungefiltert: sonst baute der erste Tastendruck alle Suchtexte im Hauptthread selbst
+        selectMedia(albumLibrary,selectFilter,state.favorites,if(page==4 && !duplicatesOpen && searchKeys!=null) query else "",if(duplicatesOpen) null else album,state.settings.newestFirst,locale,state.settings.sort,searchKeys)
     }
     val scrollStates=rememberSaveableStateHolder()
     // Jede neue Sortierung beginnt oben: eigener Zähler, ein gleicher Schlüssel stellte sonst die alte Scrollstelle wieder her
