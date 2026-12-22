@@ -19,6 +19,7 @@ import org.robolectric.shadows.ShadowContentResolver
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk=[29])
 class ImportGrantsTest {
+    @org.junit.Before fun mediaStore() = TestPlatform.emptyMediaStore()
     private val app get()=RuntimeEnvironment.getApplication()
 
     @Test fun referencesInRecipesKeepTheGrantButDraftKeysAndOwnCacheDoNot():Unit=runBlocking {

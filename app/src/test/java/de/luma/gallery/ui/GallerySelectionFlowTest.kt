@@ -39,6 +39,7 @@ class GallerySelectionFlowTest {
     private lateinit var vm: GalleryViewModel
 
     @Before fun setup() {
+        de.luma.gallery.data.TestPlatform.emptyMediaStore()
         Dispatchers.setMain(android.os.Handler(android.os.Looper.getMainLooper()).asCoroutineDispatcher())
         val app = RuntimeEnvironment.getApplication()
         PermissionSetup.markDone(app)

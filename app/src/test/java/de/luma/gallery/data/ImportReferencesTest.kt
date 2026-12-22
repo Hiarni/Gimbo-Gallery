@@ -19,6 +19,7 @@ import java.io.File
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk=[29])
 class ImportReferencesTest {
+    @org.junit.Before fun mediaStore() = TestPlatform.emptyMediaStore()
     @Test fun importedReferencesHaveExplicitOriginAndRemovalPreservesFilesDraftsAndCloudCopies():Unit=runBlocking {
         val app=RuntimeEnvironment.getApplication()
         val file=File(app.cacheDir,"import-reference.png").apply {writeBytes(byteArrayOf(1,2,3,4))}

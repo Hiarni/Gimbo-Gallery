@@ -23,6 +23,17 @@ import java.nio.file.StandardCopyOption
 internal object TestPlatform {
     private val windows = File.separatorChar != '/'
 
+    /** Leerer MediaStore wie auf einem Gerät ohne Fotos; ohne Provider liefert Robolectric keinen Cursor, und die Bibliothek gilt als nicht lesbar. */
+    fun emptyMediaStore() = org.robolectric.shadows.ShadowContentResolver.registerProviderInternal("media", object : android.content.ContentProvider() {
+        override fun onCreate() = true
+        override fun query(uri: Uri, projection: Array<out String>?, args: android.os.Bundle?, signal: android.os.CancellationSignal?) = android.database.MatrixCursor(projection ?: emptyArray())
+        override fun query(uri: Uri, projection: Array<out String>?, selection: String?, selectionArgs: Array<out String>?, sortOrder: String?) = android.database.MatrixCursor(projection ?: emptyArray())
+        override fun getType(uri: Uri): String? = null
+        override fun insert(uri: Uri, values: android.content.ContentValues?): Uri? = null
+        override fun delete(uri: Uri, selection: String?, selectionArgs: Array<out String>?) = 0
+        override fun update(uri: Uri, values: android.content.ContentValues?, selection: String?, selectionArgs: Array<out String>?) = 0
+    })
+
     /** Wie [Uri.fromFile], übersteht unter Windows aber toString/parse (sonst landen Laufwerk und Pfad in der Authority). */
     fun fileUri(file: File): Uri =
         if (!windows) Uri.fromFile(file)
