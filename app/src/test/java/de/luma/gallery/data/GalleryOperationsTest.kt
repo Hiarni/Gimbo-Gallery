@@ -130,6 +130,16 @@ open class GalleryOperationsTest {
         assertEquals(listOf(old[0].id),cloud.records().filter {it.superseded}.map {it.id})
         assertFalse(docs.records.containsKey(DocumentsContract.getDocumentId(Uri.parse(old[1].target))))
     }
+    // Volles Cloud-Ziel: einmal „Speicher nicht verfügbar“ statt jede Datei als fehlgeschlagen zu zählen
+    @Test fun aFullCloudTargetStopsWithStorageUnavailable()=runBlocking {
+        val cloud=cloud();var opened=0
+        docs.onOpenDocument={opened++;throw java.io.IOException("write failed: ENOSPC",android.system.ErrnoException("write",android.system.OsConstants.ENOSPC))}
+        try {
+            val failure=runCatching {cloud.synchronize()}.exceptionOrNull() as de.luma.gallery.localization.ResourceFailure
+            assertEquals(de.luma.gallery.R.string.storage_unavailable,failure.messageRes)
+            assertEquals(1,opened)
+        } finally {docs.onOpenDocument=null}
+    }
     @Test fun retentionOnlyAppliesToRecordedMediaAndCanBeCancelled() {
         val policy=TrashRetention(app);val a=media(1);val b=media(2)
         policy.record(listOf(a),2,1000)

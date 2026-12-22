@@ -183,6 +183,8 @@ class CloudBackup(private val context:Context) {
                 } catch(e:CancellationException) {throw e} catch(e:Exception) {
                     // Eine unlesbare Quelle (veralteter MediaStore-Eintrag) überspringen; fehlender Zielordner und volles Verzeichnis bleiben endgültig
                     if(e is de.luma.gallery.localization.ResourceFailure && e.messageRes in listOf(R.string.cloud_limit,R.string.storage_unavailable)) throw e
+                    // Ziel voll: jede weitere Datei scheitert genauso, also abbrechen statt alle einzeln als fehlgeschlagen zu zählen
+                    if(generateSequence<Throwable>(e) {it.cause}.any {it is android.system.ErrnoException && it.errno==android.system.OsConstants.ENOSPC}) messageError(R.string.storage_unavailable)
                     requireMessage(tools.find(folder)?.directory==true,R.string.cloud_folder_changed)
                     failed++
                 }
