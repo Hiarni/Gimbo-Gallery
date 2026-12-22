@@ -62,7 +62,7 @@ class TransferService : Service() {
                     withContext(Dispatchers.IO) { journal.delete(); releaseTransferTarget(this@TransferService, task) }
                 }
                 success = true; message = if (skipped > 0) strings.getQuantityString(R.plurals.transfer_skipped, skipped, skipped) else strings.getString(R.string.file_action_done)
-                if (unchanged > 0) message += " " + strings.getQuantityString(R.plurals.transfer_unchanged, unchanged, unchanged)
+                if (unchanged > 0) message += (if (skipped > 0) " " else ". ") + strings.getQuantityString(R.plurals.transfer_unchanged, unchanged, unchanged)
             } catch (e: CancellationException) { throw e }
             catch (e: Exception) { TaskRecovery.automatic(this@TransferService,"transfer",false); message = e.userMessage(strings, R.string.file_action_failed) }
             catch (e:OutOfMemoryError) {TaskRecovery.automatic(this@TransferService,"transfer",false);message=strings.getString(R.string.image_memory_limit)}
