@@ -28,11 +28,14 @@ object CloudScheduler {
     }
     internal fun network(config:CloudStatus)=if(config.tree?.let {android.net.Uri.parse(it).authority}==LOCAL_AUTHORITY) NetworkType.NOT_REQUIRED else if(config.wifi) NetworkType.UNMETERED else NetworkType.CONNECTED
     internal fun manualPolicy(states:List<WorkInfo.State>)=if(states.any {it==WorkInfo.State.RUNNING}) ExistingWorkPolicy.KEEP else ExistingWorkPolicy.REPLACE
-    fun now(context:Context) {
+    // Auch von Hand gestartet gilt „Nur ohne Volumenbegrenzung“: sonst gingen Gigabytes über mobile Daten
+    internal fun manualRequest(config:CloudStatus)=OneTimeWorkRequestBuilder<CloudBackupWorker>()
+        .setConstraints(Constraints.Builder().setRequiredNetworkType(network(config)).build()).build()
+    fun now(context:Context,config:CloudStatus) {
         val manager=WorkManager.getInstance(context);val existing=manager.getWorkInfosForUniqueWork(MANUAL)
         existing.addListener({
             val policy=try {manualPolicy(existing.get().map {it.state})} catch(_:Exception) {ExistingWorkPolicy.KEEP}
-            manager.enqueueUniqueWork(MANUAL,policy,OneTimeWorkRequestBuilder<CloudBackupWorker>().build())
+            manager.enqueueUniqueWork(MANUAL,policy,manualRequest(config))
         },Runnable::run)
     }
     // Bricht nur den laufenden Lauf ab; die automatische Sicherung bleibt eingeschaltet (dafür gibt es den eigenen Schalter)
