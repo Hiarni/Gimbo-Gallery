@@ -74,7 +74,7 @@ class CloudBackupWorker(context:Context,params:WorkerParameters):CoroutineWorker
             promote()
             var reported=0L
             repository.synchronize { done,total,name -> show(done,total,name)
-                val now=android.os.SystemClock.elapsedRealtime();if(now-reported>=500 || done>=total) {reported=now;setProgress(workDataOf("done" to done,"total" to total))} }
+                val now=android.os.SystemClock.elapsedRealtime();if(now-reported>=500 || done>=total) {reported=now;setProgress(workDataOf("done" to done,"total" to total,"name" to name))} }
             de.luma.gallery.Notices.cloud(applicationContext,false)
             Result.success()
         } catch(e:CancellationException) {

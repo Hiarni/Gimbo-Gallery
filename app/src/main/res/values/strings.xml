@@ -299,7 +299,7 @@
     <string name="temperature">Color temperature (cool / warm)</string>
     <string name="text">Text</string>
 
-    <string name="text_character_limit" tools:ignore="PluralsCandidate">%1$d / %2$d characters · single line</string>
+    <string name="text_character_limit" tools:ignore="PluralsCandidate">%1$d / %2$d characters · up to 4 lines</string>
     <string name="text_colors">Text colors</string>
     <string name="text_content">Text content</string>
     <string name="text_frame_description">Text frame. Move the selected caption or use the position sliders.</string>

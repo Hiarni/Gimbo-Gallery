@@ -291,7 +291,7 @@
     <string name="system_theme">System</string>
     <string name="temperature">Farbtemperatur (kühl / warm)</string>
     <string name="text">Text</string>
-    <string name="text_character_limit">%1$d / %2$d Zeichen · eine Zeile</string>
+    <string name="text_character_limit">%1$d / %2$d Zeichen · bis zu 4 Zeilen</string>
     <string name="text_colors">Textfarben</string>
     <string name="text_content">Textinhalt</string>
     <string name="text_frame_description">Textrahmen. Gewählten Text verschieben oder Positionsregler verwenden.</string>
