@@ -57,7 +57,7 @@ class OnThisDayWidgetTest {
             3L to day(2026, Calendar.JUNE, 1).timeInMillis)))
         val today = day(2026, Calendar.DECEMBER, 17)
         assertEquals(listOf(1L, 2L), onThisDayCandidates(context, today).map { it.first.lastPathSegment!!.toLong() })
-        context.getSharedPreferences("luma", Context.MODE_PRIVATE).edit().putStringSet("archived", setOf("content://media/external/images/media/2")).commit()
+        de.luma.gallery.data.markPreferences(context).edit().putStringSet("archived", setOf("content://media/external/images/media/2")).commit()
         assertEquals(setOf("content://media/external/images/media/2"), archivedUris(context))
         assertEquals(listOf(1L), onThisDayCandidates(context, today).map { it.first.lastPathSegment!!.toLong() })
     }

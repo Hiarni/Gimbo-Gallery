@@ -25,11 +25,11 @@ class DraftCleanupTest {
         assertFalse(prefs.contains("recipe:edited"))
     }
     @Test fun draftsOfGoneMediaCanBeListedAndCleared() {
-        prefs.edit().clear().putString("recipe:a", "{}").putString("videoRecipe:b", "{}").putStringSet("favorites", setOf("a")).commit()
+        prefs.edit().clear().putString("recipe:a", "{}").putString("videoRecipe:b", "{}").putStringSet("imports", setOf("a")).commit()
         val repository = GalleryRepository(app)
         assertEquals(setOf("a", "b"), repository.draftIds())
         repository.clearDrafts(listOf("b"))
         assertEquals(setOf("a"), repository.draftIds())
-        assertTrue(prefs.contains("favorites"))
+        assertTrue(prefs.contains("imports"))
     }
 }

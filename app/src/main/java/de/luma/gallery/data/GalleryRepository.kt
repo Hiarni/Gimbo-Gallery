@@ -32,16 +32,32 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
+// Favoriten und Archiv in eigener Datei: zehntausende Einträge würden sonst bei jeder Änderung an Importen, Schutz und Entwürfen in „luma“ mitgeschrieben
+private val markMove = Any()
+internal fun markPreferences(context: Context): android.content.SharedPreferences {
+    val marks = context.getSharedPreferences("gimbo-marks", Context.MODE_PRIVATE)
+    if (!marks.getBoolean("moved", false)) synchronized(markMove) {
+        if (marks.getBoolean("moved", false)) return@synchronized
+        val old = context.getSharedPreferences("luma", Context.MODE_PRIVATE)
+        val edit = marks.edit()
+        listOf("archived", "favorites").forEach { key -> old.getStringSet(key, null)?.let { edit.putStringSet(key, it.toSet()) } }
+        // Erst nach sicherem Umzug aus „luma“ löschen: bei vollem Speicher bleibt alles, wo es war, und der Umzug folgt beim nächsten Start
+        if (edit.putBoolean("moved", true).commit()) old.edit().remove("archived").remove("favorites").apply()
+    }
+    return marks
+}
+
 class GalleryRepository internal constructor(private val context: Context, private val projectDatabase: ProjectDatabase?, private val regions: (java.io.File) -> PhotoRegions?) {
     constructor(context: Context, projectDatabase: ProjectDatabase? = null) : this(context, projectDatabase, { PlatformPhotoRegions.open(it) })
     private val resolver = context.contentResolver
     private val strings get() = de.luma.gallery.localization.localizedResources(context)
     private val prefs = context.getSharedPreferences("luma", Context.MODE_PRIVATE)
 
-    fun archived(): Set<String> = prefs.getStringSet("archived", emptySet())!!.toSet()
-    fun saveArchived(value: Set<String>) { prefs.edit { putStringSet("archived", value) } }
-    fun favorites(): Set<String> = prefs.getStringSet("favorites", emptySet())!!.toSet()
-    fun saveFavorites(value: Set<String>) { prefs.edit { putStringSet("favorites", value) } }
+    private val marks = markPreferences(context)
+    fun archived(): Set<String> = marks.getStringSet("archived", emptySet())!!.toSet()
+    fun saveArchived(value: Set<String>) { marks.edit { putStringSet("archived", value) } }
+    fun favorites(): Set<String> = marks.getStringSet("favorites", emptySet())!!.toSet()
+    fun saveFavorites(value: Set<String>) { marks.edit { putStringSet("favorites", value) } }
 
     suspend fun loadLibrary(): List<GalleryMedia> = withContext(Dispatchers.IO) {
         val items = mutableListOf<GalleryMedia>()

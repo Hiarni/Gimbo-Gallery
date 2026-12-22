@@ -101,7 +101,7 @@ internal fun onThisDayCandidates(context: Context, today: Calendar): List<Pair<U
 
 // Im App-Archiv Versteckte sollen nicht groß auf dem Startbildschirm erscheinen
 internal fun archivedUris(context: Context): Set<String> =
-    context.getSharedPreferences("luma", Context.MODE_PRIVATE).getStringSet("archived", emptySet()).orEmpty()
+    de.luma.gallery.data.markPreferences(context).getStringSet("archived", emptySet()).orEmpty()
 
 internal fun hasWidgetMediaAccess(context: Context) =
     (if (Build.VERSION.SDK_INT >= 33) listOf(Manifest.permission.READ_MEDIA_IMAGES, Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED)

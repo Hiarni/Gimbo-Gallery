@@ -91,9 +91,22 @@ class TrashViewModelTest {
         } finally { BackupController.update(BackupSnapshot()); java.io.File(app.filesDir, "gimbo-backup-task.json").delete() }
     }
 
+    // Favoriten und Archiv ziehen einmal aus „luma“ in die eigene Datei; geändert wird danach nur noch dort
+    @Test fun marksMoveOutOfTheSharedSettingsOnce() {
+        val app = RuntimeEnvironment.getApplication(); val luma = app.getSharedPreferences("luma", 0)
+        app.getSharedPreferences("gimbo-marks", 0).edit().clear().commit()
+        luma.edit().putStringSet("favorites", setOf("f")).putStringSet("archived", setOf("a")).putStringSet("imports", setOf("i")).commit()
+        val repository = GalleryRepository(app)
+        assertEquals(setOf("f"), repository.favorites()); assertEquals(setOf("a"), repository.archived())
+        assertFalse(luma.contains("favorites") || luma.contains("archived")); assertEquals(setOf("i"), luma.getStringSet("imports", null))
+        repository.saveFavorites(setOf("f", "g"))
+        assertFalse(luma.contains("favorites")); assertEquals(setOf("f", "g"), GalleryRepository(app).favorites())
+        assertEquals(setOf("a"), de.luma.gallery.widget.archivedUris(app))
+    }
+
     // Verschoben: die Kopie hat eine neue ID, Favorit, Archiv und Alben ziehen mit (auch wenn die neue ID schon im Album war)
     @Test fun movedMediaKeepFavoritesArchiveAndAlbums() = runBlocking {
-        val prefs = RuntimeEnvironment.getApplication().getSharedPreferences("luma", 0)
+        val prefs = markPreferences(RuntimeEnvironment.getApplication())
         prefs.edit().putStringSet("favorites", setOf("old-1", "keep")).putStringSet("archived", setOf("old-2")).commit()
         val albums = AlbumRepository(database)
         val first = albums.create("Urlaub", setOf("old-1", "old-2", "keep")); val second = albums.create("Strand", setOf("old-1", "new-1"))
@@ -106,7 +119,7 @@ class TrashViewModelTest {
 
     // Eine zweite App-Instanz („Öffnen mit“) hat inzwischen markiert: deren Änderung darf nicht überschrieben werden
     @Test fun favoritesAndArchiveKeepChangesMadeByAnotherInstance() {
-        val prefs = RuntimeEnvironment.getApplication().getSharedPreferences("luma", 0)
+        val prefs = markPreferences(RuntimeEnvironment.getApplication())
         prefs.edit().putStringSet("favorites", setOf("other")).putStringSet("archived", setOf("hidden")).commit()
         vm.favorite("mine")
         vm.favoriteAll(setOf("both"))
