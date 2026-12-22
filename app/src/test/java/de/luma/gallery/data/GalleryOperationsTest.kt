@@ -111,6 +111,32 @@ open class GalleryOperationsTest {
         assertEquals(setOf("Photo-1.jpg"),DocumentTools(app).children(DocumentTools(app).root(tree)).map {it.name}.toSet())
         assertNull(SelectionJournal(app).read())
     }
+    // Eine fremde Karte fehlt: das sagt nichts über eine gelöschte Datei auf dem Gerätespeicher
+    @Test fun aMissingOtherCardDoesNotKeepADeletedSourceFromBeingSkipped()=runBlocking {
+        app.getSharedPreferences("luma",0).edit().putString("mediaVolumesSeen","{\"external_primary\":${System.currentTimeMillis()},\"1234-abcd\":${System.currentTimeMillis()}}").commit()
+        assertTrue(GalleryRepository(app).volumeMissing())
+        val initial=task();SelectionJournal(app).write(initial);val transfer=SelectionTransfer(app)
+        transfer.run(initial) {if(it.completed==1) {originals.broken+=2;originals.files.remove(2L)}}
+        assertEquals(1,transfer.skipped);assertNull(SelectionJournal(app).read())
+        // Lag die gelöschte Datei selbst auf der fehlenden Karte, bleibt die Aufgabe offen
+        val onCard=task().let {it.copy(copies=listOf(SelectionCopy(media(2),volume="1234-abcd")))}
+        assertTrue(runCatching {SelectionTransfer(app).run(onCard) {}}.isFailure)
+    }
+    // Zielordner ist der Ordner, in dem die Datei schon liegt: weder „(2)“ noch gelöschtes Original
+    @Test fun movingIntoTheSameFolderLeavesTheFileAlone()=runBlocking {
+        org.robolectric.Shadows.shadowOf(app).grantPermissions(android.Manifest.permission.ACCESS_MEDIA_LOCATION)
+        docs.add("same","target","Photo-1.jpg",byteArrayOf(1,2,3));originals.documents["same"]=1
+        val initial=task(true);SelectionJournal(app).write(initial);val transfer=SelectionTransfer(app)
+        assertEquals(listOf(media(2).id),transfer.run(initial) {}.map {it.id});assertEquals(1,transfer.unchanged)
+        assertEquals(setOf("Photo-1.jpg","Photo-2.jpg"),DocumentTools(app).children(DocumentTools(app).root(tree)).map {it.name}.toSet())
+        assertEquals(listOf(media(2).id),SelectionJournal(app).read()!!.copies.map {it.media.id})
+        val alone=initial.copy(copies=initial.copies.take(1));SelectionJournal(app).write(alone)
+        assertTrue(SelectionTransfer(app).run(alone) {}.isEmpty());assertNull(SelectionJournal(app).read())
+        // Gleicher Name, andere Datei: wird weiter als „(2)“ kopiert
+        originals.documents["same"]=77;SelectionJournal(app).write(alone)
+        assertEquals(1,SelectionTransfer(app).run(alone) {}.size)
+        assertTrue(DocumentTools(app).children(DocumentTools(app).root(tree)).any {it.name=="Photo-1 (2).jpg"})
+    }
     // Quelle nur gerade nicht lesbar (offline, Karte gezogen), MediaStore kennt sie noch: unterbrochen statt übersprungen, das Fortsetzen holt sie nach
     @Test fun anUnreadableButStillListedSourceInterruptsInsteadOfBeingSkipped()=runBlocking {
         originals.broken+=2
@@ -326,6 +352,12 @@ open class GalleryOperationsTest {
         val trashed=mutableSetOf<Long>()
         val modified=mutableMapOf<Long,Long>()
         val broken=mutableSetOf<Long>()
+        // Dokument-ID → MediaStore-ID, für MediaStore.getMediaUri
+        val documents=mutableMapOf<String,Long>()
+        override fun call(method:String,arg:String?,extras:android.os.Bundle?):android.os.Bundle? {
+            @Suppress("DEPRECATION") val uri=extras?.getParcelable<Uri>("uri") ?: return null
+            return android.os.Bundle().apply {documents[DocumentsContract.getDocumentId(uri)]?.let {putParcelable("uri",uri(it))}}
+        }
         var opens=0
         var onOpen:((Long)->Unit)?=null
         fun add(id:Long,bytes:ByteArray) {files[id]=File.createTempFile("gallery-source-", ".jpg",RuntimeEnvironment.getApplication().cacheDir).apply {writeBytes(bytes)}}

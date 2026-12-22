@@ -947,6 +947,10 @@
         <item quantity="one">%1$d project that uses them was left out.</item>
         <item quantity="other">%1$d projects that use them were left out.</item>
     </plurals>
+    <plurals name="transfer_unchanged">
+        <item quantity="one">%1$d file was already in that folder.</item>
+        <item quantity="other">%1$d files were already in that folder.</item>
+    </plurals>
     <plurals name="transfer_skipped">
         <item quantity="one">Done. %1$d file no longer existed and was skipped.</item>
         <item quantity="other">Done. %1$d files no longer existed and were skipped.</item>

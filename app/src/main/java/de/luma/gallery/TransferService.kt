@@ -39,7 +39,7 @@ class TransferService : Service() {
         wake.acquire()
         TransferController.update(TransferController.state.value.copy(running=true,interrupted=false))
         job = scope.launch {
-            var success = false; var skipped = 0; var single = false
+            var success = false; var skipped = 0; var unchanged = 0; var single = false
             var message = strings.getString(R.string.transfer_interrupted)
             try {
                 val progress: suspend (DocumentTransferProgress) -> Unit = { p ->
@@ -52,7 +52,7 @@ class TransferService : Service() {
                 if(document!=null) { single = true; DocumentActionJournal(this@TransferService).run(this@TransferService,document) }
                 else if (selected != null) {
                     val transfer = SelectionTransfer(this@TransferService)
-                    val sources = transfer.run(selected, progress); skipped = transfer.skipped
+                    val sources = transfer.run(selected, progress); skipped = transfer.skipped; unchanged = transfer.unchanged
                     TransferController.update(TransferController.state.value.copy(moveSources=sources))
                     if (!selected.move || sources.isEmpty()) withContext(Dispatchers.IO) { releaseUnusedPermission(this@TransferService, android.net.Uri.parse(selected.tree)) }
                 } else {
@@ -62,6 +62,7 @@ class TransferService : Service() {
                     withContext(Dispatchers.IO) { journal.delete(); releaseTransferTarget(this@TransferService, task) }
                 }
                 success = true; message = if (skipped > 0) strings.getQuantityString(R.plurals.transfer_skipped, skipped, skipped) else strings.getString(R.string.file_action_done)
+                if (unchanged > 0) message += " " + strings.getQuantityString(R.plurals.transfer_unchanged, unchanged, unchanged)
             } catch (e: CancellationException) { throw e }
             catch (e: Exception) { TaskRecovery.automatic(this@TransferService,"transfer",false); message = e.userMessage(strings, R.string.file_action_failed) }
             catch (e:OutOfMemoryError) {TaskRecovery.automatic(this@TransferService,"transfer",false);message=strings.getString(R.string.image_memory_limit)}

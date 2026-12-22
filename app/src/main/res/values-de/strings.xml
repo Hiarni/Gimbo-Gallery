@@ -938,6 +938,10 @@
         <item quantity="one">%1$d Projekt, das sie verwendet, wurde ausgelassen.</item>
         <item quantity="other">%1$d Projekte, die sie verwenden, wurden ausgelassen.</item>
     </plurals>
+    <plurals name="transfer_unchanged">
+        <item quantity="one">%1$d Datei lag schon in diesem Ordner.</item>
+        <item quantity="other">%1$d Dateien lagen schon in diesem Ordner.</item>
+    </plurals>
     <plurals name="transfer_skipped">
         <item quantity="one">Fertig. %1$d Datei war nicht mehr vorhanden und wurde übersprungen.</item>
         <item quantity="other">Fertig. %1$d Dateien waren nicht mehr vorhanden und wurden übersprungen.</item>
