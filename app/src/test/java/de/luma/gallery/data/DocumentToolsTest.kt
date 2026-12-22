@@ -42,11 +42,14 @@ class DocumentToolsTest {
     private suspend fun source() = tools.children(tools.root(tree)).first { !it.directory }
 
     // Cloud-Anbieter liefern zuerst eine unvollständige Liste („lädt noch“): fehlende Einträge dürfen dann nicht als gelöscht gelten
+    // Google Drive & Co. antworten beim ersten Mal fast immer so: warten und neu fragen, erst nach der Frist aufgeben
     @Test fun aListingThatIsStillLoadingIsNotTakenAsComplete() = runBlocking {
-        provider.loading = true
-        assertTrue(runCatching { tools.children(tools.root(tree)) }.isFailure)
-        provider.loading = false
+        provider.loading = 2
         assertTrue(tools.children(tools.root(tree)).isNotEmpty())
+        provider.loading = Int.MAX_VALUE
+        assertTrue(runCatching { tools.children(tools.root(tree), loadingRetries = 2) }.isFailure)
+        provider.loading = 0
+        assertTrue(tools.children(tools.root(tree), partial = true).isNotEmpty())
     }
     @Test fun copyUsesFreeNameAndVerifiesWithoutOverwritingOriginalOrExistingFile() = runBlocking {
         val item = source(); val original = provider.records.getValue("source").file!!.readBytes()
@@ -89,7 +92,7 @@ class DocumentToolsTest {
         val records = linkedMapOf("root" to Record("Root", DocumentsContract.Document.MIME_TYPE_DIR, null, null),
             "target" to Record("Target", DocumentsContract.Document.MIME_TYPE_DIR, "root", null))
         var onOpenDocument: (() -> Unit)? = null
-        var loading = false
+        var loading = 0 // so viele Abfragen melden noch „lädt“
         val reads = mutableMapOf<String, Int>()
         var corruptNewReads = false
         var failDeleteSource = false
@@ -122,7 +125,7 @@ class DocumentToolsTest {
         override fun queryDocument(documentId: String, projection: Array<out String>?) = cursor(listOf(documentId), projection)
         override fun queryChildDocuments(parentDocumentId: String, projection: Array<out String>?, sortOrder: String?): Cursor {
             val ids = records.filterValues { it.parent == parentDocumentId }.keys.toMutableList()
-            return cursor(ids, projection).apply { if (loading) extras = android.os.Bundle().apply { putBoolean(DocumentsContract.EXTRA_LOADING, true) } }
+            return cursor(ids, projection).apply { if (loading > 0) { loading--; extras = android.os.Bundle().apply { putBoolean(DocumentsContract.EXTRA_LOADING, true) } } }
         }
         override fun openDocument(documentId: String, mode: String, signal: CancellationSignal?): ParcelFileDescriptor {
             onOpenDocument?.invoke()
