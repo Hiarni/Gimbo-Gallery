@@ -4,12 +4,15 @@ import de.luma.gallery.localization.*
 import de.luma.gallery.R
 import androidx.room.withTransaction
 import de.luma.gallery.model.*
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import java.util.UUID
 
 class AlbumRepository(private val database: ProjectDatabase, private val now: () -> Long = System::currentTimeMillis) {
     private val dao = database.albums()
-    val albums = dao.observeAll().map { rows -> rows.map { it.toAlbum() } }
+    // Alben mit Tausenden Einträgen nicht im Hauptthread zusammensetzen
+    val albums = dao.observeAll().map { rows -> rows.map { it.toAlbum() } }.flowOn(Dispatchers.Default)
     suspend fun find(id: String): VirtualAlbum? = dao.find(id)?.toAlbum()
 
     suspend fun create(name: String, mediaIds: Set<String> = emptySet(),restoredId:String?=null): String = database.withTransaction {
