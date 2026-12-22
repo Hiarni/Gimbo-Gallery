@@ -4,6 +4,34 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class PhotoAdjustmentRulesTest {
+    // Masken suchen nur die Teilstücke des Höhenstreifens ab: Ergebnis muss dem Durchlauf über alle Teilstücke gleichen
+    @Test fun freehandAndBrushMasksMatchTheFullSearchOverAllSegments() {
+        val random = java.util.Random(7)
+        repeat(6) { round ->
+            val points = List(40 + round * 30) { MarkupPoint(.1f + random.nextFloat() * .8f, .1f + random.nextFloat() * .8f) }
+            listOf(MaskShape.FREEHAND, MaskShape.BRUSH).forEach { shape ->
+                val mask = PhotoMask("m", shape, width = 1f, height = 1f, feather = .4f, points = points, brushSize = .06f)
+                for (y in 0 until 60) for (x in 0 until 60) {
+                    val px = (x + .5f) / 60; val py = (y + .5f) / 60
+                    assertEquals("$shape $x/$y", reference(mask, px, py), mask.weight(px, py), 1e-5f)
+                }
+            }
+        }
+    }
+    private fun reference(mask: PhotoMask, px: Float, py: Float): Float {
+        val points = mask.points; val freehand = mask.shape == MaskShape.FREEHAND
+        var nearest = Float.MAX_VALUE; var inside = false
+        for (i in points.indices) {
+            val a = points[i]; val b = points[if (freehand) (i + 1) % points.size else minOf(i + 1, points.lastIndex)]
+            val dx = b.x - a.x; val dy = b.y - a.y; val qx = px - a.x; val qy = py - a.y
+            val t = if (dx * dx + dy * dy == 0f) 0f else ((qx * dx + qy * dy) / (dx * dx + dy * dy)).coerceIn(0f, 1f)
+            nearest = minOf(nearest, kotlin.math.hypot(qx - t * dx, qy - t * dy))
+            if ((a.y > py) != (b.y > py) && px < (b.x - a.x) * (py - a.y) / (b.y - a.y) + a.x) inside = !inside
+        }
+        if (freehand) return if (!inside) 0f else (nearest / (mask.feather * .05f)).coerceIn(0f, 1f)
+        val radius = mask.brushSize / 2
+        return if (nearest >= radius) 0f else ((radius - nearest) / (radius * mask.feather)).coerceIn(0f, 1f)
+    }
     @Test fun newAdjustmentsRejectNonFiniteAndOutOfRangeValues() {
         for (value in listOf(Float.NaN, Float.POSITIVE_INFINITY, Float.NEGATIVE_INFINITY, -1.01f, 1.01f)) {
             assertThrows(IllegalArgumentException::class.java) { PhotoRecipe(highlights = value) }

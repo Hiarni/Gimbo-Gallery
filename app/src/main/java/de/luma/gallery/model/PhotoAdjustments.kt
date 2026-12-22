@@ -26,6 +26,24 @@ data class PhotoMask(val id: String, val shape: MaskShape = MaskShape.ELLIPSE, v
         val pad = if (shape == MaskShape.BRUSH) brushSize / 2 else 0f
         floatArrayOf(points.minOf { it.x } - pad, points.minOf { it.y } - pad, points.maxOf { it.x } + pad, points.maxOf { it.y } + pad)
     }
+    // Teilstücke je Höhenstreifen (samt Reichweite): ein Pixel prüft nur die seines Streifens statt aller bis zu 256 Punkte.
+    // Jede Kante, die die Zeile schneidet, liegt im Streifen, darum bleibt auch der Innen-Test der Freihandform richtig
+    private val segmentReach get() = if (shape == MaskShape.FREEHAND) feather * .05f else brushSize / 2
+    private fun segmentEnd(i: Int) = if (shape == MaskShape.FREEHAND) (i + 1) % points.size else minOf(i + 1, points.lastIndex)
+    private class SegmentRows(val top: Float, val span: Float, val rows: Array<IntArray>)
+    private val segmentRows by lazy(LazyThreadSafetyMode.PUBLICATION) {
+        val reach = segmentReach; val count = 64
+        val top = points.minOf { it.y } - reach
+        val span = ((points.maxOf { it.y } + reach - top) / count).coerceAtLeast(1e-6f)
+        val lists = Array(count) { ArrayList<Int>() }
+        for (i in points.indices) {
+            val a = points[i]; val b = points[segmentEnd(i)]
+            val from = ((minOf(a.y, b.y) - reach - top) / span).toInt().coerceIn(0, count - 1)
+            val to = ((maxOf(a.y, b.y) + reach - top) / span).toInt().coerceIn(0, count - 1)
+            for (row in from..to) lists[row] += i
+        }
+        SegmentRows(top, span, Array(count) { lists[it].toIntArray() })
+    }
     // aspect: Breite/Höhe des Bildes. Pinsel und Freihand-Rand messen in Einheiten der kurzen Seite, sonst wären sie auf 16:9 oval
     fun weight(px: Float, py: Float, pixel: Int = 0, aspect: Float = 1f): Float {
         if (shape == MaskShape.FREEHAND && points.size < 3 || shape == MaskShape.BRUSH && points.isEmpty()) return 0f
@@ -60,10 +78,11 @@ data class PhotoMask(val id: String, val shape: MaskShape = MaskShape.ELLIPSE, v
                 return kotlin.math.hypot(qx - t * dx, qy - t * dy)
             }
             // Nur Teilstücke in Reichweite (Pinselradius, Freihand-Weichzeichnung) brauchen die Abstandsrechnung; weiter entfernte änderten nichts
-            val reach = if (shape == MaskShape.FREEHAND) feather * .05f else brushSize / 2
+            val reach = segmentReach
             var nearest = Float.MAX_VALUE; var inside = false
-            for (i in points.indices) {
-                val a = points[i]; val b = points[if (shape == MaskShape.FREEHAND) (i + 1) % points.size else minOf(i + 1, points.lastIndex)]
+            val index = segmentRows; val row = ((ty - index.top) / index.span).toInt()
+            for (i in index.rows.getOrNull(row) ?: IntArray(0)) {
+                val a = points[i]; val b = points[segmentEnd(i)]
                 if (tx >= minOf(a.x, b.x) - reach && tx <= maxOf(a.x, b.x) + reach && ty >= minOf(a.y, b.y) - reach && ty <= maxOf(a.y, b.y) + reach) nearest = minOf(nearest, distance(a, b))
                 if ((a.y > ty) != (b.y > ty) && tx < (b.x - a.x) * (ty - a.y) / (b.y - a.y) + a.x) inside = !inside
             }
