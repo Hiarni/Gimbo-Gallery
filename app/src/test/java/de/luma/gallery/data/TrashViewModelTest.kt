@@ -185,6 +185,8 @@ class TrashViewModelTest {
         vm.refreshTrash()
         await { !vm.state.value.trashLoading && vm.state.value.trash.size == 1 }
         assertNotNull(vm.prepareMediaAction(MediaAction.RESTORE, listOf(item)))
+        // Der Testdispatcher führt auf mehreren Threads aus: erst das erste Laden abwarten, sonst kann ihm das Neuladen entgehen
+        await { !vm.state.value.loading }
 
         row.trashed = false
         vm.completeMediaAction(true)
