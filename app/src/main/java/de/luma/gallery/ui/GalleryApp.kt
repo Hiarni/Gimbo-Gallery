@@ -665,19 +665,23 @@ fun GalleryApp(vm: GalleryViewModel) {
                             else PhotoEditor(opened, vm, editor, onBack = leaveEditor)
                         }
                         opened != null -> {
+                            // Liste beim Öffnen festhalten: „Favorit aufheben“ in den Favoriten nähme das Bild sonst heraus und das Blättern endete.
+                            // Gelöschte Medien fallen trotzdem weg
+                            val viewerBase = remember { visibleMedia }
+                            val viewerMedia = remember(viewerBase, state.media) { val ids = state.media.mapTo(HashSet()) { it.id }; viewerBase.filter { it.id in ids } }
                             // Einmal je Bild suchen statt bei jedem Neuzeichnen mehrfach durch die ganze Bibliothek
-                            val openedIndex = remember(visibleMedia, opened.id) { visibleMedia.indexOfFirst { it.id == opened.id } }
-                            MediaViewer(opened, state, onBack = { openedId = null; vm.closeEditor() }, strip = visibleMedia,
+                            val openedIndex = remember(viewerMedia, opened.id) { viewerMedia.indexOfFirst { it.id == opened.id } }
+                            MediaViewer(opened, state, onBack = { openedId = null; vm.closeEditor() }, strip = viewerMedia,
                             onEdit = { vm.beginEditor(opened); editing = true }, onFavorite = { vm.favorite(opened.id) },
                             onMove = { offset ->
-                                val current = visibleMedia.indexOfFirst { it.id == opened.id }
-                                if (current >= 0) visibleMedia.getOrNull(current + offset)?.let { openedId = it.id }
+                                val current = viewerMedia.indexOfFirst { it.id == opened.id }
+                                if (current >= 0) viewerMedia.getOrNull(current + offset)?.let { openedId = it.id }
                             }, onTrash = { requestMediaAction(PendingMediaAction(removalAction(), listOf(opened))) },
                             onArchive = { archiveWithUndo(setOf(opened.id), opened.id !in state.archived); openedId=null },
                             onAlbum = { albumPickerIds = setOf(opened.id) },
                             onRemoveImport=if(opened.id in state.importedReferences) ({importsToRemove=setOf(opened.id)}) else null,
                             canPrevious = openedIndex > 0,
-                            canNext = openedIndex >= 0 && openedIndex < visibleMedia.lastIndex)
+                            canNext = openedIndex >= 0 && openedIndex < viewerMedia.lastIndex)
                         }
                         collageIds!=null -> {
                             val sources=collageIds.orEmpty().mapNotNull {id->mediaIndex[id]?.value}

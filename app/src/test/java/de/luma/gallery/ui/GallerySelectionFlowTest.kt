@@ -179,6 +179,21 @@ class GallerySelectionFlowTest {
         compose.onAllNodesWithText("Alben").onFirst().assertIsSelected()
     }
 
+    // Ansicht aus den Favoriten: „Favorit aufheben“ nimmt das offene Bild nicht aus der Liste, Weiterblättern bleibt möglich
+    @Test fun unfavoritingInTheViewerKeepsBrowsing() {
+        compose.setContent { GalleryApp(vm) }
+        loaded()
+        compose.runOnIdle { vm.favoriteAll(vm.state.value.media.filter { !it.isVideo }.map { it.id }.toSet()) }
+        compose.onAllNodesWithText("Alben").onFirst().performClick()
+        compose.onAllNodesWithText("Favoriten").onFirst().performClick()
+        compose.onAllNodes(hasContentDescription("Strand.jpg") or hasContentDescription("Berge.jpg") or hasContentDescription("Stadt.jpg")).onFirst().performClick()
+        compose.waitForIdle()
+        compose.onNodeWithContentDescription("Diashow").assertExists()
+        compose.onNodeWithContentDescription("Favorit").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithContentDescription("Diashow").assertExists()
+    }
+
     // Eine App will ein Video: der Videos-Reiter ist gewählt, nicht „Fotos“ über einer Videoliste
     @Test fun aVideoRequestSelectsTheVideosTab() {
         vm.external.value = ExternalRequest(ExternalKind.PICK, mime = "video/*")
