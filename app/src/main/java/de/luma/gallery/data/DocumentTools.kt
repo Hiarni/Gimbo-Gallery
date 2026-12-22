@@ -120,16 +120,9 @@ class DocumentTools(context: Context) {
         return Fingerprint(size, digest.digest().joinToString("") { "%02x".format(it) })
     }
 
-    internal suspend fun names(target: Uri, limit: Int = 5000): MutableSet<String> {
-        val parent = describe(target)
-        requireMessage(parent.directory && parent.canCreate, R.string.provider_action_unsupported)
-        val entries = children(target, limit)
-        requireMessage(entries.size < limit, R.string.folder_too_large)
-        return entries.mapTo(mutableSetOf()) { it.name.lowercase(java.util.Locale.ROOT) }
-    }
-    internal suspend fun copyVerified(source: DocumentEntry, target: Uri, known: MutableSet<String>? = null, strict: Boolean = false, fixed: String? = null): VerifiedCopy {
+    // existing: kleingeschriebene Namen im Ziel, die der Aufrufer schon einmal gelesen hat; neue Namen kommen dazu
+    internal suspend fun copyVerified(source: DocumentEntry, target: Uri, existing: MutableSet<String>, strict: Boolean = false, fixed: String? = null): VerifiedCopy {
         requireMessage(source.uri != target, R.string.provider_action_unsupported)
-        val existing = known ?: names(target)
         val name = fixed ?: freeName(source.name, existing)
         val created = requireNotNull(DocumentsContract.createDocument(resolver, target, source.mime, name))
         existing += name.lowercase(java.util.Locale.ROOT)

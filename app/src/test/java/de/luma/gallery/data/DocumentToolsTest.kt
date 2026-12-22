@@ -54,7 +54,7 @@ class DocumentToolsTest {
     @Test fun copyUsesFreeNameAndVerifiesWithoutOverwritingOriginalOrExistingFile() = runBlocking {
         val item = source(); val original = provider.records.getValue("source").file!!.readBytes()
         provider.add("existing", "target", "Photo.jpg", byteArrayOf(42))
-        val copied = tools.copyVerified(item, target).uri
+        val copied = tools.copyVerified(item, target, names()).uri
         assertEquals("Photo (2).jpg", tools.describe(copied).name)
         assertArrayEquals(original, provider.records.getValue("source").file!!.readBytes())
         assertArrayEquals(original, provider.records.getValue(DocumentsContract.getDocumentId(copied)).file!!.readBytes())
@@ -63,11 +63,11 @@ class DocumentToolsTest {
     @Test fun failedVerificationCleansTargetAndKeepsOriginal() = runBlocking {
         val item = source()
         provider.corruptNewReads = true
-        assertTrue(runCatching { tools.copyVerified(item, target) }.isFailure)
+        assertTrue(runCatching { tools.copyVerified(item, target, names()) }.isFailure)
         assertTrue(provider.records.containsKey("source"))
         assertTrue(tools.children(target).isEmpty())
         provider.corruptNewReads = false
-        val copied = tools.copyVerified(item, target)
+        val copied = tools.copyVerified(item, target, names())
         assertTrue(provider.records.containsKey("source"))
         assertEquals(copied.fingerprint, tools.fingerprint(copied.uri))
     }
@@ -157,4 +157,5 @@ class DocumentToolsTest {
             return false
         }
     }
+    private suspend fun names() = tools.children(target).mapTo(mutableSetOf()) { it.name.lowercase(java.util.Locale.ROOT) }
 }
