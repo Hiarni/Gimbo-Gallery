@@ -752,10 +752,8 @@ fun GalleryApp(vm: GalleryViewModel) {
                                 shape = RoundedCornerShape(28.dp))
                             // Vorschläge, solange das Suchfeld leer ist: zuletzt gesucht, letzte Monate, größte Ordner (alles, was die Suche versteht)
                             if (page == 4 && query.isBlank()) {
-                                val suggestions = remember(visibleMedia, locale, recentSearches) {
-                                    val month = SimpleDateFormat("MMMM yyyy", locale)
-                                    (recentSearches + visibleMedia.sortedByDescending { it.timestamp }.asSequence().map { month.format(Date(it.timestamp)) }.distinct().take(6).toList() +
-                                        visibleMedia.groupingBy { it.album }.eachCount().entries.sortedByDescending { it.value }.take(6).map { it.key }).distinct()
+                                val suggestions by produceState(recentSearches, visibleMedia, locale, recentSearches) {
+                                    value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { searchSuggestions(visibleMedia, locale, recentSearches) }
                                 }
                                 androidx.compose.foundation.lazy.LazyRow(Modifier.fillMaxWidth().testTag("search_suggestions"), contentPadding = PaddingValues(horizontal = 24.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     items(suggestions.size) { i -> val text = suggestions[i]
@@ -1219,6 +1217,13 @@ internal fun pickableFor(mime: String, item: GalleryMedia) = when {
 
 // Tagesgruppen mit Schlüssel „yyyy-MM-dd“ (monthStartIndices nimmt davon 7 Zeichen). Formatiert wird nur beim Tageswechsel:
 // sonst kostete jede neue Liste bei 100.000 Medien hunderte Millisekunden im Hauptthread
+// Suchvorschläge: zuletzt gesucht, die sechs neuesten Monate, die sechs größten Ordner (läuft im Hintergrund, sortiert die ganze Bibliothek)
+internal fun searchSuggestions(media: List<GalleryMedia>, locale: Locale, recent: List<String>): List<String> {
+    val month = SimpleDateFormat("MMMM yyyy", locale)
+    return (recent + media.sortedByDescending { it.timestamp }.asSequence().map { month.format(Date(it.timestamp)) }.distinct().take(6).toList() +
+        media.groupingBy { it.album }.eachCount().entries.sortedByDescending { it.value }.take(6).map { it.key }).distinct()
+}
+
 internal fun dayGroups(media: List<GalleryMedia>, zone: java.util.TimeZone,
     keyOf: (Long) -> String = SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).apply { timeZone = zone }.let { format -> { time: Long -> format.format(Date(time)) } }): Map<String, List<GalleryMedia>> {
     val calendar = java.util.Calendar.getInstance(zone)

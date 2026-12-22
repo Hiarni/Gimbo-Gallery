@@ -35,7 +35,9 @@ fun CreativeScreen(media:List<GalleryMedia>,onBack:()->Unit,onCollage:(List<Gall
     val total=analysis.task?.total?:0
     val current=remember(media) {media.associateBy {it.id}}
     val moods=remember(analysis.moods,current) {analysis.moods?.mapNotNull {mood->current[mood.media.id]?.takeIf {!it.isVideo}?.let {mood.copy(media=it)}}}
-    val memories=remember(media,LocalDate.now()) {mediaMemories(media)}
+    // Bei großen Bibliotheken dauert das Gruppieren spürbar: im Hintergrund rechnen, bis dahin keine (falsche) „Keine Erinnerungen“-Zeile
+    val today=LocalDate.now()
+    val memories by produceState<List<de.luma.gallery.model.MediaMemory>?>(null,media,today) {value=kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {mediaMemories(media,today)}}
     if(pick) PhotoChoiceDialog(media.filter {!it.isVideo},2,9,{pick=false}) {photos->pick=false;onCollage(photos,0xFFF8F7FA)}
     selectedMood?.let {mood->PhotoChoiceDialog(moods.orEmpty().filter {it.mood==mood}.sortedByDescending {it.score}.map {it.media},2,9,{selectedMood=null}) {photos->selectedMood=null;onCollage(photos,mood.background)}}
     Column(Modifier.fillMaxSize().safeDrawingPadding()) {
@@ -46,8 +48,9 @@ fun CreativeScreen(media:List<GalleryMedia>,onBack:()->Unit,onCollage:(List<Gall
         LazyColumn(Modifier.weight(1f).pageWidth(),contentPadding=PaddingValues(16.dp),verticalArrangement=Arrangement.spacedBy(16.dp)) {
             item {Button(onClick={pick=true},enabled=media.count {!it.isVideo}>=2,modifier=Modifier.fillMaxWidth()) {Icon(LumaIcons.Collage,null);Spacer(Modifier.width(8.dp));Text(strings.getString(R.string.collage_create))}}
             item {Text(strings.getString(R.string.memories_title),style=MaterialTheme.typography.titleLarge);Text(strings.getString(R.string.memories_hint),style=MaterialTheme.typography.bodySmall)}
-            if(memories.isEmpty()) item {Text(strings.getString(R.string.memories_empty),style=MaterialTheme.typography.bodyMedium)}
-            items(memories,key={it.key}) {memory->
+            val shown=memories.orEmpty()
+            if(memories?.isEmpty()==true) item {Text(strings.getString(R.string.memories_empty),style=MaterialTheme.typography.bodyMedium)}
+            items(shown,key={it.key}) {memory->
                 val month=LocalDate.of(memory.year,memory.month,1).format(DateTimeFormatter.ofPattern("LLLL yyyy",strings.configuration.locales[0]))
                 val title=if(memory.labelRes==R.string.memory_on_this_day) strings.getString(memory.labelRes,memory.year) else strings.getString(memory.labelRes,month)
                 CreativeCard(title,memory.media,{onCollection(memory.media,title)}) {

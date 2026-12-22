@@ -27,4 +27,17 @@ class DayGroupsTest {
         assertEquals(expected, actual)
         assertEquals(expected.keys.size - 1, calls)
     }
+
+    // Suchvorschläge (im Hintergrund berechnet): zuletzt gesucht, dann neueste Monate, dann größte Ordner, ohne Doppelte
+    @Test fun searchSuggestionsListRecentMonthsAndBiggestFolders() {
+        fun item(id: String, time: Long, album: String) = GalleryMedia(id, Uri.parse("content://media/$id"), "$id.jpg", album, time)
+        val utc = TimeZone.getTimeZone("UTC"); val calendar = Calendar.getInstance(utc)
+        fun at(month: Int) = calendar.apply { clear(); set(2026, month - 1, 10, 12, 0) }.timeInMillis
+        val default = TimeZone.getDefault(); TimeZone.setDefault(utc)
+        try {
+            val media = listOf(item("a", at(1), "Strand"), item("b", at(3), "Kamera"), item("c", at(2), "Kamera"), item("d", at(3), "Kamera"))
+            assertEquals(listOf("Kamera", "März 2026", "Februar 2026", "Jänner 2026", "Strand"),
+                searchSuggestions(media, Locale.forLanguageTag("de-AT"), listOf("Kamera")))
+        } finally { TimeZone.setDefault(default) }
+    }
 }
