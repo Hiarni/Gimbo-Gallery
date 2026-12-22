@@ -110,6 +110,11 @@ class ResumableTransferTest {
         assertTrue(runCatching{TransferTask.read(valid.json().replace("\"parent\":-1","\"parent\":0"))}.isFailure)
         valid.nodes.single().deleting=true;assertTrue(runCatching{TransferTask.read(valid.json())}.isFailure)
     }
+    // Ziel ist der Ordner, in dem die Datei schon liegt: weder „(2)“ noch gelöschtes Original
+    @Test fun movingIntoTheSameFolderLeavesTheFileAlone()=runBlocking {
+        engine().run(task(move=true).copy(destination=uri("root").toString())){}
+        assertTrue(provider.records.containsKey("source"));assertTrue(provider.records.keys.none{it.startsWith("new-")})
+    }
     @Test fun targetInsideSourceIsRejectedBeforeAnyDestinationIsCreated()=runBlocking {
         provider.addFolder("folder","root","Folder");provider.addFolder("inner","folder","Inner")
         val task=task("folder").copy(destination=uri("inner").toString())

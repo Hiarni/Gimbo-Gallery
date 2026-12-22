@@ -45,6 +45,9 @@ internal class ResumableTransfer(private val context: Context, private val check
             requireMessage(!task.move || task.sourceParent != null, R.string.provider_action_unsupported)
             checkpoint(task)
         }
+        // Schon im Zielordner: sonst entstünde eine „(2)“ und das Original würde gelöscht
+        if (task.move && task.nodes.isEmpty() && Uri.parse(task.sourceParent).let { from -> val to = Uri.parse(task.destination)
+            from.authority == to.authority && DocumentsContract.getDocumentId(from) == DocumentsContract.getDocumentId(to) }) return@withContext
         if (task.nodes.isEmpty()) {
             val seen = mutableSetOf<String>()
             suspend fun visit(entry: DocumentEntry, parent: Int, depth: Int) {
