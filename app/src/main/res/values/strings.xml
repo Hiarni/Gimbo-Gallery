@@ -391,6 +391,9 @@
     <string name="backup_saved">Project backup saved</string>
     <string name="backup_restored">Projects and albums added. Existing entries were preserved.</string>
     <string name="backup_failed">The project backup could not be saved or restored.</string>
+    <string name="archive_saved">Media archive saved</string>
+    <string name="archive_restored">Media, projects and albums restored. Existing entries were kept.</string>
+    <string name="archive_failed">The media archive could not be saved, read or restored.</string>
     <string name="backup_review">Add %1$d projects and %2$d albums? Original files and access permissions are not restored. Existing entries are kept.</string>
     <string name="restore_backup">Add from backup</string>
     <string name="file_tools">Files and folders</string>

@@ -43,6 +43,8 @@ class BackupService:Service() {
         job=scope.launch {
             var task:org.json.JSONObject?=null
             var message:String?=null
+            // Medienarchiv und Projektsicherung haben eigene Meldungen: sonst hieße ein Archiv mit tausenden Fotos „Projektsicherung“
+            fun isArchive()=task?.optString("operation")?.startsWith("ARCHIVE_")==true
             try {
                 withContext(Dispatchers.IO) {
                     val request=requireNotNull(BackupController.read(this@BackupService));task=request
@@ -78,7 +80,8 @@ class BackupService:Service() {
                     if(request.getString("status")=="REVIEW") BackupController.loadReview(this@BackupService,request)
                     else {
                         BackupController.update(BackupController.state.value.copy(archive=null,backup=null))
-                        message=strings.getString(if(operation in listOf(BackupOperation.PROJECT_RESTORE,BackupOperation.ARCHIVE_RESTORE)) R.string.backup_restored else R.string.backup_saved)
+                        message=strings.getString(when(operation) {BackupOperation.ARCHIVE_RESTORE->R.string.archive_restored;BackupOperation.PROJECT_RESTORE->R.string.backup_restored
+                            BackupOperation.ARCHIVE_WRITE->R.string.archive_saved;else->R.string.backup_saved})
                         written?.takeIf {it.skipped>0}?.let {result->message=strings.getQuantityString(R.plurals.backup_saved_skipped,result.skipped,result.skipped)+
                             (if(result.projectsSkipped>0) " "+strings.getQuantityString(R.plurals.backup_projects_skipped,result.projectsSkipped,result.projectsSkipped) else "")}
                     }
@@ -90,11 +93,11 @@ class BackupService:Service() {
             } catch(e:Exception) {
                 TaskRecovery.automatic(this@BackupService,"backup",false)
                 withContext(Dispatchers.IO) {task?.let {it.put("status","FAILED");BackupController.write(this@BackupService,it)}}
-                message=e.userMessage(strings,R.string.backup_failed)
+                message=e.userMessage(strings,if(isArchive()) R.string.archive_failed else R.string.backup_failed)
             } catch(e:VirtualMachineError) { // auch StackOverflowError aus tief verschachteltem JSON, sonst Absturzschleife über TaskRecovery
                 TaskRecovery.automatic(this@BackupService,"backup",false)
                 withContext(Dispatchers.IO) {task?.let {it.put("status","FAILED");BackupController.write(this@BackupService,it)}}
-                message=strings.getString(R.string.backup_failed)
+                message=strings.getString(if(isArchive()) R.string.archive_failed else R.string.backup_failed)
             } finally {
                 val status=task?.optString("status")
                 BackupController.update(BackupController.state.value.copy(running=false,interrupted=status in listOf("RUNNING","PAUSED","FAILED"),event=BackupController.state.value.event+1,message=message))

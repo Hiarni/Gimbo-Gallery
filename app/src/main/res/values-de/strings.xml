@@ -382,6 +382,9 @@
     <string name="backup_saved">Projektsicherung gespeichert</string>
     <string name="backup_restored">Projekte und Alben hinzugefügt. Vorhandene Einträge bleiben erhalten.</string>
     <string name="backup_failed">Die Projektsicherung konnte nicht gespeichert oder wiederhergestellt werden.</string>
+    <string name="archive_saved">Medienarchiv gespeichert</string>
+    <string name="archive_restored">Medien, Projekte und Alben wiederhergestellt. Vorhandene Einträge bleiben erhalten.</string>
+    <string name="archive_failed">Das Medienarchiv konnte nicht gespeichert, eingelesen oder wiederhergestellt werden.</string>
     <string name="backup_review">%1$d Projekte und %2$d Alben hinzufügen? Originaldateien und Zugriffsrechte werden nicht wiederhergestellt. Vorhandene Einträge bleiben erhalten.</string>
     <string name="restore_backup">Aus Sicherung hinzufügen</string>
     <string name="file_tools">Dateien und Ordner</string>
