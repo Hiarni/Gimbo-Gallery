@@ -35,6 +35,7 @@ import de.luma.gallery.localization.userMessage
 import de.luma.gallery.model.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.UUID
@@ -89,6 +90,8 @@ private fun ClipPlaybackSession(item: GalleryMedia, mute: Boolean, startMs: Long
         }
     }
     LaunchedEffect(player, startMs, endMs) {
+        // Beim Ziehen am Trimmregler erst nach einer kurzen Pause neu laden, nicht bei jedem Zwischenwert
+        if (player.mediaItemCount > 0) delay(150)
         videoPreviewOperation(currentFailure) {
             val builder = MediaItem.Builder().setUri(item.uri)
             if (endMs > startMs) builder.setClippingConfiguration(MediaItem.ClippingConfiguration.Builder()
@@ -107,6 +110,8 @@ private fun ClipPlaybackSession(item: GalleryMedia, mute: Boolean, startMs: Long
     LaunchedEffect(player, info, listOf(recipe?.brightness, recipe?.contrast, recipe?.saturation, recipe?.caption,
         recipe?.quarterTurns, recipe?.flipHorizontal, recipe?.flipVertical, recipe?.cropBounds,
         recipe?.aspectRatio, recipe?.fillFrame, recipe?.temperature, recipe?.tint, recipe?.outputHeight)) {
+        // Effekte bauen die Wiedergabekette neu auf: Reglerbewegungen zusammenfassen
+        delay(100)
         videoPreviewOperation(currentFailure) {
             player.setVideoEffects(recipe?.let { r -> val size = info?.takeIf { r.caption?.visible == true }?.let { VideoCompositionFactory.previewSize(r, it) }; VideoEffects.visual(r, size?.width, size?.height) } ?: emptyList())
             if (!player.isPlaying) player.seekTo(player.currentPosition)
