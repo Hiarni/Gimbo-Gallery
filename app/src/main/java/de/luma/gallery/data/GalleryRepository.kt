@@ -95,7 +95,8 @@ class GalleryRepository internal constructor(private val context: Context, priva
                     }
                     var rows = 0
                     var added = 0
-                    resolver.query(collection, projection.toTypedArray(), args, null)?.use { cursor ->
+                    // Kein Cursor (MediaProvider startet gerade neu): Fehler statt einer still unvollständigen Bibliothek
+                    (resolver.query(collection, projection.toTypedArray(), args, null) ?: de.luma.gallery.localization.messageError(R.string.media_load_failed)).use { cursor ->
                         while (cursor.moveToNext()) {
                             currentCoroutineContext().ensureActive()
                             rows++

@@ -39,15 +39,25 @@ class LibraryPagingTest {
         assertEquals(5003, GalleryRepository(context).loadLibrary().size)
         assertEquals(2, provider.calls)
     }
+    // Liefert MediaStore keinen Cursor, ist die Bibliothek unvollständig: Fehler statt still nur der Videos
+    @Test fun aMissingCursorIsAnErrorNotAnEmptyLibrary() = runBlocking {
+        val provider = MediaProvider().apply { noCursorForImages = true }
+        ShadowContentResolver.registerProviderInternal("media", provider)
+        val context = RuntimeEnvironment.getApplication()
+        context.getSharedPreferences("luma", 0).edit().remove("imports").commit()
+        assertTrue(runCatching { GalleryRepository(context).loadLibrary() }.isFailure)
+    }
     class MediaProvider : ContentProvider() {
+        var noCursorForImages = false
         var ignoreLimit = false
         var calls = 0
         var maxRows = 0
         val cursors = mutableListOf<MatrixCursor>()
         override fun onCreate() = true
-        override fun query(uri: Uri, projection: Array<out String>?, args: Bundle?, signal: CancellationSignal?): Cursor {
+        override fun query(uri: Uri, projection: Array<out String>?, args: Bundle?, signal: CancellationSignal?): Cursor? {
             calls++
             val video = uri.path.orEmpty().contains("video")
+            if (noCursorForImages && !video) return null
             val before = args?.getStringArray(android.content.ContentResolver.QUERY_ARG_SQL_SELECTION_ARGS)
             val count = if (video) 3 else 5000
             val ids = (count downTo 1).filter { id -> before == null || id / 5L < before[0].toLong() || id / 5L == before[0].toLong() && id < before[2].toLong() }
