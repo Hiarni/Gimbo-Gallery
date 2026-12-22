@@ -40,6 +40,9 @@ data class PhotoMarkup(val id: String, val kind: MarkupKind,
     }
     // Neue Markierung im Stil der letzten, aber immer sichtbar: eine unter „Ebenen“ ausgeblendete Vorlage ließe jeden neuen Strich verschwinden
     fun next(id: String, points: List<MarkupPoint>) = copy(id = id, points = points, visible = true, opacity = if (opacity > 0f) opacity else 1f)
+    // Zu klein, um eine gewollte Markierung zu sein; ein gerader Pfeil hat in einer Richtung kaum Ausdehnung
+    val tiny: Boolean get() { val wide = right - left >= .005f; val high = bottom - top >= .005f
+        return !stroke && if (kind == MarkupKind.ARROW) !wide && !high else !wide || !high }
     val stroke get() = kind in listOf(MarkupKind.BRUSH, MarkupKind.CLONE, MarkupKind.HEAL, MarkupKind.INPAINT)
     val left get() = points.minOf { it.x }
     val top get() = points.minOf { it.y }
@@ -64,7 +67,10 @@ data class PhotoMarkup(val id: String, val kind: MarkupKind,
         }
         val x = start(centerX, w, left, right); val y = start(centerY, h, top, bottom)
         fun reach(value: Float) = value.coerceIn(OVERLAY_MIN, OVERLAY_MAX)
-        return copy(points = listOf(MarkupPoint(reach(x), reach(y)), MarkupPoint(reach(x + w), reach(y + h))))
+        // Reihenfolge je Achse behalten: ein Pfeil zeigt vom ersten zum letzten Punkt
+        val across = listOf(reach(x), reach(x + w)).let { if (points.first().x > points.last().x) it.reversed() else it }
+        val down = listOf(reach(y), reach(y + h)).let { if (points.first().y > points.last().y) it.reversed() else it }
+        return copy(points = listOf(MarkupPoint(across[0], down[0]), MarkupPoint(across[1], down[1])))
     }
 }
 

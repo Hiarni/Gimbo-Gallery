@@ -16,6 +16,21 @@ class PhotoMarkupTest {
         assertEquals(mark.color, resized.color)
     }
 
+    @Test fun resizingAnArrowKeepsItsDirection() {
+        val start = MarkupPoint(.8f, .3f); val end = MarkupPoint(.4f, .7f)
+        for (points in listOf(listOf(start, end), listOf(end, start), listOf(MarkupPoint(.8f, .7f), MarkupPoint(.4f, .3f)))) {
+            val arrow = PhotoMarkup("a", MarkupKind.ARROW, points).resized(.2f, .1f)
+            assertEquals(points[0].x > points[1].x, arrow.points[0].x > arrow.points[1].x)
+            assertEquals(points[0].y > points[1].y, arrow.points[0].y > arrow.points[1].y)
+            assertEquals(.2f, arrow.right - arrow.left, .0001f); assertEquals(.6f, arrow.centerX, .0001f)
+        }
+    }
+    @Test fun aStraightArrowIsNotTooSmall() {
+        fun mark(kind: MarkupKind, x: Float, y: Float) = PhotoMarkup("a", kind, listOf(MarkupPoint(.2f, .5f), MarkupPoint(.2f + x, .5f + y)))
+        assertFalse(mark(MarkupKind.ARROW, .4f, 0f).tiny); assertFalse(mark(MarkupKind.ARROW, 0f, .4f).tiny); assertTrue(mark(MarkupKind.ARROW, .001f, .001f).tiny)
+        assertTrue(mark(MarkupKind.RECTANGLE, .4f, 0f).tiny); assertFalse(mark(MarkupKind.RECTANGLE, .4f, .1f).tiny); assertFalse(mark(MarkupKind.BRUSH, 0f, 0f).tiny)
+    }
+
     @Test fun aNewMarkupTakesTheStyleButNeverTheHiddenStateOfTheLastOne() {
         val hidden = PhotoMarkup("old", MarkupKind.BRUSH, listOf(MarkupPoint(.1f, .1f)), color = 0xFF00FF00L, width = .03f, visible = false, opacity = 0f)
         val next = hidden.next("new", listOf(MarkupPoint(.5f, .5f)))

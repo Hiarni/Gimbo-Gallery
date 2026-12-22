@@ -54,7 +54,7 @@ fun PhotoMarkupPreview(bitmap: Bitmap, selected: PhotoMarkup?, tool: MarkupKind,
                     ((at.y - image.top) / image.height).coerceIn(0f, 1f))
                 fun end() {
                     pending?.let { mark ->
-                        if (mark.stroke || mark.right - mark.left >= .005f && mark.bottom - mark.top >= .005f) create(mark)
+                        if (!mark.tiny) create(mark)
                     }
                     pending = null
                     if (moving) finish()
