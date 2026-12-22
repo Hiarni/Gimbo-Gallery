@@ -45,14 +45,21 @@ fun DuplicatesScreen(state:GalleryState,selection:Set<String>,onSelection:(Set<S
     var filter by rememberSaveable {mutableStateOf<DuplicateKind?>(null)}
     val report=state.duplicateReport
     // Entfernt wird nur, was der Filter zeigt: Ausgeblendete Markierungen bleiben erhalten und gelten wieder unter „Alle“
-    val shown=remember(selection,filter,report) {if(filter==null) selection else report?.groups.orEmpty().filter {it.kind==filter}.flatMap {g->g.files.map {it.media.id}}.toSet().let {ids->selection.filterTo(LinkedHashSet()) {it in ids}}}
+    val shown=remember(selection,filter,report) {if(report==null) emptySet() else if(filter==null) selection else report.groups.filter {it.kind==filter}.flatMap {g->g.files.map {it.media.id}}.toSet().let {ids->selection.filterTo(LinkedHashSet()) {it in ids}}}
     // Wie Galerie, Alben und Papierkorb: Zurück hebt zuerst die sichtbare Auswahl auf, ausgeblendete Markierungen bleiben
     androidx.activity.compose.BackHandler(shown.isNotEmpty()) {onSelection(selection-shown)}
     val currentReport by rememberUpdatedState(report)
     val context=LocalContext.current
     val scope=rememberCoroutineScope()
     var sharpening by remember {mutableStateOf<Pair<Int,Int>?>(null)}
-    LaunchedEffect(report) {onSelection(selection.intersect(report?.groups.orEmpty().flatMap {it.files}.map {it.media.id}.toSet()))}
+    // Nach einem Prozessende lädt das Ergebnis erst: bis dahin sagt es nichts über die Markierungen
+    LaunchedEffect(report) {if(report!=null) onSelection(selection.intersect(report.groups.flatMap {it.files}.map {it.media.id}.toSet()))}
+    val currentSelection by rememberUpdatedState(selection)
+    // Neu markiert wird nur die eigene Art, Markierungen der anderen bleiben
+    fun mark(kind:DuplicateKind,report:DuplicateReport,ids:Set<String>) {
+        val own=report.groups.filter {it.kind==kind}.flatMapTo(HashSet()) {g->g.files.map {it.media.id}}
+        onSelection((currentSelection-own+ids).take(MEDIA_ACTION_LIMIT).toSet())
+    }
     val withNotifications=rememberWithNotifications()
     Column(Modifier.fillMaxSize().safeDrawingPadding()) {
         Row(Modifier.fillMaxWidth().padding(horizontal=8.dp),verticalAlignment=Alignment.CenterVertically) {
@@ -95,8 +102,8 @@ fun DuplicatesScreen(state:GalleryState,selection:Set<String>,onSelection:(Set<S
                             items(DuplicateKind.entries) {kind->FilterChip(filter==kind,{filter=kind},{Text(strings.getString(kind.labelRes))})}
                         }
                         FlowRow(verticalArrangement=Arrangement.Center) {
-                            if(report.groups.any {it.kind==DuplicateKind.EXACT}) TextButton(onClick={onSelection(report.exactExtras())},enabled=!checking && sharpening==null) {Text(strings.getString(R.string.duplicates_select_extras))}
-                            if(report.groups.any {it.kind==DuplicateKind.SIMILAR}) TextButton(onClick={
+                            if(filter!=DuplicateKind.SIMILAR && report.groups.any {it.kind==DuplicateKind.EXACT}) TextButton(onClick={mark(DuplicateKind.EXACT,report,report.exactExtras())},enabled=!checking && sharpening==null) {Text(strings.getString(R.string.duplicates_select_extras))}
+                            if(filter!=DuplicateKind.EXACT && report.groups.any {it.kind==DuplicateKind.SIMILAR}) TextButton(onClick={
                                 val files=report.groups.filter {it.kind==DuplicateKind.SIMILAR}.flatMap {it.files}
                                 // Gleicher Inhalt hat gleiche Schärfe: jede Datei nur einmal messen
                                 val unique=files.distinctBy {it.sha256}
@@ -104,7 +111,7 @@ fun DuplicatesScreen(state:GalleryState,selection:Set<String>,onSelection:(Set<S
                                 scope.launch {
                                     try {
                                         val byHash=unique.mapIndexed {index,file->(file.sha256 to Sharpness.score(context,file.media)).also {sharpening=index+1 to unique.size}}.toMap()
-                                        if(currentReport===report) onSelection(report.sharpestExtras(files.associate {it.media.id to byHash[it.sha256]}))
+                                        if(currentReport===report) mark(DuplicateKind.SIMILAR,report,report.sharpestExtras(files.associate {it.media.id to byHash[it.sha256]}))
                                     } finally {sharpening=null}
                                 }
                             },enabled=!checking && sharpening==null) {

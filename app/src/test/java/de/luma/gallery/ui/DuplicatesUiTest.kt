@@ -69,6 +69,30 @@ class DuplicatesUiTest {
         compose.runOnUiThread {compose.activity.onBackPressedDispatcher.onBackPressed()}
         compose.runOnIdle {assertTrue(selected.isEmpty());assertEquals(0,left);assertFalse(compose.activity.isFinishing)}
     }
+    // Nach einem Prozessende lädt das Ergebnis erst nach: die Markierungen bleiben, zum Entfernen steht so lange nichts bereit
+    @Test fun marksSurviveUntilTheReportIsLoadedAgain() {
+        var selected by mutableStateOf(setOf("2","gone"));var state by mutableStateOf(GalleryState(media=photos))
+        compose.setContent {LumaTheme(AppSettings()) {DuplicatesScreen(state,selected,{selected=it},{},{_,_->},{},{},{_,_->},{})}}
+        compose.runOnIdle {assertEquals(setOf("2","gone"),selected)}
+        compose.onNodeWithText("Entfernen prüfen").assertDoesNotExist()
+        compose.runOnIdle {state=state.copy(duplicateReport=report(DuplicateKind.EXACT))}
+        compose.runOnIdle {assertEquals(setOf("2"),selected)}
+        compose.onNodeWithText("Entfernen prüfen").assertExists()
+    }
+    // Die Auswahlknöpfe wirken nur auf das, was der Filter zeigt, und lassen Markierungen der anderen Art stehen
+    @Test fun selectionButtonsFollowTheFilterAndKeepOtherMarks() {
+        val more=(3..4).map {GalleryMedia("$it",Uri.parse("content://media/external/images/media/$it"),"$it.jpg","Camera",0,size=100)}
+        val mixed=DuplicateReport(report(DuplicateKind.EXACT).groups+DuplicateGroup("similar",DuplicateKind.SIMILAR,more.map {DuplicateFile(it,"h${it.id}",100)}),4,0)
+        var selected by mutableStateOf(setOf("3"))
+        compose.setContent {LumaTheme(AppSettings()) {DuplicatesScreen(GalleryState(media=photos+more,duplicateReport=mixed),selected,{selected=it},{},{_,_->},{},{},{_,_->},{})}}
+        compose.onNodeWithText("Zusätzliche identische Kopien markieren").performScrollTo().performClick()
+        compose.runOnIdle {assertEquals(setOf("3","2"),selected)}
+        fun filter(name:String)=compose.onNode(hasText(name) and hasClickAction()).performScrollTo().performClick()
+        filter("Identische Dateien")
+        compose.onNodeWithText("Zusätzliche identische Kopien markieren").assertExists();compose.onNodeWithText("Bestes Foto behalten").assertDoesNotExist()
+        filter("Ähnliche Fotos")
+        compose.onNodeWithText("Zusätzliche identische Kopien markieren").assertDoesNotExist();compose.onNodeWithText("Bestes Foto behalten").assertExists()
+    }
     @Test fun similarPhotosHaveNoAutomaticExtraCopySelection() {
         var selected by mutableStateOf(emptySet<String>())
         compose.setContent {LumaTheme(AppSettings()) {DuplicatesScreen(GalleryState(media=photos,duplicateReport=report(DuplicateKind.SIMILAR)),selected,{selected=it},{},{_,_->},{},{},{_,_->},{})}}
