@@ -61,12 +61,16 @@ fun ShortcutEditor(keys:List<String>,albums:List<VirtualAlbum>,onChange:(List<St
     // Kacheln gelöschter Alben fallen weg, sonst tauschten Hoch/Runter mit unsichtbaren Einträgen
     val shown=keys.filter {it in shortcutInfo || albums.isEmpty() || albums.any {a->"album:${a.id}"==it}}
     val all=shown+shortcutInfo.keys.filter {it !in shown}+albums.map {"album:${it.id}"}.filter {it !in shown}
+    // Solange die Alben laden, bleiben ihre Kacheln gespeichert, aber unsichtbar: Hoch/Runter tauscht nur mit sichtbaren Nachbarn
+    val rendered=shown.filter {it in shortcutInfo || albums.any {a->"album:${a.id}"==it}}
+    fun move(key:String,by:Int) {val other=rendered[rendered.indexOf(key)+by]
+        onChange(shown.toMutableList().apply {val i=indexOf(key);val j=indexOf(other);this[i]=other;this[j]=key})}
     Column(verticalArrangement=Arrangement.spacedBy(2.dp)) {
         all.forEach {key->
             val info=shortcutInfo[key]
             val album=if(key.startsWith("album:")) albums.find {it.id==key.removePrefix("album:")} else null
             if(info==null && album==null) return@forEach
-            val visible=key in shown;val index=shown.indexOf(key)
+            val visible=key in shown;val index=rendered.indexOf(key)
             Row(Modifier.fillMaxWidth().heightIn(min=52.dp),verticalAlignment=Alignment.CenterVertically) {
                 Surface(shape=RoundedCornerShape(12.dp),color=info?.let {Color(it.third).copy(alpha=.16f)} ?: MaterialTheme.colorScheme.secondaryContainer) {
                     Icon(info?.second ?: LumaIcons.FolderOpen,null,Modifier.padding(8.dp).size(20.dp),tint=info?.let {Color(it.third)} ?: MaterialTheme.colorScheme.onSecondaryContainer)
@@ -74,8 +78,8 @@ fun ShortcutEditor(keys:List<String>,albums:List<VirtualAlbum>,onChange:(List<St
                 val name=info?.let {strings.getString(it.first)} ?: album!!.name
                 Text(name,Modifier.weight(1f).padding(horizontal=12.dp),maxLines=1,overflow=TextOverflow.Ellipsis)
                 if(visible) {
-                    IconButton(onClick={onChange(shown.toMutableList().apply {add(index-1,removeAt(index))})},enabled=index>0) {Icon(LumaIcons.ArrowUpward,strings.getString(R.string.move_up)+": "+name)}
-                    IconButton(onClick={onChange(shown.toMutableList().apply {add(index+1,removeAt(index))})},enabled=index<shown.lastIndex) {Icon(LumaIcons.ArrowDownward,strings.getString(R.string.move_down)+": "+name)}
+                    IconButton(onClick={move(key,-1)},enabled=index>0) {Icon(LumaIcons.ArrowUpward,strings.getString(R.string.move_up)+": "+name)}
+                    IconButton(onClick={move(key,1)},enabled=index<rendered.lastIndex) {Icon(LumaIcons.ArrowDownward,strings.getString(R.string.move_down)+": "+name)}
                 }
                 Switch(visible,{onChange(if(it) shown+key else shown-key)},modifier=Modifier.padding(start=4.dp).semantics {contentDescription=name})
             }

@@ -29,4 +29,12 @@ class ShortcutEditorTest {
         compose.onNodeWithContentDescription("Papierkorb").performClick()
         compose.runOnIdle { assertEquals(listOf("favorites", "album:a1"), keys) }
     }
+    // Alben noch nicht geladen: ihre Kachel bleibt gespeichert, Verschieben tauscht nur mit sichtbaren Nachbarn
+    @Test fun reorderingWhileAlbumsLoadSwapsVisibleNeighboursAndKeepsTheAlbum() {
+        var keys by mutableStateOf(listOf("favorites", "album:a1", "trash"))
+        compose.setContent { MaterialTheme { ShortcutEditor(keys, emptyList()) { keys = it } } }
+        compose.onNodeWithContentDescription("Nach unten: Favoriten").performClick()
+        compose.runOnIdle { assertEquals(listOf("trash", "album:a1", "favorites"), keys) }
+        compose.onNodeWithContentDescription("Nach unten: Favoriten").assertIsNotEnabled()
+    }
 }
