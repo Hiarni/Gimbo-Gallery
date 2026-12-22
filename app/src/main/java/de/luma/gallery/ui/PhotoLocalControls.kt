@@ -67,8 +67,8 @@ fun PhotoMaskControls(recipe: PhotoRecipe, onChange: (PhotoRecipe) -> Unit, onFi
             EditorSlider(strings.getString(R.string.mask_range_start), mask.rangeStart, 0f..1f, { onChange(updated(mask.copy(rangeStart = it, rangeEnd = maxOf(it, mask.rangeEnd)))) }, onFinish)
             EditorSlider(strings.getString(R.string.mask_range_end), mask.rangeEnd, 0f..1f, { onChange(updated(mask.copy(rangeEnd = it, rangeStart = minOf(it, mask.rangeStart)))) }, onFinish)
         }
-        EditorSlider(strings.getString(R.string.mask_center_x), mask.x * 100, 0f..100f, { onChange(updated(mask.copy(x = (it / 100).coerceIn(0f, 1f)))) }, onFinish)
-        EditorSlider(strings.getString(R.string.mask_center_y), mask.y * 100, 0f..100f, { onChange(updated(mask.copy(y = (it / 100).coerceIn(0f, 1f)))) }, onFinish)
+        EditorSlider(strings.getString(R.string.mask_center_x), mask.x * 100, 0f..100f, { onChange(updated(mask.copy(x = (it / 100).coerceIn(OVERLAY_MIN, OVERLAY_MAX)))) }, onFinish)
+        EditorSlider(strings.getString(R.string.mask_center_y), mask.y * 100, 0f..100f, { onChange(updated(mask.copy(y = (it / 100).coerceIn(OVERLAY_MIN, OVERLAY_MAX)))) }, onFinish)
         EditorSlider(strings.getString(R.string.mask_width), mask.width, .01f..1f, { onChange(updated(mask.copy(width = it))) }, onFinish)
         EditorSlider(strings.getString(R.string.mask_height), mask.height, .01f..1f, { onChange(updated(mask.copy(height = it))) }, onFinish)
         EditorSlider(strings.getString(R.string.mask_feather), mask.feather, 0f..1f, { onChange(updated(mask.copy(feather = it))) }, onFinish)

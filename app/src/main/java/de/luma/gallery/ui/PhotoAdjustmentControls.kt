@@ -50,8 +50,13 @@ fun PhotoAdjustmentControls(page: PhotoToolPage, recipe: PhotoRecipe, onChange: 
 
 @Composable
 @OptIn(ExperimentalMaterial3Api::class)
-internal fun EditorSlider(label: String, value: Float, range: ClosedFloatingPointRange<Float>, onChange: (Float) -> Unit, onFinish: () -> Unit) {
+internal fun EditorSlider(label: String, value: Float, limits: ClosedFloatingPointRange<Float>, onChange: (Float) -> Unit, onFinish: () -> Unit) {
     val strings = appStrings()
+    // Nach einem Zuschnitt dürfen Ebenen über den üblichen Bereich hinausgehen: der Regler wächst mit, statt den Wert beim ersten Antippen abzuschneiden.
+    // Nur wachsen, nie schrumpfen, damit der Daumen beim Ziehen nicht springt
+    val reach = remember(limits) { arrayOf(limits) }
+    if (value.isFinite() && value !in reach[0]) reach[0] = minOf(reach[0].start, value)..maxOf(reach[0].endInclusive, value)
+    val range = reach[0]
     var editing by remember { mutableStateOf(false) }
     var number by remember(value) { mutableStateOf("%.3f".format(java.util.Locale.ROOT,value)) }
     val parsed=number.replace(',', '.').toFloatOrNull()?.takeIf {it.isFinite() && it in range}
