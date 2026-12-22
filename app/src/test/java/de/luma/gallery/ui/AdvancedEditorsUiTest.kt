@@ -33,12 +33,10 @@ class AdvancedEditorsUiTest {
             compose.runOnIdle{assertTrue(mask.value.points.size>2);assertEquals(1,commits);assertTrue(mask.value.weight(.5f,.5f)>0);assertEquals(0f,mask.value.weight(.5f,.8f),0f)}
         }finally{bitmap.recycle()}
     }
-    @Test fun collapsedVideoToolsExpandAndSaveACameraKeyframe(){
+    @Test fun videoToolsSaveACameraKeyframe(){
         val source=GalleryMedia("id",Uri.parse("content://media/video/1"),"A.mp4","",0,true,4000)
         val recipe=mutableStateOf(VideoRecipe(0,4000));val failures=mutableListOf<String>()
         compose.setContent{MaterialTheme{Column(Modifier.height(700.dp).verticalScroll(rememberScrollState())){VideoAdvancedControls(source,recipe.value,{recipe.value=it},{},{recipe.value=it},{failures+=it})}}}
-        compose.onNodeWithText("Keyframes").assertDoesNotExist()
-        compose.onNodeWithText("Erweiterte Schnittwerkzeuge").performClick()
         compose.onNodeWithText("Keyframes").performScrollTo().performClick()
         compose.onNodeWithContentDescription("Zoom").performScrollTo().performSemanticsAction(SemanticsActions.SetProgress){it(2f)}
         compose.onNodeWithText("Keyframe speichern").performScrollTo().performClick()
@@ -48,7 +46,6 @@ class AdvancedEditorsUiTest {
         val source=GalleryMedia("id",Uri.parse("content://media/video/1"),"A.mp4","",0,true,4000)
         val recipe=mutableStateOf(VideoRecipe(0,4000))
         compose.setContent{MaterialTheme{Column(Modifier.height(700.dp).verticalScroll(rememberScrollState())){VideoAdvancedControls(source,recipe.value,{recipe.value=it},{},{recipe.value=it},{})}}}
-        compose.onNodeWithText("Erweiterte Schnittwerkzeuge").performClick()
         compose.onNodeWithText("Zeitgesteuerte Überlagerungen").performScrollTo().performClick()
         compose.onNodeWithText("Text hinzufügen").performScrollTo().performClick()
         compose.onNodeWithText("Textinhalt").performTextInput("Hallo")

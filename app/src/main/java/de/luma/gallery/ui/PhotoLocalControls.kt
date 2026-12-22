@@ -26,14 +26,13 @@ fun PhotoHslControls(recipe: PhotoRecipe, onChange: (PhotoRecipe) -> Unit, onFin
 }
 
 @Composable
-fun PhotoMaskControls(recipe: PhotoRecipe, onChange: (PhotoRecipe) -> Unit, onFinish: () -> Unit, onCommit: (PhotoRecipe) -> Unit, selectedId: String? = null, onSelect: (String) -> Unit = {}) {
+fun PhotoMaskControls(recipe: PhotoRecipe, onChange: (PhotoRecipe) -> Unit, onFinish: () -> Unit, onCommit: (PhotoRecipe) -> Unit, selectedId: String?, onSelect: (String) -> Unit) {
     val strings = appStrings()
-    var selected by remember { mutableStateOf<String?>(null) }
-    val mask = recipe.masks.find { it.id == (selectedId ?: selected) } ?: recipe.masks.firstOrNull()
+    val mask = recipe.masks.find { it.id == selectedId } ?: recipe.masks.firstOrNull()
     Text(strings.getString(R.string.mask_hint), style = MaterialTheme.typography.bodySmall)
-    TextButton(onClick = { val value = PhotoMask(UUID.randomUUID().toString()); selected = value.id; onSelect(value.id); onCommit(recipe.copy(masks = recipe.masks + value)) }, enabled = recipe.masks.size < 8) { Text(strings.getString(R.string.add_mask)) }
+    TextButton(onClick = { val value = PhotoMask(UUID.randomUUID().toString()); onSelect(value.id); onCommit(recipe.copy(masks = recipe.masks + value)) }, enabled = recipe.masks.size < 8) { Text(strings.getString(R.string.add_mask)) }
     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        itemsIndexed(recipe.masks, key = { _, value -> value.id }) { index, value -> FilterChip(mask?.id == value.id, { selected = value.id; onSelect(value.id) }, { Text("${index + 1}") }) }
+        itemsIndexed(recipe.masks, key = { _, value -> value.id }) { index, value -> FilterChip(mask?.id == value.id, { onSelect(value.id) }, { Text("${index + 1}") }) }
     }
     if (mask != null) {
         fun updated(value: PhotoMask) = recipe.copy(masks = recipe.masks.map { if (it.id == mask.id) value else it })

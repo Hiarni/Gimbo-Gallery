@@ -42,13 +42,19 @@ class VaultRepositoryTest {
                 assertArrayEquals(original.copyOfRange(offset.toInt(),offset.toInt()+size),buffer.copyOf(size))
             }
         }
-        val target=File(context.cacheDir,"decrypted-test");repository.decrypt(key,item,target);assertArrayEquals(original,target.readBytes())
+        assertArrayEquals(original,plain(key,item))
+    }
+    // Ganzer Klartext über denselben Weg wie Ansicht und Wiederherstellen
+    private fun plain(key:ByteArray,item:VaultItem)=repository.dataSource(key,item).use {data->
+        val out=java.io.ByteArrayOutputStream();val buffer=ByteArray(65536);var position=0L
+        while(position<data.size) {val count=data.readAt(position,buffer,0,buffer.size);require(count>0);out.write(buffer,0,count);position+=count}
+        out.toByteArray()
     }
     @Test fun tamperingOrWrongKeysCannotProduceAUsablePlaintextFile():Unit=runBlocking {
-        val item=secure();val target=File(context.cacheDir,"decrypted-test")
-        assertTrue(runCatching {repository.decrypt(ByteArray(32),item,target)}.isFailure);assertFalse(target.exists())
+        val item=secure()
+        assertTrue(runCatching {plain(ByteArray(32),item)}.isFailure)
         RandomAccessFile(File(directory,"${item.id}.media"),"rw").use {file->file.seek(42);val value=file.read();file.seek(42);file.write(value xor 1)}
-        assertTrue(runCatching {repository.decrypt(key,item,target)}.isFailure);assertFalse(target.exists());assertTrue(source.exists())
+        assertTrue(runCatching {plain(key,item)}.isFailure);assertTrue(source.exists())
     }
     @Test fun truncatedOrReorderedEncryptedChunksAreRejected():Unit=runBlocking {
         val item=secure();val encrypted=File(directory,"${item.id}.media");val original=encrypted.readBytes()

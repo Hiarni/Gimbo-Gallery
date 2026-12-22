@@ -117,16 +117,6 @@ class VaultRepository(context:Context) {
         } catch(e:Throwable) {if(!File(directory,"$id.meta").isFile) target.delete();throw e}
         finally {mediaKey.fill(0);temporary.delete()}
     }
-    internal suspend fun decrypt(key:ByteArray,item:VaultItem,target:File,check:()->Unit={})=withContext(Dispatchers.IO) {
-        require(item.id.matches(Regex("[a-f0-9-]{36}")))
-        try {
-            dataSource(key,item,check).use {source->target.outputStream().use {output->
-                val buffer=ByteArray(65536);var position=0L
-                while(position<source.size) {ensureActive();check();val count=source.readAt(position,buffer,0,buffer.size);require(count>0);output.write(buffer,0,count);position+=count}
-            }}
-            require(target.length()==item.bytes);check()
-        } catch(e:Throwable) {target.delete();throw e}
-    }
     internal suspend fun restore(key:ByteArray,item:VaultItem):Uri=withContext(Dispatchers.IO) {
         // Einträge aus 2.1.0 ohne Endung tragen keinen Bildtyp: am Dateianfang erkennen statt pauschal JPEG
         val mime=if(item.mime.startsWith("image/") || item.media.isVideo) restoreMime(item.mime,item.media.isVideo)

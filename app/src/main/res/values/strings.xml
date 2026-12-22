@@ -549,8 +549,6 @@
     <string name="mask_range_start">Range start</string>
     <string name="mask_range_end">Range end</string>
     <string name="inpaint_brush">Content-aware repair</string>
-    <string name="video_advanced">Advanced timeline tools</string>
-    <string name="video_advanced_hide">Hide advanced tools</string>
     <string name="video_advanced_hint">Positions refer to the finished timeline. Overlaps shorten it; each overlap is limited to half of either adjacent clip. Keyframes interpolate linearly.</string>
     <string name="video_crossfade">Clip crossfade (s)</string>
     <string name="video_keyframes">Keyframes</string>

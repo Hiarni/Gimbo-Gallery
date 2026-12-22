@@ -34,9 +34,8 @@ internal suspend fun importMusic(context: Context, uri: Uri, fallbackName: Strin
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun VideoAdvancedControls(source: GalleryMedia, recipe: VideoRecipe, onChange: (VideoRecipe) -> Unit,
-    onFinish: () -> Unit, onCommit: (VideoRecipe) -> Unit, onError: (String) -> Unit, onSeek: (Long) -> Unit = {}, collapsible: Boolean = true) {
+    onFinish: () -> Unit, onCommit: (VideoRecipe) -> Unit, onError: (String) -> Unit, onSeek: (Long) -> Unit = {}) {
     val strings=appStrings(); val context=LocalContext.current; val scope=rememberCoroutineScope()
-    var expanded by rememberSaveable { mutableStateOf(false) }
     var keyTime by remember { mutableFloatStateOf(0f) }
     var frame by remember { mutableStateOf(VideoKeyframe(0)) }
     var trackId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -72,11 +71,6 @@ fun VideoAdvancedControls(source: GalleryMedia, recipe: VideoRecipe, onChange: (
             finally { importing=false }
         }
     } }
-    // Im eigenen Reiter „Erweitert“ des Videoeditors ist das Aufklappen überflüssig
-    if(collapsible) {
-        TextButton(onClick={expanded=!expanded}) { Text(strings.getString(if(expanded) R.string.video_advanced_hide else R.string.video_advanced)) }
-        if(!expanded) return
-    }
     Text(strings.getString(R.string.video_advanced_hint),style=MaterialTheme.typography.bodySmall)
     EditorSlider(strings.getString(R.string.video_crossfade),recipe.crossfadeMs/1000f,0f..5f,{onChange(recipe.copy(crossfadeMs=(it*1000).toLong()))},onFinish)
     EditorSection(strings.getString(R.string.video_keyframes),LumaIcons.Curve) {

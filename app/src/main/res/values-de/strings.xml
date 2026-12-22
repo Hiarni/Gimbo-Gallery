@@ -540,8 +540,6 @@
     <string name="mask_range_start">Bereichsanfang</string>
     <string name="mask_range_end">Bereichsende</string>
     <string name="inpaint_brush">Inhaltsbasierte Reparatur</string>
-    <string name="video_advanced">Erweiterte Schnittwerkzeuge</string>
-    <string name="video_advanced_hide">Erweiterte Werkzeuge einklappen</string>
     <string name="video_advanced_hint">Positionen beziehen sich auf die fertige Zeitachse. Überlappungen verkürzen sie; jede Überlappung ist auf die halbe Länge der benachbarten Clips begrenzt. Keyframes werden linear interpoliert.</string>
     <string name="video_crossfade">Clip-Überblendung (s)</string>
     <string name="video_keyframes">Keyframes</string>
