@@ -373,7 +373,7 @@ fun GalleryApp(vm: GalleryViewModel) {
         onDispose { owner.lifecycle.removeObserver(observer) }
     }
     LaunchedEffect(Unit) { vm.messages.collect { snackbar.showSnackbar(it) } }
-    LaunchedEffect(Unit) { vm.interruptedNotice?.let { vm.interruptedNotice = null; snackbar.showSnackbar(it) } }
+    LaunchedEffect(Unit) { vm.interruptedNotice.collect { notice -> if (notice != null) { vm.interruptedNotice.value = null; snackbar.showSnackbar(notice) } } }
     LaunchedEffect(transfer.event) { if (transfer.event > vm.handledTransferEvent) { vm.handledTransferEvent=transfer.event; vm.refresh(); transfer.message?.let { snackbar.showSnackbar(it) } } }
     val external by vm.external.collectAsStateWithLifecycle()
     // Einmal beim ersten normalen Start alle Berechtigungen abfragen, nicht bei „Öffnen mit“, Teilen oder Fotoauswahl
@@ -908,7 +908,7 @@ fun GalleryApp(vm: GalleryViewModel) {
                     } catch(e: Exception) {
                         if(e is kotlinx.coroutines.CancellationException) {
                             // Drehen oder Verlassen bricht die Tresor-Prüfung ab: sagen, dass die Originale noch da sind
-                            if(origin==ActionOrigin.VAULT) vm.interruptedNotice=strings.getString(R.string.vault_check_interrupted)
+                            if(origin==ActionOrigin.VAULT) vm.interruptedNotice.value=strings.getString(R.string.vault_check_interrupted)
                             finishMove=false;throw e
                         }
                         snackbar.showSnackbar(e.userMessage(strings,if(origin==ActionOrigin.VAULT) R.string.file_action_failed else R.string.copy_source_changed))
