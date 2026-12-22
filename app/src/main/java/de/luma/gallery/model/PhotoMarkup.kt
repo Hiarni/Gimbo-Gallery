@@ -59,7 +59,9 @@ data class PhotoMarkup(val id: String, val kind: MarkupKind,
     }
     fun resized(width: Float, height: Float): PhotoMarkup {
         requireMessage(!stroke && width.isFinite() && height.isFinite(), R.string.invalid_markup)
-        val w = width.coerceIn(.01f, 1f); val h = height.coerceIn(.01f, 1f)
+        // Ein gerader Pfeil bleibt gerade
+        val least = if (kind == MarkupKind.ARROW) 0f else .01f
+        val w = width.coerceIn(least, 1f); val h = height.coerceIn(least, 1f)
         // Wie moved(): im Bild bleibt im Bild, was schon hinausragt, springt nicht hinein und wächst nicht weiter hinaus
         fun start(center: Float, size: Float, low: Float, high: Float): Float {
             val min = minOf(0f, low); val max = maxOf(1f, high) - size

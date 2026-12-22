@@ -25,6 +25,10 @@ class PhotoMarkupTest {
             assertEquals(.2f, arrow.right - arrow.left, .0001f); assertEquals(.6f, arrow.centerX, .0001f)
         }
     }
+    @Test fun aStraightArrowStaysStraightWhenResized() {
+        val arrow = PhotoMarkup("a", MarkupKind.ARROW, listOf(MarkupPoint(.2f, .5f), MarkupPoint(.5f, .5f))).resized(.6f, 0f)
+        assertEquals(arrow.points[0].y, arrow.points[1].y, 0f); assertEquals(.6f, arrow.right - arrow.left, .0001f)
+    }
     @Test fun aStraightArrowIsNotTooSmall() {
         fun mark(kind: MarkupKind, x: Float, y: Float) = PhotoMarkup("a", kind, listOf(MarkupPoint(.2f, .5f), MarkupPoint(.2f + x, .5f + y)))
         assertFalse(mark(MarkupKind.ARROW, .4f, 0f).tiny); assertFalse(mark(MarkupKind.ARROW, 0f, .4f).tiny); assertTrue(mark(MarkupKind.ARROW, .001f, .001f).tiny)
