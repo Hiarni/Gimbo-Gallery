@@ -79,6 +79,22 @@ class GallerySelectionFlowTest {
         compose.onNodeWithText("1 ausgewählt").assertDoesNotExist()
     }
 
+    // Zurück zur Suche mit altem Suchtext: Treffer kommen aus der gemerkten Tabelle, nicht neu gebaut im Hauptthread
+    @Test fun returningToTheSearchKeepsItsResultsAndTable() {
+        compose.setContent { GalleryApp(vm) }
+        loaded()
+        compose.onNodeWithText("Suche").performClick()
+        compose.onNode(hasSetTextAction()).performTextInput("Strand")
+        compose.waitUntil(10_000) { vm.searchTable != null }
+        val table = vm.searchTable
+        compose.onAllNodesWithText("Fotos").onFirst().performClick()
+        compose.onNodeWithText("Suche").performClick()
+        compose.waitForIdle()
+        compose.runOnIdle { assertSame(table, vm.searchTable) }
+        compose.onNodeWithContentDescription("Strand.jpg").assertExists()
+        compose.onNodeWithContentDescription("Berge.jpg").assertDoesNotExist()
+    }
+
     @Config(qualifiers = "de-w411dp-h891dp")
     @Test fun rotationKeepsWhatWasPickedForAnotherApp() {
         val restore = StateRestorationTester(compose)
