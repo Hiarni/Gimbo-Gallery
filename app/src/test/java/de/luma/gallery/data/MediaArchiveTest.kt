@@ -30,6 +30,9 @@ class MediaArchiveTest {
     private fun uri(id: String)=DocumentsContract.buildDocumentUriUsingTree(tree,id)
     private val source get()=GalleryMedia("old-id",uri("source"),"Photo.jpg","Album",0,size=provider.records.getValue("source").file!!.length())
     private val archive get()=MediaArchive(context,ProjectBackup(database))
+    // Wie der Dienst: eingelesen in eine eigene Datei, wiederhergestellt mit Journal (je Aufruf ein neuer Auftrag)
+    private suspend fun read(target:android.net.Uri)=archive.read(target,File(context.cacheDir,"luma_backup_${java.util.UUID.randomUUID()}.zip"))
+    private suspend fun restore(review:ArchiveReview)=ArchiveRestoreJournal(context,java.util.UUID.randomUUID().toString()).use {archive.restoreFile(review.file,tree,it) {_,_->}}
     @Before fun setup(){
         val app=context
         provider=DocumentToolsTest.TestProvider().apply{attachInfo(app,ProviderInfo().apply{authority="luma.test.docs";exported=true;grantUriPermissions=true;readPermission=Manifest.permission.MANAGE_DOCUMENTS;writePermission=Manifest.permission.MANAGE_DOCUMENTS})}
@@ -40,7 +43,7 @@ class MediaArchiveTest {
     @After fun cleanup(){database.close();provider.folder.deleteRecursively();context.cacheDir.listFiles()?.filter{it.name.startsWith("luma_backup_") || it.name.startsWith("archive-test")}?.forEach{it.delete()}}
     private suspend fun save(): File {
         val target=DocumentsContract.createDocument(context.contentResolver,uri("target"),"application/zip","Backup.zip")!!
-        archive.write(target,listOf(source));return archive.read(target).file
+        archive.write(target,listOf(source));return read(target).file
     }
     private fun mutate(file: File, transform: (String,ByteArray)->Pair<String,ByteArray>): File {
         val changed=File.createTempFile("archive-test",".zip",context.cacheDir)
@@ -66,7 +69,7 @@ class MediaArchiveTest {
         ProjectRepository(database).save(source,"Project",photo=PhotoRecipe(exposure=.5f));AlbumRepository(database).create("Album",setOf(source.id))
         val file=save();val review=archive.validate(file)
         assertEquals(1,review.media.size);assertEquals(original.size.toLong(),review.totalBytes)
-        val restored=archive.restore(review,tree)
+        val restored=restore(review)
         assertEquals(1,restored.size);assertNotEquals(source.uri,restored.single())
         assertArrayEquals(original,context.contentResolver.openInputStream(restored.single())!!.use{it.readBytes()});assertArrayEquals(original,provider.records.getValue("source").file!!.readBytes())
         val projects=ProjectRepository(database).projects.first();assertEquals(2,projects.size);assertTrue(projects.any{it.source.uri==restored.single() && it.photo!!.exposure==.5f})
@@ -87,7 +90,7 @@ class MediaArchiveTest {
     @Test fun externallyChangedArchiveIsRevalidatedAtRestoreAndCannotPartiallyImportProjects()=runBlocking {
         ProjectRepository(database).save(source,"Project",photo=PhotoRecipe())
         val file=save();val review=archive.validate(file);val bad=mutate(file){name,bytes->name to if(name.startsWith("media/"))byteArrayOf(0)else bytes};bad.copyTo(file,true)
-        assertTrue(runCatching{archive.restore(review,tree)}.isFailure);assertEquals(1,ProjectRepository(database).projects.first().size)
+        assertTrue(runCatching{restore(review)}.isFailure);assertEquals(1,ProjectRepository(database).projects.first().size)
     }
     @Test fun duplicateReferencesAreStoredOnlyOnce()=runBlocking {
         val projects=ProjectRepository(database);projects.save(source,"One",photo=PhotoRecipe());projects.save(source,"Two",photo=PhotoRecipe(exposure=.3f))
@@ -96,20 +99,17 @@ class MediaArchiveTest {
     @Test fun albumUriAliasesForALibrarySourceAreRestoredToTheSameNewFile()=runBlocking {
         ProjectRepository(database).save(source.copy(id=source.uri.toString()),"Relinked",photo=PhotoRecipe())
         AlbumRepository(database).create("Aliases",setOf(source.uri.toString(),source.id))
-        val file=save();val review=archive.validate(file);val restored=archive.restore(review,tree)
+        val file=save();val review=archive.validate(file);val restored=restore(review)
         assertEquals(1,restored.size)
         val album=AlbumRepository(database).albums.first().first{it.name=="Aliases (2)"}
         assertEquals(setOf(restored.single().toString()),album.mediaIds)
     }
 
-    @Test fun failedArchiveWriteRemovesTheBrokenDestinationUnlessKeptForResume()=runBlocking {
+    @Test fun failedArchiveWriteEmptiesTheDestinationForResume()=runBlocking {
         val broken=listOf(source,GalleryMedia("folder",uri("target"),"Folder","",0))
         val target=DocumentsContract.createDocument(context.contentResolver,uri("target"),"application/zip","Broken.zip")!!
         assertTrue(runCatching{archive.write(target,broken)}.isFailure)
-        assertFalse(provider.records.containsKey(DocumentsContract.getDocumentId(target)));assertTrue(provider.records.containsKey("source"))
-        val kept=DocumentsContract.createDocument(context.contentResolver,uri("target"),"application/zip","Kept.zip")!!
-        assertTrue(runCatching{archive.write(kept,broken,discardOnFailure=false)}.isFailure)
-        assertTrue(provider.records.containsKey(DocumentsContract.getDocumentId(kept)))
+        assertEquals(0L,provider.records.getValue(DocumentsContract.getDocumentId(target)).file!!.length());assertTrue(provider.records.containsKey("source"))
     }
 
     @Test fun cancelledArchiveReadRemovesItsOwnPartialCacheFileAndPreservesOriginals()=runBlocking {
@@ -117,7 +117,7 @@ class MediaArchiveTest {
         archive.write(target,listOf(source))
         val before=context.cacheDir.listFiles()!!.filter{it.name.startsWith("luma_backup_")}.map{it.name}.toSet()
         val original=provider.records.getValue("source").file!!.readBytes()
-        val request=async(start=CoroutineStart.LAZY){archive.read(target)}
+        val request=async(start=CoroutineStart.LAZY){read(target)}
         provider.onOpenDocument={request.cancel()};request.start()
         assertTrue(runCatching{request.await()}.exceptionOrNull() is CancellationException)
         assertEquals(before,context.cacheDir.listFiles()!!.filter{it.name.startsWith("luma_backup_")}.map{it.name}.toSet())
@@ -133,9 +133,9 @@ class MediaArchiveTest {
         }
         val target=DocumentsContract.createDocument(context.contentResolver,uri("target"),"application/zip","Large.zip")!!
         archive.write(target,library)
-        val review=archive.read(target)
-        assertEquals(1001,review.media.size);archive.restore(review,tree)
-        val root=DocumentTools(context).children(uri("root")).single{it.name=="Gimbo-Galerie-Restore"}
+        val review=read(target)
+        assertEquals(1001,review.media.size);restore(review)
+        val root=DocumentTools(context).children(uri("root")).single{it.name.startsWith("Gimbo-Galerie-Restore-")}
         val groups=DocumentTools(context).children(root.uri)
         assertEquals(listOf("0001","0002"),groups.map{it.name})
         assertEquals(listOf(1000,1),groups.map{DocumentTools(context).children(it.uri).size})
@@ -148,8 +148,8 @@ class MediaArchiveTest {
         val library=(0..budget).map { i -> provider.add("input-$i","root","Photo-$i.jpg",bytes);GalleryMedia("input-$i",uri("input-$i"),"Photo-$i.jpg","",0) }
         val target=DocumentsContract.createDocument(context.contentResolver,uri("target"),"application/zip","Many.zip")!!
         archive.write(target,library)
-        val review=archive.read(target);val before=provider.records.keys.toSet()
-        val failure=runCatching{archive.restore(review,tree)}.exceptionOrNull() as de.luma.gallery.localization.ResourceFailure
+        val review=read(target);val before=provider.records.keys.toSet()
+        val failure=runCatching{restore(review)}.exceptionOrNull() as de.luma.gallery.localization.ResourceFailure
         assertEquals(de.luma.gallery.R.string.backup_restore_device_storage,failure.messageRes)
         assertEquals(before,provider.records.keys.toSet());assertTrue(GalleryRepository(context).importedReferences().isEmpty())
     }
@@ -160,7 +160,7 @@ class MediaArchiveTest {
         val target=DocumentsContract.createDocument(context.contentResolver,uri("target"),"application/zip","Skip.zip")!!
         val result=archive.write(target,listOf(source,gone))
         assertEquals(ArchiveWriteResult(2,1),result)
-        val review=archive.read(target)
+        val review=read(target)
         assertEquals(listOf("Photo.jpg"),review.media.map{it.source.name});assertEquals(listOf("Kept"),review.backup.projects.map{it.name})
         assertEquals(review.media.size,archive.validate(review.file,content=false).media.size)
     }
@@ -169,7 +169,7 @@ class MediaArchiveTest {
         val huge=source.copy(size=MediaArchive.MAX_TOTAL+1)
         // Schon vor dem Dateiwähler erkennbar
         assertFalse(MediaArchive.fits(listOf(huge)));assertTrue(MediaArchive.fits(listOf(source)))
-        val failure=runCatching{archive.write(target,listOf(huge),discardOnFailure=false)}.exceptionOrNull()
+        val failure=runCatching{archive.write(target,listOf(huge))}.exceptionOrNull()
         assertEquals(de.luma.gallery.R.string.backup_too_large,(failure as de.luma.gallery.localization.ResourceFailure).messageRes)
         assertEquals(0L,provider.records.getValue(DocumentsContract.getDocumentId(target)).file!!.length())
     }
@@ -179,7 +179,7 @@ class MediaArchiveTest {
         val long="x".repeat(100_000)
         val library=(0 until 400).map {i->provider.add("many-$i","root","Many-$i.jpg",byteArrayOf(1));GalleryMedia("many-$i",uri("many-$i"),"$long-$i.jpg","",0)}
         assertTrue(MediaArchive.manifestEstimate("{}",library)>MediaArchive.MAX_MANIFEST)
-        val failure=runCatching{archive.write(target,library,discardOnFailure=false)}.exceptionOrNull()
+        val failure=runCatching{archive.write(target,library)}.exceptionOrNull()
         assertEquals(de.luma.gallery.R.string.backup_too_large,(failure as de.luma.gallery.localization.ResourceFailure).messageRes)
         // Höchstens das Leeren des Ziels öffnet ein Dokument, keine Quelle wurde gelesen
         assertTrue(opened<=1);assertEquals(0L,provider.records.getValue(DocumentsContract.getDocumentId(target)).file!!.length())
@@ -192,7 +192,7 @@ class MediaArchiveTest {
         val file=save();val review=archive.validate(file)
         AlbumRepository(database).create("Groß",(0 until AlbumRepository.MAX_MEMBERS-2).mapTo(HashSet()) {"m$it"})
         val before=provider.records.keys.toSet()
-        val failure=runCatching{archive.restore(review,tree)}.exceptionOrNull() as de.luma.gallery.localization.ResourceFailure
+        val failure=runCatching{restore(review)}.exceptionOrNull() as de.luma.gallery.localization.ResourceFailure
         assertEquals(de.luma.gallery.R.string.album_limit_members,failure.messageRes);assertEquals(before,provider.records.keys.toSet())
     }
     @Test fun albumEntriesForMediaMissingInTheArchiveDoNotCountAgainstTheLimit():Unit=runBlocking {
@@ -200,7 +200,7 @@ class MediaArchiveTest {
         val review=archive.validate(save())
         AlbumRepository(database).create("Groß",(0 until AlbumRepository.MAX_MEMBERS-3).mapTo(HashSet()) {"m$it"})
         // Nur das mitgesicherte Foto kommt ins Album: das passt genau noch
-        archive.restore(review,tree)
+        restore(review)
         assertEquals(AlbumRepository.MAX_MEMBERS,database.albums().memberCount())
     }
     @Test fun repeatingARestoreDoesNotCountItsOwnImportsAgainstTheLimit():Unit=runBlocking {
@@ -208,10 +208,10 @@ class MediaArchiveTest {
         val count=GalleryRepository(context).importBudget*3/5
         val library=(0 until count).map { i -> provider.add("input-$i","root","Photo-$i.jpg",bytes);GalleryMedia("input-$i",uri("input-$i"),"Photo-$i.jpg","",0) }
         val target=DocumentsContract.createDocument(context.contentResolver,uri("target"),"application/zip","Some.zip")!!
-        archive.write(target,library);val review=archive.read(target)
-        val first=ArchiveRestoreJournal(context,"test-imports").use {archive.restore(review,tree,it)}
+        archive.write(target,library);val review=read(target)
+        val first=ArchiveRestoreJournal(context,"test-imports").use {archive.restoreFile(review.file,tree,it) {_,_->}}
         assertEquals(count,GalleryRepository(context).importedReferences().size)
-        assertEquals(first,ArchiveRestoreJournal(context,"test-imports").use {archive.restore(review,tree,it)})
+        assertEquals(first,ArchiveRestoreJournal(context,"test-imports").use {archive.restoreFile(review.file,tree,it) {_,_->}})
         ArchiveRestoreJournal(context,"test-imports").use {it.delete()}
         context.deleteDatabase("gimbo-restore.db")
     }
@@ -219,11 +219,11 @@ class MediaArchiveTest {
         val file=save();val checked=archive.validate(file)
         ArchiveRestoreJournal(context,"test-failure").use {journal->
             val before=provider.records.keys.toSet();provider.corruptNewReads=true
-            assertTrue(runCatching{archive.restore(checked,tree,journal)}.isFailure)
+            assertTrue(runCatching{archive.restoreFile(checked.file,tree,journal) {_,_->}}.isFailure)
             assertNull(journal.target(0));assertTrue(journal.unverified().isEmpty())
             assertTrue(provider.records.filterKeys{it !in before}.values.none{it.file!=null})
             provider.corruptNewReads=false
-            archive.restore(checked,tree,journal)
+            archive.restoreFile(checked.file,tree,journal) {_,_->}
             assertTrue(journal.done(0));assertTrue(journal.unverified().isEmpty())
             journal.delete()
         }
@@ -234,11 +234,11 @@ class MediaArchiveTest {
         val file=save();val checked=archive.validate(file)
         val legacyFolder=DocumentTools(context).createFolder(DocumentTools(context).root(tree),"Gimbo-Restore-test-recovery")
         ArchiveRestoreJournal(context,"test-recovery").use {journal->
-            try {archive.restore(checked,tree,journal) {_,_->throw CancellationException()};fail()} catch(_:CancellationException) {}
+            try {archive.restoreFile(checked.file,tree,journal) {_,_->throw CancellationException()};fail()} catch(_:CancellationException) {}
             assertEquals(legacyFolder.toString(),journal.folder);assertNotNull(journal.target(0))
         }
-        val result=ArchiveRestoreJournal(context,"test-recovery").use {journal->archive.restore(checked,tree,journal)}
-        val repeated=ArchiveRestoreJournal(context,"test-recovery").use {journal->archive.restore(checked,tree,journal)}
+        val result=ArchiveRestoreJournal(context,"test-recovery").use {journal->archive.restoreFile(checked.file,tree,journal) {_,_->}}
+        val repeated=ArchiveRestoreJournal(context,"test-recovery").use {journal->archive.restoreFile(checked.file,tree,journal) {_,_->}}
         assertEquals(result,repeated);assertEquals(2,ProjectRepository(database).projects.first().size)
         ArchiveRestoreJournal(context,"test-recovery").use {it.delete()}
         context.deleteDatabase("gimbo-restore.db")

@@ -58,7 +58,7 @@ class BackupService:Service() {
                         val now=android.os.SystemClock.elapsedRealtime();if(now-shown>=500 || done>=total) {shown=now;runCatching {getSystemService(NotificationManager::class.java).notify(2015,notice())}}}
                     var written:ArchiveWriteResult?=null
                     when(operation) {
-                        BackupOperation.ARCHIVE_WRITE->{val sources=request.getJSONArray("media");written=archive.write(requireNotNull(uri),(0 until sources.length()).map {RecipeJson.readMedia(sources.getJSONObject(it))},request.getString("backup"),progress,discardOnFailure=false)}
+                        BackupOperation.ARCHIVE_WRITE->{val sources=request.getJSONArray("media");written=archive.write(requireNotNull(uri),(0 until sources.length()).map {RecipeJson.readMedia(sources.getJSONObject(it))},request.getString("backup"),progress)}
                         BackupOperation.ARCHIVE_READ->{archive.read(requireNotNull(uri),BackupController.archiveFile(this@BackupService,id));request.put("status","REVIEW")}
                         BackupOperation.ARCHIVE_RESTORE->{
                             val file=requireNotNull(BackupController.archiveSource(this@BackupService,request))
