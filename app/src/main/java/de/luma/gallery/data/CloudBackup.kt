@@ -228,15 +228,15 @@ class CloudBackup(private val context:Context) {
         val tools=DocumentTools(context);val folder=root();val records=records();val allowed=candidates(records).associateBy {it.id}
         val children=tools.children(folder,MAX_LEDGER+LIMIT).associateBy {it.uri.toString()}
         // Ledger höchstens alle 2 s (plus 1 ms je Eintrag) schreiben; geht ein Stand verloren, fehlt nur das Ziel und synchronize verwirft den Eintrag vor dem nächsten Kopieren
-        val removed=HashSet<String>();var dirty=false;var saved=android.os.SystemClock.elapsedRealtime()
+        val removed=HashSet<String>();var dirty=false;var saved=android.os.SystemClock.elapsedRealtime();var kept=0
         fun remaining()=records.filter {it.id !in removed}
         try {
             for(id in ids) {
                 currentCoroutineContext().ensureActive();val n=allowed[id]?:continue
                 if(children[n.target]==null) {removed+=id;dirty=true;continue}
-                requireMessage(children[n.target]?.name==n.cloudName,R.string.cloud_folder_changed)
+                // Umbenannte oder geänderte Kopie gehört jetzt dem Nutzer: behalten und mit den übrigen weitermachen, am Ende einmal melden
                 val target=Uri.parse(n.target)
-                requireMessage(tools.fingerprint(target)==DocumentTools.Fingerprint(n.size,n.hash),R.string.cloud_conflict)
+                if(children[n.target]?.name!=n.cloudName || tools.fingerprint(target)!=DocumentTools.Fingerprint(n.size,n.hash)) {kept++;continue}
                 withContext(NonCancellable+Dispatchers.IO) {
                     requireMessage(DocumentsContract.deleteDocument(context.contentResolver,target),R.string.provider_action_unsupported)
                     removed+=id;dirty=true
@@ -245,6 +245,7 @@ class CloudBackup(private val context:Context) {
             }
         } catch(e:Throwable) {if(dirty) withContext(NonCancellable) {runCatching {write(remaining())}};throw e}
         val left=remaining();write(left,candidates(left).size)
+        requireMessage(kept==0,R.string.cloud_conflict)
     }
     companion object {private val mutex=Mutex();const val LIMIT=20_000;const val MAX_LEDGER=30_000;private const val MAX_BYTES=24*1024*1024}
 }

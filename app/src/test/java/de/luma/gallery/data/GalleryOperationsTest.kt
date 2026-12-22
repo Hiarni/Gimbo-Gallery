@@ -119,6 +119,17 @@ open class GalleryOperationsTest {
         assertTrue(runCatching {cloud.deleteConfirmed(setOf(old.id))}.isFailure)
         assertTrue(cloud.records().any {it.id==old.id})
     }
+    // Eine umbenannte Kopie darf das Löschen der übrigen bestätigten Kopien nicht abbrechen
+    @Test fun oneRenamedCopyDoesNotStopTheOtherDeletions()=runBlocking {
+        val cloud=cloud();cloud.synchronize()
+        originals.files.getValue(1).writeBytes(byteArrayOf(8,8,8));originals.files.getValue(2).writeBytes(byteArrayOf(7,7,7));cloud.synchronize()
+        val old=cloud.records().filter {it.superseded}.sortedBy {it.name};assertEquals(2,old.size)
+        docs.records.getValue(DocumentsContract.getDocumentId(Uri.parse(old[0].target))).name="Kept by user.jpg"
+        val failure=runCatching {cloud.deleteConfirmed(old.map {it.id}.toSet())}.exceptionOrNull() as de.luma.gallery.localization.ResourceFailure
+        assertEquals(de.luma.gallery.R.string.cloud_conflict,failure.messageRes)
+        assertEquals(listOf(old[0].id),cloud.records().filter {it.superseded}.map {it.id})
+        assertFalse(docs.records.containsKey(DocumentsContract.getDocumentId(Uri.parse(old[1].target))))
+    }
     @Test fun retentionOnlyAppliesToRecordedMediaAndCanBeCancelled() {
         val policy=TrashRetention(app);val a=media(1);val b=media(2)
         policy.record(listOf(a),2,1000)
