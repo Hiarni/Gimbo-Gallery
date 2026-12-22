@@ -101,7 +101,8 @@ internal class SafeReplacement(private val context:Context,private val clearDraf
             }
         } else {
             val file=VideoExporter(context).export(source,requireNotNull(video),progress)
-            try {file.inputStream().use {input->edited.outputStream().use {input.copyTo(it)}}} finally {file.delete()}
+            // Gleiche Partition: umbenennen statt GB-weise kopieren
+            try {if(!file.renameTo(edited)) file.inputStream().use {input->edited.outputStream().use {input.copyTo(it)}}} finally {file.delete()}
         }
         require(edited.length()>0)
         val editedHash=hash(edited)
