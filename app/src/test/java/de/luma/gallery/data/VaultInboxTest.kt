@@ -23,6 +23,13 @@ class VaultInboxTest {
     private fun uri(file: File) = Uri.parse("content://${app.packageName}.project-sources/vault_inbox/${file.name}")
     @After fun cleanup() { VaultInbox.folder(app).deleteRecursively() }
 
+    // Überlanger Name (z. B. aus einem Messenger): gekürzt mit Endung, statt den ganzen Stapel scheitern zu lassen
+    @Test fun aVeryLongNameIsShortenedAndKeepsItsExtension() {
+        val name = VaultInbox.fitName("a".repeat(300) + ".jpeg")
+        assertEquals(100, name.length); assertTrue(name.endsWith(".jpeg"))
+        assertEquals("kurz.jpg", VaultInbox.fitName("kurz.jpg"))
+        assertEquals(100, VaultInbox.fitName("b".repeat(300)).length)
+    }
     @Test fun aFileWithoutTypeFromItsProviderUsesTheTypeOfTheShare() {
         val uri = Uri.parse("content://untyped.test/photo")
         org.robolectric.shadows.ShadowContentResolver.registerProviderInternal("untyped.test", Untyped())

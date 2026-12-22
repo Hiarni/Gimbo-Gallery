@@ -47,7 +47,7 @@ object VaultInbox {
             val mime=mimeOf(context,uri,shared) ?: return@mapNotNull null
             val sanitized=context.contentResolver.query(uri,arrayOf(OpenableColumns.DISPLAY_NAME),null,null,null)?.use {if(it.moveToFirst()) it.getString(0) else null}
                 ?.replace(Regex("[^A-Za-z0-9._ -]"),"_")?.takeIf {it.isNotBlank()} ?: "shared"
-            val name=withExtension(sanitized,mime)
+            val name=withExtension(fitName(sanitized),mime)
             val file=File(folder,"${UUID.randomUUID()}-$name").also {created+=it}
             val declared=context.contentResolver.query(uri,arrayOf(OpenableColumns.SIZE),null,null,null)?.use {if(it.moveToFirst() && !it.isNull(0)) it.getLong(0) else null}
             require(declared==null || declared<=LIMIT)
@@ -60,6 +60,12 @@ object VaultInbox {
         }} catch(e:Throwable) {created.forEach {it.delete()};throw e}
     }
     // Der Tresor liest den Typ später über die Dateiendung (FileProvider); ohne passende Endung wäre er application/octet-stream
+    // Dateisysteme erlauben 255 Byte je Name; mit UUID davor ließe ein sehr langer Name sonst den ganzen Stapel scheitern
+    internal fun fitName(name:String,limit:Int=100):String {
+        if(name.length<=limit) return name
+        val extension=name.substringAfterLast('.',"").takeIf {it.length in 1..10}?.let {".$it"} ?: ""
+        return name.dropLast(extension.length).take(limit-extension.length)+extension
+    }
     internal fun withExtension(name:String,mime:String):String {
         val map=MimeTypeMap.getSingleton()
         if(map.getMimeTypeFromExtension(name.substringAfterLast('.',"").lowercase())?.substringBefore('/')==mime.substringBefore('/')) return name
