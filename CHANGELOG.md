@@ -12,6 +12,207 @@
 
 </div>
 
+## 2.50.0
+- Signierte Updates: die App installiert nur Updates mit gültiger Gimbo-Signatur und wartet, bis Export, Kopieren, Sicherung oder Tresor fertig sind
+- Deutlich schneller: großer Foto-Export um ein Vielfaches, Masken und Retusche flüssiger, Start, Suche und Raster ohne Ruckeln auch bei großen Bibliotheken
+- Kopieren, Verschieben und Überschreiben setzen nach einem Abbruch sauber fort; Favoriten, Archiv und Alben ziehen beim Verschieben mit
+- Cloud-Sicherung: „Jetzt sichern“ zeigt das Warten auf eine passende Verbindung und lässt sich abbrechen, kleine Dateien gehen zuerst
+- Tresor, Sicherung und Teilen: voller Speicher hält an statt abzustürzen, eine unlesbare Datei bricht nicht mehr den ganzen Vorgang ab
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Gallery@main/docs/badges/fix-de-184.svg" alt="184 Fehlerbehebungen – Liste anzeigen"></picture></summary>
+
+<br>
+
+| Bereich | Was jetzt besser ist |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Galerie-8B5CF6?style=flat-square" alt="Galerie"></picture> | Auswählen, Bearbeiten oder Öffnen für eine andere App beginnt nach dem Drehen nicht von vorn |
+| <picture><img src="https://img.shields.io/badge/Galerie-8B5CF6?style=flat-square" alt="Galerie"></picture> | Auswahl in Alben und Tresor, Ordner-Aktionen und die Tresor-Standortabfrage überstehen das Drehen |
+| <picture><img src="https://img.shields.io/badge/Galerie-8B5CF6?style=flat-square" alt="Galerie"></picture> | Fragt eine andere App nur nach Fotos oder Videos, lässt sich nichts anderes mehr zurückgeben |
+| <picture><img src="https://img.shields.io/badge/Galerie-8B5CF6?style=flat-square" alt="Galerie"></picture> | Das Raster bleibt bei großen Bibliotheken flüssig, wenn neue Fotos dazukommen |
+| <picture><img src="https://img.shields.io/badge/Galerie-8B5CF6?style=flat-square" alt="Galerie"></picture> | „Alle auswählen“ und „Entfernen“ gelten nur für sichtbare Bereiche, zugeklappte eigene Alben werden nicht mehr mitgelöscht |
+| <picture><img src="https://img.shields.io/badge/Galerie-8B5CF6?style=flat-square" alt="Galerie"></picture> | Medien, deren Favorit aufgehoben wird, fallen aus der Auswahl, Löschen trifft nichts Unsichtbares mehr |
+| <picture><img src="https://img.shields.io/badge/Galerie-8B5CF6?style=flat-square" alt="Galerie"></picture> | Beim ersten Start über „Öffnen mit“ oder Teilen verdeckt die Berechtigungsabfrage nichts mehr |
+| <picture><img src="https://img.shields.io/badge/Galerie-8B5CF6?style=flat-square" alt="Galerie"></picture> | Bei einer Videoauswahl für andere Apps ist der Reiter „Videos“ gewählt |
+| <picture><img src="https://img.shields.io/badge/Galerie-8B5CF6?style=flat-square" alt="Galerie"></picture> | Die Monatsübersicht ordnet Fotos kurz nach Mitternacht am Monatsersten nach einer Zeitumstellung richtig zu |
+| <picture><img src="https://img.shields.io/badge/Galerie-8B5CF6?style=flat-square" alt="Galerie"></picture> | Andere Apps, die Fotos und Videos zugleich oder bestimmte Typen anfragen, bekommen die passende Auswahl |
+| <picture><img src="https://img.shields.io/badge/Galerie-8B5CF6?style=flat-square" alt="Galerie"></picture> | Benachrichtigungen und die Schnelleinstellung schließen eine offene Collage nicht mehr, pausiertes Aussortieren zeigt den aktuellen Stand |
+| <picture><img src="https://img.shields.io/badge/Galerie-8B5CF6?style=flat-square" alt="Galerie"></picture> | Zurück aus Screenshots oder Kreativ-Sammlungen, geöffnet in den Favoriten, führt zur Ausgangsseite |
+| <picture><img src="https://img.shields.io/badge/Galerie-8B5CF6?style=flat-square" alt="Galerie"></picture> | Drehen während der Tresor-Prüfung oder dem Cloud-Löschen verschluckt das Ergebnis nicht mehr |
+| <picture><img src="https://img.shields.io/badge/Galerie-8B5CF6?style=flat-square" alt="Galerie"></picture> | Nach „Favorit aufheben“ in der Ansicht aus den Favoriten lässt sich weiterblättern |
+| <picture><img src="https://img.shields.io/badge/Galerie-8B5CF6?style=flat-square" alt="Galerie"></picture> | Eine ausgeworfene oder eingesteckte SD-Karte lädt die Bibliothek neu |
+| <picture><img src="https://img.shields.io/badge/Galerie-8B5CF6?style=flat-square" alt="Galerie"></picture> | Der Hinweis nach einer beim Drehen abgebrochenen Tresor-Prüfung erscheint zuverlässig |
+| <picture><img src="https://img.shields.io/badge/Galerie-8B5CF6?style=flat-square" alt="Galerie"></picture> | Die Ansicht behält ihre Liste beim Drehen und nach dem Editor, „Öffnen mit“ bekommt die volle Liste |
+| <picture><img src="https://img.shields.io/badge/Galerie-8B5CF6?style=flat-square" alt="Galerie"></picture> | Favoriten und Archiv aus einer zweiten App-Instanz („Öffnen mit“) werden nicht mehr überschrieben |
+| <picture><img src="https://img.shields.io/badge/Galerie-8B5CF6?style=flat-square" alt="Galerie"></picture> | Die Aufgaben-Pille im Papierkorb öffnet die Dateiübertragung sichtbar |
+| <picture><img src="https://img.shields.io/badge/Galerie-8B5CF6?style=flat-square" alt="Galerie"></picture> | Collage und Aussortieren warten nach einem Prozessende auf die Bibliothek statt „nicht verfügbar“ zu zeigen |
+| <picture><img src="https://img.shields.io/badge/Galerie-8B5CF6?style=flat-square" alt="Galerie"></picture> | Mit eingeschränktem Fotozugriff erscheint eine geänderte Auswahl beim Zurückkehren |
+| <picture><img src="https://img.shields.io/badge/Galerie-8B5CF6?style=flat-square" alt="Galerie"></picture> | Schnelles Scrollen bricht nicht mehr benötigte Vorschaubilder sofort ab |
+| <picture><img src="https://img.shields.io/badge/Galerie-8B5CF6?style=flat-square" alt="Galerie"></picture> | Die Info zeigt den Aufnahmeort auch bei Videos |
+| <picture><img src="https://img.shields.io/badge/Galerie-8B5CF6?style=flat-square" alt="Galerie"></picture> | Die Suche ruckelt bei den ersten Tastendrücken nicht mehr |
+| <picture><img src="https://img.shields.io/badge/Galerie-8B5CF6?style=flat-square" alt="Galerie"></picture> | Die Info zeigt den Aufnahmeort von Videos aus eingelesenen Ordnern wieder |
+| <picture><img src="https://img.shields.io/badge/Galerie-8B5CF6?style=flat-square" alt="Galerie"></picture> | Die Suche hält die vorige Bibliothek nicht mehr im Speicher |
+| <picture><img src="https://img.shields.io/badge/Galerie-8B5CF6?style=flat-square" alt="Galerie"></picture> | TalkBack sagt beim Favoriten-Knopf, ob die Fotos schon Favoriten sind |
+| <picture><img src="https://img.shields.io/badge/Galerie-8B5CF6?style=flat-square" alt="Galerie"></picture> | Favoriten und Archiv liegen in einer eigenen Einstellungsdatei, Markieren wird bei großen Listen schneller |
+| <picture><img src="https://img.shields.io/badge/Galerie-8B5CF6?style=flat-square" alt="Galerie"></picture> | Die Suche zeigt nach dem Neuladen der Bibliothek nicht mehr kurz alle Medien |
+| <picture><img src="https://img.shields.io/badge/Galerie-8B5CF6?style=flat-square" alt="Galerie"></picture> | Lange Auswahllisten (Sammlungen, Übertragung, Tresor, Alben) bleiben beim Drehen erhalten |
+| <picture><img src="https://img.shields.io/badge/Galerie-8B5CF6?style=flat-square" alt="Galerie"></picture> | Die Auswahl verliert Medien, die nicht mehr im Raster stehen |
+| <picture><img src="https://img.shields.io/badge/Galerie-8B5CF6?style=flat-square" alt="Galerie"></picture> | Auswahl für andere Apps: über 200 Medien ein Hinweis statt eines Absturzes |
+| <picture><img src="https://img.shields.io/badge/Galerie-8B5CF6?style=flat-square" alt="Galerie"></picture> | Auswahldialoge bleiben beim Drehen offen; eine geschlossene Auswahl kommt nicht mehr vorbefüllt zurück |
+| <picture><img src="https://img.shields.io/badge/Galerie-8B5CF6?style=flat-square" alt="Galerie"></picture> | Andere Apps können wieder bis 1000 Medien auf einmal auswählen |
+| <picture><img src="https://img.shields.io/badge/Galerie-8B5CF6?style=flat-square" alt="Galerie"></picture> | Weitere Rückfragen bleiben beim Drehen offen; der Tresor-Import übersteht wieder bis 2000 Einträge |
+| <picture><img src="https://img.shields.io/badge/Galerie-8B5CF6?style=flat-square" alt="Galerie"></picture> | Android 10: Abbruch mitten im Löschen behält Alben, Favoriten und Archiv der schon verschobenen Fotos |
+| <picture><img src="https://img.shields.io/badge/Galerie-8B5CF6?style=flat-square" alt="Galerie"></picture> | Verschieben wird nicht mehr still zur Kopie, wenn der System-Löschdialog nicht startet |
+| <picture><img src="https://img.shields.io/badge/Galerie-8B5CF6?style=flat-square" alt="Galerie"></picture> | Ein kurz nicht erreichbarer Medienspeicher gilt nicht mehr als vollständige Bibliothek |
+| <picture><img src="https://img.shields.io/badge/Galerie-8B5CF6?style=flat-square" alt="Galerie"></picture> | Collage: fehlen gewählte Fotos inzwischen, lässt sich unter der Mindestzahl nicht mehr fortfahren statt abzustürzen |
+| <picture><img src="https://img.shields.io/badge/Galerie-8B5CF6?style=flat-square" alt="Galerie"></picture> | Bibliothek aktualisiert sich auch bei ununterbrochenen Änderungen (Kamera-Serie, Sync) |
+| <picture><img src="https://img.shields.io/badge/Galerie-8B5CF6?style=flat-square" alt="Galerie"></picture> | Schnellerer Start: Favoriten und Archiv werden im Hintergrund gelesen |
+| <picture><img src="https://img.shields.io/badge/Galerie-8B5CF6?style=flat-square" alt="Galerie"></picture> | Favoriten, Archiv und Importe stehen auch bereit, wenn die Bibliothek nicht lädt |
+| <picture><img src="https://img.shields.io/badge/Vollansicht-0EA5E9?style=flat-square" alt="Vollansicht"></picture> | Fremde Dateien (per „Öffnen mit“) lassen sich nicht mehr als Favorit, im Archiv oder Album speichern |
+| <picture><img src="https://img.shields.io/badge/Suche-06B6D4?style=flat-square" alt="Suche"></picture> | Ein neuer Suchbegriff hebt die Auswahl von Treffern auf, die nicht mehr angezeigt werden |
+| <picture><img src="https://img.shields.io/badge/Alben-10B981?style=flat-square" alt="Alben"></picture> | Der Albenreiter rechnet beim Wiederkommen nicht mehr alles neu |
+| <picture><img src="https://img.shields.io/badge/Alben-10B981?style=flat-square" alt="Alben"></picture> | Ordneraktionen aus den Alben treffen genau den gewählten Ordner, nicht einen gleichnamigen |
+| <picture><img src="https://img.shields.io/badge/Aussortieren-D946EF?style=flat-square" alt="Aussortieren"></picture> | „Unscharfe Fotos“ meldet nicht mehr „keine gefunden“, wenn die Bibliothek noch lädt |
+| <picture><img src="https://img.shields.io/badge/Aussortieren-D946EF?style=flat-square" alt="Aussortieren"></picture> | Android 10: Abbruch mittendrin zählt nur das Gelöschte und behält die übrigen Entscheidungen zum Fortsetzen |
+| <picture><img src="https://img.shields.io/badge/Aussortieren-D946EF?style=flat-square" alt="Aussortieren"></picture> | Android 10: eine abgelehnte zweite Aktion bringt die laufende nicht durcheinander |
+| <picture><img src="https://img.shields.io/badge/Aussortieren-D946EF?style=flat-square" alt="Aussortieren"></picture> | Aussortieren startet bei großen Bibliotheken schneller |
+| <picture><img src="https://img.shields.io/badge/Duplikate-F97316?style=flat-square" alt="Duplikate"></picture> | „Entfernen prüfen“ nimmt nur, was der Filter zeigt |
+| <picture><img src="https://img.shields.io/badge/Duplikate-F97316?style=flat-square" alt="Duplikate"></picture> | Große Duplikatmengen bringen die App beim Wechsel in den Hintergrund nicht mehr zum Absturz |
+| <picture><img src="https://img.shields.io/badge/Duplikate-F97316?style=flat-square" alt="Duplikate"></picture> | Duplikat-Ansicht öffnet und aktualisiert schneller |
+| <picture><img src="https://img.shields.io/badge/Ideen-A855F7?style=flat-square" alt="Ideen"></picture> | Die Ideen-Seite bleibt während der Stimmungsanalyse flüssig |
+| <picture><img src="https://img.shields.io/badge/Ideen-A855F7?style=flat-square" alt="Ideen"></picture> | Pausieren der Stimmungsanalyse lässt kein Foto mehr ohne Ergebnis |
+| <picture><img src="https://img.shields.io/badge/Editor-F59E0B?style=flat-square" alt="Editor"></picture> | „Lange Seite bis N“ gilt für den Zuschnitt, ein Ausschnitt verliert keine Auflösung mehr |
+| <picture><img src="https://img.shields.io/badge/Editor-F59E0B?style=flat-square" alt="Editor"></picture> | Überschreiben schützt auch ältere Samsung-Bewegtfotos, deren Video nur am Dateiende hängt |
+| <picture><img src="https://img.shields.io/badge/Editor-F59E0B?style=flat-square" alt="Editor"></picture> | Die Collage bleibt offen, wenn ihr Export nicht starten kann, statt verloren zu gehen |
+| <picture><img src="https://img.shields.io/badge/Editor-F59E0B?style=flat-square" alt="Editor"></picture> | „Clip ersetzen“ im Videoeditor behält die Auswahl, auch wenn im Dateiauswähler gedreht wird |
+| <picture><img src="https://img.shields.io/badge/Editor-F59E0B?style=flat-square" alt="Editor"></picture> | Die Videovorschau lädt beim Ziehen an Reglern erst nach kurzer Pause neu und flackert nicht mehr |
+| <picture><img src="https://img.shields.io/badge/Editor-F59E0B?style=flat-square" alt="Editor"></picture> | Ebenen-Regler zeigen nach einem Zuschnitt den echten Wert und schneiden ihn nicht mehr ab |
+| <picture><img src="https://img.shields.io/badge/Editor-F59E0B?style=flat-square" alt="Editor"></picture> | Der Hinweis beim Fototext nennt bis zu 4 Zeilen, der Cloud-Fortschritt zeigt den Dateinamen |
+| <picture><img src="https://img.shields.io/badge/Editor-F59E0B?style=flat-square" alt="Editor"></picture> | Ein neuer Strich beim Markieren ist immer sichtbar, auch wenn der letzte ausgeblendet war |
+| <picture><img src="https://img.shields.io/badge/Editor-F59E0B?style=flat-square" alt="Editor"></picture> | Ein von außen geöffnetes Bild schließt den offenen Editor, statt ihn mit dem neuen Bild und den alten Bearbeitungen weiterlaufen zu lassen |
+| <picture><img src="https://img.shields.io/badge/Editor-F59E0B?style=flat-square" alt="Editor"></picture> | Lange Retusche-Striche und Pinselmasken rechnen deutlich schneller |
+| <picture><img src="https://img.shields.io/badge/Editor-F59E0B?style=flat-square" alt="Editor"></picture> | Lange, dünne Reparieren-Striche quer übers Bild lassen sich in voller Größe exportieren |
+| <picture><img src="https://img.shields.io/badge/Editor-F59E0B?style=flat-square" alt="Editor"></picture> | Pinselmasken sind auf Fotos im Quer- und Hochformat rund statt oval |
+| <picture><img src="https://img.shields.io/badge/Editor-F59E0B?style=flat-square" alt="Editor"></picture> | Pinsel- und Freihandmasken bleiben nach dem Zuschneiden rund |
+| <picture><img src="https://img.shields.io/badge/Editor-F59E0B?style=flat-square" alt="Editor"></picture> | Abbrechen beim Überschreiben lässt Projekte nicht mehr auf eine versteckte Kopie zeigen |
+| <picture><img src="https://img.shields.io/badge/Editor-F59E0B?style=flat-square" alt="Editor"></picture> | Überschreiben nach einem Neustart ohne Schreibrecht lässt Projekte und Original unberührt |
+| <picture><img src="https://img.shields.io/badge/Editor-F59E0B?style=flat-square" alt="Editor"></picture> | Regler im Editor ruckeln bei vielen Projekten nicht mehr |
+| <picture><img src="https://img.shields.io/badge/Editor-F59E0B?style=flat-square" alt="Editor"></picture> | Freihand- und Pinselmasken: Vorschau und Export deutlich schneller |
+| <picture><img src="https://img.shields.io/badge/Videos-EC4899?style=flat-square" alt="Videos"></picture> | Untertitel in Hochformat-Videos haben die richtige Größe und werden nicht mehr abgeschnitten |
+| <picture><img src="https://img.shields.io/badge/Videos-EC4899?style=flat-square" alt="Videos"></picture> | Videokopien übernehmen den Standort der Quelle nicht mehr |
+| <picture><img src="https://img.shields.io/badge/Videos-EC4899?style=flat-square" alt="Videos"></picture> | Videos über 24 Mbit/s werden nur noch als Kopie gespeichert, statt das Original schlechter zu überschreiben |
+| <picture><img src="https://img.shields.io/badge/Export-3B82F6?style=flat-square" alt="Export"></picture> | Ein unlesbares Bild überspringt der Stapel-Export und meldet es, statt den ganzen Auftrag zu blockieren; voller Speicher unterbricht weiter zum Fortsetzen |
+| <picture><img src="https://img.shields.io/badge/Export-3B82F6?style=flat-square" alt="Export"></picture> | „Verwerfen“ löscht halb geschriebene Exportdateien |
+| <picture><img src="https://img.shields.io/badge/Export-3B82F6?style=flat-square" alt="Export"></picture> | Ein unterbrochenes Überschreiben lässt sich immer verwerfen, das Original kommt auch ohne Schreibrecht zurück |
+| <picture><img src="https://img.shields.io/badge/Export-3B82F6?style=flat-square" alt="Export"></picture> | Video überschreiben benennt die fertige Datei um statt sie zu kopieren, das spart Zeit und Speicher |
+| <picture><img src="https://img.shields.io/badge/Export-3B82F6?style=flat-square" alt="Export"></picture> | Sehr große Exporte ab 8192 px sind um ein Vielfaches schneller |
+| <picture><img src="https://img.shields.io/badge/Export-3B82F6?style=flat-square" alt="Export"></picture> | Überschreiben nach einem Neustart fragt das Schreibrecht neu an, die Meldung beim Verwerfen stimmt |
+| <picture><img src="https://img.shields.io/badge/Export-3B82F6?style=flat-square" alt="Export"></picture> | Ein neuer Export ersetzt nie einen liegengebliebenen Auftrag |
+| <picture><img src="https://img.shields.io/badge/Export-3B82F6?style=flat-square" alt="Export"></picture> | Unter Android 10 blockiert eine abgebrochene Projektkopie das Fortsetzen nicht mehr |
+| <picture><img src="https://img.shields.io/badge/Export-3B82F6?style=flat-square" alt="Export"></picture> | Nach einem Neustart fragt Fortsetzen nur nach dem Schreibrecht des betroffenen Fotos und meldet eine Ablehnung |
+| <picture><img src="https://img.shields.io/badge/Export-3B82F6?style=flat-square" alt="Export"></picture> | Abbrechen beim Überschreiben lässt Projekte nicht mehr auf einer versteckten Kopie zurück |
+| <picture><img src="https://img.shields.io/badge/Export-3B82F6?style=flat-square" alt="Export"></picture> | Auch ein Abbruch mitten im Umleiten der Projekte beim Überschreiben lässt sie nicht auf einer versteckten Kopie |
+| <picture><img src="https://img.shields.io/badge/Export-3B82F6?style=flat-square" alt="Export"></picture> | Große JPEG-Exporte und Überschreiben sind deutlich schneller |
+| <picture><img src="https://img.shields.io/badge/Export-3B82F6?style=flat-square" alt="Export"></picture> | Überschreiben liest das Original nur dann ein zweites Mal, wenn Projekte umgeleitet wurden |
+| <picture><img src="https://img.shields.io/badge/Export-3B82F6?style=flat-square" alt="Export"></picture> | Große Exporte von BMP, GIF und DNG brechen nicht mehr ab |
+| <picture><img src="https://img.shields.io/badge/Export-3B82F6?style=flat-square" alt="Export"></picture> | Reparieren in großen Exporten braucht weniger Speicher und Zeit |
+| <picture><img src="https://img.shields.io/badge/Export-3B82F6?style=flat-square" alt="Export"></picture> | Stapel-Export ohne Standortfreigabe hält an und lässt sich fortsetzen |
+| <picture><img src="https://img.shields.io/badge/Export-3B82F6?style=flat-square" alt="Export"></picture> | Foto-Export mit Perspektive wieder deutlich schneller |
+| <picture><img src="https://img.shields.io/badge/Teilen-DB2777?style=flat-square" alt="Teilen"></picture> | Drehen beim Teilen ohne Standort meldet keinen Fehlschlag mehr |
+| <picture><img src="https://img.shields.io/badge/Teilen-DB2777?style=flat-square" alt="Teilen"></picture> | Neu kodierte Fotos (HEIC und andere) behalten beim Teilen Aufnahmezeit und Kamera |
+| <picture><img src="https://img.shields.io/badge/Dateien-14B8A6?style=flat-square" alt="Dateien"></picture> | Ordner kopieren scheitert nicht mehr, wenn sich der Quellordner danach ändert, und erkennt eine Quelle, die sich beim Kopieren ändert |
+| <picture><img src="https://img.shields.io/badge/Dateien-14B8A6?style=flat-square" alt="Dateien"></picture> | Auswahl kopieren legt nach einem Absturz keine doppelten „(2)“-Dateien mehr an |
+| <picture><img src="https://img.shields.io/badge/Dateien-14B8A6?style=flat-square" alt="Dateien"></picture> | Nach einer Ordner-Übertragung wird der Zugriff auf den Zielordner wieder freigegeben |
+| <picture><img src="https://img.shields.io/badge/Dateien-14B8A6?style=flat-square" alt="Dateien"></picture> | Beim Verschieben ziehen Favoriten, Archiv und Albenzuordnung mit |
+| <picture><img src="https://img.shields.io/badge/Dateien-14B8A6?style=flat-square" alt="Dateien"></picture> | Ein zu voller Zielordner wird vor dem Kopieren abgelehnt statt danach Duplikate zu hinterlassen |
+| <picture><img src="https://img.shields.io/badge/Dateien-14B8A6?style=flat-square" alt="Dateien"></picture> | Abgebrochene oder verworfene Ordnerübertragungen geben das Zielrecht zurück |
+| <picture><img src="https://img.shields.io/badge/Dateien-14B8A6?style=flat-square" alt="Dateien"></picture> | Erneutes Kopieren in eine fast volle Sicherung zählt schon vorhandene gleiche Dateien nicht doppelt |
+| <picture><img src="https://img.shields.io/badge/Dateien-14B8A6?style=flat-square" alt="Dateien"></picture> | Kopieren oder Verschieben nach einem Prozessende: die abgebrochene Datei wird ersetzt statt eine „(2)“-Kopie anzulegen |
+| <picture><img src="https://img.shields.io/badge/Dateien-14B8A6?style=flat-square" alt="Dateien"></picture> | Eine während des Kopierens gelöschte Datei wird übersprungen und gemeldet, statt die Übertragung dauerhaft zu blockieren |
+| <picture><img src="https://img.shields.io/badge/Dateien-14B8A6?style=flat-square" alt="Dateien"></picture> | Ein abgelehntes Umbenennen oder Anlegen endet mit einer Fehlermeldung statt mit „Übertragung unterbrochen“ |
+| <picture><img src="https://img.shields.io/badge/Dateien-14B8A6?style=flat-square" alt="Dateien"></picture> | Nicht lesbare Quellen (offline, Karte gezogen) unterbrechen das Kopieren, statt dauerhaft zu fehlen |
+| <picture><img src="https://img.shields.io/badge/Dateien-14B8A6?style=flat-square" alt="Dateien"></picture> | Verschieben bestätigen prüft nur die bestätigten Dateien und bleibt an gelöschten Quellen nicht hängen |
+| <picture><img src="https://img.shields.io/badge/Dateien-14B8A6?style=flat-square" alt="Dateien"></picture> | Übertragungen starten nach Androids Zeitlimit nicht mehr bei jedem Öffnen erneut |
+| <picture><img src="https://img.shields.io/badge/Dateien-14B8A6?style=flat-square" alt="Dateien"></picture> | Übertragungen nehmen „Dateien“ nicht mehr die Freigabe des offenen Ordners weg |
+| <picture><img src="https://img.shields.io/badge/Dateien-14B8A6?style=flat-square" alt="Dateien"></picture> | Nach Übertragungen wird das Sicherungsjournal nicht mehr ganz eingelesen |
+| <picture><img src="https://img.shields.io/badge/Dateien-14B8A6?style=flat-square" alt="Dateien"></picture> | Ordnerkopien scheitern nicht mehr dauerhaft an falsch gemeldeten Dateigrößen |
+| <picture><img src="https://img.shields.io/badge/Dateien-14B8A6?style=flat-square" alt="Dateien"></picture> | Verschieben löscht die Quelle nur, wenn sie vollständig gelesen wurde |
+| <picture><img src="https://img.shields.io/badge/Dateien-14B8A6?style=flat-square" alt="Dateien"></picture> | Kopieren in einen Ordner löscht beim Fortsetzen oder Verwerfen keine gleichnamigen Dateien des Nutzers mehr |
+| <picture><img src="https://img.shields.io/badge/Dateien-14B8A6?style=flat-square" alt="Dateien"></picture> | Dateiaktionen sind gesperrt, solange eine Übertragung unterbrochen ist |
+| <picture><img src="https://img.shields.io/badge/Dateien-14B8A6?style=flat-square" alt="Dateien"></picture> | Halbe Kopien werden auch nach geänderter Standortfreigabe erkannt und aufgeräumt |
+| <picture><img src="https://img.shields.io/badge/Dateien-14B8A6?style=flat-square" alt="Dateien"></picture> | Ordner kopieren: eine fremde Datei unter dem geplanten Namen wird weder überschrieben noch gelöscht |
+| <picture><img src="https://img.shields.io/badge/Dateien-14B8A6?style=flat-square" alt="Dateien"></picture> | Fortgesetztes Ordner-Kopieren legt einen schon angelegten Unterordner nicht doppelt an |
+| <picture><img src="https://img.shields.io/badge/Tresor-EF4444?style=flat-square" alt="Tresor"></picture> | Teilen in den Tresor übernimmt Dateien ohne Typangabe und meldet ausgelassene Dateien |
+| <picture><img src="https://img.shields.io/badge/Tresor-EF4444?style=flat-square" alt="Tresor"></picture> | Tresor und Sicherung starten nach Androids Zeitlimit nicht mehr bei jedem Öffnen erneut |
+| <picture><img src="https://img.shields.io/badge/Tresor-EF4444?style=flat-square" alt="Tresor"></picture> | Tausende gewählte Fotos in der Tresor-Auswahl bringen die App nicht mehr zum Absturz |
+| <picture><img src="https://img.shields.io/badge/Tresor-EF4444?style=flat-square" alt="Tresor"></picture> | Fehlt die Standortfreigabe, hält der Tresor mit dem Grund an und lässt sich fortsetzen |
+| <picture><img src="https://img.shields.io/badge/Tresor-EF4444?style=flat-square" alt="Tresor"></picture> | Teilen in den Tresor scheitert nicht mehr an sehr langen Dateinamen |
+| <picture><img src="https://img.shields.io/badge/Tresor-EF4444?style=flat-square" alt="Tresor"></picture> | „Fortsetzen“ fragt nach der Standortfreigabe, wenn sie fehlt |
+| <picture><img src="https://img.shields.io/badge/Tresor-EF4444?style=flat-square" alt="Tresor"></picture> | „Fortsetzen“ läuft auch ohne Standortfreigabe weiter, geteilte Einträge brauchen sie nicht |
+| <picture><img src="https://img.shields.io/badge/Tresor-EF4444?style=flat-square" alt="Tresor"></picture> | Voller Speicher hält die Tresor-Aufgabe an und behält sie zum Fortsetzen |
+| <picture><img src="https://img.shields.io/badge/Tresor-EF4444?style=flat-square" alt="Tresor"></picture> | Teilen in den Tresor: eine unlesbare Datei fehlt nur selbst, die übrigen kommen an |
+| <picture><img src="https://img.shields.io/badge/Tresor-EF4444?style=flat-square" alt="Tresor"></picture> | Tresor schließen ruckelt nicht mehr bei offenem Auftrag |
+| <picture><img src="https://img.shields.io/badge/Tresor-EF4444?style=flat-square" alt="Tresor"></picture> | Geteilte Kopien werden beim Schließen des Tresors sofort gelöscht |
+| <picture><img src="https://img.shields.io/badge/Sicherung-6366F1?style=flat-square" alt="Sicherung"></picture> | Archiv-Wiederherstellung prüft die Projektgrenze vor dem Kopieren, eine Sicherung über der Grenze nennt den Grund |
+| <picture><img src="https://img.shields.io/badge/Sicherung-6366F1?style=flat-square" alt="Sicherung"></picture> | Nach Androids Zeitlimit meldet die ZIP-Sicherung die Unterbrechung, statt still von vorn zu beginnen |
+| <picture><img src="https://img.shields.io/badge/Sicherung-6366F1?style=flat-square" alt="Sicherung"></picture> | Eine pausierte Sicherung liest ihr Journal nur einmal statt bei jeder Rückkehr in die App |
+| <picture><img src="https://img.shields.io/badge/Sicherung-6366F1?style=flat-square" alt="Sicherung"></picture> | Nach einer ZIP-Wiederherstellung bleibt der Zugriff auf den Ordner, Musik wiederhergestellter Videoprojekte geht nicht mehr verloren |
+| <picture><img src="https://img.shields.io/badge/Sicherung-6366F1?style=flat-square" alt="Sicherung"></picture> | Der Ordner einer fertigen Wiederherstellung bleibt freigegeben, auch nach späteren Sicherungen, Kopien oder Ordnerwechseln |
+| <picture><img src="https://img.shields.io/badge/Sicherung-6366F1?style=flat-square" alt="Sicherung"></picture> | Das ZIP-Archiv nimmt bis zu 60.000 Dateien, wie die Meldung sagt; ältere größere Archive bleiben lesbar |
+| <picture><img src="https://img.shields.io/badge/Sicherung-6366F1?style=flat-square" alt="Sicherung"></picture> | Wiederherstellen aus dem Archiv startet und setzt fort, ohne das ganze Archiv noch einmal zu lesen |
+| <picture><img src="https://img.shields.io/badge/Sicherung-6366F1?style=flat-square" alt="Sicherung"></picture> | Der Ordner einer mit älterer Version fertigen Wiederherstellung bleibt freigegeben |
+| <picture><img src="https://img.shields.io/badge/Sicherung-6366F1?style=flat-square" alt="Sicherung"></picture> | Eine pausierte oder fehlgeschlagene Wiederherstellung lässt sich über die Aufgabenkarte fortsetzen, der Prüfdialog verdeckt sie nicht mehr |
+| <picture><img src="https://img.shields.io/badge/Sicherung-6366F1?style=flat-square" alt="Sicherung"></picture> | Ein Tippen neben den Archiv-Prüfdialog verwirft die eingelesene Kopie nicht mehr |
+| <picture><img src="https://img.shields.io/badge/Sicherung-6366F1?style=flat-square" alt="Sicherung"></picture> | Ein nach Prozessende gewähltes Wiederherstellungsziel startet die Wiederherstellung trotzdem |
+| <picture><img src="https://img.shields.io/badge/Sicherung-6366F1?style=flat-square" alt="Sicherung"></picture> | Eine fehlgeschlagene Wiederherstellung zu verwerfen führt zurück zur Archivprüfung, das eingelesene Archiv bleibt für ein anderes Ziel |
+| <picture><img src="https://img.shields.io/badge/Sicherung-6366F1?style=flat-square" alt="Sicherung"></picture> | Ein Medienarchiv, das während des Ladens der Bibliothek gewählt wird, enthält jetzt alle Medien statt leer zu sein |
+| <picture><img src="https://img.shields.io/badge/Sicherung-6366F1?style=flat-square" alt="Sicherung"></picture> | Ein Medienarchiv auf dem Gerät prüft vorher den freien Platz |
+| <picture><img src="https://img.shields.io/badge/Sicherung-6366F1?style=flat-square" alt="Sicherung"></picture> | Medienarchiv-Meldungen sprechen vom Medienarchiv statt von der Projektsicherung |
+| <picture><img src="https://img.shields.io/badge/Sicherung-6366F1?style=flat-square" alt="Sicherung"></picture> | Eine zu große Mediathek für das Medienarchiv wird vor der Dateiwahl gemeldet |
+| <picture><img src="https://img.shields.io/badge/Sicherung-6366F1?style=flat-square" alt="Sicherung"></picture> | Sicherungen nehmen Videoclips nur noch aus freigegebenen Quellen an |
+| <picture><img src="https://img.shields.io/badge/Sicherung-6366F1?style=flat-square" alt="Sicherung"></picture> | Die Rückfrage „Sicherung ersetzen?“ bleibt beim Drehen offen |
+| <picture><img src="https://img.shields.io/badge/Sicherung-6366F1?style=flat-square" alt="Sicherung"></picture> | Archiv-Wiederherstellung in Cloud-Ordner bricht nicht mehr an einem unlesbaren Video ab |
+| <picture><img src="https://img.shields.io/badge/Cloud--Sicherung-0284C7?style=flat-square" alt="Cloud-Sicherung"></picture> | Die Cloud-Sicherung fragt nach der Standort-Freigabe und ersetzt ohne sie kopierte Fotos durch Kopien mit GPS, volle Zielordner sperren sie nicht mehr |
+| <picture><img src="https://img.shields.io/badge/Cloud--Sicherung-0284C7?style=flat-square" alt="Cloud-Sicherung"></picture> | Ein großes Video blockiert die automatische Cloud-Sicherung nicht mehr, kleine Dateien kommen zuerst |
+| <picture><img src="https://img.shields.io/badge/Cloud--Sicherung-0284C7?style=flat-square" alt="Cloud-Sicherung"></picture> | „Abbrechen“ erscheint nur während eines Laufs und stoppt nur diesen, die automatische Sicherung bleibt an |
+| <picture><img src="https://img.shields.io/badge/Cloud--Sicherung-0284C7?style=flat-square" alt="Cloud-Sicherung"></picture> | Eine umbenannte oder geänderte Kopie bricht das Löschen der übrigen nicht mehr ab |
+| <picture><img src="https://img.shields.io/badge/Cloud--Sicherung-0284C7?style=flat-square" alt="Cloud-Sicherung"></picture> | Ein volles Ziel meldet einmal „Speicher nicht verfügbar“ statt jede Datei scheitern zu lassen |
+| <picture><img src="https://img.shields.io/badge/Cloud--Sicherung-0284C7?style=flat-square" alt="Cloud-Sicherung"></picture> | Bestätigtes Löschen läuft beim Drehen oder Verlassen der Seite weiter |
+| <picture><img src="https://img.shields.io/badge/Cloud--Sicherung-0284C7?style=flat-square" alt="Cloud-Sicherung"></picture> | Eine Cloud-Ordnerliste, die noch lädt, löst kein erneutes Hochladen mehr aus |
+| <picture><img src="https://img.shields.io/badge/Cloud--Sicherung-0284C7?style=flat-square" alt="Cloud-Sicherung"></picture> | Cloud-Ordner, die beim ersten Abfragen noch laden, werden bis zu 10 s abgewartet statt als Fehler zu enden |
+| <picture><img src="https://img.shields.io/badge/Cloud--Sicherung-0284C7?style=flat-square" alt="Cloud-Sicherung"></picture> | Nach einem erfolgreichen Löschen verschwindet die alte Fehlermeldung |
+| <picture><img src="https://img.shields.io/badge/Cloud--Sicherung-0284C7?style=flat-square" alt="Cloud-Sicherung"></picture> | „Jetzt sichern“ beachtet „Nur ohne Volumenbegrenzung“ |
+| <picture><img src="https://img.shields.io/badge/Cloud--Sicherung-0284C7?style=flat-square" alt="Cloud-Sicherung"></picture> | „Löschungen prüfen“ ist während eines Abgleichs gesperrt statt zu hängen |
+| <picture><img src="https://img.shields.io/badge/Cloud--Sicherung-0284C7?style=flat-square" alt="Cloud-Sicherung"></picture> | „Jetzt sichern“ zeigt an, wenn es auf eine passende Verbindung wartet, und lässt sich abbrechen |
+| <picture><img src="https://img.shields.io/badge/Cloud--Sicherung-0284C7?style=flat-square" alt="Cloud-Sicherung"></picture> | Durch Neustart oder Update abgebrochene Cloud-Kopien werden ersetzt; Updates warten auf eine laufende Sicherung |
+| <picture><img src="https://img.shields.io/badge/Papierkorb-E5A00D?style=flat-square" alt="Papierkorb"></picture> | Der Pfeil zurück hebt die Auswahl im Papierkorb und bei Duplikaten auf |
+| <picture><img src="https://img.shields.io/badge/Widgets-EAB308?style=flat-square" alt="Widgets"></picture> | Widgets zeigen archivierte, gelöschte oder in den Tresor verschobene Fotos nicht mehr stundenlang weiter |
+| <picture><img src="https://img.shields.io/badge/Widgets-EAB308?style=flat-square" alt="Widgets"></picture> | Ein Tipp aufs Widget verdrängt keine offene Collage oder Bearbeitung mehr |
+| <picture><img src="https://img.shields.io/badge/Widgets-EAB308?style=flat-square" alt="Widgets"></picture> | Ein Widget-Tipp in die offene Galerie führt mit Zurück wieder in die Galerie; Auswahlen für andere Apps zeigen keine eigenen Rückfragen mehr |
+| <picture><img src="https://img.shields.io/badge/Widgets-EAB308?style=flat-square" alt="Widgets"></picture> | Ein Widget-Foto schließt den offenen Tresor statt dahinter zu liegen |
+| <picture><img src="https://img.shields.io/badge/Widgets-EAB308?style=flat-square" alt="Widgets"></picture> | Widgets folgen auf Android 10–12 der App-Sprache |
+| <picture><img src="https://img.shields.io/badge/Hintergrund-0F766E?style=flat-square" alt="Hintergrund"></picture> | Voller Speicher bringt die App nicht mehr bei jedem Start zum Absturz |
+| <picture><img src="https://img.shields.io/badge/Hintergrund-0F766E?style=flat-square" alt="Hintergrund"></picture> | Ein beschädigtes Bild lässt die Analyse nicht mehr bei jedem Start abstürzen |
+| <picture><img src="https://img.shields.io/badge/Updates-2563EB?style=flat-square" alt="Updates"></picture> | Ein Update installiert nicht mitten in Export, Kopieren, Sicherung oder Tresor |
+| <picture><img src="https://img.shields.io/badge/Updates-2563EB?style=flat-square" alt="Updates"></picture> | Updates werden nur installiert, wenn ihre Prüfsumme mit dem Gimbo-Release-Schlüssel signiert ist |
+| <picture><img src="https://img.shields.io/badge/Updates-2563EB?style=flat-square" alt="Updates"></picture> | Ein neueres Update ohne gültige Signatur wird gemeldet statt als „aktuell“ zu gelten |
+| <picture><img src="https://img.shields.io/badge/Updates-2563EB?style=flat-square" alt="Updates"></picture> | Unveränderte Antworten sparen GitHubs Abfragegrenze, eine erreichte Grenze wird beim Namen genannt |
+| <picture><img src="https://img.shields.io/badge/Updates-2563EB?style=flat-square" alt="Updates"></picture> | Update wartet auch auf Arbeit, die während des Downloads gestartet wurde |
+| <picture><img src="https://img.shields.io/badge/Einstellungen-64748B?style=flat-square" alt="Einstellungen"></picture> | Mit eigener Textgröße folgt Hell/Dunkel wieder dem System |
+| <picture><img src="https://img.shields.io/badge/Einstellungen-64748B?style=flat-square" alt="Einstellungen"></picture> | Schnellzugriff bearbeiten: Hoch und Runter tauschen nur mit sichtbaren Kacheln |
+| <picture><img src="https://img.shields.io/badge/Leistung-22C55E?style=flat-square" alt="Leistung"></picture> | Laufende Exporte oder Kopien laden die Bibliothek höchstens alle 10 Sekunden neu statt nach jeder Datei |
+| <picture><img src="https://img.shields.io/badge/Leistung-22C55E?style=flat-square" alt="Leistung"></picture> | Verschieben liest Quelle und Kopie nicht mehr doppelt |
+| <picture><img src="https://img.shields.io/badge/Leistung-22C55E?style=flat-square" alt="Leistung"></picture> | Die Monatsübersicht bleibt bei großen Bibliotheken flüssig |
+| <picture><img src="https://img.shields.io/badge/Leistung-22C55E?style=flat-square" alt="Leistung"></picture> | Erinnerungen und Suchvorschläge halten die Oberfläche nicht mehr an |
+| <picture><img src="https://img.shields.io/badge/Leistung-22C55E?style=flat-square" alt="Leistung"></picture> | Start und Rückkehr in die App laden die Bibliothek nur noch einmal |
+| <picture><img src="https://img.shields.io/badge/Leistung-22C55E?style=flat-square" alt="Leistung"></picture> | Neuladen vergleicht die Bibliothek im Hintergrund, die Oberfläche ruckelt nicht |
+| <picture><img src="https://img.shields.io/badge/Leistung-22C55E?style=flat-square" alt="Leistung"></picture> | Zurück zur Suche ist sofort da, auch mit großer Bibliothek |
+| <picture><img src="https://img.shields.io/badge/Leistung-22C55E?style=flat-square" alt="Leistung"></picture> | Großer Export mit Text und Zeichnungen braucht viel weniger Zeit und Speicherplatz |
+| <picture><img src="https://img.shields.io/badge/Leistung-22C55E?style=flat-square" alt="Leistung"></picture> | Duplikatsuche und Neuladen schreiben deutlich seltener in den Speicher |
+| <picture><img src="https://img.shields.io/badge/Sicherheit-DC2626?style=flat-square" alt="Sicherheit"></picture> | Andere Apps und fremde Sicherungen können die Galerie keine privaten Dateipfade mehr öffnen lassen |
+
+</details>
+
 ## 2.33.1
 - Stabiler und schneller: Löschen, Drehen, Sicherung, Tresor und Ordner kopieren überarbeitet
 

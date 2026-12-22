@@ -73,8 +73,8 @@ Swipe photo by photo like a card deck: **left** marks for deletion, **right** ke
 
 - Nothing is deleted without confirmation: you check every item in a large preview first and can deselect single ones. Deleted items go to the trash first.
 - Overwriting backs up the original first and restores it after an error.
-- Export, backup and vault continue where they stopped after an interruption or restart.
-- Updates carry two signatures: the app only installs packages whose checksum is signed with the Gimbo release key, and Android also checks the APK signature. More than 500 automated tests run on every change.
+- Export, copying, moving, backup and vault continue where they stopped after an interruption or restart. A full storage pauses the task instead of leaving anything half done.
+- Updates carry two signatures: the app only installs packages whose checksum is signed with the Gimbo release key, and Android also checks the APK signature. An update waits until export, copying, backup or vault work is done. More than 700 automated tests run on every change.
 - No account, no ads, no telemetry. The app only connects to GitHub (updates), which you can turn off under Settings → Updates.
 
 <p align="center"><img src="docs/banner.png" width="760" alt="Gimbo Gallery"></p>

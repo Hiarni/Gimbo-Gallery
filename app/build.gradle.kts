@@ -32,8 +32,8 @@ android {
         applicationId = "dev.hiarni.gimbo.gallery"
         minSdk = 29
         targetSdk = 36
-        versionCode = 2331
-        versionName = "2.33.1"
+        versionCode = 2500
+        versionName = "2.50.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     buildFeatures { compose = true; buildConfig = true }

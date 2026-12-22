@@ -12,6 +12,207 @@
 
 </div>
 
+## 2.50.0
+- Signed updates: the app only installs updates with a valid Gimbo signature and waits until export, copying, backup or vault work is done
+- Much faster: large photo exports many times over, smoother masks and retouching, start, search and grid without stutter even in large libraries
+- Copying, moving and overwriting resume cleanly after an interruption; favourites, archive and albums follow moved files
+- Cloud backup: “Back up now” shows when it waits for a suitable connection and can be cancelled, small files go first
+- Vault, backup and sharing: a full storage pauses instead of crashing, one unreadable file no longer stops the whole task
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Gallery@main/docs/badges/fix-en-184.svg" alt="184 bug fixes – Show list"></picture></summary>
+
+<br>
+
+| Area | What is better now |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Gallery-8B5CF6?style=flat-square" alt="Gallery"></picture> | Picking, editing or opening for another app no longer restarts after rotating |
+| <picture><img src="https://img.shields.io/badge/Gallery-8B5CF6?style=flat-square" alt="Gallery"></picture> | Selection in albums and vault, folder actions and the vault location prompt survive rotation |
+| <picture><img src="https://img.shields.io/badge/Gallery-8B5CF6?style=flat-square" alt="Gallery"></picture> | When another app asks only for photos or videos, nothing else can be returned |
+| <picture><img src="https://img.shields.io/badge/Gallery-8B5CF6?style=flat-square" alt="Gallery"></picture> | The grid stays smooth in large libraries when new photos arrive |
+| <picture><img src="https://img.shields.io/badge/Gallery-8B5CF6?style=flat-square" alt="Gallery"></picture> | “Select all” and “Remove” only cover visible sections, collapsed custom albums are no longer deleted too |
+| <picture><img src="https://img.shields.io/badge/Gallery-8B5CF6?style=flat-square" alt="Gallery"></picture> | Media you unfavorite leave the selection, deleting no longer hits anything hidden |
+| <picture><img src="https://img.shields.io/badge/Gallery-8B5CF6?style=flat-square" alt="Gallery"></picture> | On first start via “Open with” or sharing the permission prompt no longer gets in the way |
+| <picture><img src="https://img.shields.io/badge/Gallery-8B5CF6?style=flat-square" alt="Gallery"></picture> | When another app asks for a video, the “Videos” tab is selected |
+| <picture><img src="https://img.shields.io/badge/Gallery-8B5CF6?style=flat-square" alt="Gallery"></picture> | The month overview puts photos taken just after midnight on the 1st right after a clock change |
+| <picture><img src="https://img.shields.io/badge/Gallery-8B5CF6?style=flat-square" alt="Gallery"></picture> | Apps that ask for photos and videos at once, or for specific types, get the matching picker |
+| <picture><img src="https://img.shields.io/badge/Gallery-8B5CF6?style=flat-square" alt="Gallery"></picture> | Notifications and the quick tile no longer close an open collage, a paused review shows its current state |
+| <picture><img src="https://img.shields.io/badge/Gallery-8B5CF6?style=flat-square" alt="Gallery"></picture> | Back from screenshots or creative collections opened in favorites returns to where you came from |
+| <picture><img src="https://img.shields.io/badge/Gallery-8B5CF6?style=flat-square" alt="Gallery"></picture> | Rotating during the vault check or cloud deletion no longer swallows the result |
+| <picture><img src="https://img.shields.io/badge/Gallery-8B5CF6?style=flat-square" alt="Gallery"></picture> | After un-favoriting in the viewer opened from favorites you can keep browsing |
+| <picture><img src="https://img.shields.io/badge/Gallery-8B5CF6?style=flat-square" alt="Gallery"></picture> | Ejecting or inserting an SD card reloads the library |
+| <picture><img src="https://img.shields.io/badge/Gallery-8B5CF6?style=flat-square" alt="Gallery"></picture> | The notice after a vault check interrupted by rotation shows up reliably |
+| <picture><img src="https://img.shields.io/badge/Gallery-8B5CF6?style=flat-square" alt="Gallery"></picture> | The viewer keeps its list after rotating and after the editor, "Open with" gets the full list |
+| <picture><img src="https://img.shields.io/badge/Gallery-8B5CF6?style=flat-square" alt="Gallery"></picture> | Favorites and archive from a second app instance ("Open with") are no longer overwritten |
+| <picture><img src="https://img.shields.io/badge/Gallery-8B5CF6?style=flat-square" alt="Gallery"></picture> | The task pill in the trash opens file transfers visibly |
+| <picture><img src="https://img.shields.io/badge/Gallery-8B5CF6?style=flat-square" alt="Gallery"></picture> | Collage and sort-out wait for the library after a process restart instead of showing "unavailable" |
+| <picture><img src="https://img.shields.io/badge/Gallery-8B5CF6?style=flat-square" alt="Gallery"></picture> | With limited photo access a changed selection shows up on return |
+| <picture><img src="https://img.shields.io/badge/Gallery-8B5CF6?style=flat-square" alt="Gallery"></picture> | Fast scrolling cancels thumbnails that are no longer needed right away |
+| <picture><img src="https://img.shields.io/badge/Gallery-8B5CF6?style=flat-square" alt="Gallery"></picture> | Info shows the location for videos as well |
+| <picture><img src="https://img.shields.io/badge/Gallery-8B5CF6?style=flat-square" alt="Gallery"></picture> | Search no longer stutters on the first keystrokes |
+| <picture><img src="https://img.shields.io/badge/Gallery-8B5CF6?style=flat-square" alt="Gallery"></picture> | Info shows the location of videos from imported folders again |
+| <picture><img src="https://img.shields.io/badge/Gallery-8B5CF6?style=flat-square" alt="Gallery"></picture> | Search no longer keeps the previous library in memory |
+| <picture><img src="https://img.shields.io/badge/Gallery-8B5CF6?style=flat-square" alt="Gallery"></picture> | TalkBack tells whether the selected photos are already favourites |
+| <picture><img src="https://img.shields.io/badge/Gallery-8B5CF6?style=flat-square" alt="Gallery"></picture> | Favourites and archive live in their own settings file, marking is faster with large lists |
+| <picture><img src="https://img.shields.io/badge/Gallery-8B5CF6?style=flat-square" alt="Gallery"></picture> | Search no longer briefly shows the whole library after it reloads |
+| <picture><img src="https://img.shields.io/badge/Gallery-8B5CF6?style=flat-square" alt="Gallery"></picture> | Long selections (collections, transfers, vault, albums) survive rotation |
+| <picture><img src="https://img.shields.io/badge/Gallery-8B5CF6?style=flat-square" alt="Gallery"></picture> | The selection drops media that are no longer shown in the grid |
+| <picture><img src="https://img.shields.io/badge/Gallery-8B5CF6?style=flat-square" alt="Gallery"></picture> | Picking for other apps: a hint above 200 items instead of a crash |
+| <picture><img src="https://img.shields.io/badge/Gallery-8B5CF6?style=flat-square" alt="Gallery"></picture> | Choice dialogs stay open on rotation; a closed selection no longer comes back pre-filled |
+| <picture><img src="https://img.shields.io/badge/Gallery-8B5CF6?style=flat-square" alt="Gallery"></picture> | Other apps can pick up to 1000 items at once again |
+| <picture><img src="https://img.shields.io/badge/Gallery-8B5CF6?style=flat-square" alt="Gallery"></picture> | More prompts stay open on rotation; vault imports keep up to 2000 items again |
+| <picture><img src="https://img.shields.io/badge/Gallery-8B5CF6?style=flat-square" alt="Gallery"></picture> | Android 10: cancelling mid-delete keeps albums, favorites and archive of photos already moved |
+| <picture><img src="https://img.shields.io/badge/Gallery-8B5CF6?style=flat-square" alt="Gallery"></picture> | Moving no longer silently becomes a copy when the system delete dialog fails to open |
+| <picture><img src="https://img.shields.io/badge/Gallery-8B5CF6?style=flat-square" alt="Gallery"></picture> | A briefly unavailable media store no longer counts as a complete library |
+| <picture><img src="https://img.shields.io/badge/Gallery-8B5CF6?style=flat-square" alt="Gallery"></picture> | Collage: if chosen photos went missing, it no longer continues below the minimum instead of crashing |
+| <picture><img src="https://img.shields.io/badge/Gallery-8B5CF6?style=flat-square" alt="Gallery"></picture> | Library refreshes even during continuous changes (burst shots, sync) |
+| <picture><img src="https://img.shields.io/badge/Gallery-8B5CF6?style=flat-square" alt="Gallery"></picture> | Faster start: favourites and archive are read in the background |
+| <picture><img src="https://img.shields.io/badge/Gallery-8B5CF6?style=flat-square" alt="Gallery"></picture> | Favourites, archive and imports are available even when the library fails to load |
+| <picture><img src="https://img.shields.io/badge/Full_view-0EA5E9?style=flat-square" alt="Full view"></picture> | Files from other apps can no longer be saved as favorite, archived or added to albums |
+| <picture><img src="https://img.shields.io/badge/Search-06B6D4?style=flat-square" alt="Search"></picture> | A new search term deselects items that are no longer shown |
+| <picture><img src="https://img.shields.io/badge/Albums-10B981?style=flat-square" alt="Albums"></picture> | The albums tab no longer recomputes everything on every visit |
+| <picture><img src="https://img.shields.io/badge/Albums-10B981?style=flat-square" alt="Albums"></picture> | Folder actions from albums hit exactly the chosen folder, not one with the same name |
+| <picture><img src="https://img.shields.io/badge/Sort_out-D946EF?style=flat-square" alt="Sort out"></picture> | “Blurry photos” no longer says “none found” while the library is loading |
+| <picture><img src="https://img.shields.io/badge/Sort_out-D946EF?style=flat-square" alt="Sort out"></picture> | Android 10: cancelling midway counts only what was deleted and keeps the other decisions for resuming |
+| <picture><img src="https://img.shields.io/badge/Sort_out-D946EF?style=flat-square" alt="Sort out"></picture> | Android 10: a refused second action no longer confuses the running one |
+| <picture><img src="https://img.shields.io/badge/Sort_out-D946EF?style=flat-square" alt="Sort out"></picture> | Sorting out starts faster in large libraries |
+| <picture><img src="https://img.shields.io/badge/Duplicates-F97316?style=flat-square" alt="Duplicates"></picture> | “Review removal” only takes what the filter shows |
+| <picture><img src="https://img.shields.io/badge/Duplicates-F97316?style=flat-square" alt="Duplicates"></picture> | Large duplicate sets no longer crash the app when it goes to the background |
+| <picture><img src="https://img.shields.io/badge/Duplicates-F97316?style=flat-square" alt="Duplicates"></picture> | Duplicate view opens and updates faster |
+| <picture><img src="https://img.shields.io/badge/Ideas-A855F7?style=flat-square" alt="Ideas"></picture> | The ideas page stays smooth during the mood analysis |
+| <picture><img src="https://img.shields.io/badge/Ideas-A855F7?style=flat-square" alt="Ideas"></picture> | Pausing the mood analysis no longer leaves a photo without a result |
+| <picture><img src="https://img.shields.io/badge/Editor-F59E0B?style=flat-square" alt="Editor"></picture> | "Long side up to N" applies to the crop, a crop no longer loses resolution |
+| <picture><img src="https://img.shields.io/badge/Editor-F59E0B?style=flat-square" alt="Editor"></picture> | Overwriting also protects older Samsung motion photos whose video only sits at the end of the file |
+| <picture><img src="https://img.shields.io/badge/Editor-F59E0B?style=flat-square" alt="Editor"></picture> | The collage stays open when its export can't start instead of being lost |
+| <picture><img src="https://img.shields.io/badge/Editor-F59E0B?style=flat-square" alt="Editor"></picture> | "Replace clip" in the video editor keeps the choice when the phone is rotated in the file picker |
+| <picture><img src="https://img.shields.io/badge/Editor-F59E0B?style=flat-square" alt="Editor"></picture> | The video preview reloads only after a short pause while dragging sliders and no longer flickers |
+| <picture><img src="https://img.shields.io/badge/Editor-F59E0B?style=flat-square" alt="Editor"></picture> | Layer sliders show the real value after a crop and no longer cut it off |
+| <picture><img src="https://img.shields.io/badge/Editor-F59E0B?style=flat-square" alt="Editor"></picture> | The photo text hint says up to 4 lines, the cloud progress shows the file name |
+| <picture><img src="https://img.shields.io/badge/Editor-F59E0B?style=flat-square" alt="Editor"></picture> | A new markup stroke is always visible, even if the last one was hidden |
+| <picture><img src="https://img.shields.io/badge/Editor-F59E0B?style=flat-square" alt="Editor"></picture> | An image opened from outside closes the open editor instead of letting it continue with the new image and the old edits |
+| <picture><img src="https://img.shields.io/badge/Editor-F59E0B?style=flat-square" alt="Editor"></picture> | Long retouch strokes and brush masks render much faster |
+| <picture><img src="https://img.shields.io/badge/Editor-F59E0B?style=flat-square" alt="Editor"></picture> | Long, thin repair strokes across the photo can be exported at full size |
+| <picture><img src="https://img.shields.io/badge/Editor-F59E0B?style=flat-square" alt="Editor"></picture> | Brush masks are round instead of oval on landscape and portrait photos |
+| <picture><img src="https://img.shields.io/badge/Editor-F59E0B?style=flat-square" alt="Editor"></picture> | Brush and freehand masks stay round after cropping |
+| <picture><img src="https://img.shields.io/badge/Editor-F59E0B?style=flat-square" alt="Editor"></picture> | Cancelling an overwrite no longer leaves projects pointing to a hidden copy |
+| <picture><img src="https://img.shields.io/badge/Editor-F59E0B?style=flat-square" alt="Editor"></picture> | Overwriting after a restart without write access leaves projects and the original untouched |
+| <picture><img src="https://img.shields.io/badge/Editor-F59E0B?style=flat-square" alt="Editor"></picture> | Editor sliders no longer stutter with many projects |
+| <picture><img src="https://img.shields.io/badge/Editor-F59E0B?style=flat-square" alt="Editor"></picture> | Freehand and brush masks: preview and export much faster |
+| <picture><img src="https://img.shields.io/badge/Videos-EC4899?style=flat-square" alt="Videos"></picture> | Captions in portrait videos have the right size and are no longer cut off |
+| <picture><img src="https://img.shields.io/badge/Videos-EC4899?style=flat-square" alt="Videos"></picture> | Video copies no longer keep the source location |
+| <picture><img src="https://img.shields.io/badge/Videos-EC4899?style=flat-square" alt="Videos"></picture> | Videos above 24 Mbit/s are saved as a copy instead of overwriting the original at lower quality |
+| <picture><img src="https://img.shields.io/badge/Export-3B82F6?style=flat-square" alt="Export"></picture> | Batch export skips and reports an unreadable photo instead of blocking the whole job; a full storage still pauses it for resuming |
+| <picture><img src="https://img.shields.io/badge/Export-3B82F6?style=flat-square" alt="Export"></picture> | Discard removes half-written export files |
+| <picture><img src="https://img.shields.io/badge/Export-3B82F6?style=flat-square" alt="Export"></picture> | An interrupted overwrite can always be discarded, the original comes back even without write access |
+| <picture><img src="https://img.shields.io/badge/Export-3B82F6?style=flat-square" alt="Export"></picture> | Overwriting a video renames the finished file instead of copying it, saving time and space |
+| <picture><img src="https://img.shields.io/badge/Export-3B82F6?style=flat-square" alt="Export"></picture> | Very large exports from 8192 px are many times faster |
+| <picture><img src="https://img.shields.io/badge/Export-3B82F6?style=flat-square" alt="Export"></picture> | Overwriting after a restart asks for write access again, the message on discard is correct |
+| <picture><img src="https://img.shields.io/badge/Export-3B82F6?style=flat-square" alt="Export"></picture> | A new export never replaces an unfinished one |
+| <picture><img src="https://img.shields.io/badge/Export-3B82F6?style=flat-square" alt="Export"></picture> | On Android 10 an interrupted project copy no longer blocks resuming |
+| <picture><img src="https://img.shields.io/badge/Export-3B82F6?style=flat-square" alt="Export"></picture> | After a restart, resuming only asks for write access to the affected photo and reports a refusal |
+| <picture><img src="https://img.shields.io/badge/Export-3B82F6?style=flat-square" alt="Export"></picture> | Cancelling an overwrite no longer leaves projects on a hidden copy |
+| <picture><img src="https://img.shields.io/badge/Export-3B82F6?style=flat-square" alt="Export"></picture> | Cancelling while projects are being redirected during an overwrite no longer leaves them on a hidden copy |
+| <picture><img src="https://img.shields.io/badge/Export-3B82F6?style=flat-square" alt="Export"></picture> | Large JPEG exports and overwrites are much faster |
+| <picture><img src="https://img.shields.io/badge/Export-3B82F6?style=flat-square" alt="Export"></picture> | Overwriting reads the original a second time only when projects were redirected |
+| <picture><img src="https://img.shields.io/badge/Export-3B82F6?style=flat-square" alt="Export"></picture> | Large exports of BMP, GIF and DNG no longer fail |
+| <picture><img src="https://img.shields.io/badge/Export-3B82F6?style=flat-square" alt="Export"></picture> | Repairing in large exports needs less storage and time |
+| <picture><img src="https://img.shields.io/badge/Export-3B82F6?style=flat-square" alt="Export"></picture> | Batch export without location access pauses and can be resumed |
+| <picture><img src="https://img.shields.io/badge/Export-3B82F6?style=flat-square" alt="Export"></picture> | Photo export with perspective much faster again |
+| <picture><img src="https://img.shields.io/badge/Sharing-DB2777?style=flat-square" alt="Sharing"></picture> | Rotating while sharing without location no longer reports a failure |
+| <picture><img src="https://img.shields.io/badge/Sharing-DB2777?style=flat-square" alt="Sharing"></picture> | Re-encoded photos (HEIC and others) keep capture time and camera when shared |
+| <picture><img src="https://img.shields.io/badge/Files-14B8A6?style=flat-square" alt="Files"></picture> | Copying a folder no longer fails when the source changes afterwards, and catches a source that changes while copying |
+| <picture><img src="https://img.shields.io/badge/Files-14B8A6?style=flat-square" alt="Files"></picture> | Copying a selection no longer creates duplicate "(2)" files after a crash |
+| <picture><img src="https://img.shields.io/badge/Files-14B8A6?style=flat-square" alt="Files"></picture> | After a folder transfer, access to the target folder is released again |
+| <picture><img src="https://img.shields.io/badge/Files-14B8A6?style=flat-square" alt="Files"></picture> | Moving keeps favorites, archive and album membership |
+| <picture><img src="https://img.shields.io/badge/Files-14B8A6?style=flat-square" alt="Files"></picture> | A target folder that would get too full is refused before copying instead of leaving duplicates |
+| <picture><img src="https://img.shields.io/badge/Files-14B8A6?style=flat-square" alt="Files"></picture> | Cancelled or discarded folder transfers give back the target access |
+| <picture><img src="https://img.shields.io/badge/Files-14B8A6?style=flat-square" alt="Files"></picture> | Copying again into a nearly full backup no longer counts identical existing files twice |
+| <picture><img src="https://img.shields.io/badge/Files-14B8A6?style=flat-square" alt="Files"></picture> | Copy or move after the app was closed: the cut-off file is replaced instead of creating a "(2)" copy |
+| <picture><img src="https://img.shields.io/badge/Files-14B8A6?style=flat-square" alt="Files"></picture> | A file deleted during copying is skipped and reported instead of blocking the transfer for good |
+| <picture><img src="https://img.shields.io/badge/Files-14B8A6?style=flat-square" alt="Files"></picture> | A refused rename or create ends with an error message instead of "Transfer interrupted" |
+| <picture><img src="https://img.shields.io/badge/Files-14B8A6?style=flat-square" alt="Files"></picture> | Unreadable sources (offline, card removed) pause the copy instead of being lost for good |
+| <picture><img src="https://img.shields.io/badge/Files-14B8A6?style=flat-square" alt="Files"></picture> | Confirming a move checks only the confirmed files and no longer sticks on deleted sources |
+| <picture><img src="https://img.shields.io/badge/Files-14B8A6?style=flat-square" alt="Files"></picture> | Transfers no longer restart on every launch after Android's time limit |
+| <picture><img src="https://img.shields.io/badge/Files-14B8A6?style=flat-square" alt="Files"></picture> | Transfers no longer revoke access to the folder open in Files |
+| <picture><img src="https://img.shields.io/badge/Files-14B8A6?style=flat-square" alt="Files"></picture> | Transfers no longer read the whole backup journal afterwards |
+| <picture><img src="https://img.shields.io/badge/Files-14B8A6?style=flat-square" alt="Files"></picture> | Folder copies no longer fail forever on wrongly reported file sizes |
+| <picture><img src="https://img.shields.io/badge/Files-14B8A6?style=flat-square" alt="Files"></picture> | Moving only deletes the source after reading it completely |
+| <picture><img src="https://img.shields.io/badge/Files-14B8A6?style=flat-square" alt="Files"></picture> | Copying to a folder no longer deletes the user's files with the same name on resume or discard |
+| <picture><img src="https://img.shields.io/badge/Files-14B8A6?style=flat-square" alt="Files"></picture> | File actions are disabled while a transfer is interrupted |
+| <picture><img src="https://img.shields.io/badge/Files-14B8A6?style=flat-square" alt="Files"></picture> | Partial copies are recognised and cleaned up even after the location permission changed |
+| <picture><img src="https://img.shields.io/badge/Files-14B8A6?style=flat-square" alt="Files"></picture> | Copying folders: a foreign file under the planned name is neither overwritten nor deleted |
+| <picture><img src="https://img.shields.io/badge/Files-14B8A6?style=flat-square" alt="Files"></picture> | Resumed folder copies no longer create an already created subfolder twice |
+| <picture><img src="https://img.shields.io/badge/Vault-EF4444?style=flat-square" alt="Vault"></picture> | Sharing to the vault accepts files without a type and reports skipped files |
+| <picture><img src="https://img.shields.io/badge/Vault-EF4444?style=flat-square" alt="Vault"></picture> | Vault and backup no longer restart on every launch after Android's time limit |
+| <picture><img src="https://img.shields.io/badge/Vault-EF4444?style=flat-square" alt="Vault"></picture> | Thousands of photos chosen for the vault no longer crash the app |
+| <picture><img src="https://img.shields.io/badge/Vault-EF4444?style=flat-square" alt="Vault"></picture> | Without location access the vault stops with the reason and can be resumed |
+| <picture><img src="https://img.shields.io/badge/Vault-EF4444?style=flat-square" alt="Vault"></picture> | Sharing to the vault no longer fails on very long file names |
+| <picture><img src="https://img.shields.io/badge/Vault-EF4444?style=flat-square" alt="Vault"></picture> | “Resume” asks for location access when it is missing |
+| <picture><img src="https://img.shields.io/badge/Vault-EF4444?style=flat-square" alt="Vault"></picture> | “Resume” continues without location access, shared items do not need it |
+| <picture><img src="https://img.shields.io/badge/Vault-EF4444?style=flat-square" alt="Vault"></picture> | A full disk pauses the vault task and keeps it for resuming |
+| <picture><img src="https://img.shields.io/badge/Vault-EF4444?style=flat-square" alt="Vault"></picture> | Sharing to the vault: an unreadable file is only skipped itself, the others arrive |
+| <picture><img src="https://img.shields.io/badge/Vault-EF4444?style=flat-square" alt="Vault"></picture> | Closing the vault no longer stutters with a pending task |
+| <picture><img src="https://img.shields.io/badge/Vault-EF4444?style=flat-square" alt="Vault"></picture> | Shared copies are deleted right away when closing the vault |
+| <picture><img src="https://img.shields.io/badge/Backup-6366F1?style=flat-square" alt="Backup"></picture> | Archive restore checks the project limit before copying, a backup above the limit names the reason |
+| <picture><img src="https://img.shields.io/badge/Backup-6366F1?style=flat-square" alt="Backup"></picture> | After Android's time limit the ZIP backup reports the interruption instead of silently starting over |
+| <picture><img src="https://img.shields.io/badge/Backup-6366F1?style=flat-square" alt="Backup"></picture> | A paused backup reads its journal once instead of on every return to the app |
+| <picture><img src="https://img.shields.io/badge/Backup-6366F1?style=flat-square" alt="Backup"></picture> | After restoring a ZIP the folder access stays, music in restored video projects is no longer lost |
+| <picture><img src="https://img.shields.io/badge/Backup-6366F1?style=flat-square" alt="Backup"></picture> | The folder of a finished restore stays granted, even after later backups, copies or folder changes |
+| <picture><img src="https://img.shields.io/badge/Backup-6366F1?style=flat-square" alt="Backup"></picture> | The ZIP archive takes up to 60,000 files, as the message says; older larger archives stay readable |
+| <picture><img src="https://img.shields.io/badge/Backup-6366F1?style=flat-square" alt="Backup"></picture> | Restoring from an archive starts and resumes without reading the whole archive again |
+| <picture><img src="https://img.shields.io/badge/Backup-6366F1?style=flat-square" alt="Backup"></picture> | The folder of a restore finished with an older version stays granted |
+| <picture><img src="https://img.shields.io/badge/Backup-6366F1?style=flat-square" alt="Backup"></picture> | A paused or failed restore can be resumed from the task card, the review dialog no longer covers it |
+| <picture><img src="https://img.shields.io/badge/Backup-6366F1?style=flat-square" alt="Backup"></picture> | Tapping next to the archive review no longer discards the read copy |
+| <picture><img src="https://img.shields.io/badge/Backup-6366F1?style=flat-square" alt="Backup"></picture> | A restore target chosen after a process restart still starts the restore |
+| <picture><img src="https://img.shields.io/badge/Backup-6366F1?style=flat-square" alt="Backup"></picture> | Discarding a failed restore returns to the archive review, the read archive stays for another target |
+| <picture><img src="https://img.shields.io/badge/Backup-6366F1?style=flat-square" alt="Backup"></picture> | A media archive chosen while the library is loading now contains all media instead of being empty |
+| <picture><img src="https://img.shields.io/badge/Backup-6366F1?style=flat-square" alt="Backup"></picture> | A media archive on the device checks the free space first |
+| <picture><img src="https://img.shields.io/badge/Backup-6366F1?style=flat-square" alt="Backup"></picture> | Media archive messages mention the media archive instead of the project backup |
+| <picture><img src="https://img.shields.io/badge/Backup-6366F1?style=flat-square" alt="Backup"></picture> | A library too large for the media archive is reported before choosing a file |
+| <picture><img src="https://img.shields.io/badge/Backup-6366F1?style=flat-square" alt="Backup"></picture> | Backups only accept video clips from shared sources |
+| <picture><img src="https://img.shields.io/badge/Backup-6366F1?style=flat-square" alt="Backup"></picture> | The “Replace backup?” prompt stays open on rotation |
+| <picture><img src="https://img.shields.io/badge/Backup-6366F1?style=flat-square" alt="Backup"></picture> | Archive restore to cloud folders no longer stops at an unreadable video |
+| <picture><img src="https://img.shields.io/badge/Cloud_backup-0284C7?style=flat-square" alt="Cloud backup"></picture> | Cloud backup asks for location access, replaces photos copied without it, and works in very full folders |
+| <picture><img src="https://img.shields.io/badge/Cloud_backup-0284C7?style=flat-square" alt="Cloud backup"></picture> | A large video no longer blocks the automatic cloud backup, small files go first |
+| <picture><img src="https://img.shields.io/badge/Cloud_backup-0284C7?style=flat-square" alt="Cloud backup"></picture> | “Cancel” only appears during a run and only stops that run, automatic backup stays on |
+| <picture><img src="https://img.shields.io/badge/Cloud_backup-0284C7?style=flat-square" alt="Cloud backup"></picture> | A renamed or changed copy no longer stops deleting the others |
+| <picture><img src="https://img.shields.io/badge/Cloud_backup-0284C7?style=flat-square" alt="Cloud backup"></picture> | A full target reports “storage unavailable” once instead of failing every file |
+| <picture><img src="https://img.shields.io/badge/Cloud_backup-0284C7?style=flat-square" alt="Cloud backup"></picture> | Confirmed deletion keeps running when rotating or leaving the page |
+| <picture><img src="https://img.shields.io/badge/Cloud_backup-0284C7?style=flat-square" alt="Cloud backup"></picture> | A cloud folder listing that is still loading no longer triggers a new upload |
+| <picture><img src="https://img.shields.io/badge/Cloud_backup-0284C7?style=flat-square" alt="Cloud backup"></picture> | Cloud folders that are still loading on the first query are waited for up to 10 s instead of failing |
+| <picture><img src="https://img.shields.io/badge/Cloud_backup-0284C7?style=flat-square" alt="Cloud backup"></picture> | After a successful deletion the old error message disappears |
+| <picture><img src="https://img.shields.io/badge/Cloud_backup-0284C7?style=flat-square" alt="Cloud backup"></picture> | "Back up now" respects "Unmetered only" |
+| <picture><img src="https://img.shields.io/badge/Cloud_backup-0284C7?style=flat-square" alt="Cloud backup"></picture> | "Review deletions" is locked during a sync instead of hanging |
+| <picture><img src="https://img.shields.io/badge/Cloud_backup-0284C7?style=flat-square" alt="Cloud backup"></picture> | "Back up now" shows when it is waiting for a suitable connection and can be cancelled |
+| <picture><img src="https://img.shields.io/badge/Cloud_backup-0284C7?style=flat-square" alt="Cloud backup"></picture> | Cloud copies cut off by a restart or update are replaced; updates wait for a running backup |
+| <picture><img src="https://img.shields.io/badge/Trash-E5A00D?style=flat-square" alt="Trash"></picture> | The back arrow clears the selection in trash and duplicates |
+| <picture><img src="https://img.shields.io/badge/Widgets-EAB308?style=flat-square" alt="Widgets"></picture> | Widgets no longer keep showing archived, deleted or vaulted photos for hours |
+| <picture><img src="https://img.shields.io/badge/Widgets-EAB308?style=flat-square" alt="Widgets"></picture> | Tapping a widget no longer replaces an open collage or edit |
+| <picture><img src="https://img.shields.io/badge/Widgets-EAB308?style=flat-square" alt="Widgets"></picture> | Tapping a widget while the gallery is open returns to it on Back; picks for other apps no longer show the gallery's own prompts |
+| <picture><img src="https://img.shields.io/badge/Widgets-EAB308?style=flat-square" alt="Widgets"></picture> | A widget photo closes the open vault instead of hiding behind it |
+| <picture><img src="https://img.shields.io/badge/Widgets-EAB308?style=flat-square" alt="Widgets"></picture> | Widgets follow the app language on Android 10–12 |
+| <picture><img src="https://img.shields.io/badge/Background-0F766E?style=flat-square" alt="Background"></picture> | A full disk no longer crashes the app on every launch |
+| <picture><img src="https://img.shields.io/badge/Background-0F766E?style=flat-square" alt="Background"></picture> | A damaged image no longer crashes the analysis on every start |
+| <picture><img src="https://img.shields.io/badge/Updates-2563EB?style=flat-square" alt="Updates"></picture> | An update no longer installs in the middle of an export, copy, backup or vault task |
+| <picture><img src="https://img.shields.io/badge/Updates-2563EB?style=flat-square" alt="Updates"></picture> | Updates are only installed if their checksum is signed with the Gimbo release key |
+| <picture><img src="https://img.shields.io/badge/Updates-2563EB?style=flat-square" alt="Updates"></picture> | A newer update without a valid signature is reported instead of counting as "up to date" |
+| <picture><img src="https://img.shields.io/badge/Updates-2563EB?style=flat-square" alt="Updates"></picture> | Unchanged answers save GitHub's request limit, a reached limit is named as such |
+| <picture><img src="https://img.shields.io/badge/Updates-2563EB?style=flat-square" alt="Updates"></picture> | Update also waits for work started during the download |
+| <picture><img src="https://img.shields.io/badge/Settings-64748B?style=flat-square" alt="Settings"></picture> | With a custom text size, light/dark follows the system again |
+| <picture><img src="https://img.shields.io/badge/Settings-64748B?style=flat-square" alt="Settings"></picture> | Editing quick access: up and down only swap with visible tiles |
+| <picture><img src="https://img.shields.io/badge/Performance-22C55E?style=flat-square" alt="Performance"></picture> | Running exports or copies reload the library at most every 10 seconds instead of after every file |
+| <picture><img src="https://img.shields.io/badge/Performance-22C55E?style=flat-square" alt="Performance"></picture> | Moving no longer reads source and copy twice |
+| <picture><img src="https://img.shields.io/badge/Performance-22C55E?style=flat-square" alt="Performance"></picture> | The month overview stays smooth in large libraries |
+| <picture><img src="https://img.shields.io/badge/Performance-22C55E?style=flat-square" alt="Performance"></picture> | Memories and search suggestions no longer freeze the screen |
+| <picture><img src="https://img.shields.io/badge/Performance-22C55E?style=flat-square" alt="Performance"></picture> | Start and returning to the app load the library only once |
+| <picture><img src="https://img.shields.io/badge/Performance-22C55E?style=flat-square" alt="Performance"></picture> | Reloading compares the library in the background, the interface does not stutter |
+| <picture><img src="https://img.shields.io/badge/Performance-22C55E?style=flat-square" alt="Performance"></picture> | Returning to the search is instant, even with a large library |
+| <picture><img src="https://img.shields.io/badge/Performance-22C55E?style=flat-square" alt="Performance"></picture> | Large exports with text and drawings need much less time and storage |
+| <picture><img src="https://img.shields.io/badge/Performance-22C55E?style=flat-square" alt="Performance"></picture> | Duplicate scan and reloads write to storage much less often |
+| <picture><img src="https://img.shields.io/badge/Security-DC2626?style=flat-square" alt="Security"></picture> | Other apps and foreign backups can no longer make the gallery open private file paths |
+
+</details>
+
 ## 2.33.1
 - More reliable and faster: deleting, rotating, backup, vault and copying folders reworked
 
