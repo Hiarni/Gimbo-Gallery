@@ -119,9 +119,10 @@ internal fun widgetThumbnail(context: Context, uri: Uri): Bitmap {
 // Echter Abstand statt Jahreszahl-Differenz, sonst zählt 30.12.2024 am 1.1.2026 als zwei Jahre
 internal fun yearsAgo(timestamp: Long, today: Calendar) = Math.round((today.timeInMillis - timestamp) / (365.2425 * 86_400_000)).toInt().coerceAtLeast(1)
 
-internal fun isOnThisDay(timestamp: Long, today: Calendar): Boolean {
+// reuse: ein Kalender für lange Listen (Aufräumen prüft die ganze Bibliothek)
+internal fun isOnThisDay(timestamp: Long, today: Calendar, reuse: Calendar? = null): Boolean {
     if (timestamp <= 0) return false
-    val taken = Calendar.getInstance(today.timeZone).apply { timeInMillis = timestamp }
+    val taken = (reuse ?: Calendar.getInstance(today.timeZone)).apply { timeInMillis = timestamp }
     val gap = abs(taken.get(Calendar.DAY_OF_YEAR) - today.get(Calendar.DAY_OF_YEAR))
     // Mindestens 300 Tage zurück: sonst wäre ein Foto vom 30. Dezember am 2. Januar schon "vor 1 Jahr"
     return taken.get(Calendar.YEAR) < today.get(Calendar.YEAR) && minOf(gap, 365 - gap) <= 3 && today.timeInMillis - timestamp > 300L * 86_400_000

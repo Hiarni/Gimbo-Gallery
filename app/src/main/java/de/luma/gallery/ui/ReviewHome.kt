@@ -29,7 +29,6 @@ import de.luma.gallery.R
 import de.luma.gallery.model.*
 import java.util.Calendar
 import kotlinx.coroutines.launch
-import kotlin.math.abs
 
 private class ReviewSource(val title:Int,val icon:ImageVector,val items:List<GalleryMedia>,val storage:Boolean=false) {
     // Speicherbedarf nur bei Quellen, die zum Platzschaffen gedacht sind
@@ -68,13 +67,6 @@ private fun reviewPools(media:List<GalleryMedia>):ReviewPools {
     val pool=media.filter(::canManageMedia).sortedByDescending {it.timestamp}
     val today=Calendar.getInstance()
     val day=Calendar.getInstance()
-    // ±3 Tage über Monats- und Jahresgrenzen hinweg, nur aus früheren Jahren
-    fun sameDay(item:GalleryMedia):Boolean {
-        if(item.timestamp<=0 || today.timeInMillis-item.timestamp<=300L*86_400_000) return false
-        day.timeInMillis=item.timestamp
-        val gap=abs(day.get(Calendar.DAY_OF_YEAR)-today.get(Calendar.DAY_OF_YEAR))
-        return day.get(Calendar.YEAR)<today.get(Calendar.YEAR) && minOf(gap,365-gap)<=3
-    }
     val sources=listOf(
         ReviewSource(R.string.review_source_newest,LumaIcons.PhotoLibrary,pool),
         ReviewSource(R.string.review_source_screenshots,LumaIcons.Screenshot,pool.filter {it.isScreenshot},true),
@@ -82,7 +74,7 @@ private fun reviewPools(media:List<GalleryMedia>):ReviewPools {
         ReviewSource(R.string.review_source_old_screenshots,LumaIcons.Screenshot,pool.filter {it.isScreenshot && it.timestamp>0 && it.timestamp<System.currentTimeMillis()-30L*86_400_000}.sortedByDescending {it.size},true),
         ReviewSource(R.string.review_source_videos,LumaIcons.PlayArrow,pool.filter {it.isVideo}.sortedByDescending {it.size},true),
         ReviewSource(R.string.review_source_large,LumaIcons.Storage,pool.sortedByDescending {it.size}.take(200),true),
-        ReviewSource(R.string.review_source_on_this_day,LumaIcons.History,pool.filter(::sameDay)),
+        ReviewSource(R.string.review_source_on_this_day,LumaIcons.History,pool.filter {de.luma.gallery.widget.isOnThisDay(it.timestamp,today,day)}),
         ReviewSource(R.string.review_source_oldest,LumaIcons.Schedule,pool.reversed()),
         ReviewSource(R.string.review_source_random,LumaIcons.Shuffle,pool.shuffled()),
     ).filter {it.items.isNotEmpty()}
