@@ -52,12 +52,28 @@ internal fun monthKey(calendar: Calendar, timestamp: Long): String {
 }
 
 /** Fasst die Liste nach Kalendermonat zusammen; Richtung wie die Liste selbst (neueste oder älteste zuerst), Unbekanntes zuletzt. */
-internal fun monthTiles(media: List<GalleryMedia>, zone: TimeZone = TimeZone.getDefault()): List<MonthTile> {
-    val calendar = Calendar.getInstance(zone)
+// Formatiert nur beim Monatswechsel neu: bei 100.000 Medien lief sonst je Medium ein String.format mitten in der Zieh-Geste
+internal class MonthKeys(zone: TimeZone, private val keyOf: (Calendar, Long) -> String = ::monthKey) {
+    private val calendar = Calendar.getInstance(zone)
+    private var start = Long.MAX_VALUE; private var end = Long.MIN_VALUE; private var cached = UNKNOWN_MONTH
+    fun of(time: Long): String {
+        if (time == 0L) return UNKNOWN_MONTH
+        if (time < start || time >= end) {
+            cached = keyOf(calendar, time)
+            calendar.timeInMillis = time; calendar.set(Calendar.DAY_OF_MONTH, 1)
+            listOf(Calendar.HOUR_OF_DAY, Calendar.MINUTE, Calendar.SECOND, Calendar.MILLISECOND).forEach { calendar.set(it, 0) }
+            start = calendar.timeInMillis; calendar.add(Calendar.MONTH, 1); end = calendar.timeInMillis
+        }
+        return cached
+    }
+}
+
+internal fun monthTiles(media: List<GalleryMedia>, zone: TimeZone = TimeZone.getDefault(), keyOf: (Calendar, Long) -> String = ::monthKey): List<MonthTile> {
+    val keys = MonthKeys(zone, keyOf)
     class Month(val key: String, var cover: GalleryMedia, var count: Int = 0)
     val months = HashMap<String, Month>()
     for (item in media) {
-        val key = monthKey(calendar, item.timestamp)
+        val key = keys.of(item.timestamp)
         val month = months.getOrPut(key) { Month(key, item) }
         month.count++
         val current = month.cover
@@ -73,14 +89,14 @@ internal fun monthTiles(media: List<GalleryMedia>, zone: TimeZone = TimeZone.get
 
 /** Position des ersten Rastereintrags je Monat (bei Tagesgruppen die Tages-Überschrift), gleiche Reihenfolge wie MediaGrid. */
 internal fun monthStartIndices(groups: Map<String, List<GalleryMedia>>, groupByDay: Boolean, zone: TimeZone = TimeZone.getDefault()): Map<String, Int> {
-    val calendar = Calendar.getInstance(zone)
+    val keys = MonthKeys(zone)
     val starts = HashMap<String, Int>()
     var index = 0
     groups.forEach { (day, group) ->
         if (groupByDay) {
             starts.putIfAbsent(if (day == UNKNOWN_MONTH) UNKNOWN_MONTH else day.take(7), index)
             index += 1 + group.size
-        } else group.forEach { starts.putIfAbsent(monthKey(calendar, it.timestamp), index); index++ }
+        } else group.forEach { starts.putIfAbsent(keys.of(it.timestamp), index); index++ }
     }
     return starts
 }

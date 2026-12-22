@@ -50,4 +50,16 @@ class MonthOverviewTest {
         val flat = mapOf("all" to days.values.flatten())
         assertEquals(mapOf("2026-03" to 0, "2026-02" to 3, UNKNOWN_MONTH to 4), monthStartIndices(flat, groupByDay = false, zone = zone))
     }
+
+    // 100.000 Medien: nur beim Monatswechsel formatieren, Monatsgrenzen (auch um Mitternacht und zur Zeitumstellung) bleiben richtig
+    @Test fun formatsOncePerMonthAndKeepsBoundaries() {
+        val times = (0 until 1200).map { at(2026, 3, 31, 23) - it * 3_600_000L } + listOf(at(2026, 4, 1, 0), at(2026, 3, 29, 2), at(2026, 2, 28, 23))
+        val media = times.sortedDescending().mapIndexed { i, t -> item("m$i", t) }
+        var calls = 0
+        val tiles = monthTiles(media, zone) { calendar, time -> calls++; monthKey(calendar, time) }
+        val expected = media.groupBy { monthKey(Calendar.getInstance(zone), it.timestamp) }
+        assertEquals(expected.keys.toList(), tiles.map { it.key })
+        assertEquals(expected.values.map { it.size }, tiles.map { it.count })
+        assertEquals(tiles.size, calls)
+    }
 }
