@@ -29,9 +29,10 @@ class ExportService : Service() {
     private val strings get() = localizedResources(this)
     private val manager get() = getSystemService(NotificationManager::class.java)
     // Fehler am Ziel (Datei nicht anlegbar, Speicher fast voll) unterbrechen wie bisher, damit „Fortsetzen“ nach dem Freiräumen greift.
+    // Fehlt die Standortfreigabe, scheitert jedes weitere Bild genauso: anhalten, damit „Fortsetzen“ nach dem Erlauben greift.
     // Alles andere liegt am einzelnen Bild und wird übersprungen. Nur statfs, kein Zugriff auf Anbieter: läuft im Hauptthread
-    private fun targetFailure(error: Exception): Boolean {
-        if ((error as? de.luma.gallery.localization.ResourceFailure)?.messageRes in setOf(R.string.storage_unavailable, R.string.file_create_failed)) return true
+    internal fun targetFailure(error: Exception): Boolean {
+        if ((error as? de.luma.gallery.localization.ResourceFailure)?.messageRes in setOf(R.string.storage_unavailable, R.string.file_create_failed, R.string.metadata_permission_required)) return true
         if (noSpace(error)) return true
         @Suppress("DEPRECATION") val shared = android.os.Environment.getExternalStorageDirectory()
         return runCatching { shared.usableSpace < LOW_SPACE || cacheDir.usableSpace < LOW_SPACE }.getOrDefault(false)

@@ -98,6 +98,13 @@ class ExportControllerTest {
             assertEquals(0, ExportController.read(context)!!.skipped)
         } finally { ExportController.remove(context); ExportController.update(ExportSnapshot()); file.delete() }
     }
+    // Standortfreigabe entzogen: der Stapel hält an, statt jedes restliche Foto umsonst zu berechnen und „Erfolg“ zu melden
+    @Test fun aMissingLocationPermissionStopsTheBatch() {
+        val service = org.robolectric.Robolectric.buildService(de.luma.gallery.ExportService::class.java).create().get()
+        val missing = runCatching { de.luma.gallery.localization.messageError(de.luma.gallery.R.string.metadata_permission_required) }.exceptionOrNull() as Exception
+        assertTrue(service.targetFailure(missing))
+        assertFalse(service.targetFailure(java.io.IOException("unexpected end of stream")))
+    }
     @Test fun aFullDeviceIsRecognisedEvenWhenWrapped() {
         val full = java.io.IOException("write failed", android.system.ErrnoException("write", android.system.OsConstants.ENOSPC))
         assertTrue(de.luma.gallery.noSpace(RuntimeException("export", full)))
