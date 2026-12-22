@@ -211,6 +211,36 @@ open class GalleryOperationsTest {
         cloud.deleteConfirmed(cloud.deletionReview().map {it.first}.toSet())
         assertEquals(2,cloud.records().size);assertEquals(2,originals.files.size)
     }
+    // Verschieben gibt der Datei eine neue MediaStore-Adresse: ihre Kopie bleibt die Kopie, statt neu hochgeladen und zum Löschen angeboten zu werden
+    @Test fun aMovedFileKeepsItsCloudCopy()=runBlocking {
+        val cloud=cloud();cloud.synchronize()
+        val before=cloud.records().single {it.source==media(1).uri.toString()};val copies=docs.records.keys.toSet()
+        originals.files[9]=originals.files.remove(1L)!!;originals.names[9]="Photo-1.jpg"
+        cloud.synchronize()
+        assertEquals(copies,docs.records.keys.toSet());assertTrue(cloud.deletionReview().isEmpty());assertEquals(2,cloud.records().size)
+        assertEquals(before.target,cloud.records().single {it.source==media(9).uri.toString()}.target)
+        // Gleicher Name, anderer Inhalt: keine Verwechslung, die neue Datei wird eigens gesichert
+        originals.files.remove(9L)!!.delete();originals.add(10,byteArrayOf(9,9,9));originals.names[10]="Photo-1.jpg"
+        cloud.synchronize()
+        assertEquals(3,cloud.records().size);assertEquals(listOf(before.target),cloud.records().filter {it.source==media(9).uri.toString()}.map {it.target})
+    }
+    // Über „Dateien“ oder „Ordner verschieben“: die neue Bibliotheks-ID wird für Favoriten, Archiv und Alben gemerkt, auch bei einem Abbruch mittendrin
+    @Test fun movingAFolderRemembersTheNewLibraryIds()=runBlocking {
+        val root=DocumentsContract.buildTreeDocumentUri("luma.test.docs","root");fun uri(id:String)=DocumentsContract.buildDocumentUriUsingTree(root,id).toString()
+        app.getSharedPreferences("gimbo-moved",0).edit().clear().commit()
+        docs.addFolder("from","root","From");docs.add("a","from","A.jpg",byteArrayOf(1));docs.add("b","from","B.jpg",byteArrayOf(2))
+        originals.documents["b"]=31;originals.newDocuments=41;docs.blockedDeletes.add("a")
+        val task=TransferTask(uri("from"),uri("target"),true,sourceParent=uri("root"))
+        assertTrue(runCatching {ResumableTransfer(app) {TransferJournal(app).write(it)}.run(task) {}}.isFailure)
+        assertEquals(mapOf(media(31).id to media(41).id),MovedMedia(app).pending())
+        docs.blockedDeletes.clear();originals.documents["a"]=30;originals.newDocuments=40
+        ResumableTransfer(app) {}.run(TransferJournal(app).read()!!) {};TransferJournal(app).delete()
+        assertEquals(media(40).id,MovedMedia(app).pending()[media(30).id])
+        // Vor dem Umschreiben noch einmal verschoben: beide zeigen auf die neueste ID
+        MovedMedia(app).record(mapOf(media(40).id to media(50).id))
+        assertEquals(media(50).id,MovedMedia(app).pending()[media(30).id])
+        MovedMedia(app).done(MovedMedia(app).pending());assertTrue(MovedMedia(app).pending().isEmpty())
+    }
     @Test fun cloudDeletionNeedsFullPermissionsAndNeverDeletesUntrackedFiles()=runBlocking {
         val cloud=cloud();cloud.synchronize()
         val root=Uri.parse(app.getSharedPreferences("luma-cloud",0).getString("root",null))
@@ -369,9 +399,11 @@ open class GalleryOperationsTest {
         val broken=mutableSetOf<Long>()
         // Dokument-ID → MediaStore-ID, für MediaStore.getMediaUri
         val documents=mutableMapOf<String,Long>()
+        var newDocuments:Long?=null // ID, unter der neu angelegte Dokumente in der Bibliothek stehen
+        val names=mutableMapOf<Long,String>()
         override fun call(method:String,arg:String?,extras:android.os.Bundle?):android.os.Bundle? {
             @Suppress("DEPRECATION") val uri=extras?.getParcelable<Uri>("uri") ?: return null
-            return android.os.Bundle().apply {documents[DocumentsContract.getDocumentId(uri)]?.let {putParcelable("uri",uri(it))}}
+            return android.os.Bundle().apply {(documents[DocumentsContract.getDocumentId(uri)] ?: newDocuments?.takeIf {DocumentsContract.getDocumentId(uri).startsWith("new-")})?.let {putParcelable("uri",uri(it))}}
         }
         var opens=0
         var onOpen:((Long)->Unit)?=null
@@ -391,7 +423,7 @@ open class GalleryOperationsTest {
             if(uri.pathSegments.contains("video")) return cursor
             val id=uri.lastPathSegment?.toLongOrNull()
             files.filterKeys {id==null || it==id}.forEach { (key,file)->cursor.addRow(columns.map {column->when(column) {
-                "_id"->key;"_display_name"->"Photo-$key.jpg";"_size"->file.length();"date_added"->1000L;"datetaken"->1000000L;
+                "_id"->key;"_display_name"->(names[key] ?: "Photo-$key.jpg");"_size"->file.length();"date_added"->1000L;"datetaken"->1000000L;
                 "relative_path"->"Pictures/Camera/";"bucket_display_name"->"Camera";"date_modified"->(modified[key] ?: 0L);"volume_name"->"external_primary";else->0L
             }}) }
             return cursor

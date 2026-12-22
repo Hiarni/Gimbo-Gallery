@@ -150,6 +150,9 @@ class CloudBackup(private val context:Context) {
         records.filter {it.target !in currentTargets && (it.superseded || it.source !in keys)}.takeIf {it.isNotEmpty()}?.let {gone->records=records-gone.toSet();dirty=true}
         val active=records.filter {!it.superseded}.associateBy {it.source}.toMutableMap()
         val referenced=records.mapTo(mutableSetOf()) {it.target}
+        // Einträge, deren Quelle fort ist, deren Kopie aber noch liegt: Verschieben gibt der Datei eine neue Adresse, ihr Eintrag zieht mit statt neu hochzuladen
+        val mounted=try {MediaStore.getExternalVolumeNames(context)} catch(_:Exception) {emptySet()}
+        val orphans=records.filter {!it.superseded && it.source !in keys && !cloudKeepsVolume(it.volume,mounted) && currentTargets[it.target]?.name==it.cloudName}.groupByTo(HashMap()) {it.name}
         val ranked=media.map {m->val previous=active[m.uri.toString()];m to cloudPriority(previous,cloudUnchanged(previous,states[m.uri.toString()],m.name,previous?.let {currentTargets[it.target]},located))}.let(::cloudOrder)
         // Über dem Limit Neues und Geändertes zuerst sichern; der Rest folgt im nächsten Lauf
         val ordered=ranked.take(LIMIT).map {it.first};val deferred=ranked.drop(LIMIT).count {it.second<2};var skipped=0;var failed=0
@@ -168,7 +171,13 @@ class CloudBackup(private val context:Context) {
                     }
                     val intact=previous!=null && listed!=null && listed.name==previous.cloudName && (listed.size<0 || listed.size==previous.size)
                     val adoptable=byName[copyName(m.name)].orEmpty().filter {it.uri.toString() !in referenced}
-                    val hash=if(previous!=null || adoptable.isNotEmpty()) tools.fingerprint(m.uri) else null
+                    val moved=if(previous==null) orphans[m.name].orEmpty().filter {state==null || state.size==it.size} else emptyList()
+                    val hash=if(previous!=null || adoptable.isNotEmpty() || moved.isNotEmpty()) tools.fingerprint(m.uri) else null
+                    moved.firstOrNull {it.hash==hash?.sha256 && it.size==hash.size && currentTargets.getValue(it.target).size.let {size->size<0 || size==it.size}}?.let {old->
+                        orphans.getValue(m.name).remove(old)
+                        replace(old,old.copy(source=key,modified=state?.takeIf {it.size==hash!!.size}?.modified,volume=state?.volume,redacted=old.redacted && !located))
+                        return@forEachIndexed
+                    }
                     if(intact && hash!=null && previous!!.hash==hash.sha256 && previous.size==hash.size && previous.name==m.name) {
                         replace(previous,previous.copy(modified=state?.takeIf {it.size==hash.size}?.modified,volume=state?.volume ?: previous.volume,redacted=previous.redacted && !located))
                         return@forEachIndexed
