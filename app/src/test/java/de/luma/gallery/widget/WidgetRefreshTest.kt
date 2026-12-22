@@ -26,4 +26,10 @@ class WidgetRefreshTest {
         val updates = shadowOf(context).broadcastIntents.filter { it.action == AppWidgetManager.ACTION_APPWIDGET_UPDATE }
         assertEquals(setOf(RandomPhotoWidget::class.java.name, OnThisDayWidget::class.java.name), updates.map { it.component!!.className }.toSet())
     }
+    @Test fun tappingAWidgetOpensItsOwnTaskInsteadOfTheRunningGallery() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val intent = viewIntent(context, android.net.Uri.parse("content://media/external/images/media/1"))
+        val own = android.content.Intent.FLAG_ACTIVITY_NEW_DOCUMENT or android.content.Intent.FLAG_ACTIVITY_MULTIPLE_TASK
+        assertEquals(own, intent.flags and own)
+    }
 }

@@ -97,7 +97,7 @@ class RandomPhotoWidget : AppWidgetProvider() {
             if (photo.timestamp > 0) setTextViewText(R.id.widget_title, DateFormat.getDateInstance(DateFormat.LONG, context.resources.configuration.locales[0]).format(Date(photo.timestamp)))
             else setViewVisibility(R.id.widget_caption, View.GONE)
             setOnClickPendingIntent(R.id.widget_root, PendingIntent.getActivity(context, id,
-                Intent(Intent.ACTION_VIEW, photo.uri).setClass(context, MainActivity::class.java).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION),
+                viewIntent(context, photo.uri),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
             setOnClickPendingIntent(R.id.widget_shuffle, PendingIntent.getBroadcast(context, id,
                 Intent(context, RandomPhotoWidget::class.java).setAction(ACTION_SHUFFLE).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id),

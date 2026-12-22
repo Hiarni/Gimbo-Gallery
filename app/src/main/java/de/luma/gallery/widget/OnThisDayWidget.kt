@@ -75,7 +75,7 @@ class OnThisDayWidget : AppWidgetProvider() {
             setTextViewText(R.id.widget_subtitle, DateFormat.getDateInstance(DateFormat.LONG, context.resources.configuration.locales[0]).format(Date(timestamp)))
             setViewVisibility(R.id.widget_subtitle, View.VISIBLE)
             setOnClickPendingIntent(R.id.widget_root, PendingIntent.getActivity(context, 1,
-                Intent(Intent.ACTION_VIEW, uri).setClass(context, MainActivity::class.java).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION),
+                viewIntent(context, uri),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
         }
     }
