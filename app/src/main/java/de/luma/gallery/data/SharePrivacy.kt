@@ -164,7 +164,34 @@ object SharePrivacy {
             target.saveAttributes()
         }
     }
+    // WebP führt XMP als eigenen Block, den ExifInterface weder liest noch entfernt: Blöcke dahinter aufrücken und Kopf anpassen
+    private fun dropWebpXmp(file:File)=java.io.RandomAccessFile(file,"rw").use {data->
+        val head=ByteArray(12)
+        if(data.length()<head.size) return@use
+        data.readFully(head)
+        fun size(offset:Int)=(0..3).sumOf {(head[offset+it].toLong() and 255) shl 8*it}
+        fun name(offset:Int)=String(head,offset,4,Charsets.ISO_8859_1)
+        if(name(0)!="RIFF" || name(8)!="WEBP") return@use
+        val end=minOf(data.length(),size(4)+8);val buffer=ByteArray(65536)
+        var from=12L;var to=12L;var flags=-1L
+        while(from+8<=end) {
+            data.seek(from);data.readFully(head,0,8)
+            val length=size(4);val next=minOf(end,from+8+length+(length and 1))
+            if(name(0)=="VP8X") flags=to+8
+            if(name(0)!="XMP ") {
+                if(from==to) to=next else while(from<next) {
+                    val n=minOf(buffer.size.toLong(),next-from).toInt()
+                    data.seek(from);data.readFully(buffer,0,n);data.seek(to);data.write(buffer,0,n);from+=n;to+=n
+                }
+            }
+            from=next
+        }
+        if(from==to) return@use
+        data.setLength(to);data.seek(4);data.writeInt(Integer.reverseBytes((to-8).toInt()))
+        if(flags>=0) {data.seek(flags);val value=data.read();data.seek(flags);data.write(value and 0x04.inv())}
+    }
     fun strip(file:File) {
+        dropWebpXmp(file)
         val exif=ExifInterface(file)
         GPS.forEach {exif.setAttribute(it,null)}
         // Bearbeitete Fotos (Lightroom, Snapseed) tragen den Standort oft zusätzlich im XMP

@@ -43,6 +43,28 @@ class SharePrivacyTest {
         assertFalse(String(file.readBytes(), Charsets.ISO_8859_1).contains("GPSLatitude"))
     }
 
+    // WebP trägt XMP in einem eigenen Block, den ExifInterface nicht kennt
+    @Test fun stripRemovesTheXmpChunkOfAWebpAndKeepsPictureAndOtherChunks() {
+        fun chunk(type: String, data: ByteArray) = type.toByteArray() + java.nio.ByteBuffer.allocate(4).order(java.nio.ByteOrder.LITTLE_ENDIAN).putInt(data.size).array() + data + ByteArray(data.size % 2)
+        fun riff(vararg chunks: ByteArray) = chunks.fold("WEBP".toByteArray()) { a, b -> a + b }.let { chunk("RIFF", it) }
+        val picture = java.util.Base64.getDecoder().decode("LwAAAAAH0P/+94iI/gcA")
+        val xmp = "<x:xmpmeta xmlns:x='adobe:ns:meta/'><rdf:Description exif:GPSLatitude='48,12.0N'/></x:xmpmeta>".toByteArray()
+        fun head(flags: Int) = ByteArray(10).also { it[0] = flags.toByte() }
+        for (last in listOf(true, false)) {
+            val rest = chunk("NOTE", "keep".toByteArray())
+            val chunks = listOf(chunk("VP8X", head(4)), chunk("VP8L", picture)) + if (last) listOf(rest, chunk("XMP ", xmp)) else listOf(chunk("XMP ", xmp), rest)
+            val file = folder.newFile("map-$last.webp").apply { writeBytes(riff(*chunks.toTypedArray())) }
+            SharePrivacy.strip(file)
+            val bytes = file.readBytes(); val text = String(bytes, Charsets.ISO_8859_1)
+            assertFalse(text.contains("GPSLatitude")); assertFalse(text.contains("XMP "))
+            assertTrue(text.contains("keep")); assertEquals(bytes.size - 8, java.nio.ByteBuffer.wrap(bytes, 4, 4).order(java.nio.ByteOrder.LITTLE_ENDIAN).int)
+            assertEquals(0, bytes[text.indexOf("VP8X") + 8].toInt() and 4)
+            val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            android.graphics.BitmapFactory.decodeFile(file.path, bounds)
+            assertEquals(1 to 1, bounds.outWidth to bounds.outHeight)
+        }
+    }
+
     @Test fun scaledSizeKeepsAspectAndNeverEnlarges() {
         assertEquals(2560 to 1920, SharePrivacy.scaledSize(4000, 3000, 2560))
         assertEquals(960 to 1280, SharePrivacy.scaledSize(3000, 4000, 1280))
