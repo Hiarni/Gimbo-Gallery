@@ -16,7 +16,8 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 
-data class UpdateInfo(val version: String, val url: String, val size: Long, val notes: List<String>)
+// sha256: von GitHub gemeldete und mit dem Gimbo-Schlüssel signierte Prüfsumme der APK; die geladene Datei muss sie haben
+data class UpdateInfo(val version: String, val url: String, val size: Long, val notes: List<String>, val sha256: String = "")
 
 sealed interface UpdateState {
     data object Idle : UpdateState
@@ -30,6 +31,8 @@ sealed interface UpdateState {
 
 object Updater {
     private const val API = "https://api.github.com/repos/Hiarni/Gimbo-Gallery/releases/latest"
+    // Öffentlicher Gimbo-Release-Schlüssel (ECDSA P-256), derselbe wie in Gimbo Launcher, Wall und Covery
+    const val RELEASE_KEY = "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEY17IkfehibhVpfmGC4h0kt1b6QXaCzVynZzdr0Ibz7iSvvnkT+8VSGMuR5zUBccxXTsyIMCxtP+lw90BXVDVWg=="
     private const val EVERY = 3 * 60 * 60 * 1000L
     private const val ACTION = "de.luma.gallery.UPDATE"
     private fun prefs(ctx: Context) = ctx.getSharedPreferences("updates", Context.MODE_PRIVATE)
@@ -125,6 +128,12 @@ object Updater {
             state = UpdateState.Failed(R.string.update_download_failed, info)
             return@exclusive
         }
+        // Genau das signierte Paket: ein ausgetauschtes oder unterwegs verändertes wird nicht installiert
+        if (info.sha256.isEmpty() || sha256(file) != info.sha256) {
+            file.delete()
+            state = UpdateState.Failed(R.string.update_invalid, info)
+            return@exclusive
+        }
         // Nur eine neuere Gimbo Galerie; die Signatur prüft Android beim Installieren selbst
         val pm = app.packageManager
         val archive = pm.getPackageArchiveInfo(file.path, 0)
@@ -173,15 +182,54 @@ object Updater {
         }
     }
 
-    /** Antwort der Releases-API: null bei Entwurf, Vorabversion oder ohne APK; eine Nicht-HTTPS-Adresse gilt als Fehler. */
-    internal fun parseRelease(json: String): UpdateInfo? {
+    /**
+     * Antwort der Releases-API: null bei Entwurf, Vorabversion, ohne APK dieser Version oder ohne gültige Gimbo-Signatur;
+     * eine Nicht-HTTPS-Adresse gilt als Fehler.
+     */
+    internal fun parseRelease(json: String, key: String = RELEASE_KEY): UpdateInfo? {
         val root = JSONObject(json)
         if (root.optBoolean("draft") || root.optBoolean("prerelease")) return null
         val assets = root.optJSONArray("assets") ?: return null
-        val apk = (0 until assets.length()).map { assets.getJSONObject(it) }.firstOrNull { it.optString("name").endsWith(".apk") } ?: return null
+        val version = root.getString("tag_name").removePrefix("v")
+        val name = "Gimbo-Gallery-$version.apk"
+        val apk = (0 until assets.length()).map { assets.getJSONObject(it) }.firstOrNull { it.optString("name") == name } ?: return null
         val url = apk.getString("browser_download_url")
         kotlin.check(url.startsWith("https://")) { "url" }
-        return UpdateInfo(root.getString("tag_name").removePrefix("v"), url, apk.optLong("size"), notes(root.optString("body")))
+        val body = root.optString("body")
+        val sha = apk.optString("digest").removePrefix("sha256:").lowercase().takeIf { it.length == 64 } ?: return null
+        if (!signed(body, name, sha, key)) return null
+        return UpdateInfo(version, url, apk.optLong("size"), notes(body), sha)
+    }
+
+    /**
+     * Am Ende der Release-Notizen steht ein versteckter Block, eine Zeile je Paket: „<Name> <Signatur base64>“, signiert über
+     * „<Name>\n<sha256 klein>“ (sign-release.py am PC des Herausgebers). Die Signatur kommt als r||s (64 Bytes), Java erwartet DER.
+     */
+    private fun signed(notes: String, name: String, sha: String, key: String): Boolean = runCatching {
+        val block = notes.substringAfter("<!-- gimbo-signature", "")
+        val m = Regex("^${Regex.escape(name)} ([A-Za-z0-9+/]+={0,2})\\s*$", RegexOption.MULTILINE).find(block) ?: return false
+        val raw = java.util.Base64.getDecoder().decode(m.groupValues[1])
+        if (raw.size != 64) return false
+        fun int(b: ByteArray): ByteArray {
+            var i = 0
+            while (i < b.size - 1 && b[i] == 0.toByte()) i++
+            val v = b.copyOfRange(i, b.size)
+            return if (v[0] < 0) byteArrayOf(0) + v else v
+        }
+        val r = int(raw.copyOfRange(0, 32))
+        val s = int(raw.copyOfRange(32, 64))
+        val seq = byteArrayOf(2, r.size.toByte()) + r + byteArrayOf(2, s.size.toByte()) + s
+        java.security.Signature.getInstance("SHA256withECDSA").run {
+            initVerify(java.security.KeyFactory.getInstance("EC").generatePublic(java.security.spec.X509EncodedKeySpec(java.util.Base64.getDecoder().decode(key))))
+            update("$name\n$sha".toByteArray())
+            verify(byteArrayOf(0x30, seq.size.toByte()) + seq)
+        }
+    }.getOrDefault(false)
+
+    private fun sha256(file: File): String {
+        val md = java.security.MessageDigest.getInstance("SHA-256")
+        file.inputStream().use { input -> val buf = ByteArray(64 * 1024); while (true) { val n = input.read(buf); if (n < 0) break; md.update(buf, 0, n) } }
+        return md.digest().joinToString("") { "%02x".format(it) }
     }
 
     /** Nur dieselbe App mit höherem versionCode; gleiche oder ältere Versionen nie. */

@@ -2,6 +2,8 @@ name: Gimbo Galerie checks
 on:
   push:
     branches: [main]
+    # Ein Versions-Tag baut die Release-APK und legt sie als Entwurf ab; veröffentlicht wird erst nach der Gimbo-Signatur am PC
+    tags: ['v*']
   pull_request:
 permissions:
   contents: read
@@ -47,10 +49,12 @@ jobs:
             app/build/test-results/
             app/build/reports/lint-results-debug.*
   release:
-    # Signierschlüssel nur bei Pushes auf main, nie für Pull Requests
+    # Signierschlüssel nur bei Pushes auf main und Versions-Tags, nie für Pull Requests
     if: github.event_name == 'push'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
@@ -73,6 +77,7 @@ jobs:
           GIMBO_KEYSTORE: ${{ secrets.GIMBO_KEYSTORE }}
           GIMBO_KEYSTORE_PASSWORD: ${{ secrets.GIMBO_KEYSTORE_PASSWORD }}
         run: |
+          if [ -z "$GIMBO_KEYSTORE" ] && [ "$GITHUB_REF_TYPE" = tag ]; then echo "::error::Gimbo-Schlüssel fehlt, kein Release"; exit 1; fi
           if [ -n "$GIMBO_KEYSTORE" ]; then
             echo "$GIMBO_KEYSTORE" | base64 -d > "$RUNNER_TEMP/gimbo.jks"
             export ORG_GRADLE_PROJECT_gimboStoreFile="$RUNNER_TEMP/gimbo.jks"
@@ -85,3 +90,20 @@ jobs:
           retention-days: 7
           name: Gimbo-Gallery-ci-release
           path: app/build/outputs/apk/release/app-release.apk
+      # Prüft Version und Gimbo-Zertifikat; die App nimmt nur „Gimbo-Gallery-<Version>.apk“ mit signierter Prüfsumme an
+      - name: Create draft release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 scripts/package_release.py
+          tag="$GITHUB_REF_NAME"; apk="release/Gimbo-Gallery-${tag#v}.apk"
+          test -f "$apk" || { echo "::error::$apk fehlt: Tag passt nicht zu versionName"; exit 1; }
+          sha=$(sha256sum "$apk" | cut -d' ' -f1)
+          printf '| Datei · File | SHA-256 |\n|:--|:--|\n| %s | `%s` |\n' "$(basename "$apk")" "$sha" > "$RUNNER_TEMP/notes.md"
+          # Erneuter Lauf: alten Entwurf ersetzen (der Tag bleibt), ein veröffentlichtes Release nie anfassen
+          if gh release view "$tag" >/dev/null 2>&1; then
+            [ "$(gh release view "$tag" --json isDraft -q .isDraft)" = true ] || { echo "::error::$tag ist schon veröffentlicht"; exit 1; }
+            gh release delete "$tag" --yes
+          fi
+          gh release create "$tag" "$apk" --draft --verify-tag --title "Gimbo Gallery ${tag#v}" --notes-file "$RUNNER_TEMP/notes.md"

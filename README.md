@@ -74,7 +74,7 @@ Foto für Foto wischen wie bei einem Kartenstapel: **links** zum Löschen vormer
 - Nichts wird ohne Bestätigung gelöscht: Vorher prüfst du jedes Bild groß und kannst einzelne abwählen. Gelöschtes landet zuerst im Papierkorb.
 - Beim Überschreiben wird das Original vorher gesichert und nach einem Fehler wiederhergestellt.
 - Export, Sicherung und Tresor laufen nach einem Abbruch oder Neustart an derselben Stelle weiter.
-- Updates sind mit dem Gimbo-Schlüssel signiert, Android prüft die Signatur vor der Installation. Über 500 automatische Tests laufen bei jeder Änderung.
+- Updates tragen zwei Signaturen: die App installiert nur Pakete, deren Prüfsumme mit dem Gimbo-Release-Schlüssel unterschrieben ist, und Android prüft zusätzlich die APK-Signatur. Über 500 automatische Tests laufen bei jeder Änderung.
 - Kein Konto, keine Werbung, keine Telemetrie. Die App verbindet sich nur mit GitHub (Updates), abschaltbar unter Einstellungen → Updates.
 
 <p align="center"><img src="docs/banner.png" width="760" alt="Gimbo Galerie"></p>
