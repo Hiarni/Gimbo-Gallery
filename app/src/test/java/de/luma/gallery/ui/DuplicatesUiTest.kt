@@ -43,6 +43,16 @@ class DuplicatesUiTest {
         compose.onNodeWithText("2 Dateien geprüft · 1 Gruppe · 0 nicht vollständig lesbar").assertExists()
         assertEquals(0,resets)
     }
+    // Markierte ähnliche Fotos, Filter auf „Identische Dateien“: Entfernen darf nicht die unsichtbaren treffen
+    @Test fun removalOnlyTakesWhatTheFilterShows() {
+        var selected by mutableStateOf(setOf("2"))
+        var removal:Set<String>?=null
+        compose.setContent {LumaTheme(AppSettings()) {DuplicatesScreen(GalleryState(media=photos,duplicateReport=report(DuplicateKind.SIMILAR)),selected,{selected=it},{},{_,_->},{},{},{_,_->},{removal=it})}}
+        compose.onNodeWithText("Entfernen prüfen").assertExists()
+        compose.onNodeWithText("Identische Dateien").performClick()
+        compose.onNodeWithText("Entfernen prüfen").assertDoesNotExist()
+        assertNull(removal);assertEquals(setOf("2"),selected)
+    }
     @Test fun backClearsTheSelectionBeforeLeaving() {
         var selected by mutableStateOf(setOf("2"))
         var left=0

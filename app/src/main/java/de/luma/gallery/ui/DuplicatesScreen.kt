@@ -46,6 +46,8 @@ fun DuplicatesScreen(state:GalleryState,selection:Set<String>,onSelection:(Set<S
     LaunchedEffect(state.duplicateTask?.id) {state.duplicateTask?.let {similar=it.similar;archived=it.archived}}
     var filter by rememberSaveable {mutableStateOf<DuplicateKind?>(null)}
     val report=state.duplicateReport
+    // Entfernt wird nur, was der Filter zeigt: Ausgeblendete Markierungen bleiben erhalten und gelten wieder unter „Alle“
+    val shown=remember(selection,filter,report) {if(filter==null) selection else report?.groups.orEmpty().filter {it.kind==filter}.flatMap {g->g.files.map {it.media.id}}.toSet().let {ids->selection.filterTo(LinkedHashSet()) {it in ids}}}
     val currentReport by rememberUpdatedState(report)
     val context=LocalContext.current
     val scope=rememberCoroutineScope()
@@ -140,12 +142,12 @@ fun DuplicatesScreen(state:GalleryState,selection:Set<String>,onSelection:(Set<S
                 }
             }
         }
-        if(selection.isNotEmpty()) Surface(Modifier.snackbarClearance(),color=MaterialTheme.colorScheme.surfaceContainerHigh) {
+        if(shown.isNotEmpty()) Surface(Modifier.snackbarClearance(),color=MaterialTheme.colorScheme.surfaceContainerHigh) {
             Column(Modifier.fillMaxWidth().padding(12.dp)) {
-                Text(strings.getQuantityString(R.plurals.media_count,selection.size,selection.size))
+                Text(strings.getQuantityString(R.plurals.media_count,shown.size,shown.size))
                 Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                     TextButton(onClick={onSelection(emptySet())},enabled=!checking) {Text(strings.getString(R.string.clear_selection))}
-                    Button(onClick={onRemove(selection)},enabled=!checking) {Text(strings.getString(R.string.duplicates_review_title))}
+                    Button(onClick={onRemove(shown)},enabled=!checking) {Text(strings.getString(R.string.duplicates_review_title))}
                 }
                 if(checking) LinearProgressIndicator(Modifier.fillMaxWidth())
             }
