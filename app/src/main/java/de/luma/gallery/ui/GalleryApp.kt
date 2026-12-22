@@ -400,7 +400,7 @@ fun GalleryApp(vm: GalleryViewModel) {
         vm.handledExternal = request
         val item = request.item
         if (item != null) { openedId = item.id; if (request.kind == de.luma.gallery.ExternalKind.EDIT) { vm.beginEditor(item); editing = true } }
-        else { page = if (request.mime.contains("video")) 1 else 0; album = null; virtualAlbumId = null; selection = emptySet(); filter = when { request.mime.contains("video") -> MediaFilter.VIDEOS; request.mime.contains("image") -> MediaFilter.PHOTOS; else -> MediaFilter.ALL } }
+        else { filter = pickFilter(request.mime); page = if (filter == MediaFilter.VIDEOS) 1 else 0; album = null; virtualAlbumId = null; selection = emptySet() }
     }
     // Von außen geöffnet: Zurück aus Ansicht oder Editor führt in die aufrufende App
     LaunchedEffect(openedId) { if (openedId == null && external?.item != null) { vm.external.value = null; activity?.finish() } }
@@ -1209,10 +1209,15 @@ internal fun share(context: android.content.Context, media: List<GalleryMedia>) 
     } finally { de.luma.gallery.data.SharePrivacy.busy = false } }
 }
 
-// Gleiche Regel wie der Startfilter: nur Fotos, nur Videos oder alles
-internal fun pickableFor(mime: String, item: GalleryMedia) = when {
-    mime.contains("video") -> item.isVideo
-    mime.contains("image") -> !item.isVideo
+// Fragt eine App nur nach Fotos oder nur nach Videos, startet die Auswahl dort und gibt nichts anderes zurück
+internal fun pickFilter(mime: String) = when {
+    mime.contains("image") == mime.contains("video") -> MediaFilter.ALL
+    mime.contains("video") -> MediaFilter.VIDEOS
+    else -> MediaFilter.PHOTOS
+}
+internal fun pickableFor(mime: String, item: GalleryMedia) = when (pickFilter(mime)) {
+    MediaFilter.VIDEOS -> item.isVideo
+    MediaFilter.PHOTOS -> !item.isVideo
     else -> true
 }
 

@@ -89,8 +89,12 @@ class MainActivity : AppCompatActivity() {
         when(intent?.action) {
             Intent.ACTION_VIEW, Intent.ACTION_EDIT -> intent.data?.let {model.openExternal(if(intent.action==Intent.ACTION_VIEW) ExternalKind.VIEW else ExternalKind.EDIT,it,intent.type)}
             Intent.ACTION_SEND -> androidx.core.content.IntentCompat.getParcelableExtra(intent,Intent.EXTRA_STREAM,android.net.Uri::class.java)?.let {model.openExternal(ExternalKind.EDIT,it,intent.type)}
-            Intent.ACTION_GET_CONTENT, Intent.ACTION_PICK -> model.external.value=ExternalRequest(ExternalKind.PICK,mime=intent.type ?: intent.data?.let(contentResolver::getType) ?: "*/*",
+            Intent.ACTION_GET_CONTENT, Intent.ACTION_PICK -> model.external.value=ExternalRequest(ExternalKind.PICK,mime=pickMime(intent.type,intent.getStringArrayExtra(Intent.EXTRA_MIME_TYPES),intent.data?.let(contentResolver::getType)),
                 multiple=intent.getBooleanExtra(Intent.EXTRA_ALLOW_MULTIPLE,false))
         }
     }
 }
+
+// Mehrere erlaubte Typen stehen in EXTRA_MIME_TYPES, der Haupttyp ist dann oft nur „*/*“
+internal fun pickMime(type: String?, extra: Array<String>?, dataType: String?) =
+    extra?.filter { it.isNotBlank() }?.takeIf { it.isNotEmpty() }?.joinToString(" ") ?: type ?: dataType ?: "*/*"
