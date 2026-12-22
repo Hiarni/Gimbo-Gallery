@@ -121,12 +121,18 @@ class DocumentTools(context: Context) {
     internal data class Fingerprint(val size: Long, val sha256: String)
     internal suspend fun fingerprint(uri: Uri, strict: Boolean = false): Fingerprint = OriginalStreams.open(context, uri, strict).use { hashWhileActive(it) }
     // Beginnt die Quelle genau mit diesen Bytes? Nur dann ist eine kleinere gleichnamige Datei die halbe Kopie eines abgebrochenen Laufs
-    internal suspend fun startsWith(source: Uri, part: Fingerprint, strict: Boolean = false): Boolean = OriginalStreams.open(context, source, strict).use { input ->
-        var left = part.size
-        val head = object : java.io.FilterInputStream(input) {
-            override fun read(b: ByteArray, off: Int, len: Int): Int { if (left <= 0) return -1; val n = super.read(b, off, minOf(len.toLong(), left).toInt()); if (n > 0) left -= n; return n }
-        }
-        hashWhileActive(head) == part
+    // Die halbe Kopie kann mit oder ohne Standort entstanden sein (Freigabe seither erteilt oder entzogen): beide Fassungen vergleichen
+    internal suspend fun startsWith(source: Uri, part: Fingerprint): Boolean {
+        suspend fun matches(open: () -> java.io.InputStream?): Boolean = try {
+            open()?.use { input ->
+                var left = part.size
+                val head = object : java.io.FilterInputStream(input) {
+                    override fun read(b: ByteArray, off: Int, len: Int): Int { if (left <= 0) return -1; val n = super.read(b, off, minOf(len.toLong(), left).toInt()); if (n > 0) left -= n; return n }
+                }
+                hashWhileActive(head) == part
+            } ?: false
+        } catch (_: java.io.IOException) { false } catch (_: SecurityException) { false }
+        return matches { OriginalStreams.open(context, source) } || OriginalStreams.eligible(source) && matches { resolver.openInputStream(source) }
     }
 
     // existing: kleingeschriebene Namen im Ziel, die der Aufrufer schon einmal gelesen hat; neue Namen kommen dazu

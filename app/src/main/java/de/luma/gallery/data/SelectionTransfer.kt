@@ -100,7 +100,7 @@ internal class SelectionTransfer(private val context:Context) {
                             dirty=true;return@forEach
                         }
                         // Kleiner als die Quelle und beginnt wie sie: die halbe Kopie des abgebrochenen Laufs. Sonst gehört die Datei nicht uns und bleibt
-                        val ours=found!=null && found.size<source.size && runCatching { tools.startsWith(n.media.uri,found,task.move) }.getOrDefault(false)
+                        val ours=found!=null && found.size<source.size && tools.startsWith(n.media.uri,found)
                         val removed=ours && runCatching { android.provider.DocumentsContract.deleteDocument(context.contentResolver,left.uri) }.getOrDefault(false)
                         if(!removed) name=null
                     }
@@ -130,7 +130,7 @@ internal class SelectionTransfer(private val context:Context) {
         pending.forEach { n -> val left=byName[n.planned!!.lowercase(java.util.Locale.ROOT)] ?: return@forEach
             if(left.size !in 0 until BackupController.existingBytes(context,n.media.uri)) return@forEach
             // Gleichnamige Datei des Nutzers (in der Pause abgelegt) bleibt: gelöscht wird nur, was wie die Quelle beginnt
-            val ours=runCatching { tools.startsWith(n.media.uri,tools.fingerprint(left.uri),task.move) }.getOrDefault(false)
+            val ours=runCatching { tools.fingerprint(left.uri) }.getOrNull()?.let { tools.startsWith(n.media.uri,it) } ?: false
             if(ours) runCatching { android.provider.DocumentsContract.deleteDocument(context.contentResolver,left.uri) }
         }
     }
