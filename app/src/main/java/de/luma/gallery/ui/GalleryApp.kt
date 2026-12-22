@@ -643,7 +643,7 @@ fun GalleryApp(vm: GalleryViewModel) {
                 Box(Modifier.weight(1f).then(if (opened == null) Modifier.statusBarsPadding().windowInsetsPadding(WindowInsets.safeDrawing.only(if(wide && navShown) WindowInsetsSides.End else WindowInsetsSides.Horizontal)).then(if(settingsOpen || projectsOpen || filesOpen || trashOpen) Modifier.navigationBarsPadding() else Modifier) else Modifier).fillMaxSize()) {
                     val screenContent: @Composable () -> Unit = {
                     when {
-                        vaultOpen -> VaultScreen(state.media.filter {!it.isDemo},vaultSources,{vaultOpen=false;discardInbox();vaultSources=emptyList()},autoPlay=state.settings.autoPlayVideos) {originals->
+                        vaultOpen -> VaultScreen(remember(state.media) {state.media.filter {!it.isDemo}},vaultSources,{vaultOpen=false;discardInbox();vaultSources=emptyList()},autoPlay=state.settings.autoPlayVideos) {originals->
                             if(vaultVerifying!=null || vaultLocationPending!=null) Unit else if(mediaRequest!=null || state.pendingMediaAction!=null) uiScope.launch {snackbar.showSnackbar(strings.getString(R.string.system_confirmation_busy))}
                             else if(originals.isNotEmpty()) {
                                 if(originals.any {it.media.uri.authority=="media"} && ContextCompat.checkSelfPermission(context,Manifest.permission.ACCESS_MEDIA_LOCATION)!=PackageManager.PERMISSION_GRANTED) {vaultLocationPending=originals;vaultLocation.launch(Manifest.permission.ACCESS_MEDIA_LOCATION)}
