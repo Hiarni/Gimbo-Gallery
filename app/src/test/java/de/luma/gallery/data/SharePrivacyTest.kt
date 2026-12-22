@@ -16,8 +16,7 @@ class SharePrivacyTest {
 
     @Test fun stripRemovesLocationButKeepsOtherData() {
         val file = folder.newFile("photo.jpg")
-        // Kleinstes gültiges JPEG (1x1), java.awt fehlt im Android-Testpfad
-        file.writeBytes(java.util.Base64.getDecoder().decode("/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA="))
+        file.writeBytes(tinyJpeg())
         ExifInterface(file).apply { setLatLong(48.2, 16.37); setAttribute(ExifInterface.TAG_MAKE, "Gimbo"); saveAttributes() }
         assertNotNull(ExifInterface(file).latLong)
         SharePrivacy.strip(file)
@@ -25,6 +24,23 @@ class SharePrivacyTest {
         assertNull(exif.latLong)
         assertNull(exif.getAttribute(ExifInterface.TAG_GPS_LATITUDE))
         assertEquals("Gimbo", exif.getAttribute(ExifInterface.TAG_MAKE))
+    }
+
+    // Kleinstes gültiges JPEG (1x1), java.awt fehlt im Android-Testpfad
+    private fun tinyJpeg() = java.util.Base64.getDecoder().decode("/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA=")
+
+    // Bearbeitete Fotos tragen den Standort im XMP manchmal doppelt: im EXIF-Block und als eigenen APP1-Block; beide müssen weg
+    @Test fun stripRemovesLocationFromBothXmpCopiesOfAJpeg() {
+        val file = folder.newFile("edited.jpg")
+        file.writeBytes(tinyJpeg())
+        val xmp = { where: String -> "<x:xmpmeta xmlns:x='adobe:ns:meta/'><rdf:RDF xmlns:rdf='http://www.w3.org/1999/02/22-rdf-syntax-ns#'><rdf:Description xmlns:exif='http://ns.adobe.com/exif/1.0/' exif:GPSLatitude='48,12.0N' exif:Note='$where'/></rdf:RDF></x:xmpmeta>" }
+        ExifInterface(file).apply { setAttribute(ExifInterface.TAG_XMP, xmp("exif")); saveAttributes() }
+        val header = "http://ns.adobe.com/xap/1.0/\u0000".toByteArray() + xmp("app1").toByteArray()
+        val segment = byteArrayOf(0xFF.toByte(), 0xE1.toByte(), ((header.size + 2) shr 8).toByte(), (header.size + 2).toByte()) + header
+        val bytes = file.readBytes(); file.writeBytes(bytes.copyOfRange(0, 2) + segment + bytes.copyOfRange(2, bytes.size))
+        assertEquals(2, Regex("GPSLatitude").findAll(String(file.readBytes(), Charsets.ISO_8859_1)).count())
+        SharePrivacy.strip(file)
+        assertFalse(String(file.readBytes(), Charsets.ISO_8859_1).contains("GPSLatitude"))
     }
 
     @Test fun scaledSizeKeepsAspectAndNeverEnlarges() {
