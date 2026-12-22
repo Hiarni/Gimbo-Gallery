@@ -21,6 +21,7 @@ import kotlinx.coroutines.launch
 import java.text.DateFormat
 import java.util.Date
 import kotlin.random.Random
+import de.luma.gallery.localization.appLocale
 
 // Zufälliges Foto je Widget; wechselt höchstens alle paar Stunden von selbst, über „Neu“ jederzeit
 class RandomPhotoWidget : AppWidgetProvider() {
@@ -71,7 +72,9 @@ class RandomPhotoWidget : AppWidgetProvider() {
         val views = RemoteViews(context.packageName, R.layout.widget_random_photo)
         views.setOnClickPendingIntent(R.id.widget_root, PendingIntent.getActivity(context, 0,
             Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
-        fun empty(text: Int) = views.apply { setTextViewText(R.id.widget_title, context.getString(text)) }
+        // App-Sprache statt Systemsprache (Android 10-12 kennen keine Sprache je App)
+        val strings = de.luma.gallery.localization.localizedResources(context)
+        fun empty(text: Int) = views.apply { setTextViewText(R.id.widget_title, strings.getString(text)) }
         if (!hasWidgetMediaAccess(context)) return empty(R.string.widget_on_this_day_permission)
         val prefs = prefs(context)
         val now = System.currentTimeMillis()
@@ -94,7 +97,7 @@ class RandomPhotoWidget : AppWidgetProvider() {
             setViewVisibility(R.id.widget_photo, View.VISIBLE)
             setViewVisibility(R.id.widget_icon, View.GONE)
             setViewVisibility(R.id.widget_shuffle, View.VISIBLE)
-            if (photo.timestamp > 0) setTextViewText(R.id.widget_title, DateFormat.getDateInstance(DateFormat.LONG, context.resources.configuration.locales[0]).format(Date(photo.timestamp)))
+            if (photo.timestamp > 0) setTextViewText(R.id.widget_title, DateFormat.getDateInstance(DateFormat.LONG, strings.appLocale).format(Date(photo.timestamp)))
             else setViewVisibility(R.id.widget_caption, View.GONE)
             setOnClickPendingIntent(R.id.widget_root, PendingIntent.getActivity(context, id,
                 viewIntent(context, photo.uri),

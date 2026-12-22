@@ -26,6 +26,7 @@ import java.text.DateFormat
 import java.util.Calendar
 import java.util.Date
 import kotlin.math.abs
+import de.luma.gallery.localization.appLocale
 
 class OnThisDayWidget : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
@@ -56,11 +57,13 @@ class OnThisDayWidget : AppWidgetProvider() {
         Intent(context, OnThisDayWidget::class.java).setAction(AppWidgetManager.ACTION_APPWIDGET_UPDATE).putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, ids),
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
 
-    private fun render(context: Context): RemoteViews {
+    internal fun render(context: Context): RemoteViews {
         val views = RemoteViews(context.packageName, R.layout.widget_on_this_day)
         views.setOnClickPendingIntent(R.id.widget_root, PendingIntent.getActivity(context, 0,
             Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
-        fun empty(text: Int) = views.apply { setTextViewText(R.id.widget_title, context.getString(text)) }
+        // App-Sprache statt Systemsprache (Android 10-12 kennen keine Sprache je App)
+        val strings = de.luma.gallery.localization.localizedResources(context)
+        fun empty(text: Int) = views.apply { setTextViewText(R.id.widget_title, strings.getString(text)) }
         if (!hasWidgetMediaAccess(context)) return empty(R.string.widget_on_this_day_permission)
         val today = Calendar.getInstance()
         val (uri, timestamp) = runCatching { pickForDay(onThisDayCandidates(context, today), today) }.getOrNull()
@@ -71,8 +74,8 @@ class OnThisDayWidget : AppWidgetProvider() {
             setImageViewBitmap(R.id.widget_photo, bitmap)
             setViewVisibility(R.id.widget_photo, View.VISIBLE)
             setViewVisibility(R.id.widget_icon, View.GONE)
-            setTextViewText(R.id.widget_title, context.resources.getQuantityString(R.plurals.widget_on_this_day_years, years, years))
-            setTextViewText(R.id.widget_subtitle, DateFormat.getDateInstance(DateFormat.LONG, context.resources.configuration.locales[0]).format(Date(timestamp)))
+            setTextViewText(R.id.widget_title, strings.getQuantityString(R.plurals.widget_on_this_day_years, years, years))
+            setTextViewText(R.id.widget_subtitle, DateFormat.getDateInstance(DateFormat.LONG, strings.appLocale).format(Date(timestamp)))
             setViewVisibility(R.id.widget_subtitle, View.VISIBLE)
             setOnClickPendingIntent(R.id.widget_root, PendingIntent.getActivity(context, 1,
                 viewIntent(context, uri),
