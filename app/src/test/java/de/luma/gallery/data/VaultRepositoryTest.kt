@@ -122,6 +122,8 @@ class VaultRepositoryTest {
             gallery.files.getValue(1).writeBytes(byteArrayOf(1,2,3))
             assertEquals("2",repository.restore(key,item).lastPathSegment)
             assertArrayEquals(original,gallery.files.getValue(2).readBytes());assertEquals(3,gallery.files.getValue(1).length().toInt())
+            // Der Ersatz wird wiedergefunden, statt bei jedem Zurückholen eine weitere Kopie anzulegen
+            assertEquals("2",repository.restore(key,item).lastPathSegment);assertEquals(2,gallery.files.size)
         } finally {gallery.files.values.forEach {it.delete()}}
     }
     class RestoredFiles:android.content.ContentProvider() {

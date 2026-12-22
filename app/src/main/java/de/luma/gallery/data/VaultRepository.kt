@@ -122,9 +122,16 @@ class VaultRepository(context:Context) {
             else sniffImage(ByteArray(16).also {head->dataSource(key,item).use {it.readAt(0,head,0,head.size)}})
         val extension=android.webkit.MimeTypeMap.getSingleton().getExtensionFromMimeType(mime) ?: if(item.media.isVideo) "mp4" else "jpg"
         val stem=item.media.name.substringBeforeLast('.').take(120)
-        val name="${stem}_Gimbo-Galerie_${item.id}.$extension"
         val gallery=GalleryRepository(context)
-        for(candidate in listOf(name,"${stem}_Gimbo_${item.id}.$extension")) gallery.exportExists(item.media.isVideo,candidate)?.takeIf {restored(it,item)}?.let {return@withContext it}
+        gallery.exportExists(item.media.isVideo,"${stem}_Gimbo_${item.id}.$extension")?.takeIf {restored(it,item)}?.let {return@withContext it}
+        // Ist die Datei inzwischen eine andere, bekommt der Ersatz einen festen nächsten Namen: so findet ihn auch der nächste Aufruf wieder
+        var copy=1;var name:String
+        while(true) {
+            name="${stem}_Gimbo-Galerie_${item.id}${if(copy==1) "" else "_$copy"}.$extension"
+            val found=gallery.exportExists(item.media.isVideo,name) ?: break
+            if(restored(found,item)) return@withContext found
+            copy++
+        }
         val collection=mediaCollection(item.media.isVideo)
         val target=requireNotNull(context.contentResolver.insert(collection,android.content.ContentValues().apply {
             put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME,name);put(android.provider.MediaStore.MediaColumns.MIME_TYPE,mime)
