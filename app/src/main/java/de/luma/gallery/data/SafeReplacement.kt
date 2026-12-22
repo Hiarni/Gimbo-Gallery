@@ -113,8 +113,8 @@ internal class SafeReplacement(private val context:Context,private val clearDraf
         // Ab dem Umleiten der Projekte kein Abbruch mehr, sonst zeigten sie auf eine versteckte Kopie und das Original bliebe.
         // Auch nicht beim Rücksprung aus protect: Room hätte schon festgeschrieben, withContext meldete trotzdem den Abbruch
         withContext(NonCancellable) {
-            ProjectSourceProtection(context).protect(item,old,task.id,originalHash)
-            requireMessage(hash(item.uri)==originalHash,R.string.copy_source_changed)
+            // Erneut lesen nur, wenn umgeleitet wurde (das dauert); sonst liegt die Prüfung oben nur Augenblicke zurück
+            if(ProjectSourceProtection(context).protect(item,old,task.id,originalHash)) requireMessage(hash(item.uri)==originalHash,R.string.copy_source_changed)
             write(journal,saved)
         }
         withContext(NonCancellable) {

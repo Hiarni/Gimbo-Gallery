@@ -39,7 +39,8 @@ internal class ProjectSourceProtection(private val context:Context,private val d
         return digest.digest().joinToString("") {"%02x".format(it)}
     }
     // originalHash: schon bekannter Hash des Originals (SafeReplacement), spart einen ganzen Lesedurchgang
-    suspend fun protect(item:GalleryMedia,original:File,taskId:String,originalHash:String?=null)=withContext(Dispatchers.IO) {files.withLock {
+    // true, wenn Projekte oder Entwürfe umgeleitet wurden
+    suspend fun protect(item:GalleryMedia,original:File,taskId:String,originalHash:String?=null):Boolean=withContext(Dispatchers.IO) {files.withLock {
         val backup=File(folder,"$taskId.${original.extension}")
         val target=uri(backup);val id="protected:$taskId"
         suspend fun pending():Pair<List<ProjectEntity>,List<Pair<String,String>>> {
@@ -59,7 +60,7 @@ internal class ProjectSourceProtection(private val context:Context,private val d
             }
             return changed to drafts
         }
-        if(pending().let {(changed,drafts)->changed.isEmpty() && drafts.isEmpty()}) return@withLock
+        if(pending().let {(changed,drafts)->changed.isEmpty() && drafts.isEmpty()}) return@withLock false
         // Kopieren und Prüfen außerhalb der Transaktion: ein GB-Video sperrte sonst jedes Speichern von Projekten; Unbenutztes räumt cleanupUnused weg
         folder.mkdirs()
         // Unter Android 10 schreibt AtomicFile direkt in die Zieldatei: eine nach Prozessende unvollständige Kopie neu schreiben statt für immer daran zu scheitern
@@ -71,9 +72,10 @@ internal class ProjectSourceProtection(private val context:Context,private val d
         }
         database.withTransaction {
             val (changed,drafts)=pending()
-            if(changed.isEmpty() && drafts.isEmpty()) return@withTransaction
+            if(changed.isEmpty() && drafts.isEmpty()) return@withTransaction false
             changed.forEach {check(database.projects().replace(it)==1)}
             if(drafts.isNotEmpty()) check(prefs.edit().also {editor->drafts.forEach {(key,value)->editor.putString(key,value)}}.commit())
+            true
         }
     }}
     suspend fun cleanupUnused()=withContext(Dispatchers.IO) {files.withLock {

@@ -45,7 +45,9 @@ class ProjectSourceProtectionTest {
         val recipe=VideoRecipe(0,5000,overlays=listOf(VideoOverlay("overlay",imageUri=source.uri.toString(),startMs=0,endMs=1000)))
         val id=repository.save(video,"Composition",video=recipe)
         app.getSharedPreferences("luma",0).edit().putString("videoRecipe:other",RecipeJson.video(recipe)).commit()
-        ProjectSourceProtection(app,database).protect(source,original,UUID.randomUUID().toString())
+        assertTrue(ProjectSourceProtection(app,database).protect(source,original,UUID.randomUUID().toString()))
+        // Nichts verweist darauf: nichts umgeleitet, SafeReplacement liest das Original nicht noch einmal
+        assertFalse(ProjectSourceProtection(app,database).protect(GalleryMedia("unused",Uri.parse("content://media/external/images/media/99"),"X.jpg","Camera",0),original,UUID.randomUUID().toString()))
         val saved=repository.find(id)!!;assertEquals(video,saved.source)
         val uri=saved.video!!.overlays.single().imageUri!!
         assertEquals("${app.packageName}.project-sources",Uri.parse(uri).authority);assertArrayEquals(original.readBytes(),app.contentResolver.openInputStream(Uri.parse(uri))!!.use {it.readBytes()})
