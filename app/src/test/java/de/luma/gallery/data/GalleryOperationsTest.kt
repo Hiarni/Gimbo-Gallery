@@ -77,6 +77,15 @@ open class GalleryOperationsTest {
         val children=DocumentTools(app).children(DocumentTools(app).root(tree))
         assertEquals(setOf("Photo-1.jpg","Photo-2.jpg"),children.map {it.name}.toSet())
     }
+    // Fortsetzen einer Verschiebung: fertige Kopien nicht noch einmal ganz lesen, verifyMove prüft sie vor dem Löschen
+    @Test fun resumingAMoveDoesNotReadFinishedCopiesAgain()=runBlocking {
+        org.robolectric.Shadows.shadowOf(app).grantPermissions(android.Manifest.permission.ACCESS_MEDIA_LOCATION)
+        val initial=task(true);SelectionJournal(app).write(initial)
+        try {SelectionTransfer(app).run(initial) {if(it.completed==1) throw CancellationException()};fail()} catch(_:CancellationException) { }
+        docs.reads.clear()
+        SelectionTransfer(app).run(SelectionJournal(app).read()!!) {}
+        assertEquals("${docs.reads}",1,docs.reads.values.sum())
+    }
     // Verschieben großer Videos: jede Kopie nur einmal beim Kopieren prüfen, verifyMove prüft vor dem Löschen ohnehin noch einmal
     @Test fun movingReadsEachCopyOnceBeforeTheDeletionCheck()=runBlocking {
         org.robolectric.Shadows.shadowOf(app).grantPermissions(android.Manifest.permission.ACCESS_MEDIA_LOCATION)

@@ -56,11 +56,8 @@ internal class SelectionTransfer(private val context:Context) {
         val existing=listing.associateBy { it.name.lowercase(java.util.Locale.ROOT) }
         fun n(copy:SelectionCopy)=copy.media.name.lowercase(java.util.Locale.ROOT)
         if(!task.move) task=task.copy(copies=task.copies.map { if(it.target!=null && it.target !in children) it.copy(target=null,size=-1,hash=null) else it })
-        else task.copies.filter { it.target!=null }.forEach { n ->
-            requireMessage(n.target in children,R.string.copy_verification_failed)
-            requireMessage(tools.fingerprint(Uri.parse(n.target))==DocumentTools.Fingerprint(n.size,n.hash!!),R.string.copy_verification_failed)
-            requireMessage(tools.fingerprint(n.media.uri,true)==DocumentTools.Fingerprint(n.size,n.hash),R.string.copy_source_changed)
-        }
+        // Inhalt von Kopie und Quelle prüft verifyMove() vor dem Löschen ohnehin: hier nur, ob die Kopie noch da ist
+        else task.copies.filter { it.target!=null }.forEach { n -> requireMessage(n.target in children,R.string.copy_verification_failed) }
         // Geplante Kopien mitzählen: sonst wüchse der Ordner über die Grenze und Prüfung oder Fortsetzen scheiterten erst danach.
         // Gleichnamige beim Kopieren nicht: die werden als gleiche Datei übernommen; ein abweichender Inhalt als „(2)“ fängt children() später ab
         requireMessage(listing.size+task.copies.count { it.target==null && (task.move || n(it) !in existing) }<5000,R.string.folder_too_large)
