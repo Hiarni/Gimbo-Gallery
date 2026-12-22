@@ -248,14 +248,13 @@ fun GalleryApp(vm: GalleryViewModel) {
     // Die Tabelle bleibt im ViewModel: zurück auf der Suchseite oder nach dem Drehen wird sonst alles im Hauptthread gebaut
     fun currentSearchTable() = vm.searchTable?.takeIf { it.first === state.media && it.second == locale }
     val searchTable by produceState(currentSearchTable(), state.media, locale, page == 4) {
-        // Keine alte Tabelle festhalten: sie hielte die vorige Bibliothek im Speicher. Bis die neue fertig ist, zeigt die Suche ungefiltert
-        value = currentSearchTable()
-        if (page != 4 || value != null) return@produceState
+        val fresh = currentSearchTable()
+        value = interimSearchTable(value, fresh, page == 4, locale)
+        if (page != 4 || fresh != null) return@produceState
         val media = state.media
         value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { Triple(media, locale, mediaSearchKeys(media, locale)) }.also { vm.searchTable = it }
     }
-    // Nur die Tabelle genau dieser Bibliothek: eine aus der noch leeren Liste kennt keine IDs, jeder Treffer liefe dann über den Hauptthread
-    val searchKeys = searchTable?.takeIf { it.first === state.media && it.second == locale }?.third
+    val searchKeys = searchTable?.third
     val selectFilter = if(archivedOpen || duplicatesOpen) MediaFilter.ALL else filter
     val visibleMedia = remember(albumLibrary, selectFilter, archivedOpen, state.favorites.takeIf { selectFilter == MediaFilter.FAVORITES }, page, query, album, state.settings.newestFirst, state.settings.sort, locale,duplicatesOpen,searchKeys) {
         // Bis die Suchtexte fertig sind ungefiltert: sonst baute der erste Tastendruck alle Suchtexte im Hauptthread selbst
@@ -1249,6 +1248,12 @@ internal fun searchSuggestions(media: List<GalleryMedia>, locale: Locale, recent
     return (recent + media.sortedByDescending { it.timestamp }.asSequence().map { month.format(Date(it.timestamp)) }.distinct().take(6).toList() +
         media.groupingBy { it.album }.eachCount().entries.sortedByDescending { it.value }.take(6).map { it.key }).distinct()
 }
+
+// Bis die Suchtabelle der neuen Bibliothek fertig ist, die vorige weiter nutzen: sonst zeigte die Suche nach jedem Neuladen kurz die ganze Bibliothek.
+// Nicht die aus der leeren Liste (sie kennt keine ID, jeder Treffer liefe über den Hauptthread) und nicht außerhalb der Suche (sie hielte die vorige Bibliothek im Speicher)
+internal fun <T> interimSearchTable(previous: Triple<List<T>, java.util.Locale, Map<String, String>>?, fresh: Triple<List<T>, java.util.Locale, Map<String, String>>?,
+                                    searching: Boolean, locale: java.util.Locale) =
+    fresh ?: previous?.takeIf { searching && it.second == locale && it.first.isNotEmpty() }
 
 internal fun dayGroups(media: List<GalleryMedia>, zone: java.util.TimeZone,
     keyOf: (Long) -> String = SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).apply { timeZone = zone }.let { format -> { time: Long -> format.format(Date(time)) } }): Map<String, List<GalleryMedia>> {
