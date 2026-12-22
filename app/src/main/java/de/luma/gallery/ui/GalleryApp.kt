@@ -328,7 +328,7 @@ fun GalleryApp(vm: GalleryViewModel) {
             transferLocation.launch(Manifest.permission.ACCESS_MEDIA_LOCATION)
         else transferTarget.launch(null)
     }
-    fun afterMediaAction(success:Boolean,restore:Boolean=false) {
+    fun afterMediaAction(success:Boolean,restore:Boolean=false,partial:Boolean=false) {
         val origin=runningOrigin;runningOrigin=ActionOrigin.PLAIN
         val ids=runningIds.toSet();runningIds=emptyList()
         val bytes=runningBytes;runningBytes=0L
@@ -339,7 +339,8 @@ fun GalleryApp(vm: GalleryViewModel) {
             else if(origin==ActionOrigin.DUPLICATES || vm.state.value.duplicateReport!=null) vm.removeDuplicateMembers(ids)
             duplicateSelection=duplicateSelection-ids;duplicatePreviewIds=duplicatePreviewIds?.minus(ids)
         }
-        if(success && origin==ActionOrigin.REVIEW) {reviewDraft.read()?.let {applyReviewMarks(vm,it)};reviewDraft.clear();savedReview=null;vm.recordReview(bytes,ids.size)}
+        // Teilweise gelöscht: nur das Gelöschte zählen, der Entwurf bleibt zum Fortsetzen (Gelöschtes fällt dort von selbst heraus)
+        if(success && origin==ActionOrigin.REVIEW) {if(!partial) {reviewDraft.read()?.let {applyReviewMarks(vm,it)};reviewDraft.clear();savedReview=null};vm.recordReview(bytes,ids.size)}
         if(origin==ActionOrigin.MOVE) vm.finishMove(if(success) ids else emptySet())
     }
     val trashLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
@@ -366,7 +367,7 @@ fun GalleryApp(vm: GalleryViewModel) {
     LaunchedEffect(legacyEvent) { if(legacyEvent>vm.handledLegacyEvent) {vm.handledLegacyEvent=legacyEvent
         // Abbruch mittendrin: die schon gelöschten Originale gelten als erledigt, sonst verlören ihre Kopien Alben, Favorit und Archiv
         val done=vm.legacyDeleted
-        if(!vm.lastMediaActionSucceeded && done.isNotEmpty()) {runningIds=runningIds.filter {it in done};afterMediaAction(true)}
+        if(!vm.lastMediaActionSucceeded && done.isNotEmpty()) {runningIds=runningIds.filter {it in done};runningBytes=done.values.sum();afterMediaAction(true,partial=true)}
         else afterMediaAction(vm.lastMediaActionSucceeded)} }
     val requestAccess: () -> Unit = { permissionLauncher.launch(PermissionSetup.mediaPermissions().toTypedArray()) }
     val hasFullAccess = remember(permissionsVersion) { PermissionSetup.media(context) }

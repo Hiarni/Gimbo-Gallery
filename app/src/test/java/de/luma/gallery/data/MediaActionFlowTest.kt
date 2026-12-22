@@ -84,11 +84,11 @@ class MediaActionFlowTest {
         }
         asking.attachInfo(app, ProviderInfo().apply { authority = "media" })
         ShadowContentResolver.registerProviderInternal("media", asking)
-        assertTrue(vm.startLegacyDelete(listOf(item, second)))
+        assertTrue(vm.startLegacyDelete(listOf(item.copy(size = 3_000), second.copy(size = 5_000))))
         await { vm.legacySender.value != null }
         vm.continueLegacyDelete(false)
         assertFalse(vm.lastMediaActionSucceeded)
-        assertEquals(setOf(item.id), vm.legacyDeleted)
+        assertEquals(mapOf(item.id to 3_000L), vm.legacyDeleted)
     }
 
     @Test fun legacyDeleteReportsBusyInsteadOfThrowingAndMessagesNeverBlock() = runBlocking {
