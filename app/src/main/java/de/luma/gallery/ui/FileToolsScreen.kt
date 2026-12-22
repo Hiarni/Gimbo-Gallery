@@ -104,7 +104,8 @@ fun FileToolsScreen(onBack: () -> Unit, onChanged: () -> Unit,requestedFolder:St
             previous?.takeIf { old -> listOfNotNull(uri, destination?.uri).none { permissionKey(it.toString()) == permissionKey(old.toString()) } }?.let { old -> withContext(Dispatchers.IO) { releaseUnusedPermission(context, old, ignoreOpen = true) } } }
     }
     val targetPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
-        if (uri != null) run { grant(uri); destination = tools.describe(tools.root(uri)) }
+        // Nach dem Drehen in der Auswahl kommt das Ergebnis vor dem ersten Einlesen, das dann ausfällt: hier nachholen
+        if (uri != null) run { grant(uri); destination = tools.describe(tools.root(uri)); if (parent == null) reload() }
         else source = null
     }
     LaunchedEffect(entries,requestedFolder,requestedAction,busy,transfer.interrupted) {

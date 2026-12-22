@@ -41,4 +41,32 @@ class FileToolsUiTest {
             compose.onNodeWithText("Neuer Ordner").assertIsNotEnabled();compose.onNodeWithText("Root").assertDoesNotExist()
         } finally {provider.folder.deleteRecursively()}
     }
+    // Drehen in der Zielauswahl: das Ergebnis kommt vor dem ersten Einlesen, die Liste ist nach dem Abbrechen trotzdem da
+    @Test fun theFolderIsStillListedAfterRotatingInTheTargetPicker() {
+        val app=RuntimeEnvironment.getApplication();val provider=DocumentToolsTest.TestProvider()
+        provider.attachInfo(app,android.content.pm.ProviderInfo().apply {authority="luma.test.docs";exported=true;grantUriPermissions=true;readPermission=android.Manifest.permission.MANAGE_DOCUMENTS;writePermission=android.Manifest.permission.MANAGE_DOCUMENTS})
+        org.robolectric.shadows.ShadowContentResolver.registerProviderInternal("luma.test.docs",provider)
+        provider.addFolder("inner","root","Unterordner")
+        val result=android.content.Intent().setData(android.provider.DocumentsContract.buildTreeDocumentUri("luma.test.docs","root")).addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+        var hold=false;var held:Int?=null
+        val registry=object:androidx.activity.result.ActivityResultRegistry() {
+            override fun <I,O> onLaunch(requestCode:Int,contract:androidx.activity.result.contract.ActivityResultContract<I,O>,input:I,options:androidx.core.app.ActivityOptionsCompat?) {
+                if(hold) held=requestCode else dispatchResult(requestCode,android.app.Activity.RESULT_OK,result)
+            }
+        }
+        val owner=object:androidx.activity.result.ActivityResultRegistryOwner {override val activityResultRegistry=registry}
+        val restore=androidx.compose.ui.test.junit4.StateRestorationTester(compose)
+        try {
+            restore.setContent {
+                androidx.compose.runtime.remember {held?.let {registry.dispatchResult(it,android.app.Activity.RESULT_OK,result)}}
+                CompositionLocalProvider(LocalActivityResultRegistryOwner provides owner) {LumaTheme(AppSettings()) {FileToolsScreen({},{})}}
+            }
+            compose.onNodeWithText("Ordner wählen").performClick();waitFor("Unterordner")
+            compose.runOnIdle {hold=true}
+            compose.onNode(hasContentDescription("Unterordner",substring=true) and hasClickAction()).performClick()
+            compose.onNodeWithText("Kopieren",substring=true).performClick();compose.runOnIdle {Assert.assertNotNull(held)}
+            restore.emulateSavedInstanceStateRestore();waitFor("Abbrechen")
+            compose.onNodeWithText("Abbrechen").performClick();waitFor("Unterordner")
+        } finally {provider.folder.deleteRecursively()}
+    }
 }
