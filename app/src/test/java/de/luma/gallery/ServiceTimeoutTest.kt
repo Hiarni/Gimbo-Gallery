@@ -19,4 +19,10 @@ class ServiceTimeoutTest {
         Robolectric.buildService(VaultService::class.java).create().get().onTimeout(0, 0)
         assertFalse(TaskRecovery.eligible(app, "vault"))
     }
+    @Test fun transfersStopRetryingAfterTheForegroundTimeLimit() {
+        val app = RuntimeEnvironment.getApplication()
+        TaskRecovery.automatic(app, "transfer", true)
+        Robolectric.buildService(TransferService::class.java).create().get().onTimeout(0, 0)
+        assertFalse(TaskRecovery.eligible(app, "transfer"))
+    }
 }

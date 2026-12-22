@@ -34,7 +34,8 @@ class TransferService : Service() {
         if (job != null) return START_STICKY
         if(intent==null && !TaskRecovery.eligible(this,"transfer")) {stopSelf();return START_NOT_STICKY}
         try { ServiceCompat.startForeground(this, NOTICE, notification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC) }
-        catch (e: Exception) { finish(false, e.userMessage(strings, R.string.file_action_failed)); stopSelf(); return START_NOT_STICKY }
+        // Von Android abgelehnt oder Zeitbudget erschöpft: nicht bei jedem Öffnen automatisch neu starten und wieder scheitern
+        catch (e: Exception) { TaskRecovery.automatic(this,"transfer",false); finish(false, e.userMessage(strings, R.string.file_action_failed)); stopSelf(); return START_NOT_STICKY }
         wake.acquire()
         TransferController.update(TransferController.state.value.copy(running=true,interrupted=false))
         job = scope.launch {
@@ -75,7 +76,7 @@ class TransferService : Service() {
         TransferController.update(old.copy(running = false, interrupted = interrupted, message = message, event = old.event + 1))
         de.luma.gallery.data.showDoneNotice(this, CHANNEL, NOTICE + 100, strings.getString(R.string.transfer_channel), message)
     }
-    override fun onTimeout(startId: Int, fgsType: Int) { job?.cancel(); stopSelf() }
+    override fun onTimeout(startId: Int, fgsType: Int) { TaskRecovery.automatic(this,"transfer",false); job?.cancel(); stopSelf() }
     override fun onDestroy() { scope.cancel(); wake.release(); super.onDestroy() }
     companion object { const val START = "de.luma.gallery.TRANSFER"; const val CANCEL = "de.luma.gallery.PAUSE_TRANSFER"; private const val CHANNEL = "luma-transfers"; private const val NOTICE = 2002 }
 }
