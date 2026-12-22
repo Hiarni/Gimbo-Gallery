@@ -52,6 +52,20 @@ class PhotoAdvancedHostTest {
                 assertNotNull(image);assertEquals(137,image.width);assertEquals(131,image.height);assertEquals(255,Color.alpha(image.getPixel(5,5)));assertTrue(abs(Color.red(image.getPixel(100,100))-Color.red(bitmap.getPixel(100,100)))<12);image.recycle()}
         }}finally{bitmap.recycle();file.delete()}
     }
+    // Ein einzelner Schreibaufruf je Byte macht 200-MP-Exporte über MediaStore minutenlang: der Kodierer muss puffern
+    @Test fun streamingJpegWritesInBlocksNotBytes(){
+        val context=RuntimeEnvironment.getApplication();val file=File.createTempFile("raster-calls",".argb",context.cacheDir)
+        val bitmap=Bitmap.createBitmap(256,256,Bitmap.Config.ARGB_8888)
+        for(y in 0 until 256)for(x in 0 until 256)bitmap.setPixel(x,y,Color.rgb((x*7+y*13)%256,(x*x+y)%256,(y*y)%256))
+        var calls=0;var bytes=0
+        val counting=object:java.io.OutputStream(){
+            override fun write(b:Int){calls++;bytes++}
+            override fun write(b:ByteArray,off:Int,len:Int){calls++;bytes+=len}
+        }
+        try {DiskRaster(file,256,256).use{raster->raster.write(bitmap,0,0);RasterEncoders.jpeg(raster,95,counting){}}
+            assertTrue("$calls Aufrufe für $bytes Bytes",bytes>10_000 && calls<bytes/100)
+        }finally{bitmap.recycle();file.delete()}
+    }
     @Test fun tiledGeometryMasksSharpnessAndGlobalTextMatchWholeBitmapAcrossTileBoundaries()=runBlocking{
         val context=RuntimeEnvironment.getApplication();val file=File.createTempFile("tile-source",".png",context.cacheDir)
         val bitmap=Bitmap.createBitmap(321,273,Bitmap.Config.ARGB_8888)

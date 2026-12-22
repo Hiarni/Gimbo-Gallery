@@ -23,7 +23,8 @@ internal object RasterEncoders {
         chunk("IEND",ByteArray(0));out.flush()
     }
     fun jpeg(raster: DiskRaster,quality: Int,output: OutputStream,check: ()->Unit) {
-        val out=DataOutputStream(output)
+        // Gepuffert: der Kodierer schreibt Byte für Byte, ungepuffert wäre das je Byte ein Aufruf ins Dateisystem
+        val out=DataOutputStream(java.io.BufferedOutputStream(output,1 shl 16))
         fun marker(code: Int){out.writeShort(0xff00 or code)}
         fun segment(code: Int,write: DataOutputStream.()->Unit){val data=ByteArrayOutputStream();DataOutputStream(data).use{it.write()};marker(code);out.writeShort(data.size()+2);out.write(data.toByteArray())}
         val scale=if(quality<50)5000/quality else 200-quality*2
