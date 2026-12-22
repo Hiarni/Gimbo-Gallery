@@ -400,7 +400,7 @@ fun GalleryApp(vm: GalleryViewModel) {
         vm.handledExternal = request
         val item = request.item
         if (item != null) { openedId = item.id; if (request.kind == de.luma.gallery.ExternalKind.EDIT) { vm.beginEditor(item); editing = true } }
-        else { page = 0; album = null; virtualAlbumId = null; selection = emptySet(); filter = when { request.mime.contains("video") -> MediaFilter.VIDEOS; request.mime.contains("image") -> MediaFilter.PHOTOS; else -> MediaFilter.ALL } }
+        else { page = if (request.mime.contains("video")) 1 else 0; album = null; virtualAlbumId = null; selection = emptySet(); filter = when { request.mime.contains("video") -> MediaFilter.VIDEOS; request.mime.contains("image") -> MediaFilter.PHOTOS; else -> MediaFilter.ALL } }
     }
     // Von außen geöffnet: Zurück aus Ansicht oder Editor führt in die aufrufende App
     LaunchedEffect(openedId) { if (openedId == null && external?.item != null) { vm.external.value = null; activity?.finish() } }

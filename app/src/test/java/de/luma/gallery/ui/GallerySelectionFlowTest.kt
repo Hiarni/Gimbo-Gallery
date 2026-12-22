@@ -133,4 +133,12 @@ class GallerySelectionFlowTest {
         compose.waitForIdle()
         compose.runOnIdle { assertEquals(emptySet<String>(), vm.gallerySelection) }
     }
+
+    // Eine App will ein Video: der Videos-Reiter ist gewählt, nicht „Fotos“ über einer Videoliste
+    @Test fun aVideoRequestSelectsTheVideosTab() {
+        vm.external.value = ExternalRequest(ExternalKind.PICK, mime = "video/*")
+        compose.setContent { GalleryApp(vm) }
+        loaded()
+        compose.onAllNodesWithText("Videos").onFirst().assertIsSelected()
+    }
 }
