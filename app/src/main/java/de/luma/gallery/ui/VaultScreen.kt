@@ -72,11 +72,12 @@ fun VaultScreen(library:List<GalleryMedia>,initialSources:List<GalleryMedia>,onB
         opening=true;invalidated=false;operation {try {VaultController.unlock(context)} finally {opening=false}}}
     fun secure(sources:List<GalleryMedia>) {operation {VaultController.start(context,sources)}}
     // Ohne Freigabe liefert Android die Fotos ohne Standort; danach würden die Originale mit Standort gelöscht
-    // Fortsetzen eines Imports braucht dieselbe Freigabe: ohne sie hielte die Aufgabe sofort wieder an
+    // Vor dem Fortsetzen eines Imports einmal nach der Freigabe fragen. Fortgesetzt wird auch ohne sie: aus anderen Apps
+    // geteilte Einträge brauchen sie nicht, und der Dienst hält mit Grund an, sobald ein Eintrag sie wirklich braucht
     var resuming by androidx.compose.runtime.saveable.rememberSaveable {mutableStateOf(false)}
     val location=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {granted->val ids=locating;locating=emptyList();val resume=resuming;resuming=false
-        if(!granted) error=strings.getString(R.string.vault_location_required)
-        else if(resume) operation {VaultController.resume(context)}
+        if(resume) operation {VaultController.resume(context)}
+        else if(!granted) error=strings.getString(R.string.vault_location_required)
         else ids.mapNotNull {known[it]}.takeIf {it.isNotEmpty()}?.let(::secure)}
     val credential=rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {result->if(result.resultCode==android.app.Activity.RESULT_OK) unlock()}
     val keyguard=context.getSystemService(KeyguardManager::class.java)
@@ -164,7 +165,7 @@ fun VaultScreen(library:List<GalleryMedia>,initialSources:List<GalleryMedia>,onB
                 TextButton(onClick={
                     val missing=state.operation=="IMPORT" && androidx.core.content.ContextCompat.checkSelfPermission(context,android.Manifest.permission.ACCESS_MEDIA_LOCATION)!=android.content.pm.PackageManager.PERMISSION_GRANTED
                     if(!missing) operation {VaultController.resume(context)}
-                    else {resuming=true;try {location.launch(android.Manifest.permission.ACCESS_MEDIA_LOCATION)} catch(_:Exception) {resuming=false;error=strings.getString(R.string.vault_location_required)}}
+                    else {resuming=true;try {location.launch(android.Manifest.permission.ACCESS_MEDIA_LOCATION)} catch(_:Exception) {resuming=false;operation {VaultController.resume(context)}}}
                 }) {Text(strings.getString(R.string.background_resume))}
                 TextButton(onClick={operation {VaultController.discard(context)}}) {Text(strings.getString(R.string.vault_discard_task))}
             }
