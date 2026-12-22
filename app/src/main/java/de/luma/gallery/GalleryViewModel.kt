@@ -408,7 +408,8 @@ class GalleryViewModel @JvmOverloads constructor(application: Application,
     // Stand der Mediathek und des Zugriffs; jeder Ladevorgang merkt ihn sich zu Beginn, Android 10 kennt keinen Stand (null)
     // Je eingehängtem Speicher dessen Generation: eine ausgeworfene oder eingesteckte SD-Karte ändert sonst keine Zahl
     private fun libraryKey(access: Boolean): String? {
-        if (android.os.Build.VERSION.SDK_INT < 30) return null
+        // Eingeschränkter Zugriff: eine in den Einstellungen geänderte Auswahl ändert keine Generation; die Liste ist klein, also immer neu laden
+        if (android.os.Build.VERSION.SDK_INT < 30 || !access) return null
         val app = getApplication<Application>()
         val volumes = runCatching { android.provider.MediaStore.getExternalVolumeNames(app).sorted() }.getOrNull() ?: return null
         val parts = volumes.map { volume -> "$volume=" + (runCatching { android.provider.MediaStore.getGeneration(app, volume) }.getOrNull() ?: return null) }

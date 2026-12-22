@@ -34,6 +34,8 @@ class TrashViewModelTest {
         Dispatchers.setMain(UnconfinedTestDispatcher())
         val app = RuntimeEnvironment.getApplication()
         app.getSharedPreferences("luma", 0).edit().clear().commit()
+        // Voller Fotozugriff: nur dann darf die Rückkehr ohne Änderung das Neuladen sparen
+        org.robolectric.Shadows.shadowOf(app).grantPermissions(android.Manifest.permission.READ_MEDIA_IMAGES, android.Manifest.permission.READ_MEDIA_VIDEO)
         provider = TrashRepositoryTest.TestMediaProvider()
         provider.attachInfo(app, ProviderInfo().apply { authority = "media" })
         ShadowContentResolver.registerProviderInternal("media", provider)
@@ -85,6 +87,14 @@ class TrashViewModelTest {
         vm.refreshIfChanged(de.luma.gallery.ui.PermissionSetup.media(RuntimeEnvironment.getApplication()))
         delay(300); await { !vm.state.value.loading }
         assertEquals(queries, provider.args.size)
+        // Eingeschränkter Zugriff: eine in den Systemeinstellungen geänderte Auswahl ändert keine Generation, also immer neu laden
+        org.robolectric.Shadows.shadowOf(RuntimeEnvironment.getApplication()).denyPermissions(android.Manifest.permission.READ_MEDIA_IMAGES, android.Manifest.permission.READ_MEDIA_VIDEO)
+        vm.refreshIfChanged(false)
+        delay(300); await { !vm.state.value.loading }
+        val limited = provider.args.size
+        vm.refreshIfChanged(false)
+        delay(300); await { !vm.state.value.loading }
+        assertTrue(provider.args.size > limited)
     }
 
     @Test fun canceledSystemRequestKeepsMediaAndProjectsAndBlocksDuplicateRequests() = runBlocking {
