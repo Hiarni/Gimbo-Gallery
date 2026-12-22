@@ -158,6 +158,8 @@ class AnalysisWorker(context:Context,params:WorkerParameters):CoroutineWorker(co
                             ensureActive()
                             if(!store.checkpoint(task,"mood",media.uri.toString()).first) {
                                 budget.fresh()
+                                // Vorher vormerken: ein Absturz im Decoder ließe sonst jeden Neustart am selben Bild scheitern
+                                store.saveCheckpoint(task,"mood",media.uri.toString(),null)
                                 val photo=MoodAnalysis.analyze(applicationContext,media)
                                 store.saveCheckpoint(task,"mood",media.uri.toString(),photo?.let {JSONObject().put("mood",it.mood.name).put("score",it.score)})
                             }

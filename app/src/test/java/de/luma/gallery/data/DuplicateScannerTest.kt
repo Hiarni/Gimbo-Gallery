@@ -122,6 +122,19 @@ class DuplicateScannerTest {
         job.join();assertNull(result);assertEquals(1,checked)
         assertTrue(files.all {it.exists()});assertArrayEquals(files[0].readBytes(),files[1].readBytes())
     }
+    // Ein Absturz im nativen Decoder beendet den Prozess ohne Ausnahme: der Zwischenstand muss schon vor dem Dekodieren stehen
+    @Test fun eachPreviewIsMarkedBeforeItIsDecoded():Unit=runBlocking {
+        val saved=mutableListOf<Pair<String,Boolean>>()
+        val checkpoints=object:DuplicateScanner.Checkpoints {
+            override fun file(media:GalleryMedia,original:Boolean)=false to null
+            override fun saveFile(media:GalleryMedia,file:DuplicateFile?,original:Boolean) {}
+            override fun visual(digest:String)=false to null
+            override fun saveVisual(digest:String,visual:DuplicateScanner.Visual?) {saved+=digest to (visual!=null)}
+        }
+        DuplicateScanner.scan(RuntimeEnvironment.getApplication(),media.take(1),true,checkpoints) {_,_,_->}
+        assertEquals(listOf(false,true),saved.map {it.second})
+        assertEquals(1,saved.map {it.first}.distinct().size)
+    }
     @Test fun timeSliceStartsWithTheFirstItemThatIsNotStoredYet() {
         var now=0L;val budget=SliceBudget(1000) {now}
         val stored=setOf("a.png","digest-a")

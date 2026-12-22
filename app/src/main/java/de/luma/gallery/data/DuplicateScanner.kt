@@ -62,6 +62,8 @@ object DuplicateScanner {
                 val digest=family.first().sha256
                 val cached=checkpoints?.visual(digest)
                 val visual=if(cached?.first==true) cached.second else {
+                    // Erst als „nicht lesbar“ vormerken: stürzt der native Decoder ab, überspringt der nächste Lauf dieses Bild, statt wieder daran zu sterben
+                    checkpoints?.saveVisual(digest,null)
                     val checked=try {
                         val image=PhotoEngine.decode(context,family.first().media.uri,96)
                         try {fingerprint(image)} finally {image.recycle()}
