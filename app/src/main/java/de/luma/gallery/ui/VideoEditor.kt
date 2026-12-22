@@ -141,13 +141,14 @@ fun VideoEditor(item: GalleryMedia, vm: GalleryViewModel, session: EditorSession
     var previewPositionMs by remember { mutableLongStateOf(0) }
     var play by remember { mutableIntStateOf(0) }; var played by remember { mutableIntStateOf(0) }; var error by remember { mutableStateOf<String?>(null) }
     // Gespeichert: Androids Rückfrage zum Überschreiben liefert ihr Ergebnis nach dem Drehen nur an einen noch vorhandenen Knopf
-    var confirm by rememberSaveable { mutableStateOf(false) }; var projectDialog by remember { mutableStateOf(false) }
+    var confirm by rememberSaveable { mutableStateOf(false) }; var projectDialog by rememberSaveable { mutableStateOf(false) }
     var preciseTrim by rememberSaveable {mutableStateOf(false)}
     // Kennung gespeichert: das Ergebnis des Dateiauswählers kommt nach dem Drehen sonst ins Leere
     var replacingClipId by rememberSaveable { mutableStateOf<String?>(null) }
-    var replacingClip by remember { mutableStateOf<VideoClip?>(null) }
-    var clipReplacement by remember { mutableStateOf<VideoClip?>(null) }
-    var captionDialog by remember { mutableStateOf(false) }; var importing by remember { mutableStateOf(false) }
+    // Bisheriger und neuer Clip als Text: beide überstehen so das Drehen
+    var replacingClip by rememberSaveable { mutableStateOf<String?>(null) }
+    var clipReplacement by rememberSaveable { mutableStateOf<String?>(null) }
+    var captionDialog by rememberSaveable { mutableStateOf(false) }; var importing by remember { mutableStateOf(false) }
     val enteredProjectId = remember(session.token) { session.projectId }
     LaunchedEffect(session.projectId) { if (session.projectId != null && session.projectId != enteredProjectId) vm.videoDraft(session, draft) }
     val clips = draft.orderedClips(item); val active = clips.find { it.id == selected } ?: clips.firstOrNull()
@@ -185,7 +186,7 @@ fun VideoEditor(item: GalleryMedia, vm: GalleryViewModel, session: EditorSession
     }
     val replaceClipPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         val previous = draft.extraClips.find { it.id == replacingClipId }
-        replacingClip = previous; replacingClipId = null
+        replacingClip = previous?.let(::clipText); replacingClipId = null
         if (uri != null && previous != null) scope.launch {
             try {
                 VideoGrants.take(context, uri)
@@ -193,9 +194,9 @@ fun VideoEditor(item: GalleryMedia, vm: GalleryViewModel, session: EditorSession
                 require(source.isVideo && source.durationMs in 500..604_800_000)
                 de.luma.gallery.data.SourceProbe.inspect(context, source)
                 val fits = previous.endMs <= source.durationMs
-                clipReplacement = previous.copy(source = source,
+                clipReplacement = clipText(previous.copy(source = source,
                     startMs = if (fits) previous.startMs else 0,
-                    endMs = if (fits) previous.endMs else source.durationMs)
+                    endMs = if (fits) previous.endMs else source.durationMs))
             } catch (e: Exception) { if (e is CancellationException) throw e; error = e.userMessage(strings, R.string.video_import_failed); VideoGrants.releaseIfUnused(context, uri) }
         } else replacingClip = null
     }
@@ -306,13 +307,14 @@ fun VideoEditor(item: GalleryMedia, vm: GalleryViewModel, session: EditorSession
         EditorPanes(Modifier.weight(1f), previewContent, controlsContent)
     }
     if(preciseTrim) active?.let {clip->VideoTrimDialog(clip,{preciseTrim=false}) {start,end->updateClip(clip.copy(startMs=start,endMs=end));commit(draft);preciseTrim=false}}
-    clipReplacement?.let { replacement ->
+    clipReplacement?.let { saved ->
+        val replacement = remember(saved) { de.luma.gallery.data.RecipeJson.readVideo(saved).extraClips.single() }
         AlertDialog(onDismissRequest = { clipReplacement = null; replacingClip = null },
             title = { Text(strings.getString(R.string.replace_clip)) },
             text = { Text(strings.getString(R.string.replace_clip_review, replacement.source.name,
                 durationLabel(replacement.startMs), durationLabel(replacement.endMs))) },
             confirmButton = { TextButton(onClick = {
-                if (draft.extraClips.find { it.id == replacement.id } == replacingClip)
+                if (draft.extraClips.find { it.id == replacement.id }?.let(::clipText) == replacingClip)
                     commit(draft.copy(extraClips = draft.extraClips.map { if (it.id == replacement.id) replacement else it }))
                 else error = strings.getString(R.string.source_review_changed)
                 clipReplacement = null; replacingClip = null
@@ -347,3 +349,5 @@ internal enum class VideoToolPage(val labelRes: Int) {
         COLOR -> LumaIcons.Palette; AUDIO -> LumaIcons.Audio; ADVANCED -> LumaIcons.Tune
     }
 }
+
+private fun clipText(clip: VideoClip) = de.luma.gallery.data.RecipeJson.video(VideoRecipe(0, 500, extraClips = listOf(clip)))

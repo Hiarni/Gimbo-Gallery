@@ -66,6 +66,19 @@ class AdvancedEditorsUiTest {
         compose.onNodeWithText("Keyframe speichern").performScrollTo().performClick()
         compose.runOnIdle{assertEquals(listOf(3f to 0f),recipe.value.keyframes.map{it.zoom to it.brightness})}
     }
+    @Test fun editingAnOverlayTextSurvivesRotation(){
+        val source=GalleryMedia("id",Uri.parse("content://media/video/1"),"A.mp4","",0,true,4000)
+        val recipe=mutableStateOf(VideoRecipe(0,4000,overlays=listOf(VideoOverlay("o",text=PhotoText("t","Hallo"),endMs=4000))))
+        val restore=androidx.compose.ui.test.junit4.StateRestorationTester(compose)
+        restore.setContent{MaterialTheme{Column(Modifier.height(700.dp).verticalScroll(rememberScrollState())){VideoAdvancedControls(source,recipe.value,{recipe.value=it},{},{recipe.value=it},{})}}}
+        compose.onNodeWithText("Zeitgesteuerte Überlagerungen").performScrollTo().performClick()
+        compose.onNodeWithText("Hallo",substring=true).performScrollTo().performClick()
+        compose.onNodeWithText("Text bearbeiten").performScrollTo().performClick()
+        compose.onNodeWithText("Textinhalt").performTextReplacement("Servus")
+        restore.emulateSavedInstanceStateRestore()
+        compose.onNodeWithText("Übernehmen").performClick()
+        compose.runOnIdle{assertEquals(listOf("o" to "Servus"),recipe.value.overlays.map{it.id to it.text!!.text})}
+    }
     @Test fun timedTextOverlayIsAddedEditedAndRemovedThroughTheUi(){
         val source=GalleryMedia("id",Uri.parse("content://media/video/1"),"A.mp4","",0,true,4000)
         val recipe=mutableStateOf(VideoRecipe(0,4000))

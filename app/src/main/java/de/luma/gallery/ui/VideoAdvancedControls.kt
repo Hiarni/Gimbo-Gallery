@@ -42,8 +42,8 @@ fun VideoAdvancedControls(source: GalleryMedia, recipe: VideoRecipe, onChange: (
     LaunchedEffect(recipe.keyframes) { frame=recipe.frameAt(frame.timeMs) }
     var trackId by rememberSaveable { mutableStateOf<String?>(null) }
     var overlayId by rememberSaveable { mutableStateOf<String?>(null) }
-    var textDialog by remember { mutableStateOf(false) }
-    var editingText by remember { mutableStateOf<VideoOverlay?>(null) }
+    var textDialog by rememberSaveable { mutableStateOf(false) }
+    var editingId by rememberSaveable { mutableStateOf<String?>(null) }
     var importing by remember { mutableStateOf(false) }
     val duration=recipe.outputDuration(source).coerceAtLeast(1)
     val current by rememberUpdatedState(recipe)
@@ -118,7 +118,7 @@ fun VideoAdvancedControls(source: GalleryMedia, recipe: VideoRecipe, onChange: (
     }
     EditorSection(strings.getString(R.string.video_overlays),LumaIcons.Layers) {
     FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-        TextButton(onClick={editingText=null;textDialog=true},enabled=recipe.overlays.size<16) {Text(strings.getString(R.string.add_text))}
+        TextButton(onClick={editingId=null;textDialog=true},enabled=recipe.overlays.size<16) {Text(strings.getString(R.string.add_text))}
         TextButton(onClick={imagePicker.launch(arrayOf("image/*"))},enabled=recipe.overlays.size<16 && !importing) {Text(strings.getString(R.string.video_overlay_image))}
     }
     LazyRow(horizontalArrangement=Arrangement.spacedBy(6.dp)) { items(recipe.overlays,key={it.id}) { o -> FilterChip(o.id==overlayId,{overlayId=o.id;onSeek(o.startMs)},{Text(o.text?.text?.take(20) ?: strings.getString(R.string.photo))}) } }
@@ -134,12 +134,13 @@ fun VideoAdvancedControls(source: GalleryMedia, recipe: VideoRecipe, onChange: (
         EditorSlider(strings.getString(R.string.layer_opacity),o.opacity,0f..1f,{onChange(update(o.copy(opacity=it)))},onFinish)
         EditorSlider(strings.getString(R.string.overlay_rotation),o.rotation,-180f..180f,{onChange(update(o.copy(rotation=it)))},onFinish)
         FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-            if(o.text!=null) TextButton(onClick={editingText=o;textDialog=true}) {Text(strings.getString(R.string.edit_text))}
+            if(o.text!=null) TextButton(onClick={editingId=o.id;textDialog=true}) {Text(strings.getString(R.string.edit_text))}
             TextButton(onClick={onCommit(recipe.copy(overlays=recipe.overlays.filter{it.id!=o.id}))}) {Text(strings.getString(R.string.markup_remove))}
         }
     }
     }
     if(importing) LinearProgressIndicator()
+    val editingText=recipe.overlays.find {it.id==editingId}
     if(textDialog) PhotoTextDialog(editingText?.text?.text.orEmpty(),editingText!=null,{textDialog=false}) { value ->
         val old=editingText
         val overlay=old?.copy(text=old.text!!.copy(text=value)) ?: VideoOverlay(UUID.randomUUID().toString(),text=PhotoText(UUID.randomUUID().toString(),value),endMs=duration)

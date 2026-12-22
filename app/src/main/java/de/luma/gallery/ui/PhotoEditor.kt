@@ -67,7 +67,7 @@ fun PhotoEditor(item: GalleryMedia, vm: GalleryViewModel, session: EditorSession
     var tab by rememberSaveable(item.id) { mutableStateOf(PhotoToolPage.LIGHT) }
     var original by rememberSaveable(item.id) { mutableStateOf(false) }
     var exportDialog by rememberSaveable(session.token) { mutableStateOf(false) }
-    var projectDialog by remember { mutableStateOf(false) }
+    var projectDialog by rememberSaveable { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var preciseCrop by rememberSaveable(item.id) { mutableStateOf(false) }
     var selectedMaskId by rememberSaveable(session.token) { mutableStateOf<String?>(null) }

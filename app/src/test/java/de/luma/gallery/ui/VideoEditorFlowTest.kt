@@ -85,6 +85,21 @@ class VideoEditorFlowTest {
         }
     }
 
+    @Test fun projectAndTrimInputSurviveRotation() {
+        val restore = androidx.compose.ui.test.junit4.StateRestorationTester(compose)
+        withEditor(restore = restore) { _, _, _ ->
+            compose.onNodeWithContentDescription("Projekt speichern").performClick()
+            compose.onNodeWithText("Projektname").performTextReplacement("Urlaub")
+            restore.emulateSavedInstanceStateRestore()
+            compose.onNode(hasSetTextAction() and hasText("Urlaub")).assertExists()
+            compose.onNode(hasText("Abbrechen") and hasAnyAncestor(isDialog())).performClick()
+            compose.onNodeWithText("Schnittzeiten genau eingeben").performScrollTo().performClick()
+            compose.onNodeWithText("Anfang · hh:mm:ss.mmm").performTextReplacement("00:00:01.234")
+            restore.emulateSavedInstanceStateRestore()
+            compose.onNode(hasSetTextAction() and hasText("00:00:01.234")).assertExists()
+        }
+    }
+
     // Während die Musik noch eingelesen wird, geht der Schnitt weiter: beides muss danach im Projekt sein
     @Test fun editsMadeWhileMusicIsImportedAreKept() {
         val app = RuntimeEnvironment.getApplication(); val uri = Uri.parse("content://gimbo.test.music/song")

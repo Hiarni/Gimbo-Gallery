@@ -52,8 +52,8 @@ fun VideoFilterControls(recipe:VideoRecipe,onChange:(VideoRecipe)->Unit,onFinish
 @Composable
 fun VideoTrimDialog(clip:VideoClip,onDismiss:()->Unit,onApply:(Long,Long)->Unit) {
     val strings=appStrings()
-    var start by remember(clip.id) {mutableStateOf(videoTimecode(clip.startMs))}
-    var end by remember(clip.id) {mutableStateOf(videoTimecode(clip.endMs))}
+    var start by androidx.compose.runtime.saveable.rememberSaveable(clip.id) {mutableStateOf(videoTimecode(clip.startMs))}
+    var end by androidx.compose.runtime.saveable.rememberSaveable(clip.id) {mutableStateOf(videoTimecode(clip.endMs))}
     val from=parseVideoTimecode(start);val to=parseVideoTimecode(end)
     val valid=from!=null && to!=null && from>=0 && to<=clip.source.durationMs && to-from>=500
     CompactDialog(strings.getString(R.string.precise_trim),onDismiss,actions={
