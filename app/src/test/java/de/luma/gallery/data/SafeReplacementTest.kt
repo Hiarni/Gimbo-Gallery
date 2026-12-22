@@ -47,7 +47,7 @@ class SafeReplacementTest {
         assertEquals(20,image.width);assertEquals(40,image.height);image.recycle()
         val nextDraft=PhotoRecipe(saturation=.7f);GalleryRepository(app).saveRecipe("original",nextDraft)
         replacement.replace(ExportRequest.read(task.json()));assertArrayEquals(after,provider.file.readBytes())
-        assertEquals(nextDraft,GalleryRepository(app).loadRecipe("original"));assertFalse(replacement.needsRecovery(task.id))
+        assertEquals(nextDraft,GalleryRepository(app).loadRecipe("original"));assertFalse(replacement.phase(task.id)=="WRITING")
     }
     // Sind Projekte schon auf die private Kopie umgeleitet, läuft das Überschreiben zu Ende: sonst zeigten sie für immer auf eine versteckte Kopie
     @Test fun cancellingAfterProjectsWereRedirectedStillFinishesTheOverwrite()=runBlocking {
@@ -75,7 +75,7 @@ class SafeReplacementTest {
         val replacement=SafeReplacement(app,clearDraft={throw java.io.IOException("Preference write failed")})
         assertTrue(runCatching {replacement.replace(task)}.isFailure)
         assertArrayEquals(before,provider.file.readBytes())
-        assertFalse(replacement.hasCommitted(task.id));assertFalse(replacement.needsRecovery(task.id))
+        assertFalse(replacement.hasCommitted(task.id));assertFalse(replacement.phase(task.id)=="WRITING")
     }
     @Test fun unsupportedFormatNeverOpensOriginalForWriting()=runBlocking {
         val before=provider.file.readBytes()
@@ -138,12 +138,12 @@ class SafeReplacementTest {
         val before=provider.file.readBytes();provider.failWrites=2
         // Schreiben und Zurückschreiben scheitern: wie ein Prozessende mitten im Ersetzen
         assertTrue(runCatching {SafeReplacement(app).replace(task)}.isFailure)
-        assertTrue(SafeReplacement(app).needsRecovery(task.id))
+        assertTrue(SafeReplacement(app).phase(task.id)=="WRITING")
         provider.deleted=true
         var noAccess:Boolean?=null
         SafeReplacement(app,mountedVolumes={setOf("external_primary")}).recover(task.id) {noAccess=it}
         assertEquals(false,noAccess)
-        assertFalse(SafeReplacement(app).needsRecovery(task.id))
+        assertFalse(SafeReplacement(app).phase(task.id)=="WRITING")
         val values=provider.inserted.single()
         assertEquals("Pictures/Gimbo Galerie",values.getAsString(android.provider.MediaStore.MediaColumns.RELATIVE_PATH))
         assertTrue(values.getAsString(android.provider.MediaStore.MediaColumns.DISPLAY_NAME).startsWith("original-"))
@@ -164,7 +164,7 @@ class SafeReplacementTest {
         assertNotNull(SafeReplacement(app).recover(task.id,force=true) {noAccess=it})
         assertEquals(true,noAccess)
         assertArrayEquals(before,provider.created.values.single().readBytes())
-        assertFalse(SafeReplacement(app).needsRecovery(task.id))
+        assertFalse(SafeReplacement(app).phase(task.id)=="WRITING")
     }
     // Unlesbarer Auftrag: Verwerfen darf die Sicherung des Originals weder vergessen noch ungenutzt liegen lassen
     @Test fun discardingAnUnreadableExportRestoresAndRemovesEveryBackup()=runBlocking {
@@ -190,10 +190,10 @@ class SafeReplacementTest {
         // Karte ausgeworfen: MediaStore blendet die Datei aus, sie ist aber nicht gelöscht
         provider.deleted=true
         assertTrue(runCatching {SafeReplacement(app,mountedVolumes={setOf("external_primary")}).recover(task.id)}.isFailure)
-        assertTrue(SafeReplacement(app).needsRecovery(task.id));assertTrue(provider.inserted.isEmpty())
+        assertTrue(SafeReplacement(app).phase(task.id)=="WRITING");assertTrue(provider.inserted.isEmpty())
         // Ausdrücklich verworfen (Karte kommt nie wieder): das Original nicht unsichtbar liegen lassen
         SafeReplacement(app,mountedVolumes={setOf("external_primary")}).recover(task.id,force=true)
-        assertFalse(SafeReplacement(app).needsRecovery(task.id));assertEquals(1,provider.inserted.size)
+        assertFalse(SafeReplacement(app).phase(task.id)=="WRITING");assertEquals(1,provider.inserted.size)
     }
     @Test fun overwriteOfAFileDeletedDuringTheWriteSaysTheOriginalCameBackAsCopy()=runBlocking {
         provider.deleteOnWrite=true

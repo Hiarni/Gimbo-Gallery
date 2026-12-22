@@ -129,12 +129,11 @@ internal class SafeReplacement(private val context:Context,private val clearDraf
             }
         }
     }
-    private suspend fun phase(id:String):String?=withContext(Dispatchers.IO) {
+    internal suspend fun phase(id:String):String?=withContext(Dispatchers.IO) {
         val journal=AtomicFile(File(directory(id),"journal.json"))
         if(!journal.baseFile.exists() && !File(journal.baseFile.path+".bak").exists()) null
         else journal.openRead().use {JSONObject(it.readBytes().toString(Charsets.UTF_8)).getString("phase")}
     }
-    suspend fun needsRecovery(id:String)=phase(id)=="WRITING"
     suspend fun hasCommitted(id:String)=phase(id)=="DONE"
     private fun copy(file:File,uri:Uri) {
         // MediaStore liefert meist einen AutoCloseOutputStream (FileOutputStream): vor dem Schließen auf den Datenträger schreiben; Pipes können kein sync
