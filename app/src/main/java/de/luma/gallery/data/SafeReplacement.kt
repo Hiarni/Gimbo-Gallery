@@ -151,12 +151,14 @@ internal class SafeReplacement(private val context:Context,private val clearDraf
         val original=File(dir,name);val uri=Uri.parse(saved.getString("uri"))
         requireMessage(hash(original)==saved.getString("originalHash"),R.string.copy_verify_failed)
         var restoredAs:Uri?=null
-        val target=try {copy(original,uri);uri} catch(e:java.io.FileNotFoundException) {
+        val target=try {copy(original,uri);uri} catch(e:Exception) {
             // Die halb geschriebene Datei wurde inzwischen gelöscht: das Original als neue Datei zurückbringen, sonst bliebe die Aufgabe für immer offen.
             // Liegt sie auf einer gerade nicht eingesteckten Karte, blendet MediaStore sie nur aus: dann warten statt doppelt anlegen.
-            if(listed(uri)!=false) throw e
+            // Fehlt nach einem Neustart das Schreibrecht, sichert nur das ausdrückliche Verwerfen das Original als Kopie
+            val gone=e is java.io.FileNotFoundException && listed(uri)==false
+            if(!gone && !(force && e is SecurityException)) throw e
             val volume=saved.optString("volume").ifEmpty {null}
-            if(!force && (volume==null || mountedVolumes()?.contains(volume)!=true)) throw e
+            if(gone && !force && (volume==null || mountedVolumes()?.contains(volume)!=true)) throw e
             val video=name.endsWith(".mp4");val extension=name.substringAfterLast('.')
             val base=saved.optString("name").substringBeforeLast('.').trim().ifEmpty {"Gimbo-Galerie"}.take(80)
             GalleryRepository(context).saveCopy(original,video,if(video) "video/mp4" else if(extension=="png") "image/png" else "image/jpeg",extension,"$base-${id.take(8)}").also {restoredAs=it}
@@ -171,6 +173,15 @@ internal class SafeReplacement(private val context:Context,private val clearDraf
         val column=c.getColumnIndex(android.provider.MediaStore.MediaColumns.VOLUME_NAME);if(column>=0 && c.moveToFirst()) c.getString(column) else null}}.getOrNull()
     private fun listed(uri:Uri):Boolean?=resolver.query(uri,arrayOf(android.provider.MediaStore.MediaColumns._ID),null,null,null)?.use {it.count>0}
     fun cleanup(id:String) {directory(id).deleteRecursively()}
+    // Auftrag nicht mehr lesbar: jede liegengebliebene Sicherung zurückbringen und erst danach löschen
+    suspend fun recoverAll():Uri? {
+        var restored:Uri?=null
+        context.filesDir.listFiles {file->file.isDirectory && file.name.startsWith("luma-replacement-")}.orEmpty().forEach {dir->
+            val id=dir.name.removePrefix("luma-replacement-")
+            if(runCatching {java.util.UUID.fromString(id).toString()==id}.getOrDefault(false)) {recover(id,force=true)?.let {restored=it};cleanup(id)}
+        }
+        return restored
+    }
     companion object {
         // Nur der Farbumfang zählt: PNG mit gAMA meldet einen eigenen Farbraum mit sRGB-Primärfarben
         internal fun isSrgbGamut(space:android.graphics.ColorSpace?):Boolean {

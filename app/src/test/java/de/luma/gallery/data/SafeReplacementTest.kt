@@ -136,6 +136,25 @@ class SafeReplacementTest {
         val resumed=runCatching {SafeReplacement(app).replace(task)}.exceptionOrNull() as de.luma.gallery.localization.ResourceFailure
         assertEquals(de.luma.gallery.R.string.overwrite_restored_as_copy,resumed.messageRes);assertEquals(1,provider.inserted.size)
     }
+    // Nach einem Neustart fehlt das Schreibrecht: Fortsetzen scheitert, Verwerfen bringt das Original als Kopie zurück statt festzuhängen
+    @Test fun discardingWithoutWriteAccessStillBringsTheOriginalBack()=runBlocking {
+        val before=provider.file.readBytes();provider.failWrites=2
+        assertTrue(runCatching {SafeReplacement(app).replace(task)}.isFailure)
+        provider.denyWrites=true
+        assertTrue(runCatching {SafeReplacement(app).recover(task.id)}.isFailure)
+        assertNotNull(SafeReplacement(app).recover(task.id,force=true))
+        assertArrayEquals(before,provider.created.values.single().readBytes())
+        assertFalse(SafeReplacement(app).needsRecovery(task.id))
+    }
+    // Unlesbarer Auftrag: Verwerfen darf die Sicherung des Originals weder vergessen noch ungenutzt liegen lassen
+    @Test fun discardingAnUnreadableExportRestoresAndRemovesEveryBackup()=runBlocking {
+        val before=provider.file.readBytes();provider.failWrites=2
+        assertTrue(runCatching {SafeReplacement(app).replace(task)}.isFailure)
+        ExportController.remove(app);ExportController.update(ExportSnapshot(interrupted=true))
+        try {ExportController.discard(app)} finally {ExportController.update(ExportSnapshot())}
+        assertArrayEquals(before,provider.file.readBytes())
+        assertFalse(File(app.filesDir,"luma-replacement-${task.id}").exists())
+    }
     @Test fun interruptedOverwriteOnAnEjectedCardWaitsInsteadOfCreatingACopy()=runBlocking {
         provider.volume="1234-abcd";provider.failWrites=2
         assertTrue(runCatching {SafeReplacement(app).replace(task)}.isFailure)
@@ -164,13 +183,14 @@ class SafeReplacementTest {
         assertEquals(1,provider.inserted.size)
     }
     class WritableProvider:ContentProvider() {
-        lateinit var file:File;var writes=0;var failNextWrite=false;var failWrites=0;var deleted=false;var deleteOnWrite=false;var volume:String?="external_primary"
+        lateinit var file:File;var writes=0;var failNextWrite=false;var failWrites=0;var deleted=false;var deleteOnWrite=false;var denyWrites=false;var volume:String?="external_primary"
         val inserted=mutableListOf<ContentValues>();val created=linkedMapOf<String,File>()
         override fun onCreate()=true
         override fun getType(uri:Uri)="image/jpeg"
         override fun openFile(uri:Uri,mode:String):ParcelFileDescriptor {
             created[uri.path]?.let {return ParcelFileDescriptor.open(it,if(mode.contains('w')) ParcelFileDescriptor.MODE_READ_WRITE or ParcelFileDescriptor.MODE_TRUNCATE else ParcelFileDescriptor.MODE_READ_ONLY)}
             if(deleted) throw java.io.FileNotFoundException(uri.toString())
+            if(denyWrites && mode.contains('w')) throw SecurityException("No write access")
             if(mode.contains('w')) {
                 writes++
                 if(deleteOnWrite) {deleteOnWrite=false;deleted=true;throw java.io.IOException("Deleted elsewhere")}
