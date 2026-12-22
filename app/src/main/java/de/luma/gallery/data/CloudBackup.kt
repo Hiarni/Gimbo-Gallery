@@ -67,7 +67,7 @@ class CloudBackup(private val context:Context) {
             val stale=old==tree.toString() && known!=null && tools.find(Uri.parse(known))?.directory!=true
             val provider=context.packageManager.resolveContentProvider(tree.authority.orEmpty(),0)?.loadLabel(context.packageManager)?.toString().orEmpty()
             prefs.edit(commit=true) {putString("tree",tree.toString());putString("destination",listOf(provider,root.name).filter {it.isNotBlank()}.joinToString(" · "));remove("message")
-                if(old!=tree.toString() || stale) {ledger.delete();remove("root");remove("ledger");putInt("count",0);putInt("pending",0);putLong("last",0)} }
+                if(old!=tree.toString() || stale) {ledger.delete();remove("root");remove("leftovers");remove("inflight");remove("ledger");putInt("count",0);putInt("pending",0);putLong("last",0)} }
         } catch(e:Exception) {if(old!=tree.toString()) releaseUnusedPermission(context,tree);throw e}
         if(old!=null && old!=tree.toString()) releaseUnusedPermission(context,Uri.parse(old))
     }
@@ -122,6 +122,9 @@ class CloudBackup(private val context:Context) {
         requireMessage(prefs.edit().putString("root",created.toString()).commit(),R.string.storage_unavailable)
         return created
     }
+    private fun leftovers():Set<String> = prefs.getStringSet("leftovers",null).orEmpty().toSet()
+    // Beendet zugleich die Vormerkung der laufenden Kopie
+    private fun leftovers(names:Set<String>) {prefs.edit().remove("inflight").apply {if(names.isEmpty()) remove("leftovers") else putStringSet("leftovers",names)}.commit()}
     suspend fun synchronize(progress:suspend(Int,Int,String)->Unit={_,_,_->})=mutex.withLock {
         val config=status();requireMessage(config.tree!=null,R.string.cloud_choose_folder)
         val tools=DocumentTools(context);val folder=root();var records=records()
@@ -131,12 +134,15 @@ class CloudBackup(private val context:Context) {
         val currentTargets=listing.associateBy {it.uri.toString()}
         val names=listing.mapTo(mutableSetOf()) {it.name.lowercase(java.util.Locale.ROOT)}
         // Eine Kopie, die ein Prozessende (Neustart, Update) mitten im Schreiben traf, ohne Eintrag wegräumen: sonst bliebe sie für immer liegen
-        val cutOff=prefs.getString("inflight",null)?.let {name->
-            listing.firstOrNull {it.name==name && it.uri.toString() !in records.mapTo(HashSet()) {r->r.target}}
-                ?.takeIf {runCatching {DocumentsContract.deleteDocument(context.contentResolver,it.uri)}.getOrDefault(false)}
-                ?.also {names-=name.lowercase(java.util.Locale.ROOT)}
-                .also {prefs.edit().remove("inflight").commit()}}
-        val byName=listing.filter {!it.directory && it.size>=0 && it!=cutOff}.groupBy {it.name}
+        // Ebenso Reste, die sich nach einem Fehler nicht löschen ließen (Ziel war weg): vorgemerkt, bis das Löschen gelingt
+        val interrupted=leftovers()+listOfNotNull(prefs.getString("inflight",null))
+        val cutOff=if(interrupted.isEmpty()) emptySet() else {
+            val kept=records.mapTo(HashSet()) {it.target}
+            val (removed,stuck)=listing.filter {it.name in interrupted && !it.directory && it.uri.toString() !in kept}.partition {runCatching {DocumentsContract.deleteDocument(context.contentResolver,it.uri)}.getOrDefault(false)}
+            names-=removed.map {it.name.lowercase(java.util.Locale.ROOT)}.toSet()
+            leftovers(stuck.map {it.name}.toSet());removed.toSet()
+        }
+        val byName=listing.filter {!it.directory && it.size>=0 && it !in cutOff}.groupBy {it.name}
         val states=withContext(Dispatchers.IO) {local(media)};val keys=media.mapTo(HashSet()) {it.uri.toString()}
         var dirty=false
         if(!config.mirror && records.any {it.superseded}) {records=records.filter {!it.superseded};dirty=true}
@@ -176,10 +182,11 @@ class CloudBackup(private val context:Context) {
                         val mime=context.contentResolver.getType(m.uri).orEmpty();requireMessage(mime.startsWith("image/")||mime.startsWith("video/"),R.string.not_media_file)
                         val planned=DocumentTools.freeName(m.name,names)
                         requireMessage(prefs.edit().putString("inflight",planned).commit(),R.string.storage_unavailable)
-                        val copy=try {tools.copyVerified(DocumentEntry(m.uri,m.name,mime,0),folder,names,fixed=planned)} finally {prefs.edit().remove("inflight").commit()}
+                        var stuck=false
+                        val copy=try {tools.copyVerified(DocumentEntry(m.uri,m.name,mime,0),folder,names,fixed=planned,onLeftover={stuck=true})} finally {leftovers(if(stuck) leftovers()+planned else leftovers())}
                         if(hash!=null && copy.fingerprint!=hash) {
                             // Quelle hat sich beim Kopieren geändert: Kopie ohne Eintrag nicht liegen lassen, sonst legte jeder Lauf eine weitere an
-                            withContext(NonCancellable) {runCatching {DocumentsContract.deleteDocument(context.contentResolver,copy.uri)}}
+                            withContext(NonCancellable) {if(!runCatching {DocumentsContract.deleteDocument(context.contentResolver,copy.uri)}.getOrDefault(false)) leftovers(leftovers()+planned)}
                             messageError(R.string.copy_source_changed)
                         }
                         copy.uri to copy.fingerprint

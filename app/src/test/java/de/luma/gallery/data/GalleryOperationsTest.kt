@@ -235,6 +235,21 @@ open class GalleryOperationsTest {
         assertFalse(docs.records.containsKey("cut"))
         assertNull(app.getSharedPreferences("luma-cloud",0).getString("inflight",null))
     }
+    // Ziel mitten im Kopieren weg (USB-Stick gezogen): der Rest lässt sich erst beim nächsten Lauf entfernen
+    @Test fun aHalfCloudCopyThatCouldNotBeRemovedIsClearedByTheNextRun()=runBlocking {
+        val cloud=cloud();cloud.synchronize()
+        val root=Uri.parse(app.getSharedPreferences("luma-cloud",0).getString("root",null))
+        originals.add(3,byteArrayOf(7,8,9));docs.corruptNewReads=true;docs.blockNewDeletes=true
+        cloud.synchronize()
+        val half=docs.records.filterValues {it.name=="Photo-3.jpg"}.keys.single()
+        docs.corruptNewReads=false
+        // Noch immer nicht löschbar: bleibt vorgemerkt
+        docs.records.getValue(half).file!!.writeBytes(byteArrayOf(7));originals.files.remove(3L)!!.delete();cloud.synchronize();assertTrue(docs.records.containsKey(half))
+        docs.blockNewDeletes=false;originals.add(3,byteArrayOf(7,8,9));cloud.synchronize()
+        assertFalse(docs.records.containsKey(half))
+        assertEquals(setOf("Photo-1.jpg","Photo-2.jpg","Photo-3.jpg"),DocumentTools(app).children(root).map {it.name}.toSet())
+        assertFalse(app.getSharedPreferences("luma-cloud",0).contains("leftovers"))
+    }
     @Test fun externallyChangedOrRenamedCloudCopiesAreProtected()=runBlocking {
         val cloud=cloud();cloud.synchronize();originals.files.getValue(1).writeBytes(byteArrayOf(8,8,8));cloud.synchronize()
         val old=cloud.records().first {it.superseded}

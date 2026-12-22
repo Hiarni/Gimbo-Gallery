@@ -146,7 +146,7 @@ class DocumentTools(context: Context) {
     }
 
     // existing: kleingeschriebene Namen im Ziel, die der Aufrufer schon einmal gelesen hat; neue Namen kommen dazu
-    internal suspend fun copyVerified(source: DocumentEntry, target: Uri, existing: MutableSet<String>, strict: Boolean = false, fixed: String? = null): VerifiedCopy {
+    internal suspend fun copyVerified(source: DocumentEntry, target: Uri, existing: MutableSet<String>, strict: Boolean = false, fixed: String? = null, onLeftover: () -> Unit = {}): VerifiedCopy {
         requireMessage(source.uri != target, R.string.provider_action_unsupported)
         val name = fixed ?: freeName(source.name, existing)
         val created = requireNotNull(DocumentsContract.createDocument(resolver, target, source.mime, name))
@@ -162,7 +162,7 @@ class DocumentTools(context: Context) {
             return VerifiedCopy(created, expected)
         } finally {
             if (!verified) withContext(NonCancellable + Dispatchers.IO) {
-                runCatching { DocumentsContract.deleteDocument(resolver, created) }
+                if (!runCatching { DocumentsContract.deleteDocument(resolver, created) }.getOrDefault(false)) onLeftover()
             }
         }
     }
