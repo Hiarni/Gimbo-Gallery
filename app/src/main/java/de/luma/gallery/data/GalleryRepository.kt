@@ -53,7 +53,8 @@ class GalleryRepository internal constructor(private val context: Context, priva
     private val strings get() = de.luma.gallery.localization.localizedResources(context)
     private val prefs = context.getSharedPreferences("luma", Context.MODE_PRIVATE)
 
-    private val marks = markPreferences(context)
+    // Erst beim ersten Zugriff: das Lesen der Datei blockiert, der Konstruktor läuft im Hauptthread
+    private val marks by lazy { markPreferences(context) }
     fun archived(): Set<String> = marks.getStringSet("archived", emptySet())!!.toSet()
     fun saveArchived(value: Set<String>) { marks.edit { putStringSet("archived", value) }; de.luma.gallery.widget.refreshWidgets(context) }
     fun favorites(): Set<String> = marks.getStringSet("favorites", emptySet())!!.toSet()

@@ -49,6 +49,18 @@ class MediaActionFlowTest {
 
     private suspend fun await(condition: () -> Boolean) = withTimeout(10_000) { while (!condition()) delay(10) }
 
+    // Favoriten und Archiv kommen beim Laden der Bibliothek mit (im Hintergrund gelesen), nicht schon beim Bau des ViewModels
+    @Test fun storedFavoritesAndArchiveArriveWithTheLibrary() = runBlocking {
+        RuntimeEnvironment.getApplication().getSharedPreferences("gimbo-marks", 0).edit().clear()
+            .putBoolean("moved", true).putStringSet("favorites", setOf(item.id)).putStringSet("archived", setOf("other")).commit()
+        try {
+            vm.refresh()
+            await { !vm.state.value.loading && vm.state.value.favorites.isNotEmpty() }
+            assertEquals(setOf(item.id), vm.state.value.favorites)
+            assertEquals(setOf("other"), vm.state.value.archived)
+        } finally { RuntimeEnvironment.getApplication().getSharedPreferences("gimbo-marks", 0).edit().clear().commit() }
+    }
+
     @Test fun trashDeadlineIsRecordedBeforeTheSystemDialogAndForgottenOnCancel() = runBlocking {
         provider.rows += TrashRepositoryTest.Row(1, trashed = false)
         await { !vm.state.value.settingsLoading && !vm.state.value.loading }

@@ -137,7 +137,7 @@ class GalleryViewModel @JvmOverloads constructor(application: Application,
     private var trashVisited = false
     private val projectMutex = Mutex()
     private val albumMutex = Mutex()
-    private val mutableState = MutableStateFlow(GalleryState(importedReferences=repository.importedReferences(),favorites = repository.favorites(), archived = repository.archived(), settingsLoading = true, settingsReady = false))
+    private val mutableState = MutableStateFlow(GalleryState(settingsLoading = true, settingsReady = false))
     val state = mutableState.asStateFlow()
     private val mutableMessages = MutableSharedFlow<String>(extraBufferCapacity = 8, onBufferOverflow = kotlinx.coroutines.channels.BufferOverflow.DROP_OLDEST)
     val messages = mutableMessages.asSharedFlow()
@@ -424,9 +424,13 @@ class GalleryViewModel @JvmOverloads constructor(application: Application,
         return parts.joinToString(",") + ":$access"
     }
     // Beim Zurückkehren oder nach einer Änderungsmeldung nur neu laden, wenn sich die Mediathek oder der Zugriff seit dem letzten Laden geändert hat
+    // Beim ersten Zugriff laden Favoriten, Archiv und Importe ihre Einstellungsdateien von der Platte: das im Hintergrund,
+    // danach liegen sie im Speicher und dürfen im Hauptthread gelesen werden (dort, wo auch Markieren schreibt)
+    private suspend fun loadMarks() = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { repository.favorites(); repository.archived(); repository.importedReferences() }
     fun refreshIfChanged(access: Boolean) {
-        // Markierungen einer anderen Instanz übernehmen (billig, eine Einstellungsdatei im Speicher)
-        repository.favorites().let { f -> repository.archived().let { a -> if (f != state.value.favorites || a != state.value.archived) mutableState.update { it.copy(favorites = f, archived = a) } } }
+        // Markierungen einer anderen Instanz übernehmen
+        if (loadJob != null) viewModelScope.launch { loadMarks()
+            repository.favorites().let { f -> repository.archived().let { a -> if (f != state.value.favorites || a != state.value.archived) mutableState.update { it.copy(favorites = f, archived = a) } } } }
         val key = libraryKey(access)
         if (key != null && key == resumeKey) return
         reloadLibrary()
@@ -443,11 +447,12 @@ class GalleryViewModel @JvmOverloads constructor(application: Application,
                 mutableState.update { it.copy(loading = true, error = null) }
                 try {
                     val library = repository.loadLibrary()
+                    loadMarks()
                     // Gleiche Liste behalten: sonst rechnen alle remember(state.media) bei jedem Neuladen neu.
                     // Der Vergleich von 100.000 Einträgen läuft im Hintergrund, nicht im Hauptthread
                     val previous = state.value.media
                     val unchanged = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { library == previous }
-                    mutableState.update { val same = unchanged && it.media === previous; it.copy(media = if(same) it.media else library, importedReferences=repository.importedReferences(),loading = false, libraryRevision = it.libraryRevision + if(same) 0 else 1) }
+                    mutableState.update { val same = unchanged && it.media === previous; it.copy(media = if(same) it.media else library, importedReferences=repository.importedReferences(), favorites = repository.favorites(), archived = repository.archived(),loading = false, libraryRevision = it.libraryRevision + if(same) 0 else 1) }
                     // Neue Liste: die Suchtabelle der alten hielte sonst die ganze vorige Bibliothek im Speicher
                     if (state.value.media !== previous) searchTable = null
                     forgetMissingAssignments(library)
