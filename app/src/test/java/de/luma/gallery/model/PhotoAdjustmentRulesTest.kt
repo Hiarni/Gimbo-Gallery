@@ -48,4 +48,11 @@ class PhotoAdjustmentRulesTest {
         assertEquals(0f, brush.weight(.05f, .05f), 0f); assertEquals(1f, brush.copy(inverted = true).weight(.05f, .05f), 0f)
         if (stroke.size == 3) assertEquals(0f, lasso.weight(.95f, .95f), 0f)
     }
+    // Auf einem Bild doppelt so breit wie hoch ist der Pinsel rund: gleicher Abstand quer und hoch, gemessen an der kurzen Seite
+    @Test fun brushMasksAreRoundOnWidePhotos() {
+        val brush = PhotoMask("round", MaskShape.BRUSH, width = 1f, height = 1f, feather = 0f, points = listOf(MarkupPoint(.5f, .5f)), brushSize = .2f)
+        assertEquals(1f, brush.weight(.5f, .59f, aspect = 2f), 0f)
+        assertEquals(1f, brush.weight(.545f, .5f, aspect = 2f), 0f)
+        assertEquals(0f, brush.weight(.59f, .5f, aspect = 2f), 0f)
+    }
 }

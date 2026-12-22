@@ -26,12 +26,13 @@ data class PhotoMask(val id: String, val shape: MaskShape = MaskShape.ELLIPSE, v
         val pad = if (shape == MaskShape.BRUSH) brushSize / 2 else 0f
         floatArrayOf(points.minOf { it.x } - pad, points.minOf { it.y } - pad, points.maxOf { it.x } + pad, points.maxOf { it.y } + pad)
     }
-    fun weight(px: Float, py: Float, pixel: Int = 0): Float {
+    // aspect: Breite/Höhe des Bildes. Pinsel und Freihand-Rand messen in Einheiten der kurzen Seite, sonst wären sie auf 16:9 oval
+    fun weight(px: Float, py: Float, pixel: Int = 0, aspect: Float = 1f): Float {
         if (shape == MaskShape.FREEHAND && points.size < 3 || shape == MaskShape.BRUSH && points.isEmpty()) return 0f
-        val result = rawWeight(px, py, pixel)
+        val result = rawWeight(px, py, pixel, aspect)
         return if (inverted) 1f - result else result
     }
-    private fun rawWeight(px: Float, py: Float, pixel: Int): Float {
+    private fun rawWeight(px: Float, py: Float, pixel: Int, aspect: Float): Float {
         if (shape == MaskShape.LUMINANCE || shape == MaskShape.COLOR) {
             val red = (pixel ushr 16 and 255) / 255f; val green = (pixel ushr 8 and 255) / 255f; val blue = (pixel and 255) / 255f
             val value = if (shape == MaskShape.LUMINANCE) .2126f * red + .7152f * green + .0722f * blue else {
@@ -48,10 +49,12 @@ data class PhotoMask(val id: String, val shape: MaskShape = MaskShape.ELLIPSE, v
             val tx = (px - x) / width + .5f; val ty = (py - y) / height + .5f
             val box = pointBounds
             if (tx < box[0] || ty < box[1] || tx > box[2] || ty > box[3]) return 0f
+            // Bereichs- und Rechteckfilter bleiben in Bildanteilen: die kurze Seite ist nie größer, sie sind also nur großzügiger
+            val sx = if (aspect >= 1f) aspect else 1f; val sy = if (aspect >= 1f) 1f else 1f / aspect
             fun distance(a: MarkupPoint, b: MarkupPoint): Float {
-                val dx = b.x - a.x; val dy = b.y - a.y
-                val t = if (dx * dx + dy * dy == 0f) 0f else (((tx - a.x) * dx + (ty - a.y) * dy) / (dx * dx + dy * dy)).coerceIn(0f, 1f)
-                return kotlin.math.hypot(tx - a.x - t * dx, ty - a.y - t * dy)
+                val dx = (b.x - a.x) * sx; val dy = (b.y - a.y) * sy; val qx = (tx - a.x) * sx; val qy = (ty - a.y) * sy
+                val t = if (dx * dx + dy * dy == 0f) 0f else ((qx * dx + qy * dy) / (dx * dx + dy * dy)).coerceIn(0f, 1f)
+                return kotlin.math.hypot(qx - t * dx, qy - t * dy)
             }
             // Nur Teilstücke in Reichweite (Pinselradius, Freihand-Weichzeichnung) brauchen die Abstandsrechnung; weiter entfernte änderten nichts
             val reach = if (shape == MaskShape.FREEHAND) feather * .05f else brushSize / 2

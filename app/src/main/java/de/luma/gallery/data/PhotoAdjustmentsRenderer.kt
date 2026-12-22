@@ -27,7 +27,7 @@ object PhotoAdjustmentsRenderer {
                     pixel = (ColorUtils.HSLToColor(channels) and 0xFFFFFF) or (alpha shl 24)
                 }
                 masks.forEachIndexed { index, mask ->
-                    val weight = mask.weight((x + originX + .5f) / frameWidth, (y + originY + .5f) / frameHeight, pixel)
+                    val weight = mask.weight((x + originX + .5f) / frameWidth, (y + originY + .5f) / frameHeight, pixel, frameWidth.toFloat() / frameHeight)
                     if (weight > 0f) {
                         ColorUtils.colorToHSL(pixel, channels); channels[1] = (channels[1] * mask.saturation).coerceIn(0f, 1f)
                         val saturated = ColorUtils.HSLToColor(channels)
