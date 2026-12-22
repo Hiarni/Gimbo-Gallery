@@ -40,8 +40,8 @@ class AlbumSortCoverTest {
     }
 
     @Test fun manualOrderKeepsLegacyFolderNamesAndHiddenFolders() {
-        val kamera = AlbumCard("folder:primary/DCIM/Kamera", "primary/DCIM/Kamera", "Kamera", media.take(2), folderName = "Kamera", legacyKey = "folder:Kamera")
-        val urlaub = AlbumCard("folder:primary/Urlaub", "primary/Urlaub", "Urlaub", media.subList(2, 4), folderName = "Urlaub", legacyKey = "folder:Urlaub")
+        val kamera = AlbumCard("folder:primary/DCIM/Kamera", "primary/DCIM/Kamera", "Kamera", media.take(2), legacyKey = "folder:Kamera")
+        val urlaub = AlbumCard("folder:primary/Urlaub", "primary/Urlaub", "Urlaub", media.subList(2, 4), legacyKey = "folder:Urlaub")
         assertEquals(listOf(urlaub, kamera), sortAlbumCards(listOf(kamera, urlaub), AlbumSort.MANUAL, listOf("folder:Urlaub", "folder:Kamera"), names))
         val moved = moveAlbumCard(emptyList(), listOf(urlaub, kamera), kamera.key, -1, listOf("folder:Urlaub", "folder:Kamera", "folder:archived/Alt", "virtual:deleted"))
         assertEquals(listOf(kamera.key, urlaub.key, "folder:archived/Alt"), moved)

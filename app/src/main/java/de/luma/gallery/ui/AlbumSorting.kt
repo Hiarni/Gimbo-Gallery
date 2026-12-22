@@ -12,8 +12,6 @@ internal class AlbumCard(
     val name: String,
     val items: List<GalleryMedia>,
     val assigned: Int = items.size,
-    // Ordnername für Ordneraktionen und ältere Reihenfolgen, die Ordner noch nach Namen speicherten
-    val folderName: String = name,
     val legacyKey: String? = null,
 ) {
     val newest: Long = items.maxOfOrNull { it.timestamp } ?: Long.MIN_VALUE

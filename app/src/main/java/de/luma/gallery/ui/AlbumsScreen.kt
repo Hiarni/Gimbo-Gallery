@@ -82,7 +82,7 @@ fun AlbumsScreen(albums: List<VirtualAlbum>, library: List<GalleryMedia>, loadin
         groups.map {(key,files)->
             val name=files.first().album
             val label=if(name !in sameNames) name else strings.getString(if(key.startsWith(android.provider.MediaStore.VOLUME_EXTERNAL_PRIMARY)) R.string.folder_on_device else R.string.folder_on_card,name)
-            AlbumCard("folder:$key",key,label,files,folderName=name,legacyKey="folder:$name")
+            AlbumCard("folder:$key",key,label,files,legacyKey="folder:$name")
         }
     }
     val orderedAlbums=remember(albumCards,albumSort,order,names) {sortAlbumCards(albumCards,albumSort,order,names)}
@@ -96,7 +96,8 @@ fun AlbumsScreen(albums: List<VirtualAlbum>, library: List<GalleryMedia>, loadin
     val keys=remember(orderedAlbums,importedReferences.isNotEmpty(),folders,albumsShown,foldersShown) {(if(albumsShown) orderedAlbums.map {it.key} else emptyList())+(if(importedReferences.isNotEmpty()) listOf("imports") else emptyList())+(if(foldersShown) folders.map {it.key} else emptyList())}
     LaunchedEffect(keys) {selection=selection.intersect(keys.toSet())}
     val virtualSelection=selection.filter {it.startsWith("virtual:")}.map {it.removePrefix("virtual:")}.toSet()
-    val folderSelection=selection.filter {it.startsWith("folder:")}.mapNotNull {cardsByKey[it]?.folderName}
+    // Ordneraktionen bekommen den Schlüssel mit Speicherort und Pfad, nicht nur den Namen: gleichnamige Ordner anderswo bleiben unberührt
+    val folderSelection=selection.filter {it.startsWith("folder:")}.mapNotNull {cardsByKey[it]}
     fun toggle(key:String) {selection=if(key in selection) selection-key else selection+key}
     if(editingShortcuts) CompactDialog(strings.getString(R.string.library_shortcuts),{editingShortcuts=false},actions={TextButton(onClick={editingShortcuts=false}) {Text(strings.getString(R.string.done))}}) {
         ShortcutEditor(shortcutKeys,albums,onShortcuts)
@@ -209,8 +210,8 @@ fun AlbumsScreen(albums: List<VirtualAlbum>, library: List<GalleryMedia>, loadin
                 if(onSecureMedia!=null) DropdownMenuItem(text={Text(strings.getString(R.string.vault_secure))},leadingIcon={Icon(LumaIcons.Lock,null)},enabled=card.items.isNotEmpty(),onClick={close();onSecureMedia(card.items)})
                 DropdownMenuItem(text={Text(strings.getString(R.string.select_album))},onClick={close();selection=selection+card.key})
                 DropdownMenuItem(text={Text(strings.getString(R.string.albums2_cover))},leadingIcon={Icon(LumaIcons.PhotoLibrary,null)},onClick={close();coverKey=card.key})
-                DropdownMenuItem(text={Text(strings.getString(R.string.manage_folder))},onClick={close();onManageFolder(card.folderName)})
-                FolderAction.entries.forEach {action->DropdownMenuItem(text={Text(strings.getString(action.label))},onClick={close();onFolderAction(card.folderName,action)})}
+                DropdownMenuItem(text={Text(strings.getString(R.string.manage_folder))},onClick={close();onManageFolder(card.id)})
+                FolderAction.entries.forEach {action->DropdownMenuItem(text={Text(strings.getString(action.label))},onClick={close();onFolderAction(card.id,action)})}
                 DropdownMenuItem(text={Text(strings.getString(R.string.move_up))},leadingIcon={Icon(LumaIcons.ArrowUpward,null)},onClick={close();reorder(card.key,-1)})
                 DropdownMenuItem(text={Text(strings.getString(R.string.move_down))},leadingIcon={Icon(LumaIcons.ArrowDownward,null)},onClick={close();reorder(card.key,1)})
             })
@@ -227,8 +228,8 @@ fun AlbumsScreen(albums: List<VirtualAlbum>, library: List<GalleryMedia>, loadin
             if(selection.size==1 && virtualSelection.isNotEmpty()) item {TextButton(onClick={renamingId=virtualSelection.firstOrNull()},enabled=!busy) {Text(strings.getString(R.string.rename))}}
             if(selection.size==1) item {TextButton(onClick={coverKey=selection.single()}) {Text(strings.getString(R.string.albums2_cover))}}
             if("imports" in selection) item {TextButton(onClick={onRemoveImports(importedReferences)}) {Text(strings.getString(R.string.remove_import_references))}}
-            if(folderSelection.size==1) FolderAction.entries.forEach {action->item {TextButton(onClick={onFolderAction(folderSelection.single(),action)},enabled=!busy) {Text(strings.getString(action.label))}}}
-            if(folderSelection.isNotEmpty()) item {TextButton(onClick={if(folderSelection.size==1) onManageFolder(folderSelection.single()) else choosingFolder=true}) {Text(strings.getString(R.string.manage_folder))}}
+            if(folderSelection.size==1) FolderAction.entries.forEach {action->item {TextButton(onClick={onFolderAction(folderSelection.single().id,action)},enabled=!busy) {Text(strings.getString(action.label))}}}
+            if(folderSelection.isNotEmpty()) item {TextButton(onClick={if(folderSelection.size==1) onManageFolder(folderSelection.single().id) else choosingFolder=true}) {Text(strings.getString(R.string.manage_folder))}}
             if(selection.size==1 && "imports" !in selection) {
                 item {TextButton(onClick={reorder(selection.single(),-1)}) {Text(strings.getString(R.string.move_up))}}
                 item {TextButton(onClick={reorder(selection.single(),1)}) {Text(strings.getString(R.string.move_down))}}
@@ -238,7 +239,7 @@ fun AlbumsScreen(albums: List<VirtualAlbum>, library: List<GalleryMedia>, loadin
     }
     }
     if(choosingFolder) CompactDialog(strings.getString(R.string.manage_folder),{choosingFolder=false},actions={TextButton(onClick={choosingFolder=false}) {Text(strings.getString(R.string.close))}}) {
-        folderSelection.forEach {name->TextButton(onClick={choosingFolder=false;onManageFolder(name)},modifier=Modifier.fillMaxWidth()) {Text(name)}}
+        folderSelection.forEach {card->TextButton(onClick={choosingFolder=false;onManageFolder(card.id)},modifier=Modifier.fillMaxWidth()) {Text(card.name)}}
     }
     coverKey?.let {key->cardsByKey[key]?.let {card->
         AlbumCoverDialog(card.name,card.items,covers[key],revision,{coverKey=null}) {id->onCover(key,id);coverKey=null}

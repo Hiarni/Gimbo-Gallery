@@ -110,7 +110,7 @@ fun FileToolsScreen(onBack: () -> Unit, onChanged: () -> Unit,requestedFolder:St
     LaunchedEffect(entries,requestedFolder,requestedAction,busy,transfer.interrupted) {
         if(!handledAction && !busy && requestedAction!=null && requestedFolder!=null && stack.size==1 &&
             (requestedAction !in listOf(FolderAction.COPY,FolderAction.MOVE) || !transfer.interrupted)) {
-            val matches=entries.filter {it.directory && it.name==requestedFolder}
+            val matches=entries.filter {it.directory && runCatching {folderKeyMatches(android.provider.DocumentsContract.getDocumentId(it.uri),requestedFolder)}.getOrDefault(false)}
             if(matches.size==1) {
                 val item=matches.single();handledAction=true
                 when(requestedAction) {
@@ -133,7 +133,7 @@ fun FileToolsScreen(onBack: () -> Unit, onChanged: () -> Unit,requestedFolder:St
             Text(strings.getString(R.string.file_tools), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
         }
         Column(Modifier.weight(1f).pageWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        requestedFolder?.let {Text(strings.getString(R.string.folder_parent_grant,it),style=MaterialTheme.typography.bodyMedium)}
+        requestedFolder?.let {Text(strings.getString(R.string.folder_parent_grant,folderKeyLabel(it)),style=MaterialTheme.typography.bodyMedium)}
         Text(strings.getString(R.string.file_tools_hint), style = MaterialTheme.typography.bodySmall)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = { treePicker.launch(null) }, enabled = !busy) { Text(strings.getString(R.string.choose_folder)) }
@@ -230,3 +230,13 @@ fun FileToolsScreen(onBack: () -> Unit, onChanged: () -> Unit,requestedFolder:St
         }, enabled = target.directory && target.canCreate) { Text(strings.getString(R.string.confirm)) } },
         dismissButton = { TextButton(onClick = ::dropTarget) { Text(strings.getString(R.string.cancel)) } })
 }
+
+// Galerie-Ordner „Speicherort/relativer/Pfad/“ gegen eine Dokument-ID „primary:relativer/Pfad“: nur genau dieser Ort, kein gleichnamiger Ordner anderswo
+internal fun folderKeyMatches(documentId:String,key:String):Boolean {
+    val volume=key.substringBefore('/');val path=key.substringAfter('/',"").trimEnd('/')
+    val documentVolume=documentId.substringBefore(':',"");val documentPath=documentId.substringAfter(':',"").trimEnd('/')
+    if(documentVolume.isEmpty() || path.isEmpty()) return false
+    val sameVolume=if(volume==android.provider.MediaStore.VOLUME_EXTERNAL_PRIMARY) documentVolume=="primary" else documentVolume.equals(volume,true)
+    return sameVolume && documentPath.equals(path,true)
+}
+internal fun folderKeyLabel(key:String)=key.substringAfter('/',"").trimEnd('/').ifEmpty {key}
