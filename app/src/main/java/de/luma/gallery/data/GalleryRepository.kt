@@ -365,7 +365,7 @@ class GalleryRepository(private val context: Context, private val projectDatabas
     suspend fun exportExists(video: Boolean, name: String): Uri? = withContext(Dispatchers.IO) {
         val collection = if (video) MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY) else MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
         val selection = "${MediaStore.MediaColumns.DISPLAY_NAME} = ? AND ${MediaStore.MediaColumns.RELATIVE_PATH} = ? AND ${MediaStore.MediaColumns.OWNER_PACKAGE_NAME} = ?"
-        for(path in if(video) listOf("Movies/Gimbo Galerie/","Movies/Gimbo/","Movies/Luma/") else listOf("Pictures/Gimbo Galerie/","Pictures/Gimbo/","Pictures/Luma/")) {
+        for(path in listOf(if(video) "Movies/Gimbo Galerie/" else "Pictures/Gimbo Galerie/")) {
             // Unfertige Einträge einschließen (nach Prozessende liegengeblieben), sonst blendet MediaStore sie aus und sie werden nie gelöscht
             val args=android.os.Bundle().apply {putString(android.content.ContentResolver.QUERY_ARG_SQL_SELECTION,selection);putStringArray(android.content.ContentResolver.QUERY_ARG_SQL_SELECTION_ARGS,arrayOf(name,path,context.packageName))
                 if(android.os.Build.VERSION.SDK_INT>=30) putInt(MediaStore.QUERY_ARG_MATCH_PENDING,MediaStore.MATCH_INCLUDE)}

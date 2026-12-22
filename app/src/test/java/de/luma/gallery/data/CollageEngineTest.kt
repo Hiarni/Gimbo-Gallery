@@ -28,12 +28,10 @@ class CollageEngineTest {
         val photo=ExportRequest(items=items.take(2),photo=PhotoRecipe())
         assertEquals(2,photo.outputCount)
         assertTrue(photo.outputName(0).startsWith("Gimbo-Galerie_"))
-        val previous=photo.copy(outputPrefix="Gimbo",completed=1)
+        val previous=photo.copy(completed=1)
         val resumed=ExportRequest.read(previous.json())
         assertEquals(previous,resumed);assertEquals(1,resumed.completed)
-        assertEquals("Gimbo_${previous.id}_1",resumed.outputName(1))
-        val legacy=org.json.JSONObject(photo.json()).apply {remove("outputPrefix")}
-        assertTrue(ExportRequest.read(legacy.toString()).outputName(0).startsWith("Luma_"))
+        assertEquals("Gimbo-Galerie_${previous.id}_1",resumed.outputName(1))
     }
     @Test fun renderingPreservesSourcesAndDrawsDifferentPhotosAndBackground():Unit=runBlocking {
         val context=RuntimeEnvironment.getApplication()

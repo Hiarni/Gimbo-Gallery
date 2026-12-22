@@ -15,7 +15,7 @@ data class ExportRequest(val id: String = UUID.randomUUID().toString(), val item
     val outputCount:Int get()=if(collage!=null) 1 else items.size
     fun outputName(index:Int)="${outputPrefix}_${id}_$index"
     init {
-        require(outputPrefix in listOf("Gimbo-Galerie","Gimbo","Luma"))
+        require(outputPrefix == "Gimbo-Galerie")
         requireMessage(!overwrite || items.size==1 && canManageMedia(items.single()),R.string.local_media_only)
         requireMessage(runCatching { UUID.fromString(id) }.isSuccess && items.size in 1..100 && completed in 0..outputCount && skipped in 0..completed &&
             ((collage!=null && photo==null && video==null && !overwrite && items.size==collage.tiles.size && items.all {!it.isVideo} && options.maxEdge<=4096) || (photo != null && collage==null && video == null && items.all { !it.isVideo }) || (video != null && collage==null && photo == null && items.size == 1 && items[0].isVideo && video.isValid(items[0].durationMs))), R.string.invalid_export_request)
@@ -31,7 +31,7 @@ data class ExportRequest(val id: String = UUID.randomUUID().toString(), val item
             return ExportRequest(json.getString("id"), (0 until media.length()).map { RecipeJson.readMedia(media.getJSONObject(it)) },
                 if (json.has("photo")) RecipeJson.readPhoto(json.getString("photo")) else null,
                 if (json.has("video")) RecipeJson.readVideo(json.getString("video")) else null,
-                PhotoExportOptions(PhotoFormat.valueOf(json.getString("format")), json.getInt("edge"), json.getInt("quality"), MetadataMode.valueOf(json.optString("metadata", "NONE"))), json.getInt("completed"),json.optBoolean("overwrite",false),if(json.has("collage")) CollageEngine.read(json.getString("collage")) else null,json.optString("outputPrefix","Luma"),json.optInt("skipped",0))
+                PhotoExportOptions(PhotoFormat.valueOf(json.getString("format")), json.getInt("edge"), json.getInt("quality"), MetadataMode.valueOf(json.optString("metadata", "NONE"))), json.getInt("completed"),json.optBoolean("overwrite",false),if(json.has("collage")) CollageEngine.read(json.getString("collage")) else null,json.optString("outputPrefix","Gimbo-Galerie"),json.optInt("skipped",0))
         }
     }
 }

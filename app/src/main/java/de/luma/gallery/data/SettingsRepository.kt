@@ -2,7 +2,6 @@ package de.luma.gallery.data
 
 import android.content.Context
 import androidx.datastore.core.DataStore
-import androidx.datastore.preferences.SharedPreferencesMigration
 import androidx.datastore.preferences.core.*
 import androidx.datastore.preferences.preferencesDataStore
 import de.luma.gallery.R
@@ -11,9 +10,7 @@ import de.luma.gallery.model.*
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
-internal val SETTINGS_KEYS = setOf("theme", "accent", "columns", "newestFirst", "exportFormat", "exportSize", "exportQuality")
-private val Context.lumaSettings by preferencesDataStore(name = "luma-settings",
-    produceMigrations = { context -> listOf(SharedPreferencesMigration(context, "luma", keysToMigrate = SETTINGS_KEYS)) })
+private val Context.lumaSettings by preferencesDataStore(name = "luma-settings")
 
 data class StoredSettings(val appearance: AppSettings = AppSettings(), val export: PhotoExportOptions = PhotoExportOptions())
 
