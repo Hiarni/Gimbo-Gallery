@@ -71,18 +71,21 @@ object BackupController {
         launch(context)
     }
     private fun launch(context:Context) {
+        stopped=false
         TaskRecovery.automatic(context,"backup",true)
         update(state.value.copy(running=true,interrupted=false,message=null))
         try {ContextCompat.startForegroundService(context,Intent(context,BackupService::class.java))}
         catch(e:Exception) {update(state.value.copy(running=false,interrupted=true));throw e}
     }
+    @Volatile private var stopped=false
     suspend fun recover(context:Context)=mutex.withLock {
-        if(state.value.running) return@withLock
+        // Pause oder Fehler schon gelesen: das Journal (bis zu einige MB Medienliste) nicht bei jeder Rückkehr neu lesen
+        if(state.value.running || (state.value.interrupted && stopped)) return@withLock
         val task=withContext(Dispatchers.IO) {read(context)} ?: return@withLock
         when(task.getString("status")) {
             "RUNNING"->if(TaskRecovery.eligible(context,"backup")) launch(context) else update(state.value.copy(interrupted=true))
             "REVIEW"->if(state.value.archive?.file!=archiveFile(context,task.getString("id")) && state.value.backup==null) loadReview(context,task)
-            "PAUSED","FAILED"->update(state.value.copy(interrupted=true))
+            "PAUSED","FAILED"->{stopped=true;update(state.value.copy(interrupted=true))}
             // Journale älterer Versionen behalten nach dem Erfolg die ganze Medienliste: einmal verkleinern
             "COMPLETE"->if(task.has("media") || task.has("backup")) withContext(Dispatchers.IO) {task.remove("media");task.remove("backup");write(context,task)}
         }

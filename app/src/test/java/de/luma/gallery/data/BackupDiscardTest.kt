@@ -37,6 +37,19 @@ class BackupDiscardTest {
         assertFalse(journal.has("media"));assertFalse(journal.has("backup"));assertEquals("COMPLETE",journal.getString("status"))
     }
 
+    @Test fun aPausedJournalIsReadOnceNotOnEveryReturnToTheApp()=kotlinx.coroutines.runBlocking {
+        BackupController.update(BackupSnapshot())
+        try {
+            BackupController.write(context,task(BackupOperation.ARCHIVE_WRITE,"PAUSED",null))
+            BackupController.recover(context)
+            assertTrue(BackupController.state.value.interrupted)
+            // Ein zweites Lesen würde an dem kaputten Inhalt scheitern
+            java.io.File(context.filesDir,"gimbo-backup-task.json").writeText("{")
+            BackupController.recover(context)
+            assertTrue(BackupController.state.value.interrupted)
+        } finally {java.io.File(context.filesDir,"gimbo-backup-task.json").delete();BackupController.update(BackupSnapshot())}
+    }
+
     @Test fun onlyAnUnfinishedBackupThisAppCreatedIsDeleted() {
         listOf("new","done","old","read").forEach {provider.add(it,"target","$it.zip",byteArrayOf(1))}
         discard(task(BackupOperation.ARCHIVE_WRITE,"RUNNING","new"))
