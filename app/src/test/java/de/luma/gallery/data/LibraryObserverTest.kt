@@ -30,4 +30,14 @@ class LibraryObserverTest {
             assertEquals(2, reloads)
         }
     }
+    // Eine Kamera-Serie oder ein Sync meldet sich schneller als alle 600 ms: trotzdem spätestens nach dem Mindestabstand laden
+    @Test fun unbrokenChangesStillReloadAfterTheGap() {
+        val app = RuntimeEnvironment.getApplication()
+        var reloads = 0
+        LibraryObserver(app) { reloads++ }.use {
+            val media = Uri.parse("content://media/external/images/media/1")
+            repeat(60) { app.contentResolver.notifyChange(media, null); ShadowLooper.idleMainLooper(300, java.util.concurrent.TimeUnit.MILLISECONDS) }
+            assertEquals(1, reloads)
+        }
+    }
 }
