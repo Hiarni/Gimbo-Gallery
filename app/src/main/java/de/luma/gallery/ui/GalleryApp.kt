@@ -225,7 +225,9 @@ fun GalleryApp(vm: GalleryViewModel) {
     var albumPickerIds by rememberSaveable(stateSaver=boundedIdSet) { mutableStateOf<Set<String>?>(null) }
     var removeAlbumIds by remember { mutableStateOf<Set<String>?>(null) }
     fun startCollage(photos:List<GalleryMedia>,background:Long) {collageIds=photos.map {it.id};collageBackground=background;selection=emptySet()}
-    fun openScreenshots() {if(filter!=MediaFilter.SCREENSHOTS && !archivedOpen && creativeIds==null) backPage=page;creativeOpen=false;creativeIds=null;page=0;filter=MediaFilter.SCREENSHOTS;album=null;virtualAlbumId=null;importsOpen=false;archivedOpen=false;selection=emptySet();headerOffset=0f}
+    // Zurück aus Archiv, Favoriten, Screenshots oder Kreativ-Sammlung führt zur Seite, von der die erste davon geöffnet wurde
+    fun keepBackPage() {if(!archivedOpen && creativeIds==null && filter!=MediaFilter.FAVORITES && filter!=MediaFilter.SCREENSHOTS) backPage=page}
+    fun openScreenshots() {keepBackPage();creativeOpen=false;creativeIds=null;page=0;filter=MediaFilter.SCREENSHOTS;album=null;virtualAlbumId=null;importsOpen=false;archivedOpen=false;selection=emptySet();headerOffset=0f}
     // Archivieren blendet Medien aus, das wirkt sonst wie Löschen: kurz bestätigen und Rückgängig anbieten
     fun archiveWithUndo(ids:Set<String>,archive:Boolean) {
         vm.archive(ids,archive)
@@ -234,7 +236,7 @@ fun GalleryApp(vm: GalleryViewModel) {
             if(snackbar.showSnackbar(text,strings.getString(R.string.undo),duration=SnackbarDuration.Long)==SnackbarResult.ActionPerformed) vm.archive(ids,!archive)
         }
     }
-    fun openArchive() {if(!archivedOpen && creativeIds==null && filter!=MediaFilter.FAVORITES && filter!=MediaFilter.SCREENSHOTS) backPage=page;creativeIds=null;archivedOpen=true;page=0;filter=MediaFilter.ALL;album=null;virtualAlbumId=null;importsOpen=false;selection=emptySet();headerOffset=0f}
+    fun openArchive() {keepBackPage();creativeIds=null;archivedOpen=true;page=0;filter=MediaFilter.ALL;album=null;virtualAlbumId=null;importsOpen=false;selection=emptySet();headerOffset=0f}
     val virtualAlbum = state.albums.find { it.id == virtualAlbumId }
     val locale = strings.appLocale
     val albumLibrary = remember(state.media, state.archived, virtualAlbum, virtualAlbumId, archivedOpen,importsOpen,state.importedReferences,creativeIds,duplicatesOpen,duplicatePreviewIds) {
@@ -696,7 +698,7 @@ fun GalleryApp(vm: GalleryViewModel) {
                                 uiScope.launch {try {vm.verifyDuplicateRemoval(ids)?.let {items->requestMediaAction(PendingMediaAction(removalAction(),items),ActionOrigin.DUPLICATES)}} finally {duplicateChecking=false}}
                             })
                         creativeOpen -> CreativeScreen(extrasLibrary,{creativeOpen=false},::startCollage,state.moodAnalysis,{withNotifications {vm.scanMoods(extrasLibrary)}},vm::pauseMoods,vm::resumeMoods) {media,title->
-                            if(creativeIds==null && !archivedOpen) backPage=page;creativeIds=media.map {it.id};creativeTitle=title;creativeOpen=false;selection=emptySet();page=0;filter=MediaFilter.ALL;album=null;virtualAlbumId=null;importsOpen=false;archivedOpen=false;headerOffset=0f
+                            keepBackPage();creativeIds=media.map {it.id};creativeTitle=title;creativeOpen=false;selection=emptySet();page=0;filter=MediaFilter.ALL;album=null;virtualAlbumId=null;importsOpen=false;archivedOpen=false;headerOffset=0f
                         }
                         trashOpen -> TrashScreen(state.trash, state.trashLoading, state.trashError,
                             state.trashAccessLimited || !hasFullAccess, Build.VERSION.SDK_INT >= 30,
@@ -806,7 +808,7 @@ fun GalleryApp(vm: GalleryViewModel) {
                                     onFolderAction={name,action->managedFolder=name;managedFolderAction=action;filesOpen=true},importedReferences=state.importedReferences,
                                     onVault={vaultSources=emptyList();vaultOpen=true},onSecureMedia={items->vaultSources=items;vaultOpen=true},onScreenshots=::openScreenshots,onCreative={creativeOpen=true},onDuplicates={duplicatesOpen=true},
                                     onTrash={trashOpen=true},onArchive=::openArchive,
-                                    onFavorites={if(filter!=MediaFilter.FAVORITES && !archivedOpen && creativeIds==null) backPage=page;page=2;filter=MediaFilter.FAVORITES;creativeIds=null;archivedOpen=false;importsOpen=false;headerOffset=0f;album=null;virtualAlbumId=null;selection=emptySet()},
+                                    onFavorites={keepBackPage();page=2;filter=MediaFilter.FAVORITES;creativeIds=null;archivedOpen=false;importsOpen=false;headerOffset=0f;album=null;virtualAlbumId=null;selection=emptySet()},
                                     favoriteCount=remember(albumLibrary,state.favorites) {albumLibrary.count {it.id in state.favorites}},onReview=::openReview,reviewResume=savedReview!=null,
                                     shortcutKeys=state.settings.shortcuts,onShortcuts={vm.settings(state.settings.copy(shortcuts=it))},
                                     duplicateProgress=if(state.duplicateScanning) (if(state.duplicateTotal==0) 0f else state.duplicateDone.toFloat()/state.duplicateTotal) else null,

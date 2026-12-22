@@ -150,6 +150,19 @@ class GallerySelectionFlowTest {
         }
     }
 
+    // Screenshots aus den Favoriten heraus: Zurück führt dorthin, woher die Favoriten kamen, nicht auf eine namenlose Seite „alles“
+    @Test fun backFromScreenshotsOpenedInFavoritesReturnsToTheAlbums() {
+        compose.setContent { GalleryApp(vm) }
+        loaded()
+        compose.onAllNodesWithText("Alben").onFirst().performClick()
+        compose.onAllNodesWithText("Favoriten").onFirst().performClick()
+        compose.onAllNodesWithContentDescription("Mehr").onFirst().performClick()
+        compose.onNodeWithText("Screenshots").performClick()
+        compose.runOnIdle { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        compose.waitForIdle()
+        compose.onAllNodesWithText("Alben").onFirst().assertIsSelected()
+    }
+
     // Eine App will ein Video: der Videos-Reiter ist gewählt, nicht „Fotos“ über einer Videoliste
     @Test fun aVideoRequestSelectsTheVideosTab() {
         vm.external.value = ExternalRequest(ExternalKind.PICK, mime = "video/*")
