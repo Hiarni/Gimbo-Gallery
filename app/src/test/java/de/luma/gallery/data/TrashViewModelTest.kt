@@ -51,6 +51,17 @@ class TrashViewModelTest {
         while (!condition()) delay(10)
     }
 
+    // Die Rückkehr direkt nach dem Start (ON_RESUME) darf die eben geladene Bibliothek nicht ein zweites Mal ganz lesen
+    @Test fun returningRightAfterTheStartDoesNotLoadTheLibraryAgain() = runBlocking {
+        provider.rows += TrashRepositoryTest.Row(1, trashed = false)
+        await { !vm.state.value.loading }
+        delay(300); await { !vm.state.value.loading }
+        val queries = provider.args.size
+        vm.refreshIfChanged(de.luma.gallery.ui.PermissionSetup.media(RuntimeEnvironment.getApplication()))
+        delay(300); await { !vm.state.value.loading }
+        assertEquals(queries, provider.args.size)
+    }
+
     @Test fun canceledSystemRequestKeepsMediaAndProjectsAndBlocksDuplicateRequests() = runBlocking {
         provider.rows += TrashRepositoryTest.Row(1, trashed = false)
         val projectId = ProjectRepository(database).save(item, "Bleibt erhalten", photo = PhotoRecipe(exposure = 1f))

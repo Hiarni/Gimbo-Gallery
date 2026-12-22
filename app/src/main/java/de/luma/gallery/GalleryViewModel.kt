@@ -138,6 +138,9 @@ class GalleryViewModel @JvmOverloads constructor(application: Application,
     private val mutableMessages = MutableSharedFlow<String>(extraBufferCapacity = 8, onBufferOverflow = kotlinx.coroutines.channels.BufferOverflow.DROP_OLDEST)
     val messages = mutableMessages.asSharedFlow()
     private var loadJob: Job? = null
+    // Vor init: das erste Laden läuft schon im Konstruktor, ein späterer Anfangswert überschriebe den gemerkten Stand
+    private var resumeKey = ""
+    private var reloadQueued = false
     private var openProjectJob: Job? = null
 
     private data class PreferenceWrite(val appearance: AppSettings? = null, val export: PhotoExportOptions? = null)
@@ -147,7 +150,7 @@ class GalleryViewModel @JvmOverloads constructor(application: Application,
 
     private var libraryObserver: de.luma.gallery.data.LibraryObserver? = null
     init {
-        libraryObserver = de.luma.gallery.data.LibraryObserver(application) { if (libraryVisible) refresh() }
+        libraryObserver = de.luma.gallery.data.LibraryObserver(application) { if (libraryVisible) refreshIfChanged(de.luma.gallery.ui.PermissionSetup.media(application)) }
         reloadSettings()
         viewModelScope.launch {
             for (write in preferenceWrites) {
@@ -401,17 +404,18 @@ class GalleryViewModel @JvmOverloads constructor(application: Application,
     }
 
     fun refresh() = reloadLibrary()
-    private var resumeKey = ""
-    // Beim Zurückkehren nur neu laden, wenn sich die Mediathek oder der Zugriff geändert hat (spart Akku bei großen Bibliotheken)
-    fun refreshIfChanged(access: Boolean) {
+    // Stand der Mediathek und des Zugriffs; jeder Ladevorgang merkt ihn sich zu Beginn, Android 10 kennt keinen Stand (null)
+    private fun libraryKey(access: Boolean): String? {
         val generation = if (android.os.Build.VERSION.SDK_INT >= 30) runCatching { android.provider.MediaStore.getGeneration(getApplication(), android.provider.MediaStore.VOLUME_EXTERNAL) }.getOrNull() else null
-        val key = "$generation:$access"
-        if (generation != null && key == resumeKey) return
-        resumeKey = key; reloadLibrary()
+        return generation?.let { "$it:$access" }
+    }
+    // Beim Zurückkehren oder nach einer Änderungsmeldung nur neu laden, wenn sich die Mediathek oder der Zugriff seit dem letzten Laden geändert hat
+    fun refreshIfChanged(access: Boolean) {
+        val key = libraryKey(access)
+        if (key != null && key == resumeKey) return
+        reloadLibrary()
     }
     fun libraryVisible(visible: Boolean) { libraryVisible = visible }
-
-    private var reloadQueued = false
 
     private fun reloadLibrary() {
         if (trashVisited) refreshTrash()
@@ -419,6 +423,7 @@ class GalleryViewModel @JvmOverloads constructor(application: Application,
         loadJob = viewModelScope.launch {
             do {
                 reloadQueued = false
+                resumeKey = libraryKey(de.luma.gallery.ui.PermissionSetup.media(getApplication())).orEmpty()
                 mutableState.update { it.copy(loading = true, error = null) }
                 try {
                     val library = repository.loadLibrary()

@@ -192,7 +192,10 @@ class TrashRepositoryTest {
                 }
             }
         }
+        var generation = 1L
         override fun call(method: String, arg: String?, extras: Bundle?): Bundle {
+            // Stand der Mediathek (MediaStore.getGeneration): keine Anfrage an den Nutzer
+            if (method == "get_generation") return Bundle().apply { putLong(Intent.EXTRA_INDEX, generation) }
             requests += method to Bundle(extras!!)
             return Bundle().apply { putParcelable("result", PendingIntent.getActivity(context, 0,
                 Intent("de.luma.TEST_CONFIRMATION"), PendingIntent.FLAG_IMMUTABLE)) }
