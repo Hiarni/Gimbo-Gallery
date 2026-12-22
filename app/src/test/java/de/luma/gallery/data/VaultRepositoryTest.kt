@@ -91,15 +91,57 @@ class VaultRepositoryTest {
     }
     @Test fun verificationChecksEachItemSeparatelyAndReportsProgress():Unit=runBlocking {
         val good=secure();val other=File(context.cacheDir,"second-test.bin").apply {writeBytes(ByteArray(5000) {it.toByte()})}
+        val third=File(context.cacheDir,"third-test.bin").apply {writeBytes(ByteArray(9000) {(it*7).toByte()})}
         try {
             val changed=repository.import(key,UUID.randomUUID().toString(),GalleryMedia("second",TestPlatform.fileUri(other),other.name,"Private album",1,size=other.length()))
-            val damaged=secure();RandomAccessFile(File(directory,"${damaged.id}.media"),"rw").use {file->file.seek(42);val value=file.read();file.seek(42);file.write(value xor 1)}
+            val damaged=repository.import(key,UUID.randomUUID().toString(),GalleryMedia("third",TestPlatform.fileUri(third),third.name,"Private album",1,size=third.length()));RandomAccessFile(File(directory,"${damaged.id}.media"),"rw").use {file->file.seek(42);val value=file.read();file.seek(42);file.write(value xor 1)}
             other.appendBytes(byteArrayOf(1))
             val progress=ArrayList<Pair<Int,Int>>()
-            val result=repository.verifyOriginals(key,listOf(good,changed,damaged,good.copy(id=UUID.randomUUID().toString())),onProgress={done,total->progress+=done to total})
+            val unknown=good.copy(id=UUID.randomUUID().toString(),media=good.media.copy(uri=android.net.Uri.parse("content://gimbo.test.unknown/1")))
+            val result=repository.verifyOriginals(key,listOf(good,changed,damaged,unknown),onProgress={done,total->progress+=done to total})
             assertEquals(listOf(good.media),result.verified);assertEquals(1,result.changed);assertEquals(2,result.damaged);assertEquals(3,result.kept)
             assertEquals((0..4).map {it to 4},progress)
-        } finally {other.delete()}
+        } finally {other.delete();third.delete()}
+    }
+    // Dasselbe Album zweimal gesichert: das Original steht einmal zur Löschung, eine unbeschädigte Kopie reicht
+    @Test fun anOriginalStoredTwiceIsVerifiedOnceAndNeedsOneGoodCopy():Unit=runBlocking {
+        val broken=secure();val good=secure();val progress=ArrayList<Pair<Int,Int>>()
+        RandomAccessFile(File(directory,"${broken.id}.media"),"rw").use {file->file.seek(42);val value=file.read();file.seek(42);file.write(value xor 1)}
+        assertEquals(VaultVerification(listOf(good.media),0,0),repository.verifyOriginals(key,listOf(broken,good),onProgress={done,total->progress+=done to total}))
+        assertEquals(listOf(0 to 1,1 to 1),progress)
+        assertEquals(VaultVerification(emptyList(),0,1),repository.verifyOriginals(key,listOf(broken)))
+    }
+    // Zurückgeholte Datei inzwischen überschrieben: noch einmal zurückholen legt das Original daneben, statt Erfolg zu melden
+    @Test fun restoringAgainAfterTheFileWasOverwrittenBringsTheOriginalBack():Unit=runBlocking {
+        val gallery=RestoredFiles();gallery.attachInfo(context,android.content.pm.ProviderInfo().apply {authority="media";exported=true;grantUriPermissions=true})
+        org.robolectric.shadows.ShadowContentResolver.registerProviderInternal("media",gallery)
+        try {
+            val item=secure();val original=source.readBytes()
+            val first=repository.restore(key,item);assertArrayEquals(original,gallery.files.getValue(1).readBytes())
+            assertEquals("1",first.lastPathSegment);assertEquals("1",repository.restore(key,item).lastPathSegment);assertEquals(1,gallery.files.size)
+            gallery.files.getValue(1).writeBytes(byteArrayOf(1,2,3))
+            assertEquals("2",repository.restore(key,item).lastPathSegment)
+            assertArrayEquals(original,gallery.files.getValue(2).readBytes());assertEquals(3,gallery.files.getValue(1).length().toInt())
+        } finally {gallery.files.values.forEach {it.delete()}}
+    }
+    class RestoredFiles:android.content.ContentProvider() {
+        val files=linkedMapOf<Int,File>();private val names=mutableMapOf<Int,String>()
+        private fun id(uri:android.net.Uri)=uri.lastPathSegment!!.toInt()
+        override fun onCreate()=true
+        override fun getType(uri:android.net.Uri)="image/jpeg"
+        override fun insert(uri:android.net.Uri,values:android.content.ContentValues?):android.net.Uri {
+            val id=files.size+1;files[id]=File.createTempFile("restored-test-",".bin",context!!.cacheDir);names[id]=values!!.getAsString("_display_name")
+            return android.content.ContentUris.withAppendedId(uri,id.toLong())
+        }
+        override fun query(uri:android.net.Uri,projection:Array<out String>?,args:android.os.Bundle?,signal:android.os.CancellationSignal?):android.database.Cursor {
+            val wanted=args?.getStringArray(android.content.ContentResolver.QUERY_ARG_SQL_SELECTION_ARGS)?.first()
+            return android.database.MatrixCursor(projection!!).apply {names.filterValues {it==wanted}.keys.forEach {addRow(arrayOf(it,0))}}
+        }
+        override fun query(uri:android.net.Uri,projection:Array<out String>?,selection:String?,args:Array<out String>?,order:String?):android.database.Cursor =
+            android.database.MatrixCursor(projection!!).apply {names.filterValues {it==args?.first()}.keys.forEach {addRow(arrayOf(it,0))}}
+        override fun update(uri:android.net.Uri,values:android.content.ContentValues?,selection:String?,args:Array<out String>?)=1
+        override fun delete(uri:android.net.Uri,selection:String?,args:Array<out String>?)=1
+        override fun openFile(uri:android.net.Uri,mode:String):android.os.ParcelFileDescriptor=android.os.ParcelFileDescriptor.open(files.getValue(id(uri)),android.os.ParcelFileDescriptor.parseMode(mode))
     }
     @Test fun missingLocationAccessDuringVerificationIsReportedInsteadOfCountingOriginalsAsChanged():Unit=runBlocking {
         val originals=GalleryOperationsTest.OriginalProvider()

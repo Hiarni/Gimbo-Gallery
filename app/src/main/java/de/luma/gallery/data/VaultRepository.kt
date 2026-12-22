@@ -124,7 +124,7 @@ class VaultRepository(context:Context) {
         val stem=item.media.name.substringBeforeLast('.').take(120)
         val name="${stem}_Gimbo-Galerie_${item.id}.$extension"
         val gallery=GalleryRepository(context)
-        for(candidate in listOf(name,"${stem}_Gimbo_${item.id}.$extension")) gallery.exportExists(item.media.isVideo,candidate)?.let {return@withContext it}
+        for(candidate in listOf(name,"${stem}_Gimbo_${item.id}.$extension")) gallery.exportExists(item.media.isVideo,candidate)?.takeIf {restored(it,item)}?.let {return@withContext it}
         val collection=mediaCollection(item.media.isVideo)
         val target=requireNotNull(context.contentResolver.insert(collection,android.content.ContentValues().apply {
             put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME,name);put(android.provider.MediaStore.MediaColumns.MIME_TYPE,mime)
@@ -141,6 +141,12 @@ class VaultRepository(context:Context) {
             require(context.contentResolver.update(target,android.content.ContentValues().apply {put(android.provider.MediaStore.MediaColumns.IS_PENDING,0)},null,null)==1)
             success=true;target
         } finally {if(!success) withContext(NonCancellable) {runCatching {context.contentResolver.delete(target,null,null)}}}
+    }
+    // Der Name allein reicht nicht: eine früher zurückgeholte Datei kann inzwischen bearbeitet und überschrieben sein.
+    // Ältere Einträge ohne Prüfsumme vergleichen nur die Größe
+    private suspend fun restored(uri:Uri,item:VaultItem):Boolean {
+        val found=try {OriginalStreams.open(context,uri).use {hashWhileActive(it)}} catch(e:CancellationException) {throw e} catch(_:Exception) {return false}
+        return found.size==item.bytes && (item.sha256.isEmpty() || found.sha256==item.sha256)
     }
     private fun mediaKey(key:ByteArray,id:String)=javax.crypto.Mac.getInstance("HmacSHA256").apply {init(SecretKeySpec(key,"HmacSHA256"))}.doFinal("Gimbo-vault-media:$id".toByteArray(Charsets.UTF_8))
     internal fun dataSource(key:ByteArray,item:VaultItem,check:()->Unit={})=VaultDataSource(this,mediaKey(key,item.id),item,File(directory,"${item.id}.media"),check)
@@ -160,16 +166,20 @@ class VaultRepository(context:Context) {
         val guard={try {check()} catch(e:CancellationException) {throw e} catch(_:Exception) {de.luma.gallery.localization.messageError(de.luma.gallery.R.string.vault_verify_locked)}}
         guard();val known=this@VaultRepository.items(key).associateBy {it.id}
         val verified=ArrayList<GalleryMedia>();var changed=0;var damaged=0
-        onProgress(0,items.size)
-        items.forEachIndexed {index,item->
-            ensureActive();guard();val saved=known[item.id]
-            when {
-                saved==null || !saved.sha256.matches(Regex("[a-f0-9]{64}"))->damaged++
-                originalHash(saved.media)!=saved.sha256->changed++
-                !copyMatches(key,saved,guard)->damaged++
-                else->verified+=saved.media
+        // Dasselbe Original kann mehrfach im Tresor liegen: es zählt einmal, und eine gute Kopie genügt
+        val originals=items.groupBy {it.media.uri}.values
+        onProgress(0,originals.size)
+        originals.forEachIndexed {index,copies->
+            ensureActive();guard();val saved=copies.mapNotNull {known[it.id]}.filter {it.sha256.matches(Regex("[a-f0-9]{64}"))}
+            if(saved.isEmpty()) damaged++ else {
+                val hash=originalHash(saved.first().media);val same=saved.filter {it.sha256==hash}
+                when {
+                    same.isEmpty()->changed++
+                    same.none {copyMatches(key,it,guard)}->damaged++
+                    else->verified+=same.first().media
+                }
             }
-            onProgress(index+1,items.size)
+            onProgress(index+1,originals.size)
         }
         guard();VaultVerification(verified,changed,damaged)
     }

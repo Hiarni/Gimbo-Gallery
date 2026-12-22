@@ -458,7 +458,7 @@ fun GalleryApp(vm: GalleryViewModel) {
     fun requestMediaAction(action:PendingMediaAction,origin:ActionOrigin=ActionOrigin.PLAIN,vault:List<de.luma.gallery.data.VaultItem> = emptyList()) {mediaRequest=MediaRequest(action,origin,vault)}
     val vaultLocation = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         val originals = vaultLocationPending; vaultLocationPending = null
-        if (!originals.isNullOrEmpty()) mediaRequest = MediaRequest(PendingMediaAction(MediaAction.DELETE, originals.map { it.media }), ActionOrigin.VAULT, originals)
+        if (!originals.isNullOrEmpty()) mediaRequest = MediaRequest(PendingMediaAction(MediaAction.DELETE, originals.map { it.media }.distinctBy { it.uri }), ActionOrigin.VAULT, originals)
     }
     val moveBlocked=moveKeep || moveChecking || moveFinishing || runningOrigin==ActionOrigin.MOVE
     LaunchedEffect(transfer.moveSources, state.pendingMediaAction==null, mediaRequest==null, state.exporting, moveBlocked, foreign) {
@@ -670,7 +670,7 @@ fun GalleryApp(vm: GalleryViewModel) {
                             if(vaultVerifying!=null || vaultLocationPending!=null) Unit else if(mediaRequest!=null || state.pendingMediaAction!=null) uiScope.launch {snackbar.showSnackbar(strings.getString(R.string.system_confirmation_busy))}
                             else if(originals.isNotEmpty()) {
                                 if(originals.any {it.media.uri.authority=="media"} && ContextCompat.checkSelfPermission(context,Manifest.permission.ACCESS_MEDIA_LOCATION)!=PackageManager.PERMISSION_GRANTED) {vaultLocationPending=originals;vaultLocation.launch(Manifest.permission.ACCESS_MEDIA_LOCATION)}
-                                else requestMediaAction(PendingMediaAction(MediaAction.DELETE,originals.map {it.media}),ActionOrigin.VAULT,originals)
+                                else requestMediaAction(PendingMediaAction(MediaAction.DELETE,originals.map {it.media}.distinctBy {it.uri}),ActionOrigin.VAULT,originals)
                             }
                         }
                         state.settingsLoading && opened == null && !settingsOpen -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
