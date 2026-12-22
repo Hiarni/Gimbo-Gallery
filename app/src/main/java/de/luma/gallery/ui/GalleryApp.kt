@@ -584,7 +584,8 @@ fun GalleryApp(vm: GalleryViewModel) {
             { recipe, options -> vm.exportPhotos(items, recipe, options); batchIds = null; selection = emptySet() }) }
 
         state.archiveReview?.let { review ->
-            AlertDialog(onDismissRequest = vm::dismissBackup, title = { Text(strings.getString(R.string.archive_title)) },
+            // Nur „Abbrechen“ verwirft die geprüfte Kopie (oft Stunden Einlesen), nicht ein Tippen daneben
+            AlertDialog(onDismissRequest = {}, title = { Text(strings.getString(R.string.archive_title)) },
                 text = { Text(strings.getString(R.string.archive_review, review.media.size, review.backup.projects.size, review.backup.albums.size)) },
                 confirmButton = { TextButton(onClick = { archiveTarget.launch(null) }, enabled = !state.backupBusy) { Text(strings.getString(R.string.archive_destination)) } },
                 dismissButton = { TextButton(onClick = vm::dismissBackup, enabled = !state.backupBusy) { Text(strings.getString(R.string.cancel)) } })
