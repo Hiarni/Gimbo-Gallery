@@ -100,21 +100,21 @@ class MediaArchive(private val context: Context, private val backups: ProjectBac
         try {
             val size = runCatching { resolver.query(uri, arrayOf(android.provider.OpenableColumns.SIZE), null, null, null)?.use { if (it.moveToFirst() && !it.isNull(0)) it.getLong(0) else null } }.getOrNull()
             requireMessage(file.absoluteFile.parentFile!!.usableSpace > (size ?: 0L).coerceAtLeast(0L) + 64L * 1024 * 1024, R.string.backup_space_needed)
-            resolver.openInputStream(uri)?.use { input -> file.outputStream().use { copy(input, it, MAX_TOTAL + MAX_MANIFEST + 64L * MAX_FILES) } } ?: throw IOException()
+            resolver.openInputStream(uri)?.use { input -> file.outputStream().use { copy(input, it, MAX_TOTAL + MAX_MANIFEST + 64L * MAX_READ_FILES) } } ?: throw IOException()
             validate(file)
         } catch (e: Throwable) { file.delete(); throw e }
     }
     internal suspend fun validate(file: File, content: Boolean = true): ArchiveReview = withContext(Dispatchers.IO) {
         ZipFile(file).use { zip ->
-            requireMessage(zip.size() in 1..MAX_FILES + 1, R.string.backup_invalid)
+            requireMessage(zip.size() in 1..MAX_READ_FILES + 1, R.string.backup_invalid)
             val names = zip.entries().toList().map { it.name }
-            requireMessage(names.size in 1..MAX_FILES + 1 && names.distinct().size == names.size && names.all { it == "manifest.json" || it.matches(Regex("media/[0-9]+")) }, R.string.backup_invalid)
+            requireMessage(names.size in 1..MAX_READ_FILES + 1 && names.distinct().size == names.size && names.all { it == "manifest.json" || it.matches(Regex("media/[0-9]+")) }, R.string.backup_invalid)
             val manifest = requireNotNull(zip.getEntry("manifest.json"))
             val bytes = zip.getInputStream(manifest).use { boundedBytes(it, MAX_MANIFEST) }
             val json = JSONObject(bytes.toString(Charsets.UTF_8))
             requireMessage(json.getString("format") == "luma-media" && json.getInt("version") == 1, R.string.backup_invalid)
             val backup = ProjectBackup.decode(json.getJSONObject("backup").toString())
-            val media = json.getJSONArray("media"); requireMessage(media.length() <= MAX_FILES && names.size == media.length() + 1, R.string.backup_invalid)
+            val media = json.getJSONArray("media"); requireMessage(media.length() <= MAX_READ_FILES && names.size == media.length() + 1, R.string.backup_invalid)
             var total = 0L
             val entries = (0 until media.length()).map { index ->
                 ensureActive()
@@ -231,5 +231,6 @@ class MediaArchive(private val context: Context, private val backups: ProjectBac
         internal fun manifestEstimate(projects: String, sources: List<GalleryMedia>): Long =
             projects.toByteArray(Charsets.UTF_8).size + 64L + sources.sumOf { RecipeJson.media(it).toString().toByteArray(Charsets.UTF_8).size + 200L }
         private const val EXTERNAL_STORAGE = "com.android.externalstorage.documents"
-        const val MAX_FILES = 100_000; const val MAX_MANIFEST = 32 * 1024 * 1024; const val MAX_FILE = 20L * 1024 * 1024 * 1024; const val MAX_TOTAL = 100L * 1024 * 1024 * 1024 }
+        // Schreiben: so viele Einträge passen mit üblichen Namen sicher ins 32-MB-Verzeichnis; Lesen nimmt auch ältere, größere Archive an
+        const val MAX_FILES = 60_000; const val MAX_READ_FILES = 100_000; const val MAX_MANIFEST = 32 * 1024 * 1024; const val MAX_FILE = 20L * 1024 * 1024 * 1024; const val MAX_TOTAL = 100L * 1024 * 1024 * 1024 }
 }

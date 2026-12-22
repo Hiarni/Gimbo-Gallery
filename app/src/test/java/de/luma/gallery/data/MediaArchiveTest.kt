@@ -167,8 +167,9 @@ class MediaArchiveTest {
         assertEquals(de.luma.gallery.R.string.backup_too_large,(failure as de.luma.gallery.localization.ResourceFailure).messageRes)
         // Höchstens das Leeren des Ziels öffnet ein Dokument, keine Quelle wurde gelesen
         assertTrue(opened<=1);assertEquals(0L,provider.records.getValue(DocumentsContract.getDocumentId(target)).file!!.length())
-        // Eine gewöhnliche Bibliothek bleibt weit unter der Grenze
-        assertTrue(MediaArchive.manifestEstimate("{}",List(70_000) {source.copy(id="content://media/external/images/media/$it",uri=android.net.Uri.parse("content://media/external/images/media/$it"),name="IMG_20240501_101112_$it.jpg",album="Camera")})<MediaArchive.MAX_MANIFEST)
+        // Die zugesagte Höchstzahl passt mit wirklichkeitsnahen Einträgen (siebenstellige Nummern, echte Zeit und Größe) ins Verzeichnis
+        assertTrue(MediaArchive.manifestEstimate("{}",List(MediaArchive.MAX_FILES) {val uri="content://media/external/images/media/${1_000_000+it}"
+            source.copy(id=uri,uri=android.net.Uri.parse(uri),name="IMG_20240501_101112_$it.jpg",album="WhatsApp Images",timestamp=1_714_550_000_000,size=4_500_000)})<=MediaArchive.MAX_MANIFEST)
     }
     @Test fun albumsThatWouldNotFitBesideTheExistingOnesAreRefusedBeforeCopying():Unit=runBlocking {
         AlbumRepository(database).create("Klein",setOf(source.id,"other"))
