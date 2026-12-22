@@ -39,7 +39,7 @@ internal fun releaseUnusedPermission(context: Context, uri: Uri?) {
     val used = try {
         (listOf(context.getSharedPreferences("luma-cloud", Context.MODE_PRIVATE).getString("tree", null), BackupController.read(context)?.optString("uri"), SelectionJournal(context).read()?.tree) +
             TransferJournal(context).read()?.let { listOf(it.source, it.destination) }.orEmpty() +
-            context.getSharedPreferences("luma", Context.MODE_PRIVATE).getStringSet("imports", emptySet()).orEmpty()).mapNotNull(::permissionKey).toSet()
+            context.getSharedPreferences("luma", Context.MODE_PRIVATE).getStringSet("imports", emptySet()).orEmpty() + BackupController.restoreTrees(context)).mapNotNull(::permissionKey).toSet()
     } catch (_: Exception) { return }
     if (key in used) return
     held.forEach { p -> runCatching { resolver.releasePersistableUriPermission(p.uri,

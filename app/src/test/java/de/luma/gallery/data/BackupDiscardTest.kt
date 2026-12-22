@@ -90,6 +90,20 @@ class BackupDiscardTest {
         } finally {resolver.persistedUriPermissions.toList().forEach {runCatching {resolver.releasePersistableUriPermission(it.uri,flags)}};BackupController.update(BackupSnapshot())}
     }
 
+    // Auch eine spätere Sicherung, Kopie oder Ordnerwahl darf den Ordner einer fertigen Wiederherstellung nicht freigeben
+    @Test fun aFinishedRestoreFolderStaysAfterTheJournalIsReplaced()=kotlinx.coroutines.runBlocking {
+        val resolver=context.contentResolver
+        val flags=android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+        resolver.takePersistableUriPermission(tree,flags)
+        try {
+            BackupController.update(BackupSnapshot())
+            BackupController.write(context,task(BackupOperation.ARCHIVE_RESTORE,"COMPLETE",null).put("uri",tree.toString()))
+            BackupController.write(context,task(BackupOperation.ARCHIVE_WRITE,"COMPLETE",null))
+            releaseUnusedPermission(context,tree)
+            assertTrue(resolver.persistedUriPermissions.any {it.uri==tree})
+        } finally {resolver.persistedUriPermissions.toList().forEach {runCatching {resolver.releasePersistableUriPermission(it.uri,flags)}};BackupController.update(BackupSnapshot())}
+    }
+
     // Nach Androids Zeitlimit bleibt der Auftrag auf RUNNING, darf aber nicht automatisch weiter: auch dann nur einmal lesen
     @Test fun aTimedOutJournalIsReadOnceNotOnEveryReturnToTheApp()=kotlinx.coroutines.runBlocking {
         BackupController.update(BackupSnapshot())
