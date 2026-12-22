@@ -160,6 +160,15 @@ class SafeReplacementTest {
         assertArrayEquals(before,provider.file.readBytes())
         assertFalse(File(app.filesDir,"luma-replacement-${task.id}").exists())
     }
+    // Unlesbarer Auftrag und kein Schreibrecht: die Meldung sagt, dass die unvollständige Datei noch da ist
+    @Test fun discardingAnUnreadableExportWithoutWriteAccessSaysTheFileIsStillThere()=runBlocking {
+        provider.failWrites=2
+        assertTrue(runCatching {SafeReplacement(app).replace(task)}.isFailure)
+        provider.denyWrites=true
+        ExportController.remove(app);ExportController.update(ExportSnapshot(interrupted=true))
+        val message=try {ExportController.discard(app)} finally {ExportController.update(ExportSnapshot())}
+        assertEquals(de.luma.gallery.R.string.overwrite_restored_without_access,message)
+    }
     @Test fun interruptedOverwriteOnAnEjectedCardWaitsInsteadOfCreatingACopy()=runBlocking {
         provider.volume="1234-abcd";provider.failWrites=2
         assertTrue(runCatching {SafeReplacement(app).replace(task)}.isFailure)

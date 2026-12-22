@@ -142,4 +142,17 @@ class ExportControllerTest {
             assertTrue(ExportController.state.value.interrupted)
         } finally { ExportController.remove(context); ExportController.update(ExportSnapshot()) }
     }
+
+    // Ein später unterbrochener gewöhnlicher Export darf nicht nach dem Schreibrecht eines früher überschriebenen Fotos fragen
+    @Test fun startingAnotherExportForgetsAnEarlierOverwriteTarget() = runBlocking {
+        val context = RuntimeEnvironment.getApplication()
+        val photo = GalleryMedia("ref", Uri.parse("content://test/image"), "Original", "", 0)
+        val batch = ExportRequest(items = listOf(photo, photo.copy(id = "second")), photo = PhotoRecipe())
+        try {
+            ExportController.write(context, batch)
+            ExportController.update(ExportSnapshot(interrupted = true, pendingOverwrite = Uri.parse("content://test/other")))
+            ExportController.resume(context)
+            assertNull(ExportController.state.value.pendingOverwrite)
+        } finally { ExportController.remove(context); ExportController.update(ExportSnapshot()) }
+    }
 }

@@ -19,16 +19,18 @@ internal fun GalleryTasks(state:GalleryState,transfer:TransferSnapshot,vm:Galler
     val context=androidx.compose.ui.platform.LocalContext.current
     val cloudInfos by remember(context) {CloudScheduler.observe(context)}.collectAsState(initial=emptyList())
     // Ein unterbrochenes Überschreiben braucht nach einem Neustart das Schreibrecht neu: erst anfragen, dann fortsetzen oder verwerfen.
-    // Verwerfen läuft auch bei Ablehnung weiter und legt das Original dann als Kopie ab
-    var afterGrant by remember {mutableStateOf<((Boolean)->Unit)?>(null)}
-    val writeRequest=androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.StartIntentSenderForResult()) {result->
-        afterGrant?.invoke(result.resultCode==android.app.Activity.RESULT_OK);afterGrant=null
+    // Beides läuft auch bei Ablehnung weiter: Fortsetzen meldet dann den Fehler, Verwerfen legt das Original als Kopie ab.
+    // Die gewählte Aktion übersteht Drehen und Prozessende, solange der Systemdialog offen ist
+    var afterGrant by androidx.compose.runtime.saveable.rememberSaveable {mutableStateOf<String?>(null)}
+    fun act(action:String) {if(action=="resume") vm.resumeExport() else vm.discardExport()}
+    val writeRequest=androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.StartIntentSenderForResult()) {
+        afterGrant?.let(::act);afterGrant=null
     }
-    fun withWriteAccess(then:(Boolean)->Unit) {
+    fun withWriteAccess(action:String) {
         val uri=state.exportSnapshot.pendingOverwrite
-        if(uri==null || android.os.Build.VERSION.SDK_INT<30) {then(true);return}
-        try {afterGrant=then;writeRequest.launch(androidx.activity.result.IntentSenderRequest.Builder(android.provider.MediaStore.createWriteRequest(context.contentResolver,listOf(uri)).intentSender).build())}
-        catch(_:Exception) {afterGrant=null;then(false)}
+        if(uri==null || android.os.Build.VERSION.SDK_INT<30) {act(action);return}
+        try {afterGrant=action;writeRequest.launch(androidx.activity.result.IntentSenderRequest.Builder(android.provider.MediaStore.createWriteRequest(context.contentResolver,listOf(uri)).intentSender).build())}
+        catch(_:Exception) {afterGrant=null;act(action)}
     }
     val cloud=cloudInfos.firstOrNull {it.state==androidx.work.WorkInfo.State.RUNNING}
     val vault by VaultController.state.collectAsState()
@@ -80,7 +82,7 @@ internal fun GalleryTasks(state:GalleryState,transfer:TransferSnapshot,vm:Galler
             if(backupPending) TaskCard(strings.getString(R.string.backup_title),state.backupSnapshot.done,state.backupSnapshot.total,state.backupBusy,
                 onPause=if(state.backupBusy) ({vm.cancelBackup();Unit}) else null,onResume=if(state.backupSnapshot.interrupted) ({vm.resumeBackup();Unit}) else null,onDiscard=if(state.backupSnapshot.interrupted) ({vm.dismissBackup();Unit}) else null)
             if(exportPending) TaskCard(strings.getString(R.string.export_notification_title),state.exportSnapshot.completed,state.exportSnapshot.total,state.exporting,
-                onPause=if(state.exporting) ({vm.cancelExport();Unit}) else null,onResume=if(state.exportSnapshot.interrupted) ({withWriteAccess {granted->if(granted) vm.resumeExport()}}) else null,onDiscard=if(state.exportSnapshot.interrupted) ({withWriteAccess {vm.discardExport()}}) else null,pauseLabel=R.string.cancel)
+                onPause=if(state.exporting) ({vm.cancelExport();Unit}) else null,onResume=if(state.exportSnapshot.interrupted) ({withWriteAccess("resume")}) else null,onDiscard=if(state.exportSnapshot.interrupted) ({withWriteAccess("discard")}) else null,pauseLabel=R.string.cancel)
             if(cloud!=null) TaskCard(strings.getString(R.string.cloud_title),cloud.progress.getInt("done",0),cloud.progress.getInt("total",0),true,onOpen={expanded=false;onCloud()})
             if(vault.running) TaskCard(strings.getString(when(vault.operation) {"DELETE"->R.string.vault_deleting;"EXPORT"->R.string.vault_restoring;else->R.string.vault_importing}),vault.done,vault.total,true,onOpen={expanded=false;onVault()})
         }

@@ -176,11 +176,11 @@ internal class SafeReplacement(private val context:Context,private val clearDraf
     private fun listed(uri:Uri):Boolean?=resolver.query(uri,arrayOf(android.provider.MediaStore.MediaColumns._ID),null,null,null)?.use {it.count>0}
     fun cleanup(id:String) {directory(id).deleteRecursively()}
     // Auftrag nicht mehr lesbar: jede liegengebliebene Sicherung zurückbringen und erst danach löschen
-    suspend fun recoverAll():Uri? {
+    suspend fun recoverAll(onCopy:(Boolean)->Unit={}):Uri? {
         var restored:Uri?=null
         context.filesDir.listFiles {file->file.isDirectory && file.name.startsWith("luma-replacement-")}.orEmpty().forEach {dir->
             val id=dir.name.removePrefix("luma-replacement-")
-            if(runCatching {java.util.UUID.fromString(id).toString()==id}.getOrDefault(false)) {recover(id,force=true)?.let {restored=it};cleanup(id)}
+            if(runCatching {java.util.UUID.fromString(id).toString()==id}.getOrDefault(false)) {recover(id,force=true,onCopy)?.let {restored=it};cleanup(id)}
         }
         return restored
     }

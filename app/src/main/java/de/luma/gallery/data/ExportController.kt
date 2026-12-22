@@ -64,7 +64,8 @@ object ExportController {
     }
     private fun launch(context: Context, request: ExportRequest) {
         TaskRecovery.automatic(context,"export",true)
-        update(state.value.copy(running = true, interrupted = false, percent = null, completed = request.completed, total = request.outputCount,overwriting=request.overwrite,overwritingSourceId=if(request.overwrite) request.items.single().id else null,fileReplaced=false))
+        update(state.value.copy(running = true, interrupted = false, percent = null, completed = request.completed, total = request.outputCount,overwriting=request.overwrite,overwritingSourceId=if(request.overwrite) request.items.single().id else null,fileReplaced=false,
+            pendingOverwrite = request.items.singleOrNull()?.uri?.takeIf { request.overwrite }))
         try { ContextCompat.startForegroundService(context, Intent(context, ExportService::class.java).setAction(ExportService.START)) }
         catch (error: Throwable) { update(state.value.copy(running = false, interrupted = true)); throw error }
     }
@@ -74,7 +75,7 @@ object ExportController {
         val task = try { read(context) } catch (error: Exception) { if (error is kotlinx.coroutines.CancellationException) throw error; null }
         var noAccess = false
         val restoredAs = if (task?.overwrite == true) SafeReplacement(context).recover(task.id, force = true) { noAccess = it }.also { SafeReplacement(context).cleanup(task.id) }
-            else if (task == null) SafeReplacement(context).recoverAll() else null
+            else if (task == null) SafeReplacement(context).recoverAll { if (it) noAccess = true } else null
         // Halb geschriebene Ausgaben der offenen Bilder nicht eine Woche lang liegen lassen; exportExists löscht unfertige Einträge
         if (task != null && !task.overwrite) runCatching { val repository = GalleryRepository(context); val video = task.video != null
             for (index in task.completed until task.outputCount) repository.exportExists(video, "${task.outputName(index)}.${if (video) "mp4" else task.options.format.extension}") }
