@@ -415,7 +415,7 @@ fun GalleryApp(vm: GalleryViewModel) {
         val items = chosen.filter { pickAccepts(it) }
         if (items.isEmpty()) return
         val result = pickResult(context, items)
-        if (result == null) { uiScope.launch { snackbar.showSnackbar(strings.getString(R.string.invalid_media_limit, MEDIA_ACTION_LIMIT)) }; return }
+        if (result == null) { uiScope.launch { snackbar.showSnackbar(strings.getString(R.string.invalid_media_limit, PICK_LIMIT)) }; return }
         target.setResult(Activity.RESULT_OK, result); target.finish()
     }
     // Tabelle je Bibliothek: geöffnetes Medium und Auswahl ohne Suche durch die ganze Liste
@@ -624,7 +624,7 @@ fun GalleryApp(vm: GalleryViewModel) {
                             Row(Modifier.padding(start=20.dp,end=8.dp,top=6.dp,bottom=6.dp),verticalAlignment=Alignment.CenterVertically) {
                                 Text(strings.getString(if(picking.multiple) R.string.pick_hint_multiple else R.string.pick_hint),Modifier.weight(1f),style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onPrimaryContainer)
                                 TextButton(onClick={activity?.setResult(Activity.RESULT_CANCELED);activity?.finish()}) {Text(strings.getString(R.string.cancel))}
-                                if(picking.multiple) Button(onClick={deliver(chosenMedia.filterNot {it.isDemo})},enabled=chosenMedia.any {!it.isDemo}) {Text(strings.getString(R.string.pick_done,chosenMedia.size))}
+                                if(picking.multiple) Button(onClick={deliver(chosenMedia.filterNot {it.isDemo})},enabled=chosenMedia.any {!it.isDemo} && chosenMedia.size<=PICK_LIMIT) {Text(strings.getString(R.string.pick_done,chosenMedia.size))}
                             }
                         } else {
                         if(selection.isNotEmpty()) selectionSummary()
@@ -939,14 +939,15 @@ private fun Set<String>.toggle(id: String) = if (id in this) this - id else this
 
 internal data class MediaRequest(val action:PendingMediaAction,val origin:ActionOrigin,val vault:List<de.luma.gallery.data.VaultItem> = emptyList())
 
-// Antwort an eine andere App; über MEDIA_ACTION_LIMIT keine: Tausende Adressen sprengen die Übergabe, die Galerie stürzte dann beim Beenden ab
+// Antwort an eine andere App; über PICK_LIMIT keine: Tausende Adressen sprengen die Übergabe, die Galerie stürzte dann beim Beenden ab
 internal fun pickResult(context: android.content.Context, items: List<GalleryMedia>): Intent? {
-    if (items.isEmpty() || items.size > MEDIA_ACTION_LIMIT) return null
+    if (items.isEmpty() || items.size > PICK_LIMIT) return null
     return Intent().setData(items.first().uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION).apply {
         clipData = android.content.ClipData.newUri(context.contentResolver, items.first().name, items.first().uri).apply { items.drop(1).forEach { addItem(android.content.ClipData.Item(it.uri)) } }
     }
 }
 
+internal const val PICK_LIMIT = 1000
 internal const val SAVED_ID_LIMIT = 1000
 // ID-Listen im gespeicherten Zustand: über SAVED_ID_LIMIT nichts speichern, sonst sprengt das Bundle die Größengrenze und die App stürzt ab
 private fun <T:Collection<String>?> boundedSaver(restore:(ArrayList<String>)->T)=
