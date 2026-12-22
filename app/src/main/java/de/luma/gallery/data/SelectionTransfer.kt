@@ -85,10 +85,7 @@ internal class SelectionTransfer(private val context:Context) {
                 }
             }
         } finally { if(dirty) withContext(NonCancellable) { runCatching { journal.write(task) } } }
-        if(task.move) task.copies.forEach { n ->
-            requireMessage(tools.fingerprint(Uri.parse(n.target))==DocumentTools.Fingerprint(n.size,n.hash!!),R.string.copy_verification_failed)
-            requireMessage(tools.fingerprint(n.media.uri,true)==DocumentTools.Fingerprint(n.size,n.hash),R.string.copy_source_changed)
-        }
+        // Kopie und Quelle prüft verifyMove() direkt vor dem Löschen noch einmal: hier nicht ein weiteres Mal alles lesen
         if(task.move) { journal.write(task.copy(waiting=true)); task.copies.map { it.media } }
         else { journal.delete();emptyList() }
     }
