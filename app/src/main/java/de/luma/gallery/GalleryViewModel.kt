@@ -643,6 +643,8 @@ class GalleryViewModel @JvmOverloads constructor(application: Application,
         repository.saveFavorites(favorites); repository.saveArchived(archived)
         mutableState.update { it.copy(favorites = favorites, archived = archived) }
         albumRepository.replaceMedia(moved)
+        val settings = state.value.settings
+        if (settings.albumCovers.values.any { it in moved }) settings(settings.copy(albumCovers = settings.albumCovers.mapValues { moved[it.value] ?: it.value }))
     }
 
     fun forgetImportedReferences(ids:Set<String>) {

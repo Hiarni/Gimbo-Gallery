@@ -112,12 +112,15 @@ class TrashViewModelTest {
         val prefs = markPreferences(RuntimeEnvironment.getApplication())
         prefs.edit().putStringSet("favorites", setOf("old-1", "keep")).putStringSet("archived", setOf("old-2")).commit()
         val albums = AlbumRepository(database)
+        await { vm.state.value.settingsReady }
+        vm.settings(vm.state.value.settings.copy(albumCovers = mapOf("album" to "old-1", "other" to "keep")))
         val first = albums.create("Urlaub", setOf("old-1", "old-2", "keep")); val second = albums.create("Strand", setOf("old-1", "new-1"))
         vm.remapMoved(mapOf("old-1" to "new-1", "old-2" to "new-2"))
         assertEquals(setOf("new-1", "keep"), prefs.getStringSet("favorites", null))
         assertEquals(setOf("new-2"), prefs.getStringSet("archived", null))
         assertEquals(setOf("new-1", "new-2", "keep"), albums.find(first)!!.mediaIds)
         assertEquals(setOf("new-1"), albums.find(second)!!.mediaIds)
+        assertEquals(mapOf("album" to "new-1", "other" to "keep"), vm.state.value.settings.albumCovers)
     }
 
     // Eine zweite App-Instanz („Öffnen mit“) hat inzwischen markiert: deren Änderung darf nicht überschrieben werden
