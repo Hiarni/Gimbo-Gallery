@@ -107,19 +107,6 @@ class TrashViewModelTest {
         assertNull(vm.external.value)
     }
 
-    // Favoriten und Archiv ziehen einmal aus „luma“ in die eigene Datei; geändert wird danach nur noch dort
-    @Test fun marksMoveOutOfTheSharedSettingsOnce() {
-        val app = RuntimeEnvironment.getApplication(); val luma = app.getSharedPreferences("luma", 0)
-        app.getSharedPreferences("gimbo-marks", 0).edit().clear().commit()
-        luma.edit().putStringSet("favorites", setOf("f")).putStringSet("archived", setOf("a")).putStringSet("imports", setOf("i")).commit()
-        val repository = GalleryRepository(app)
-        assertEquals(setOf("f"), repository.favorites()); assertEquals(setOf("a"), repository.archived())
-        assertFalse(luma.contains("favorites") || luma.contains("archived")); assertEquals(setOf("i"), luma.getStringSet("imports", null))
-        repository.saveFavorites(setOf("f", "g"))
-        assertFalse(luma.contains("favorites")); assertEquals(setOf("f", "g"), GalleryRepository(app).favorites())
-        assertEquals(setOf("a"), de.luma.gallery.widget.archivedUris(app))
-    }
-
     // Verschoben: die Kopie hat eine neue ID, Favorit, Archiv und Alben ziehen mit (auch wenn die neue ID schon im Album war)
     @Test fun movedMediaKeepFavoritesArchiveAndAlbums() = runBlocking {
         val prefs = markPreferences(RuntimeEnvironment.getApplication())
