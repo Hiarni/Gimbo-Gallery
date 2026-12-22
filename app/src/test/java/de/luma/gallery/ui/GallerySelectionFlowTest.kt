@@ -79,6 +79,20 @@ class GallerySelectionFlowTest {
         compose.onNodeWithText("Bearbeiten").assertExists()
     }
 
+    // Aufgaben-Pille im Papierkorb: die Übertragung muss sichtbar aufgehen, nicht verdeckt hinter dem Papierkorb
+    @Test fun theTransferPillOpensFileToolsFromTheTrash() {
+        de.luma.gallery.data.TransferController.update(de.luma.gallery.data.TransferSnapshot(interrupted = true))
+        try {
+            compose.setContent { GalleryApp(vm) }
+            loaded()
+            compose.onNodeWithContentDescription("Alben").performClick()
+            compose.onNodeWithText("Papierkorb").performClick()
+            compose.onNodeWithText("Dateiübertragungen", substring = true).performClick()
+            compose.waitForIdle()
+            compose.onNodeWithText("Dateien und Ordner").assertExists()
+        } finally { de.luma.gallery.data.TransferController.update(de.luma.gallery.data.TransferSnapshot()) }
+    }
+
     @Test fun aNewSearchTermDropsSelectedItemsThatAreNoLongerShown() {
         compose.setContent { GalleryApp(vm) }
         loaded()

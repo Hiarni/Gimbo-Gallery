@@ -613,7 +613,7 @@ fun GalleryApp(vm: GalleryViewModel) {
                     // Ohne untere Navigation übernimmt die Leiste selbst den Abstand zu den Systemtasten
                     Column((if(wide) Modifier.navigationBarsPadding() else Modifier).onSizeChanged { bottomBarHeight = it.height }) {
                     if(!filesOpen && !vaultOpen && !duplicatesOpen && !creativeOpen && opened==null && reviewIds==null && collageIds==null) GalleryTasks(state,transfer,vm,
-                        onFiles={filesOpen=true},onDuplicates={duplicatesOpen=true},onMoods={creativeOpen=true},onVault={vaultSources=emptyList();vaultOpen=true},onCloud={trashOpen=false;if(projectsOpen) {projectsOpen=false;vm.closeEditor()};settingsOpen=true})
+                        onFiles={trashOpen=false;filesOpen=true},onDuplicates={duplicatesOpen=true},onMoods={creativeOpen=true},onVault={vaultSources=emptyList();vaultOpen=true},onCloud={trashOpen=false;if(projectsOpen) {projectsOpen=false;vm.closeEditor()};settingsOpen=true})
                     if (navShown) Column {
                         if(picking!=null) Surface(Modifier.fillMaxWidth().padding(horizontal=12.dp),shape=RoundedCornerShape(24.dp),color=MaterialTheme.colorScheme.primaryContainer) {
                             Row(Modifier.padding(start=20.dp,end=8.dp,top=6.dp,bottom=6.dp),verticalAlignment=Alignment.CenterVertically) {
