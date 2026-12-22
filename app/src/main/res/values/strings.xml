@@ -960,6 +960,7 @@
     <string name="update_privacy">Only asks GitHub for the latest version. No photos, no personal data and no usage statistics leave your device.</string>
     <string name="update_badge">Update</string>
     <string name="update_offline">No connection to GitHub</string>
+    <string name="update_rate_limited">GitHub is not accepting requests right now. Try again later.</string>
     <string name="update_download_failed">The download failed</string>
     <string name="update_invalid">The downloaded file is not a valid update</string>
     <string name="update_install_failed">The update could not be installed</string>

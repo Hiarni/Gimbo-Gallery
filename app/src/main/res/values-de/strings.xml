@@ -951,6 +951,7 @@
     <string name="update_privacy">Fragt nur GitHub nach der neuesten Version. Keine Fotos, keine persönlichen Daten und keine Nutzungsstatistik verlassen dein Gerät.</string>
     <string name="update_badge">Update</string>
     <string name="update_offline">Keine Verbindung zu GitHub</string>
+    <string name="update_rate_limited">GitHub nimmt gerade keine Abfragen an. Später erneut versuchen.</string>
     <string name="update_download_failed">Der Download ist fehlgeschlagen</string>
     <string name="update_invalid">Die geladene Datei ist kein gültiges Update</string>
     <string name="update_install_failed">Das Update ließ sich nicht installieren</string>

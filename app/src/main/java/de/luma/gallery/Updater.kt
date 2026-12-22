@@ -105,10 +105,11 @@ object Updater {
         if (busy) return@exclusive
         val before = infoOf(state)
         state = UpdateState.Checking
-        val info = runCatching { latest() }
+        val info = runCatching { latest(ctx) }
         prefs(ctx).edit().putLong("checked", System.currentTimeMillis()).apply()
         state = when {
-            info.isFailure -> before?.let { UpdateState.Available(it) } ?: UpdateState.Failed(R.string.update_offline, null)
+            info.isFailure -> before?.let { UpdateState.Available(it) }
+                ?: UpdateState.Failed(if (info.exceptionOrNull() is RateLimited) R.string.update_rate_limited else R.string.update_offline, null)
             // Neuere Version ohne gültige Signatur: sagen statt „aktuell“, installiert wird sie nie
             info.getOrNull()?.let { newer(BuildConfig.VERSION_NAME, it.version) && it.sha256.isEmpty() } == true -> UpdateState.Failed(R.string.update_unsigned, null)
             info.getOrNull()?.let { newer(BuildConfig.VERSION_NAME, it.version) } == true -> UpdateState.Available(info.getOrNull()!!)
@@ -174,11 +175,22 @@ object Updater {
         setRequestProperty("User-Agent", "Gimbo-Gallery")
     }
 
-    private fun latest(): UpdateInfo? {
-        val c = open(API).apply { setRequestProperty("Accept", "application/vnd.github+json") }
+    internal class RateLimited : Exception()
+    // GitHub erlaubt 60 Abfragen je Stunde und Adresse (Mobilfunk teilt Adressen): unverändert (304) zählt nicht, die gemerkte Antwort gilt weiter
+    internal fun releaseText(code: Int, cached: String?, read: () -> String): String = when {
+        code == 304 && cached != null -> cached
+        code == 403 || code == 429 -> throw RateLimited()
+        else -> { kotlin.check(code == 200) { "HTTP $code" }; read() }
+    }
+
+    private fun latest(ctx: Context): UpdateInfo? {
+        val p = prefs(ctx); val cached = p.getString("body", null)
+        val c = open(API).apply { setRequestProperty("Accept", "application/vnd.github+json")
+            if (cached != null) p.getString("etag", null)?.let { setRequestProperty("If-None-Match", it) } }
         try {
-            kotlin.check(c.responseCode == 200) { "HTTP ${c.responseCode}" }
-            return parseRelease(c.inputStream.bufferedReader().use { it.readText() })
+            val text = releaseText(c.responseCode, cached) { c.inputStream.bufferedReader().use { it.readText() }
+                .also { p.edit().putString("body", it).putString("etag", c.getHeaderField("ETag")).apply() } }
+            return parseRelease(text)
         } finally {
             c.disconnect()
         }

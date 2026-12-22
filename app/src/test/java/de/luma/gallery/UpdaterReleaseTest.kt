@@ -2,6 +2,7 @@ package de.luma.gallery
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import java.security.KeyPairGenerator
 import java.security.Signature
 import java.security.spec.ECGenParameterSpec
@@ -50,6 +51,15 @@ class UpdaterReleaseTest {
         assertEquals("", parse(release(digest = "cd".repeat(32)))!!.sha256)
         assertEquals("", parse(release(signature = sign("Gimbo-Gallery-2.31.0.apk\n$sha")))!!.sha256)
         assertEquals("", Updater.parseRelease(release())!!.sha256)
+    }
+
+    // Unverändert (304) gilt die gemerkte Antwort; GitHubs Abfragegrenze ist kein Verbindungsfehler
+    @Test fun unchangedAnswersReuseTheCacheAndTheRateLimitIsNamed() {
+        assertEquals("cached", Updater.releaseText(304, "cached") { error("read") })
+        assertEquals("fresh", Updater.releaseText(200, "cached") { "fresh" })
+        assertThrows(Updater.RateLimited::class.java) { Updater.releaseText(403, "cached") { "x" } }
+        assertThrows(Updater.RateLimited::class.java) { Updater.releaseText(429, null) { "x" } }
+        assertThrows(IllegalStateException::class.java) { Updater.releaseText(304, null) { "x" } }
     }
 
     @Test fun ignoresDraftsAndPrereleases() {
