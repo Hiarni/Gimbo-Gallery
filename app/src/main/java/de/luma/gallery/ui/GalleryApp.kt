@@ -273,10 +273,6 @@ fun GalleryApp(vm: GalleryViewModel) {
     LaunchedEffect(virtualAlbumId, state.albumsLoading, state.albumsError, virtualAlbum?.id) {
         if (virtualAlbumId != null && !state.albumsLoading && state.albumsError == null && virtualAlbum == null) virtualAlbumId = null
     }
-    LaunchedEffect(virtualAlbum?.mediaIds, state.media) {
-        val available=state.media.map {it.id}.toHashSet()
-        selection = selection.filter { id -> id in available && (virtualAlbumId == null || id in virtualAlbum?.mediaIds.orEmpty()) }.toSet()
-    }
     var permissionsVersion by remember { mutableIntStateOf(0) }
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         permissionsVersion++
@@ -385,9 +381,10 @@ fun GalleryApp(vm: GalleryViewModel) {
     var permissionSetup by rememberSaveable { mutableStateOf(PermissionSetup.showOnStart(PermissionSetup.done(context), external != null, activity?.intent?.action)) }
     if (permissionSetup) PermissionSetupDialog(onChanged = { permissionsVersion++; vm.refresh() }, onClose = { permissionSetup = false })
     val picking = external?.takeIf { it.kind == de.luma.gallery.ExternalKind.PICK }
-    // Neuer Suchbegriff oder aufgehobener Favorit: Auswahl auf die sichtbaren Medien kürzen, sonst träfen Löschen oder Archivieren Unsichtbares
-    LaunchedEffect(page, query, visibleMedia) {
-        if ((page == 4 || filter == MediaFilter.FAVORITES) && selection.isNotEmpty()) {
+    // Was nicht mehr im Raster steht (Suchbegriff, aufgehobener Favorit, gelöscht, aus dem Album genommen, archiviert in einer anderen Ansicht),
+    // fällt aus der Auswahl: sonst träfen Löschen, Teilen oder Archivieren Unsichtbares
+    LaunchedEffect(visibleMedia) {
+        if (!duplicatesOpen && selection.isNotEmpty()) {
             val shown = visibleMedia.mapTo(HashSet()) { it.id }
             val kept = selection.filterTo(HashSet()) { it in shown }
             if (kept.size != selection.size) selection = kept

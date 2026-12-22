@@ -180,6 +180,18 @@ class GallerySelectionFlowTest {
         compose.runOnIdle { assertEquals(emptySet<String>(), vm.gallerySelection) }
     }
 
+    // Anderswo archiviert (etwa in der Vollansicht): das Foto verschwindet aus dem Raster und darf nicht ausgewählt bleiben
+    @Test fun mediaArchivedElsewhereLeaveTheSelection() {
+        compose.setContent { GalleryApp(vm) }
+        loaded()
+        val photo = vm.state.value.media.first { !it.isVideo }
+        compose.onNodeWithContentDescription(photo.name).performScrollTo().performTouchInput { longClick() }
+        compose.onNodeWithText("1 ausgewählt").assertExists()
+        compose.runOnIdle { vm.archive(setOf(photo.id), true) }
+        compose.waitForIdle()
+        compose.runOnIdle { assertEquals(emptySet<String>(), vm.gallerySelection) }
+    }
+
     // Eine Benachrichtigung (Duplikate, Stimmungen, Einstellungen, Kachel) darf eine offene Collage nicht ohne Rückfrage verwerfen
     @Test fun aNotificationKeepsAnOpenCollage() {
         compose.setContent { GalleryApp(vm) }
