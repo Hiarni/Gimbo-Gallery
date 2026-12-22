@@ -31,9 +31,12 @@ object VaultInbox {
         // Kopien aus 2.1.0 lagen im Cache; gleicher Pfadname im Provider, darum passen gespeicherte Verweise nach dem Verschieben wieder
         File(context.cacheDir,"vault-inbox").listFiles()?.forEach {dir.mkdirs();it.renameTo(File(dir,it.name))}
     }
-    // Manche Apps teilen Dateien, deren Anbieter keinen Typ nennt; dann gilt der Typ der Freigabe selbst
-    internal fun mimeOf(context:Context,uri:Uri,shared:String?):String? =
-        (context.contentResolver.getType(uri) ?: shared)?.takeIf {it.startsWith("image/") || it.startsWith("video/")}
+    // Manche Apps teilen Dateien, deren Anbieter keinen Typ nennt; dann gilt der Typ der Freigabe selbst.
+    // Nur für content://: ein file://-Pfad könnte auf eigene private Dateien zeigen, die die Galerie mit ihren Rechten lesen würde
+    internal fun mimeOf(context:Context,uri:Uri,shared:String?):String? {
+        if(uri.scheme!=android.content.ContentResolver.SCHEME_CONTENT) return null
+        return (context.contentResolver.getType(uri) ?: shared)?.takeIf {it.startsWith("image/") || it.startsWith("video/")}
+    }
     fun receive(context:Context,uris:List<Uri>,shared:String?=null,check:()->Unit={}):List<GalleryMedia> {
         val folder=folder(context).apply {mkdirs()}
         // Ohne Schlüssel ist der Auftrag nicht lesbar: dann nur aufräumen, wenn keiner offen ist (mit Schlüssel erledigt das VaultController.unlock)

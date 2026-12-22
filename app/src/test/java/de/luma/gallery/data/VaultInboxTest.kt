@@ -29,6 +29,7 @@ class VaultInboxTest {
         assertEquals("image/jpeg", VaultInbox.mimeOf(app, uri, "image/jpeg"))
         assertNull(VaultInbox.mimeOf(app, uri, null))
         assertNull(VaultInbox.mimeOf(app, uri, "application/pdf"))
+        assertNull(VaultInbox.mimeOf(app, Uri.parse("file:///data/data/${app.packageName}/shared_prefs/luma.xml"), "image/jpeg"))
     }
     private class Untyped : android.content.ContentProvider() {
         override fun onCreate() = true
