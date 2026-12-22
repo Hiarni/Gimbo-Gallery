@@ -116,6 +116,15 @@ class TrashViewModelTest {
         assertEquals(setOf("other", "mine", "both"), vm.state.value.favorites)
     }
 
+    // Neue Bibliothek: die Suchtabelle der alten wird frei, statt die vorige Bibliothek im Speicher zu halten
+    @Test fun aChangedLibraryReleasesTheOldSearchTable() = runBlocking {
+        await { !vm.state.value.loading }
+        vm.searchTable = Triple(vm.state.value.media, java.util.Locale.ROOT, emptyMap())
+        provider.rows += TrashRepositoryTest.Row(77, trashed = false)
+        vm.refresh()
+        await { vm.state.value.media.any { it.id.endsWith("/77") } }
+        assertNull(vm.searchTable)
+    }
     // Die Rückkehr direkt nach dem Start (ON_RESUME) darf die eben geladene Bibliothek nicht ein zweites Mal ganz lesen
     @Test fun returningRightAfterTheStartDoesNotLoadTheLibraryAgain() = runBlocking {
         provider.rows += TrashRepositoryTest.Row(1, trashed = false)

@@ -246,13 +246,16 @@ fun GalleryApp(vm: GalleryViewModel) {
     // Suchtexte nur auf der Suchseite und nur einmal je Bibliothek; Favoriten zählen nur für den Favoriten-Filter
     // Im Hintergrund, sobald die Suchseite offen ist: Tippen wartet dann nicht auf 100.000 Datumsformate
     // Die Tabelle bleibt im ViewModel: zurück auf der Suchseite oder nach dem Drehen wird sonst alles im Hauptthread gebaut
-    fun currentSearchTable() = vm.searchTable?.takeIf { it.first === state.media && it.second == locale }?.third
-    val searchKeys by produceState(currentSearchTable(), state.media, locale, page == 4) {
-        // Alte Tabelle bis zur neuen behalten: sonst baut jeder Tastendruck alle Suchtexte im Hauptthread neu
-        if (page != 4) return@produceState
-        value = currentSearchTable() ?: kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { mediaSearchKeys(state.media, locale) }
-            .also { vm.searchTable = Triple(state.media, locale, it) }
+    fun currentSearchTable() = vm.searchTable?.takeIf { it.first === state.media && it.second == locale }
+    val searchTable by produceState(currentSearchTable(), state.media, locale, page == 4) {
+        // Keine alte Tabelle festhalten: sie hielte die vorige Bibliothek im Speicher. Bis die neue fertig ist, zeigt die Suche ungefiltert
+        value = currentSearchTable()
+        if (page != 4 || value != null) return@produceState
+        val media = state.media
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { Triple(media, locale, mediaSearchKeys(media, locale)) }.also { vm.searchTable = it }
     }
+    // Nur die Tabelle genau dieser Bibliothek: eine aus der noch leeren Liste kennt keine IDs, jeder Treffer liefe dann über den Hauptthread
+    val searchKeys = searchTable?.takeIf { it.first === state.media && it.second == locale }?.third
     val selectFilter = if(archivedOpen || duplicatesOpen) MediaFilter.ALL else filter
     val visibleMedia = remember(albumLibrary, selectFilter, archivedOpen, state.favorites.takeIf { selectFilter == MediaFilter.FAVORITES }, page, query, album, state.settings.newestFirst, state.settings.sort, locale,duplicatesOpen,searchKeys) {
         // Bis die Suchtexte fertig sind ungefiltert: sonst baute der erste Tastendruck alle Suchtexte im Hauptthread selbst

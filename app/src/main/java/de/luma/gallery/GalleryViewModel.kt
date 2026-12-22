@@ -447,6 +447,8 @@ class GalleryViewModel @JvmOverloads constructor(application: Application,
                     val previous = state.value.media
                     val unchanged = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { library == previous }
                     mutableState.update { val same = unchanged && it.media === previous; it.copy(media = if(same) it.media else library, importedReferences=repository.importedReferences(),loading = false, libraryRevision = it.libraryRevision + if(same) 0 else 1) }
+                    // Neue Liste: die Suchtabelle der alten hielte sonst die ganze vorige Bibliothek im Speicher
+                    if (state.value.media !== previous) searchTable = null
                     forgetMissingAssignments(library)
                 } catch (error: Exception) {
                     if (error is CancellationException) throw error
