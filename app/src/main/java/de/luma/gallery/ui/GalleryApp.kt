@@ -163,8 +163,9 @@ fun GalleryApp(vm: GalleryViewModel) {
         onDispose {if(vaultOpen) activity?.window?.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)}
     }
     var duplicatesOpen by rememberSaveable {mutableStateOf(false)}
-    var duplicatePreviewIds by rememberSaveable {mutableStateOf<List<String>?>(null)}
-    var duplicateSelection by rememberSaveable {mutableStateOf(emptyList<String>())}
+    // Duplikat-Gruppen und „Überzählige auswählen“ haben keine Obergrenze: begrenzt speichern, sonst stürzt die App beim Wechsel in den Hintergrund ab
+    var duplicatePreviewIds by rememberIdList(boundedIds) {null}
+    var duplicateSelection by rememberIdList(boundedTransferIds) {emptyList()}
     var creativeOpen by rememberSaveable {mutableStateOf(false)}
     var creativeIds by rememberIdList<List<String>?>(boundedIds) {null}
     var creativeTitle by rememberSaveable {mutableStateOf("")}
