@@ -381,8 +381,9 @@ fun GalleryApp(vm: GalleryViewModel) {
     LaunchedEffect(Unit) { vm.messages.collect { snackbar.showSnackbar(it) } }
     LaunchedEffect(transfer.event) { if (transfer.event > vm.handledTransferEvent) { vm.handledTransferEvent=transfer.event; vm.refresh(); transfer.message?.let { snackbar.showSnackbar(it) } } }
     val external by vm.external.collectAsStateWithLifecycle()
-    // Einmal beim ersten normalen Start alle Berechtigungen abfragen, nicht bei „Öffnen mit“ oder Fotoauswahl
-    var permissionSetup by rememberSaveable { mutableStateOf(!PermissionSetup.done(context) && external == null) }
+    // Einmal beim ersten normalen Start alle Berechtigungen abfragen, nicht bei „Öffnen mit“, Teilen oder Fotoauswahl
+    // (die Anfrage einer anderen App kommt erst nach dem ersten Bild an, die Startart steht aber schon fest)
+    var permissionSetup by rememberSaveable { mutableStateOf(PermissionSetup.showOnStart(PermissionSetup.done(context), external != null, activity?.intent?.action)) }
     if (permissionSetup) PermissionSetupDialog(onChanged = { permissionsVersion++; vm.refresh() }, onClose = { permissionSetup = false })
     val picking = external?.takeIf { it.kind == de.luma.gallery.ExternalKind.PICK }
     // Neuer Suchbegriff oder aufgehobener Favorit: Auswahl auf die sichtbaren Medien kürzen, sonst träfen Löschen oder Archivieren Unsichtbares

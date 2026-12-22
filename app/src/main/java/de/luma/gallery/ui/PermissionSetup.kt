@@ -29,6 +29,8 @@ object PermissionSetup {
     private fun prefs(ctx: Context) = ctx.getSharedPreferences("setup", Context.MODE_PRIVATE)
     fun done(ctx: Context) = prefs(ctx).getBoolean("permissions", false)
     fun markDone(ctx: Context) = prefs(ctx).edit().putBoolean("permissions", true).apply()
+    // Nur beim normalen Start fragen: bei „Öffnen mit“, Teilen oder Auswahl verdeckte der Dialog die Anfrage der anderen App
+    fun showOnStart(done: Boolean, external: Boolean, action: String?) = !done && !external && (action == null || action == android.content.Intent.ACTION_MAIN)
 
     fun mediaPermissions() = when {
         Build.VERSION.SDK_INT >= 34 -> listOf(Manifest.permission.READ_MEDIA_IMAGES, Manifest.permission.READ_MEDIA_VIDEO, Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED)

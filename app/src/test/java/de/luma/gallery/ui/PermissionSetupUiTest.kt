@@ -29,4 +29,15 @@ class PermissionSetupUiTest {
         assertTrue(PermissionSetup.done(context))
         assertTrue(PermissionSetup.missingRuntime(context).isNotEmpty())
     }
+
+    // Erster Start über „Öffnen mit“, Bearbeiten oder Teilen: die Abfrage darf die Anfrage der anderen App nicht verdecken
+    @Test fun onlyANormalStartShowsTheSetup() {
+        assertTrue(PermissionSetup.showOnStart(false, false, android.content.Intent.ACTION_MAIN))
+        assertTrue(PermissionSetup.showOnStart(false, false, null))
+        listOf(android.content.Intent.ACTION_VIEW, android.content.Intent.ACTION_EDIT, android.content.Intent.ACTION_SEND).forEach {
+            assertFalse(it, PermissionSetup.showOnStart(false, false, it))
+        }
+        assertFalse(PermissionSetup.showOnStart(true, false, null))
+        assertFalse(PermissionSetup.showOnStart(false, true, null))
+    }
 }
