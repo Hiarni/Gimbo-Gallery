@@ -99,6 +99,8 @@ internal fun MediaViewer(item: GalleryMedia, state: GalleryState, onBack: () -> 
             ViewerGesture.NONE, ViewerGesture.ZOOM -> Unit
         }
     }
+    // Die Berührungserkennung startet je Bild nur einmal und hielte sonst den Stand vor dem Laden der Bibliothek fest
+    val onGesture by rememberUpdatedState<(ViewerGesture)->Unit> {gesture(it)}
     var back by remember {mutableFloatStateOf(0f)}
     androidx.activity.compose.PredictiveBackHandler(!info) {progress->
         try {progress.collect {back=it.progress};leave()} catch(e:kotlinx.coroutines.CancellationException) {back=0f;throw e}
@@ -168,7 +170,7 @@ internal fun MediaViewer(item: GalleryMedia, state: GalleryState, onBack: () -> 
                 val swiped = when {pull > size.height * .18f -> gestures.swipeDown; pull < -size.height * .12f -> gestures.swipeUp; else -> null}
                 if (swiped == ViewerGesture.CLOSE) {leave();return@awaitEachGesture}
                 pull = 0f
-                if (swiped != null) {gesture(swiped);return@awaitEachGesture}
+                if (swiped != null) {onGesture(swiped);return@awaitEachGesture}
                 if(exiting) leave() else zoom=zoom.coerceAtLeast(1f)
                 if (!exiting && !transformed && abs(drag.x) > size.width * .15f && abs(drag.x) > abs(drag.y)) {
                     if (drag.x < 0 && next) move(1) else if (drag.x > 0 && previous) move(-1)
@@ -181,7 +183,7 @@ internal fun MediaViewer(item: GalleryMedia, state: GalleryState, onBack: () -> 
                 haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress); playMotion(true) },
             onDoubleTap = if (state.settings.doubleTap == ViewerGesture.NONE) null else { tap ->
             // Doppeltipp zoomt auf die angetippte Stelle und wieder zurück, oder löst die eingestellte Aktion aus
-            if (state.settings.doubleTap != ViewerGesture.ZOOM) gesture(state.settings.doubleTap)
+            if (state.settings.doubleTap != ViewerGesture.ZOOM) onGesture(state.settings.doubleTap)
             else if(!item.isVideo) {
                 val fromZoom = zoom; val fromOffset = offset
                 val toZoom = if (zoom > 1.01f) 1f else 2.5f

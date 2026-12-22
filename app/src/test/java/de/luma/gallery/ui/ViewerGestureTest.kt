@@ -49,6 +49,15 @@ class ViewerGestureTest {
         compose.onNodeWithText("Delete").assertIsNotEnabled()
     }
 
+    // Berührt, bevor die Bibliothek geladen war: danach wirkt „Favorit“ trotzdem
+    @Test fun aGestureWorksAfterTheLibraryArrivesLate() {
+        val settings=AppSettings(swipeUp=ViewerGesture.FAVORITE,swipeDown=ViewerGesture.NONE);var favorites=0
+        val state=androidx.compose.runtime.mutableStateOf(GalleryState(settings=settings))
+        compose.setContent {LumaTheme(settings) {MediaViewer(media,state.value,{},{},{favorites++},{},{},{},false,false,inLibrary=state.value.media.isNotEmpty())}}
+        swipe(-300f);compose.runOnIdle {assertEquals(0,favorites);state.value=state.value.copy(media=listOf(media))}
+        swipe(-300f);compose.runOnIdle {assertEquals(1,favorites)}
+    }
+
     @Test fun pullingDownAndBackKeepsTheViewerOpen() {
         show(AppSettings())
         swipe(300f,-300f)
