@@ -121,6 +121,16 @@ class DocumentTools(context: Context) {
     internal data class Fingerprint(val size: Long, val sha256: String)
     internal suspend fun fingerprint(uri: Uri, strict: Boolean = false): Fingerprint = OriginalStreams.open(context, uri, strict).use { hashWhileActive(it) }
     // Beginnt die Quelle genau mit diesen Bytes? Nur dann ist eine kleinere gleichnamige Datei die halbe Kopie eines abgebrochenen Laufs
+    // Eine Datei unter dem vorgemerkten Namen gehört nur dann zu uns, wenn sie leer ist oder genau so beginnt wie die Quelle;
+    // eine fremde Datei, die inzwischen dort liegt (Sync, Nutzer), wird weder überschrieben noch verworfen
+    internal suspend fun isPartialCopy(entry: DocumentEntry, source: Uri): Boolean {
+        if (entry.size == 0L) return true
+        val sourceSize = find(source)?.size ?: return false
+        if (sourceSize >= 0 && entry.size > sourceSize) return false
+        val part = try { fingerprint(entry.uri) } catch (_: java.io.IOException) { return false } catch (_: SecurityException) { return false }
+        return (sourceSize < 0 || part.size <= sourceSize) && startsWith(source, part)
+    }
+
     // Die halbe Kopie kann mit oder ohne Standort entstanden sein (Freigabe seither erteilt oder entzogen): beide Fassungen vergleichen
     internal suspend fun startsWith(source: Uri, part: Fingerprint): Boolean {
         suspend fun matches(open: () -> java.io.InputStream?): Boolean = try {

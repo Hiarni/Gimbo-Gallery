@@ -80,8 +80,8 @@ object TransferController {
             node.target ?: node.targetName?.let { name ->
                 val parent = if (node.parent < 0) task.destination else task.nodes[node.parent].target ?: return@mapNotNull null
                 val listed = listings.getOrPut(parent) { runCatching { tools.children(Uri.parse(parent)) }.getOrDefault(emptyList()) }
-                // Ist die Quelle fort, kann die Datei die vom Nutzer selbst hierher verschobene einzige Kopie sein
-                listed.firstOrNull { !it.directory && it.name == name && it.uri.toString() !in owned }?.takeIf { runCatching { tools.find(node.source.toUri()) }.getOrNull() != null }?.uri?.toString()
+                // Ist die Quelle fort, kann die Datei die vom Nutzer selbst hierher verschobene einzige Kopie sein; eine fremde Datei gleichen Namens bleibt ebenso
+                listed.firstOrNull { !it.directory && it.name == name && it.uri.toString() !in owned }?.takeIf { runCatching { tools.isPartialCopy(it, node.source.toUri()) }.getOrDefault(false) }?.uri?.toString()
             }
         }
     }

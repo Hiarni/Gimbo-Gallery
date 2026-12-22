@@ -125,6 +125,17 @@ class ResumableTransferTest {
         assertTrue(provider.records.containsKey("source"))
         assertEquals("outside",provider.records.getValue("source").parent)
     }
+    // Liegt nach dem Abbruch eine fremde Datei unter dem vorgemerkten Namen (Sync, Nutzer), bleibt sie unberührt
+    @Test fun aForeignFileUnderAPlannedNameIsNeitherAdoptedNorDiscarded()=runBlocking {
+        provider.addFolder("folder","root","Folder");provider.add("a","folder","A.jpg",byteArrayOf(1,2))
+        assertTrue(runCatching{ResumableTransfer(context){if(it.nodes.any{n->n.hash!=null})throw java.io.IOException() else TransferJournal(context).write(it)}.run(task("folder")){} }.isFailure)
+        val saved=TransferJournal(context).read()!!
+        val planned=provider.records.entries.single{it.key.startsWith("new-") && it.value.name=="A.jpg"}
+        planned.value.file!!.writeBytes(byteArrayOf(7))
+        assertTrue(TransferController.partialTargets(context,saved).isEmpty())
+        engine().run(saved){}
+        assertArrayEquals(byteArrayOf(7),planned.value.file!!.readBytes())
+    }
     @Test fun lossOfTheJournalAfterCreatingFilesAdoptsThemByTheirPlannedNames()=runBlocking {
         provider.addFolder("folder","root","Folder");provider.add("a","folder","A.jpg",byteArrayOf(1));provider.add("b","folder","B.jpg",byteArrayOf(2))
         provider.add("taken","target","Folder",byteArrayOf(3))

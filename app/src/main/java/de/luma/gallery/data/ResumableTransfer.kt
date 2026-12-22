@@ -88,7 +88,7 @@ internal class ResumableTransfer(private val context: Context, private val check
                 }
                 val planned = requireNotNull(node.targetName)
                 // Nie eine Datei übernehmen, die schon einem anderen Eintrag gehört (Anbieter hat dessen Namen geändert)
-                val created = listed.firstOrNull { entry -> entry.name == planned && task.nodes.none { it.target == entry.uri.toString() } }?.uri ?: requireNotNull(DocumentsContract.createDocument(resolver, destination, node.mime, planned))
+                val created = listed.firstOrNull { entry -> entry.name == planned && task.nodes.none { it.target == entry.uri.toString() } && tools.isPartialCopy(entry, Uri.parse(node.source)) }?.uri ?: requireNotNull(DocumentsContract.createDocument(resolver, destination, node.mime, planned))
                 node.target = created.toString(); node.targetName = tools.describe(created).name
                 if (listed.none { it.uri == created }) targets[destination] = listed + DocumentEntry(created, node.targetName!!, node.mime, 0)
                 // Ändert der Anbieter den Namen, fände ein Neustart die Datei nicht wieder: dann sofort sichern
