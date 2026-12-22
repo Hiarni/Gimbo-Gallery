@@ -940,8 +940,8 @@
     <string name="backup_replace_title">Replace existing file?</string>
     <string name="backup_replace">Replace</string>
     <plurals name="backup_saved_skipped">
-        <item quantity="one">Backup saved. %1$d missing or unreadable file was skipped.</item>
-        <item quantity="other">Backup saved. %1$d missing or unreadable files were skipped.</item>
+        <item quantity="one">Backup saved. %1$d missing or unreadable file, or file over 20 GB, was skipped.</item>
+        <item quantity="other">Backup saved. %1$d missing or unreadable files, or files over 20 GB, were skipped.</item>
     </plurals>
     <plurals name="backup_projects_skipped">
         <item quantity="one">%1$d project that uses them was left out.</item>

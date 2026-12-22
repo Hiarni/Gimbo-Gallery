@@ -59,7 +59,7 @@ class MediaArchive(private val context: Context, private val backups: ProjectBac
         // Das Verzeichnis entsteht erst nach dem Kopieren: was nicht hineinpasst, vorher ablehnen statt nach Stunden
         requireMessage(manifestEstimate(projectsJson, sources) <= MAX_MANIFEST, R.string.backup_too_large)
         // Auf dem Gerät gespeichert: vorher prüfen, ob es passt, statt das Gerät nach Stunden vollzuschreiben und dann zu scheitern
-        targetFree(uri)?.let { free -> requireMessage(free + BackupController.existingBytes(context, uri) > sources.sumOf { it.size.coerceAtLeast(0) } + 64L * 1024 * 1024, R.string.archive_space_needed) }
+        targetFree(uri)?.let { free -> requireMessage(free + BackupController.existingBytes(context, uri) > archiveBytes(sources) + 64L * 1024 * 1024, R.string.archive_space_needed) }
         val needed = referenced.mapTo(HashSet()) { it.uri.toString() }
         val missing = mutableSetOf<String>()
         var skipped = 0
@@ -71,7 +71,8 @@ class MediaArchive(private val context: Context, private val backups: ProjectBac
             zip.setLevel(0)
             for ((index, source) in sources.withIndex()) {
                 ensureActive()
-                val opened = readable(source)
+                // Zu große Dateien wie nicht lesbare überspringen: sonst bräche erst das Kopieren ab, und mit ihnen gelänge nie ein Archiv
+                val opened = if (source.size > MAX_FILE) null else readable(source)
                 if (opened == null) { if (source.uri.toString() in needed) missing += source.uri.toString() else skipped++; progress(index+1,sources.size); continue }
                 val entry = "media/${entries.size + incomplete.size}"
                 val result = try { opened.second.use { input -> zip.putNextEntry(ZipEntry(entry)); copy(SourceStream(input), zip, MAX_FILE) } } catch (_: SourceFailure) { null }
@@ -252,6 +253,7 @@ class MediaArchive(private val context: Context, private val backups: ProjectBac
         private const val EXTERNAL_STORAGE = "com.android.externalstorage.documents"
         // Schreiben: so viele Einträge passen mit üblichen Namen sicher ins 32-MB-Verzeichnis; Lesen nimmt auch ältere, größere Archive an
         // Vor dem Dateiwähler prüfbar: sonst legt der Nutzer erst eine Datei an, und die Sicherung scheitert danach
-        fun fits(media: List<GalleryMedia>) = media.size <= MAX_FILES && media.sumOf { it.size.coerceAtLeast(0) } <= MAX_TOTAL
+        fun fits(media: List<GalleryMedia>) = media.size <= MAX_FILES && archiveBytes(media) <= MAX_TOTAL
+        private fun archiveBytes(media: List<GalleryMedia>) = media.sumOf { if (it.size in 0..MAX_FILE) it.size else 0L }
         const val MAX_FILES = 60_000; const val MAX_READ_FILES = 100_000; const val MAX_MANIFEST = 32 * 1024 * 1024; const val MAX_FILE = 20L * 1024 * 1024 * 1024; const val MAX_TOTAL = 100L * 1024 * 1024 * 1024 }
 }

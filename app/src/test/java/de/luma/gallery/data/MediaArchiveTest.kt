@@ -183,12 +183,21 @@ class MediaArchiveTest {
         assertEquals(listOf("Photo.jpg"),review.media.map{it.source.name});assertEquals(listOf("Kept"),review.backup.projects.map{it.name})
         assertEquals(review.media.size,archive.validate(review.file,content=false).media.size)
     }
+    // Eine Datei über der Grenze je Datei verhindert nicht das ganze Archiv
+    @Test fun aFileOverTheLimitIsSkippedAndTheRestIsArchived()=runBlocking {
+        provider.add("huge","root","Huge.jpg",byteArrayOf(1))
+        val huge=GalleryMedia("huge",uri("huge"),"Huge.jpg","Album",0,size=MediaArchive.MAX_TOTAL+1)
+        assertTrue(MediaArchive.fits(listOf(source,huge)))
+        val target=DocumentsContract.createDocument(context.contentResolver,uri("target"),"application/zip","Skipped.zip")!!
+        assertEquals(1,archive.write(target,listOf(huge,source)).skipped)
+        assertEquals(listOf("Photo.jpg"),read(target).media.map {it.source.name})
+    }
     @Test fun tooLargeLibraryIsRejectedBeforeTheDestinationIsTouched():Unit=runBlocking {
         val target=DocumentsContract.createDocument(context.contentResolver,uri("target"),"application/zip","Big.zip")!!
-        val huge=source.copy(size=MediaArchive.MAX_TOTAL+1)
+        val huge=List(6) {source.copy(id="huge-$it",uri=uri("huge-$it"),size=MediaArchive.MAX_FILE)}
         // Schon vor dem Dateiwähler erkennbar
-        assertFalse(MediaArchive.fits(listOf(huge)));assertTrue(MediaArchive.fits(listOf(source)))
-        val failure=runCatching{archive.write(target,listOf(huge))}.exceptionOrNull()
+        assertFalse(MediaArchive.fits(huge));assertTrue(MediaArchive.fits(listOf(source)))
+        val failure=runCatching{archive.write(target,huge)}.exceptionOrNull()
         assertEquals(de.luma.gallery.R.string.backup_too_large,(failure as de.luma.gallery.localization.ResourceFailure).messageRes)
         assertEquals(0L,provider.records.getValue(DocumentsContract.getDocumentId(target)).file!!.length())
     }

@@ -931,8 +931,8 @@
     <string name="backup_replace_title">Vorhandene Datei ersetzen?</string>
     <string name="backup_replace">Ersetzen</string>
     <plurals name="backup_saved_skipped">
-        <item quantity="one">Sicherung gespeichert. %1$d fehlende oder nicht lesbare Datei wurde übersprungen.</item>
-        <item quantity="other">Sicherung gespeichert. %1$d fehlende oder nicht lesbare Dateien wurden übersprungen.</item>
+        <item quantity="one">Sicherung gespeichert. %1$d fehlende, nicht lesbare oder über 20 GB große Datei wurde übersprungen.</item>
+        <item quantity="other">Sicherung gespeichert. %1$d fehlende, nicht lesbare oder über 20 GB große Dateien wurden übersprungen.</item>
     </plurals>
     <plurals name="backup_projects_skipped">
         <item quantity="one">%1$d Projekt, das sie verwendet, wurde ausgelassen.</item>
