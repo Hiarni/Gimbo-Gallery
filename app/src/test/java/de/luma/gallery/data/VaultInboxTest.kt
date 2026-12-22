@@ -38,6 +38,27 @@ class VaultInboxTest {
         assertNull(VaultInbox.mimeOf(app, uri, "application/pdf"))
         assertNull(VaultInbox.mimeOf(app, Uri.parse("file:///data/data/${app.packageName}/shared_prefs/luma.xml"), "image/jpeg"))
     }
+    // Eine unlesbare Datei (Cloud nicht geladen, zu groß) fehlt nur selbst, die übrigen kommen in den Tresor
+    @Test fun oneUnreadableShareDoesNotDiscardTheOthers() {
+        TestPlatform.resetFileProvider(app)
+        org.robolectric.shadows.ShadowContentResolver.registerProviderInternal("share.test", Shared().apply { attachInfo(app, android.content.pm.ProviderInfo().apply { authority = "share.test" }) })
+        val copies = VaultInbox.receive(app, listOf(Uri.parse("content://share.test/good"), Uri.parse("content://share.test/bad"), Uri.parse("content://share.test/good2")))
+        assertEquals(2, copies.size)
+        assertEquals(2, VaultInbox.folder(app).listFiles()!!.size)
+    }
+    private class Shared : android.content.ContentProvider() {
+        override fun onCreate() = true
+        override fun getType(uri: Uri): String? = "image/jpeg"
+        override fun openFile(uri: Uri, mode: String): android.os.ParcelFileDescriptor {
+            if (uri.lastPathSegment == "bad") throw java.io.FileNotFoundException("not downloaded")
+            val file = File.createTempFile("share", ".jpg").apply { deleteOnExit(); writeBytes(byteArrayOf(1, 2, 3)) }
+            return android.os.ParcelFileDescriptor.open(file, android.os.ParcelFileDescriptor.MODE_READ_ONLY)
+        }
+        override fun query(uri: Uri, p: Array<out String>?, s: String?, a: Array<out String>?, o: String?) = null
+        override fun insert(uri: Uri, values: android.content.ContentValues?) = null
+        override fun delete(uri: Uri, s: String?, a: Array<out String>?) = 0
+        override fun update(uri: Uri, v: android.content.ContentValues?, s: String?, a: Array<out String>?) = 0
+    }
     private class Untyped : android.content.ContentProvider() {
         override fun onCreate() = true
         override fun getType(uri: Uri): String? = null

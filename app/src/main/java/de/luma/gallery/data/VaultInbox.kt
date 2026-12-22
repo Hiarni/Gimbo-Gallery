@@ -43,12 +43,12 @@ object VaultInbox {
         if(!pending(context)) prune(context,emptySet())
         val created=mutableListOf<File>()
         // Scheitert eine Datei oder bricht der Aufrufer ab, keine unverschlüsselten Reste liegen lassen
-        try {return uris.mapNotNull {uri->
+        try {return uris.mapNotNull {uri->var current:File?=null;try {
             val mime=mimeOf(context,uri,shared) ?: return@mapNotNull null
             val sanitized=context.contentResolver.query(uri,arrayOf(OpenableColumns.DISPLAY_NAME),null,null,null)?.use {if(it.moveToFirst()) it.getString(0) else null}
                 ?.replace(Regex("[^A-Za-z0-9._ -]"),"_")?.takeIf {it.isNotBlank()} ?: "shared"
             val name=withExtension(fitName(sanitized),mime)
-            val file=File(folder,"${UUID.randomUUID()}-$name").also {created+=it}
+            val file=File(folder,"${UUID.randomUUID()}-$name").also {created+=it;current=it}
             val declared=context.contentResolver.query(uri,arrayOf(OpenableColumns.SIZE),null,null,null)?.use {if(it.moveToFirst() && !it.isNull(0)) it.getLong(0) else null}
             require(declared==null || declared<=LIMIT)
             context.contentResolver.openInputStream(uri)!!.use {input->file.outputStream().use {output->
@@ -57,7 +57,11 @@ object VaultInbox {
             }}
             GalleryMedia("vault-inbox:${file.name}",FileProvider.getUriForFile(context,"${context.packageName}.project-sources",file),name,"",
                 System.currentTimeMillis(),isVideo=mime.startsWith("video/"),size=file.length(),isImported=true)
-        }} catch(e:Throwable) {created.forEach {it.delete()};throw e}
+        } catch(e:Exception) {
+            // Eine unlesbare oder zu große Datei fehlt nur selbst (der Aufrufer meldet, wie viele); voller Speicher oder Abbruch betrifft alle
+            if(e is kotlinx.coroutines.CancellationException || de.luma.gallery.noSpace(e)) throw e
+            current?.let {created-=it;it.delete()};null
+        }}} catch(e:Throwable) {created.forEach {it.delete()};throw e}
     }
     // Der Tresor liest den Typ später über die Dateiendung (FileProvider); ohne passende Endung wäre er application/octet-stream
     // Dateisysteme erlauben 255 Byte je Name; mit UUID davor ließe ein sehr langer Name sonst den ganzen Stapel scheitern
