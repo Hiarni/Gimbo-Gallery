@@ -22,7 +22,10 @@ object PhotoRetouchRenderer {
         fun weight(gx: Int, gy: Int): Float {
             val px = gx + .5f; val py = gy + .5f; var distance = Float.MAX_VALUE
             for (i in xs.indices) {
-                val j = minOf(i + 1, xs.lastIndex); val dx = xs[j] - xs[i]; val dy = ys[j] - ys[i]
+                val j = minOf(i + 1, xs.lastIndex)
+                // Teilstück weiter als der Radius entfernt: kann nicht näher liegen, die teure Rechnung entfällt (lange Striche: bis zu 256 Stücke je Pixel)
+                if (px < minOf(xs[i], xs[j]) - radius || px > maxOf(xs[i], xs[j]) + radius || py < minOf(ys[i], ys[j]) - radius || py > maxOf(ys[i], ys[j]) + radius) continue
+                val dx = xs[j] - xs[i]; val dy = ys[j] - ys[i]
                 val t = if (dx * dx + dy * dy == 0f) 0f else (((px - xs[i]) * dx + (py - ys[i]) * dy) / (dx * dx + dy * dy)).coerceIn(0f, 1f)
                 distance = minOf(distance, hypot(px - xs[i] - t * dx, py - ys[i] - t * dy))
             }

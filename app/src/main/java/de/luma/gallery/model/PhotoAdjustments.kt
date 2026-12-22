@@ -53,10 +53,12 @@ data class PhotoMask(val id: String, val shape: MaskShape = MaskShape.ELLIPSE, v
                 val t = if (dx * dx + dy * dy == 0f) 0f else (((tx - a.x) * dx + (ty - a.y) * dy) / (dx * dx + dy * dy)).coerceIn(0f, 1f)
                 return kotlin.math.hypot(tx - a.x - t * dx, ty - a.y - t * dy)
             }
+            // Nur Teilstücke in Reichweite (Pinselradius, Freihand-Weichzeichnung) brauchen die Abstandsrechnung; weiter entfernte änderten nichts
+            val reach = if (shape == MaskShape.FREEHAND) feather * .05f else brushSize / 2
             var nearest = Float.MAX_VALUE; var inside = false
             for (i in points.indices) {
                 val a = points[i]; val b = points[if (shape == MaskShape.FREEHAND) (i + 1) % points.size else minOf(i + 1, points.lastIndex)]
-                nearest = minOf(nearest, distance(a, b))
+                if (tx >= minOf(a.x, b.x) - reach && tx <= maxOf(a.x, b.x) + reach && ty >= minOf(a.y, b.y) - reach && ty <= maxOf(a.y, b.y) + reach) nearest = minOf(nearest, distance(a, b))
                 if ((a.y > ty) != (b.y > ty) && tx < (b.x - a.x) * (ty - a.y) / (b.y - a.y) + a.x) inside = !inside
             }
             if (shape == MaskShape.FREEHAND) return if (!inside) 0f else if (feather == 0f) 1f else (nearest / (feather * .05f)).coerceIn(0f, 1f)

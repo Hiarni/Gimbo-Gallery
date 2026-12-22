@@ -16,8 +16,10 @@ class PhotoAdjustmentRulesTest {
         assertEquals(1f, PhotoRecipe(shadows = 1f, sharpness = 1f).sharpness, 0f)
     }
 
-    @Test fun strokeMasksSkipPixelsOutsideTheirPointsWithoutChangingWeights() {
-        val stroke = listOf(MarkupPoint(.3f, .4f), MarkupPoint(.5f, .45f), MarkupPoint(.6f, .7f))
+    @Test fun strokeMasksSkipPixelsOutsideTheirPointsWithoutChangingWeights() = listOf(
+        listOf(MarkupPoint(.3f, .4f), MarkupPoint(.5f, .45f), MarkupPoint(.6f, .7f)),
+        // Langer Zickzack-Strich: übersprungene ferne Teilstücke dürfen kein Gewicht ändern
+        List(200) { MarkupPoint(.05f + it * .0045f, if (it % 2 == 0) .2f + it * .003f else .35f + it * .002f) }).forEach { stroke ->
         val brush = PhotoMask("brush", MaskShape.BRUSH, x = .4f, y = .6f, width = .5f, height = .8f, feather = .5f, points = stroke, brushSize = .1f)
         val lasso = brush.copy(id = "lasso", shape = MaskShape.FREEHAND, feather = .3f)
         // Vergleich mit der vollen Abstandsrechnung ohne Rahmen
@@ -44,6 +46,6 @@ class PhotoAdjustmentRulesTest {
         }
         assertTrue(covered > 50)
         assertEquals(0f, brush.weight(.05f, .05f), 0f); assertEquals(1f, brush.copy(inverted = true).weight(.05f, .05f), 0f)
-        assertEquals(0f, lasso.weight(.95f, .95f), 0f)
+        if (stroke.size == 3) assertEquals(0f, lasso.weight(.95f, .95f), 0f)
     }
 }
