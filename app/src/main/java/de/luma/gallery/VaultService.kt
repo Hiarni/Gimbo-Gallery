@@ -34,7 +34,8 @@ class VaultService:Service() {
         if(job!=null) return START_NOT_STICKY
         val master=VaultController.takeProcessingKey() ?: run {VaultController.update {it.copy(running=false)};stopSelf(lastStart);return START_NOT_STICKY}
         try {ServiceCompat.startForeground(this,2016,notice(),ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)}
-        catch(e:Exception) {master.fill(0);VaultController.update {it.copy(running=false,error=e.userMessage(strings,R.string.vault_failed))};stopSelf(lastStart);return START_NOT_STICKY}
+        // Von Android abgelehnt (z. B. Zeitbudget erschöpft): nicht bei jedem Entsperren automatisch neu starten und wieder scheitern
+        catch(e:Exception) {TaskRecovery.automatic(this,"vault",false);master.fill(0);VaultController.update {it.copy(running=false,error=e.userMessage(strings,R.string.vault_failed))};stopSelf(lastStart);return START_NOT_STICKY}
         paused=false;wake.acquire()
         job=scope.launch {
             val repository=VaultRepository(this@VaultService)
@@ -79,7 +80,7 @@ class VaultService:Service() {
         }
         return START_NOT_STICKY
     }
-    override fun onTimeout(startId:Int,fgsType:Int) {job?.cancel();stopSelf()}
+    override fun onTimeout(startId:Int,fgsType:Int) {TaskRecovery.automatic(this,"vault",false);job?.cancel();stopSelf()}
     override fun onDestroy() {scope.cancel();wake.release();super.onDestroy()}
     companion object {const val PAUSE="de.luma.gallery.PAUSE_VAULT"}
 }

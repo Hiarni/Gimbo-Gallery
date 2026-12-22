@@ -37,7 +37,7 @@ class BackupService:Service() {
         if(job!=null) return START_STICKY
         if(intent==null && !TaskRecovery.eligible(this,"backup")) {stopSelf();return START_NOT_STICKY}
         try {ServiceCompat.startForeground(this,2015,notice(),ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)}
-        catch(e:Exception) {BackupController.update(BackupController.state.value.copy(running=false,interrupted=true,message=e.userMessage(strings,R.string.backup_failed)));stopSelf();return START_NOT_STICKY}
+        catch(e:Exception) {TaskRecovery.automatic(this,"backup",false);BackupController.update(BackupController.state.value.copy(running=false,interrupted=true,message=e.userMessage(strings,R.string.backup_failed)));stopSelf();return START_NOT_STICKY}
         paused=false;timedOut=false;wake.acquire()
         BackupController.update(BackupController.state.value.copy(running=true,interrupted=false))
         job=scope.launch {
