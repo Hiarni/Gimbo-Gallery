@@ -682,10 +682,10 @@ fun GalleryApp(vm: GalleryViewModel) {
                             val sources=collageIds.orEmpty().mapNotNull {id->mediaIndex[id]?.value}
                             if(sources.size==collageIds.orEmpty().size) CollageEditor(sources,extrasLibrary,collageBackground,state.exporting || !state.settingsReady,{collageIds=null}) {photos,spec,options->vm.exportCollage(photos,spec,options) {collageIds=null}}
                             // Nach Prozessende lädt die Bibliothek noch: warten statt „nicht verfügbar“ (Zurück dort verwürfe die Collage)
-                            else if(state.loading) Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center) {CircularProgressIndicator()}
+                            else if(state.loading && state.media.isEmpty()) Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center) {CircularProgressIndicator()}
                             else EmptyState(LumaIcons.Info,strings.getString(R.string.image_open_failed),strings.getString(R.string.review_source_missing),strings.getString(R.string.back),{collageIds=null})
                         }
-                        reviewIds!=null && state.loading && reviewIds.orEmpty().any {mediaIndex[it]==null} -> Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center) {CircularProgressIndicator()}
+                        reviewIds!=null && state.loading && state.media.isEmpty() -> Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center) {CircularProgressIndicator()}
                         reviewIds!=null -> CompositionLocalProvider(LocalReviewDraft provides reviewDraft) {
                             // Nur die Einträge dieser Runde aus der vorhandenen Tabelle, nicht eine zweite über die ganze Bibliothek
                             val reviewMedia=remember(reviewIds,mediaIndex) {reviewIds.orEmpty().mapNotNull {mediaIndex[it]?.value}}
