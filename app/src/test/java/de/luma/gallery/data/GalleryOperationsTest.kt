@@ -145,6 +145,23 @@ open class GalleryOperationsTest {
         assertFalse(active(2).redacted);assertEquals(2,cloud.records().size)
         assertNull(DocumentTools(app).find(Uri.parse(old)))
     }
+    // Volles Ledger und ein Anbieter, der das Löschen verweigert: die alte Kopie darf nicht zusätzlich als alte Fassung bleiben, sonst wäre das Ledger danach unlesbar
+    @Test fun replacingALocationlessCopyNeverOverfillsTheLedger()=runBlocking {
+        originals.located[1]=File.createTempFile("gallery-located-",".jpg",app.cacheDir).apply {writeBytes(byteArrayOf(1,2,3,77))}
+        val cloud=cloud();cloud.synchronize()
+        val old=cloud.records().single {it.source==media(1).uri.toString()}.target
+        docs.blockedDeletes+=DocumentsContract.getDocumentId(Uri.parse(old))
+        val file=File(app.filesDir,"luma-cloud-ledger.json");val ledger=org.json.JSONArray(file.readText())
+        // Platzhalter mit fehlender Kopie zu einem vorhandenen Foto: bleiben im Ledger, bis es voll ist
+        while(ledger.length()<CloudBackup.MAX_LEDGER) ledger.put(org.json.JSONObject().put("id","pad-${ledger.length()}").put("source",media(2).uri.toString())
+            .put("target","content://luma.test.docs/document/pad").put("name","Pad").put("hash","0").put("size",1))
+        file.writeText(ledger.toString())
+        shadowOf(app).grantPermissions(android.Manifest.permission.ACCESS_MEDIA_LOCATION)
+        cloud.synchronize()
+        val records=cloud.records()
+        assertTrue(records.size<=CloudBackup.MAX_LEDGER)
+        assertFalse(records.single {it.source==media(1).uri.toString()}.redacted)
+    }
     @Test fun aBackupFolderInsideAVeryFullParentStillWorks()=runBlocking {
         repeat(5001) {docs.addFolder("full-$it","target","Ordner $it")}
         val cloud=cloud();cloud.synchronize();assertEquals(2,cloud.records().size)

@@ -176,7 +176,7 @@ class CloudBackup(private val context:Context) {
                     val record=CloudRecord(UUID.randomUUID().toString(),key,created.first.toString(),m.name,created.second.sha256,created.second.size,cloudName=adopted?.name ?: tools.describe(created.first).name,
                         modified=state?.takeIf {it.size==created.second.size}?.modified,volume=state?.volume,redacted=!located && OriginalStreams.eligible(m.uri))
                     val replaced=upgrade && withContext(NonCancellable) {runCatching {DocumentsContract.deleteDocument(context.contentResolver,Uri.parse(previous!!.target))}.getOrDefault(false)}
-                    records=records.mapNotNull {if(it.id==previous?.id) it.takeIf {intact && config.mirror && !replaced}?.copy(superseded=true) else it}+record
+                    records=records.mapNotNull {if(it.id==previous?.id) it.takeIf {intact && config.mirror && !replaced && records.size<MAX_LEDGER}?.copy(superseded=true) else it}+record
                     active[key]=record;referenced+=record.target;dirty=true;save(false)
                 } catch(e:CancellationException) {throw e} catch(e:Exception) {
                     // Eine unlesbare Quelle (veralteter MediaStore-Eintrag) überspringen; fehlender Zielordner und volles Verzeichnis bleiben endgültig
