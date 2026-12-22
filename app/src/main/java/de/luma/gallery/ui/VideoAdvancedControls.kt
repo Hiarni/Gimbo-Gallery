@@ -84,7 +84,7 @@ fun VideoAdvancedControls(source: GalleryMedia, recipe: VideoRecipe, onChange: (
     EditorSlider(strings.getString(R.string.brightness),frame.brightness,-1f..1f,{frame=frame.copy(brightness=it)},{})
     EditorSlider(strings.getString(R.string.video_master_volume),frame.volume,0f..2f,{frame=frame.copy(volume=it)},{})
     FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-        TextButton(onClick={val k=frame.copy(timeMs=(keyTime*1000).toLong().coerceIn(0,duration));onCommit(recipe.copy(keyframes=(recipe.keyframes.filter{it.timeMs!=k.timeMs}+k).sortedBy{it.timeMs}))},enabled=recipe.keyframes.size<100 || recipe.keyframes.any{it.timeMs==frame.timeMs}) {Text(strings.getString(R.string.keyframe_save))}
+        TextButton(onClick={val k=frame.copy(timeMs=frame.timeMs.coerceIn(0,duration));onCommit(recipe.copy(keyframes=(recipe.keyframes.filter{it.timeMs!=k.timeMs}+k).sortedBy{it.timeMs}))},enabled=recipe.keyframes.size<100 || recipe.keyframes.any{it.timeMs==frame.timeMs}) {Text(strings.getString(R.string.keyframe_save))}
         TextButton(onClick={onCommit(recipe.copy(keyframes=recipe.keyframes.filter{it.timeMs!=frame.timeMs}))},enabled=recipe.keyframes.any{it.timeMs==frame.timeMs}) {Text(strings.getString(R.string.keyframe_remove))}
     }
     }

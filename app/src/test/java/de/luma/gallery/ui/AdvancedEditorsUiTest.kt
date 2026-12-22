@@ -42,6 +42,18 @@ class AdvancedEditorsUiTest {
         compose.onNodeWithText("Keyframe speichern").performScrollTo().performClick()
         compose.runOnIdle{assertEquals(1,recipe.value.keyframes.size);assertEquals(2f,recipe.value.keyframes.single().zoom,0f);assertTrue(failures.isEmpty())}
     }
+    // 1009 ms ergeben als Sekunden mit Komma 1008: der gewählte Keyframe wird trotzdem ersetzt statt verdoppelt
+    @Test fun savingAChosenKeyframeReplacesIt(){
+        val source=GalleryMedia("id",Uri.parse("content://media/video/1"),"A.mp4","",0,true,4000)
+        val times=(1L..3999L).filter{(it/1000f*1000).toLong()!=it};assertTrue(times.isNotEmpty())
+        val recipe=mutableStateOf(VideoRecipe(0,4000,keyframes=listOf(VideoKeyframe(times.first()))))
+        compose.setContent{MaterialTheme{Column(Modifier.height(700.dp).verticalScroll(rememberScrollState())){VideoAdvancedControls(source,recipe.value,{recipe.value=it},{},{recipe.value=it},{})}}}
+        compose.onNodeWithText("Keyframes").performScrollTo().performClick()
+        compose.onNodeWithText(durationLabel(times.first())).performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Zoom").performScrollTo().performSemanticsAction(SemanticsActions.SetProgress){it(2f)}
+        compose.onNodeWithText("Keyframe speichern").performScrollTo().performClick()
+        compose.runOnIdle{assertEquals(listOf(times.first() to 2f),recipe.value.keyframes.map{it.timeMs to it.zoom})}
+    }
     @Test fun timedTextOverlayIsAddedEditedAndRemovedThroughTheUi(){
         val source=GalleryMedia("id",Uri.parse("content://media/video/1"),"A.mp4","",0,true,4000)
         val recipe=mutableStateOf(VideoRecipe(0,4000))
