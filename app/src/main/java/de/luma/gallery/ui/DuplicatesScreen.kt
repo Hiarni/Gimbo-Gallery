@@ -38,6 +38,7 @@ internal fun DuplicateReport.sharpestExtras(scores:Map<String,Double?>):Set<Stri
 fun DuplicatesScreen(state:GalleryState,selection:Set<String>,onSelection:(Set<String>)->Unit,onBack:()->Unit,
     onScan:(Boolean,Boolean)->Unit,onCancel:()->Unit,onReset:()->Unit,onPreview:(DuplicateGroup,GalleryMedia)->Unit,onRemove:(Set<String>)->Unit,checking:Boolean=false,onResume:()->Unit={}) {
     val strings=appStrings()
+    val scanTask=state.duplicateTask;val scanning=scanTask?.active==true;val scanDone=scanTask?.done?:0;val scanTotal=scanTask?.total?:0
     // Wie Galerie, Alben und Papierkorb: Zurück hebt zuerst die Auswahl auf
     androidx.activity.compose.BackHandler(selection.isNotEmpty()) {onSelection(emptySet())}
     var similar by rememberSaveable {mutableStateOf(true)}
@@ -63,21 +64,21 @@ fun DuplicatesScreen(state:GalleryState,selection:Set<String>,onSelection:(Set<S
                 Surface(Modifier.pageWidth(),shape=RoundedCornerShape(24.dp),color=MaterialTheme.colorScheme.surfaceContainer) {
                     Column(Modifier.padding(horizontal=16.dp,vertical=12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
                         Text(strings.getString(R.string.duplicates_hint),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
-                        SettingSwitch(strings.getString(R.string.duplicates_include_similar),null,similar,!state.duplicateScanning && !checking) {similar=it}
-                        SettingSwitch(strings.getString(R.string.duplicates_include_archive),null,archived,!state.duplicateScanning && !checking) {archived=it}
+                        SettingSwitch(strings.getString(R.string.duplicates_include_similar),null,similar,!scanning && !checking) {similar=it}
+                        SettingSwitch(strings.getString(R.string.duplicates_include_archive),null,archived,!scanning && !checking) {archived=it}
                         state.duplicateTask?.takeIf {!it.active && (it.similar!=similar || it.archived!=archived)}?.let {Text(strings.getString(R.string.duplicates_settings_changed),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.primary)}
-                        if(state.duplicateScanning) {
-                            Text(strings.getString(if(state.duplicateComparing) R.string.duplicates_comparing else R.string.duplicates_hashing))
-                            LinearProgressIndicator(progress={if(state.duplicateTotal==0) 0f else state.duplicateDone.toFloat()/state.duplicateTotal},modifier=Modifier.fillMaxWidth())
-                            Text(strings.getString(R.string.review_progress,state.duplicateDone,state.duplicateTotal))
+                        if(scanning) {
+                            Text(strings.getString(if(scanTask?.comparing==true) R.string.duplicates_comparing else R.string.duplicates_hashing))
+                            LinearProgressIndicator(progress={if(scanTotal==0) 0f else scanDone.toFloat()/scanTotal},modifier=Modifier.fillMaxWidth())
+                            Text(strings.getString(R.string.review_progress,scanDone,scanTotal))
                             Text(strings.getString(R.string.background_continues),style=MaterialTheme.typography.bodySmall)
                             OutlinedButton(onClick=onCancel,modifier=Modifier.fillMaxWidth()) {Text(strings.getString(R.string.background_pause))}
                         } else Button(onClick={onSelection(emptySet());withNotifications {onScan(similar,archived)}},enabled=!checking && state.media.any {!it.isVideo && !it.isImported && canManageMedia(it)},modifier=Modifier.fillMaxWidth()) {Text(strings.getString(R.string.duplicates_scan))}
                         if(state.duplicateTask?.status in listOf(de.luma.gallery.data.AnalysisStatus.PAUSED,de.luma.gallery.data.AnalysisStatus.FAILED)) {
                             OutlinedButton(onClick=onResume,modifier=Modifier.fillMaxWidth()) {Text(strings.getString(R.string.background_resume))}
-                            Text(strings.getString(R.string.review_progress,state.duplicateDone,state.duplicateTotal),style=MaterialTheme.typography.bodySmall)
+                            Text(strings.getString(R.string.review_progress,scanDone,scanTotal),style=MaterialTheme.typography.bodySmall)
                         }
-                        if(report!=null && !state.duplicateScanning) TextButton(onClick={onSelection(emptySet());onReset()},enabled=!checking) {Text(strings.getString(R.string.duplicates_discard))}
+                        if(report!=null && !scanning) TextButton(onClick={onSelection(emptySet());onReset()},enabled=!checking) {Text(strings.getString(R.string.duplicates_discard))}
                         state.duplicateError?.let {Text(it,color=MaterialTheme.colorScheme.error)}
                     }
                 }

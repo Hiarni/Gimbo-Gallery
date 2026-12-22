@@ -182,14 +182,10 @@ class AnalysisWorker(context:Context,params:WorkerParameters):CoroutineWorker(co
                 finished(strings.getString(R.string.image_memory_limit))
                 AnalysisController.changed();Result.failure()
             } catch(e:Exception) {
-                if(android.os.Build.VERSION.SDK_INT>=31 && e is android.app.ForegroundServiceStartNotAllowedException) {
-                    store.task(kind)?.takeIf {it.id==task.id && it.active}?.let {store.transition(it,AnalysisStatus.QUEUED)}
-                    AnalysisController.changed();Result.retry()
-                } else {
-                    store.task(kind)?.takeIf {it.id==task.id && it.active}?.let {store.transition(it,AnalysisStatus.FAILED,e.userMessage(strings,R.string.background_task_failed))}
-                    finished(e.userMessage(strings,R.string.background_task_failed))
-                    AnalysisController.changed();Result.failure()
-                }
+                // Ein verbotener Vordergrund-Start landet nicht hier: setForeground fängt ihn oben ab und zeigt nur eine Mitteilung
+                store.task(kind)?.takeIf {it.id==task.id && it.active}?.let {store.transition(it,AnalysisStatus.FAILED,e.userMessage(strings,R.string.background_task_failed))}
+                finished(e.userMessage(strings,R.string.background_task_failed))
+                AnalysisController.changed();Result.failure()
             }
         }
     }

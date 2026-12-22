@@ -83,13 +83,9 @@ data class GalleryState(
     val importedReferences:Set<String> = emptySet(),
     val removingImports:Boolean = false,
     val duplicateReport:de.luma.gallery.model.DuplicateReport? = null,
-    val duplicateScanning:Boolean = false,
     val backupSnapshot:de.luma.gallery.data.BackupSnapshot = de.luma.gallery.data.BackupSnapshot(),
     val duplicateTask:de.luma.gallery.data.AnalysisTask? = null,
     val moodAnalysis:de.luma.gallery.data.AnalysisSnapshot = de.luma.gallery.data.AnalysisSnapshot(),
-    val duplicateComparing:Boolean = false,
-    val duplicateDone:Int = 0,
-    val duplicateTotal:Int = 0,
     val duplicateError:String? = null,
 )
 
@@ -204,8 +200,7 @@ class GalleryViewModel @JvmOverloads constructor(application: Application,
                 if(wasRunning==true && task?.active!=true && snapshot.report!=null && snapshot.error==null && task?.error==null)
                     mutableMessages.tryEmit(if(snapshot.report.groups.isEmpty()) strings.getString(R.string.duplicates_none) else strings.getString(R.string.duplicates_finished,strings.getQuantityString(R.plurals.duplicates_groups,snapshot.report.groups.size,snapshot.report.groups.size)))
                 wasRunning=task?.active==true
-                mutableState.update {it.copy(duplicateTask=task,duplicateScanning=task?.active==true,duplicateReport=snapshot.report,
-                    duplicateComparing=task?.comparing==true,duplicateDone=task?.done?:0,duplicateTotal=task?.total?:0,duplicateError=snapshot.error ?: task?.error)}
+                mutableState.update {it.copy(duplicateTask=task,duplicateReport=snapshot.report,duplicateError=snapshot.error ?: task?.error)}
             }
         }
         viewModelScope.launch {

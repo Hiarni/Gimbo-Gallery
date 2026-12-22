@@ -36,7 +36,6 @@ import de.luma.gallery.localization.appLocale
 import de.luma.gallery.model.GalleryMedia
 import java.text.SimpleDateFormat
 import java.util.Calendar
-import java.util.Locale
 import java.util.TimeZone
 
 internal const val UNKNOWN_MONTH = "unknown"
@@ -48,7 +47,7 @@ internal data class MonthTile(val key: String, val year: Int, val month: Int, va
 internal fun monthKey(calendar: Calendar, timestamp: Long): String {
     if (timestamp == 0L) return UNKNOWN_MONTH
     calendar.timeInMillis = timestamp
-    return "%04d-%02d".format(Locale.ROOT, calendar.get(Calendar.YEAR), calendar.get(Calendar.MONTH) + 1)
+    return de.luma.gallery.data.ReviewStats.monthKey(calendar)
 }
 
 /** Fasst die Liste nach Kalendermonat zusammen; Richtung wie die Liste selbst (neueste oder älteste zuerst), Unbekanntes zuletzt. */

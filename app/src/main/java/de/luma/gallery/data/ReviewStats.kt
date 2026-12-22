@@ -49,9 +49,8 @@ class ReviewStats(private val file:AtomicFile,private val zone:TimeZone=TimeZone
         private val version=MutableStateFlow(0)
         // Zählt bei jedem Eintrag hoch, damit die Startseite neu liest
         val changes:StateFlow<Int> get()=version
-        fun monthKey(time:Long,zone:TimeZone=TimeZone.getDefault()):String {
-            val calendar=Calendar.getInstance(zone).apply {timeInMillis=time}
-            return "%04d-%02d".format(java.util.Locale.ROOT,calendar.get(Calendar.YEAR),calendar.get(Calendar.MONTH)+1)
-        }
+        fun monthKey(time:Long,zone:TimeZone=TimeZone.getDefault())=monthKey(Calendar.getInstance(zone).apply {timeInMillis=time})
+        // Gleicher Schlüssel wie die Monatsübersicht der Galerie
+        fun monthKey(calendar:Calendar):String="%04d-%02d".format(java.util.Locale.ROOT,calendar.get(Calendar.YEAR),calendar.get(Calendar.MONTH)+1)
     }
 }

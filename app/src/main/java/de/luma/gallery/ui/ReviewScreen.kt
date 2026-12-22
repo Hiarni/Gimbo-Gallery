@@ -496,12 +496,9 @@ private fun reviewBackground(action:ReviewAction)=lerp(MaterialTheme.colorScheme
 private fun reviewInk(action:ReviewAction)=Color(readableAccent(reviewTint(action).toArgb(),reviewBackground(action).toArgb()))
 
 @Composable
-private fun ReviewActionGlyph(action:ReviewAction,modifier:Modifier=Modifier,progress:Float?=null) {
-    Box(modifier,contentAlignment=Alignment.Center) {
-        Surface(Modifier.fillMaxSize().padding(if(progress!=null) 4.dp else 0.dp),shape=CircleShape,color=reviewBackground(action),contentColor=reviewInk(action)) {
-            Box(contentAlignment=Alignment.Center) {Icon(action.icon,null,Modifier.size(24.dp))}
-        }
-        if(progress!=null) CircularProgressIndicator(progress={progress},modifier=Modifier.fillMaxSize(),color=reviewInk(action),strokeWidth=2.dp,trackColor=MaterialTheme.colorScheme.outlineVariant.copy(alpha=.4f))
+private fun ReviewActionGlyph(action:ReviewAction,modifier:Modifier=Modifier) {
+    Surface(modifier,shape=CircleShape,color=reviewBackground(action),contentColor=reviewInk(action)) {
+        Box(contentAlignment=Alignment.Center) {Icon(action.icon,null,Modifier.size(24.dp))}
     }
 }
 
@@ -533,19 +530,19 @@ private class ReviewBubbleShape(val left:Boolean):Shape {
 }
 
 @Composable
-private fun ReviewPopup(action:ReviewAction,title:String,modifier:Modifier=Modifier,hint:String?=null,progress:Float?=null,compact:Boolean=false,playful:Boolean=true,left:Boolean=false) {
+private fun ReviewPopup(action:ReviewAction,title:String,modifier:Modifier=Modifier,hint:String?=null,compact:Boolean=false,left:Boolean=false) {
     val tint=reviewTint(action)
     val background=reviewBackground(action)
     val ink=Color(readableAccent(tint.toArgb(),lerp(background,tint,.08f).toArgb()))
-    val shape=if(playful) ReviewBubbleShape(left) else RoundedCornerShape(22.dp)
-    Box(modifier.widthIn(max=280.dp).shadow(if(playful) 8.dp else 2.dp,shape).clip(shape).background(Brush.linearGradient(listOf(lerp(background,tint,.08f),background)))) {
-        if(playful) Canvas(Modifier.matchParentSize()) {
+    val shape=ReviewBubbleShape(left)
+    Box(modifier.widthIn(max=280.dp).shadow(8.dp,shape).clip(shape).background(Brush.linearGradient(listOf(lerp(background,tint,.08f),background)))) {
+        Canvas(Modifier.matchParentSize()) {
             drawCircle(tint.copy(alpha=.12f),size.minDimension*.62f,Offset(if(left) size.width else 0f,0f))
             drawCircle(ink.copy(alpha=.16f),2.dp.toPx(),Offset(size.width-18.dp.toPx(),13.dp.toPx()))
             drawCircle(ink.copy(alpha=.1f),1.5.dp.toPx(),Offset(size.width-28.dp.toPx(),21.dp.toPx()))
         }
-        Row(Modifier.padding(start=14.dp,end=18.dp,top=12.dp,bottom=if(playful) 20.dp else 12.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
-            ReviewActionGlyph(action,Modifier.size(if(compact) 36.dp else 44.dp),progress)
+        Row(Modifier.padding(start=14.dp,end=18.dp,top=12.dp,bottom=20.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+            ReviewActionGlyph(action,Modifier.size(if(compact) 36.dp else 44.dp))
             Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(2.dp)) {
                 Text(title,color=ink,style=if(compact) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleMedium,fontWeight=FontWeight.SemiBold,maxLines=2,overflow=TextOverflow.Ellipsis)
                 if(hint!=null) Text(hint,style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant,maxLines=1,overflow=TextOverflow.Ellipsis)

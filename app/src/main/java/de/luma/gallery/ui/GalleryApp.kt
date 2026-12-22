@@ -361,19 +361,8 @@ fun GalleryApp(vm: GalleryViewModel) {
     }
     val legacyEvent by vm.legacyEvent.collectAsStateWithLifecycle()
     LaunchedEffect(legacyEvent) { if(legacyEvent>vm.handledLegacyEvent) {vm.handledLegacyEvent=legacyEvent;afterMediaAction(vm.lastMediaActionSucceeded)} }
-    val requestAccess: () -> Unit = {
-        val permissions = if (Build.VERSION.SDK_INT >= 34) arrayOf(
-            Manifest.permission.READ_MEDIA_IMAGES, Manifest.permission.READ_MEDIA_VIDEO,
-            Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED,
-        ) else if (Build.VERSION.SDK_INT >= 33) arrayOf(Manifest.permission.READ_MEDIA_IMAGES, Manifest.permission.READ_MEDIA_VIDEO)
-        else arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE)
-        permissionLauncher.launch(permissions)
-    }
-    val hasFullAccess = remember(permissionsVersion) {
-        if (Build.VERSION.SDK_INT >= 33) listOf(Manifest.permission.READ_MEDIA_IMAGES, Manifest.permission.READ_MEDIA_VIDEO)
-            .all { ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED }
-        else ContextCompat.checkSelfPermission(context, Manifest.permission.READ_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED
-    }
+    val requestAccess: () -> Unit = { permissionLauncher.launch(PermissionSetup.mediaPermissions().toTypedArray()) }
+    val hasFullAccess = remember(permissionsVersion) { PermissionSetup.media(context) }
     val owner = LocalLifecycleOwner.current
     DisposableEffect(owner) {
         val observer = LifecycleEventObserver { _, event ->
@@ -819,7 +808,7 @@ fun GalleryApp(vm: GalleryViewModel) {
                                     onFavorites={keepBackPage();page=2;filter=MediaFilter.FAVORITES;creativeIds=null;archivedOpen=false;importsOpen=false;headerOffset=0f;album=null;virtualAlbumId=null;selection=emptySet()},
                                     favoriteCount=remember(albumLibrary,state.favorites) {albumLibrary.count {it.id in state.favorites}},onReview=::openReview,reviewResume=savedReview!=null,
                                     shortcutKeys=state.settings.shortcuts,onShortcuts={vm.settings(state.settings.copy(shortcuts=it))},
-                                    duplicateProgress=if(state.duplicateScanning) (if(state.duplicateTotal==0) 0f else state.duplicateDone.toFloat()/state.duplicateTotal) else null,
+                                    duplicateProgress=state.duplicateTask?.takeIf {it.active}?.let {if(it.total==0) 0f else it.done.toFloat()/it.total},
                                     hiddenSections=state.settings.hiddenSections,collapsedSections=state.settings.collapsedSections,onCollapsed={vm.settings(state.settings.copy(collapsedSections=it))},
                                     onOpenImports={importsOpen=true;album=null;virtualAlbumId=null;filter=MediaFilter.ALL;selection=emptySet()},onRemoveImports={importsToRemove=it})
                                 // Erst nach den Einstellungen zeigen: Sortierung und Spalten bestimmen, welche Scrollposition wiederhergestellt wird
