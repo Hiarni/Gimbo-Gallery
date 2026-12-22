@@ -458,7 +458,10 @@ class GalleryViewModel @JvmOverloads constructor(application: Application,
                     forgetMissingAssignments(library)
                 } catch (error: Exception) {
                     if (error is CancellationException) throw error
-                    mutableState.update { it.copy(loading = false, error = strings.getString(R.string.media_load_failed)) }
+                    // Importe, Favoriten und Archiv hängen nicht am MediaStore: auch bei gescheitertem Laden anzeigen
+                    loadMarks()
+                    mutableState.update { it.copy(loading = false, error = strings.getString(R.string.media_load_failed), importedReferences = repository.importedReferences(),
+                        favorites = repository.favorites(), archived = repository.archived()) }
                 }
             } while (reloadQueued)
         }

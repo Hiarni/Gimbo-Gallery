@@ -61,6 +61,28 @@ class MediaActionFlowTest {
         } finally { RuntimeEnvironment.getApplication().getSharedPreferences("gimbo-marks", 0).edit().clear().commit() }
     }
 
+    // Scheitert das Laden (MediaStore startet neu), stehen Favoriten und Importe trotzdem bereit
+    @Test fun marksArriveEvenWhenTheLibraryFailsToLoad() = runBlocking {
+        val app = RuntimeEnvironment.getApplication()
+        vm.refresh(); await { !vm.state.value.loading && vm.state.value.error == null }
+        app.getSharedPreferences("gimbo-marks", 0).edit().clear().putBoolean("moved", true).putStringSet("favorites", setOf(item.id)).commit()
+        app.getSharedPreferences("luma", 0).edit().putStringSet("imports", setOf("content://imports.test/x")).commit()
+        ShadowContentResolver.registerProviderInternal("media", object : android.content.ContentProvider() {
+            override fun onCreate() = true
+            override fun getType(uri: Uri): String? = null
+            override fun query(uri: Uri, p: Array<out String>?, s: String?, a: Array<out String>?, o: String?): android.database.Cursor? = null
+            override fun insert(uri: Uri, values: android.content.ContentValues?): Uri? = null
+            override fun delete(uri: Uri, s: String?, a: Array<out String>?) = 0
+            override fun update(uri: Uri, v: android.content.ContentValues?, s: String?, a: Array<out String>?) = 0
+        }.apply { attachInfo(app, ProviderInfo().apply { authority = "media" }) })
+        try {
+            vm.refresh()
+            await { vm.state.value.error != null && !vm.state.value.loading }
+            assertEquals(setOf(item.id), vm.state.value.favorites)
+            assertEquals(setOf("content://imports.test/x"), vm.state.value.importedReferences)
+        } finally { app.getSharedPreferences("gimbo-marks", 0).edit().clear().commit() }
+    }
+
     @Test fun trashDeadlineIsRecordedBeforeTheSystemDialogAndForgottenOnCancel() = runBlocking {
         provider.rows += TrashRepositoryTest.Row(1, trashed = false)
         await { !vm.state.value.settingsLoading && !vm.state.value.loading }
