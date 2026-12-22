@@ -34,7 +34,7 @@ private class ReviewSource(val title:Int,val icon:ImageVector,val items:List<Gal
     // Speicherbedarf nur bei Quellen, die zum Platzschaffen gedacht sind
     val bytes=if(storage) items.sumOf {it.size.coerceAtLeast(0)} else 0L
 }
-private class ReviewMonth(val year:Int,val month:Int,val items:List<GalleryMedia>)
+internal class ReviewMonth(val year:Int,val month:Int,val items:List<GalleryMedia>)
 private class ReviewPools(val pool:List<GalleryMedia>,val sources:List<ReviewSource>,val albums:List<List<GalleryMedia>>,val series:List<List<GalleryMedia>>,val months:List<ReviewMonth>) {
     val seriesBytes=series.sumOf {card->card.sumOf {it.size.coerceAtLeast(0)}}
 }
@@ -46,7 +46,7 @@ private sealed interface HomeCell {
 }
 
 // Pool ist neueste zuerst sortiert, daher reicht ein Durchlauf ohne erneutes Sortieren
-private fun reviewMonths(pool:List<GalleryMedia>):List<ReviewMonth> {
+internal fun reviewMonths(pool:List<GalleryMedia>):List<ReviewMonth> {
     val months=ArrayList<ReviewMonth>();val calendar=Calendar.getInstance()
     var year=-1;var month=-1;var current=ArrayList<GalleryMedia>()
     for(item in pool) {

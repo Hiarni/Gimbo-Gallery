@@ -53,6 +53,15 @@ class TrashViewModelTest {
         while (!condition()) delay(10)
     }
 
+    // Aussortieren mit „Favorit“ auf ein schon favorisiertes Foto: favoriteAll schaltet um, die Marke darf den Favoriten nicht entfernen
+    @Test fun reviewFavoritesNeverRemoveExistingFavorites() {
+        vm.favoriteAll(setOf("a"))
+        de.luma.gallery.ui.applyReviewMarks(vm, ReviewSession(listOf("a"), listOf(ReviewAction.FAVORITE)))
+        assertEquals(setOf("a"), vm.state.value.favorites)
+        de.luma.gallery.ui.applyReviewMarks(vm, ReviewSession(listOf("a", "b"), listOf(ReviewAction.FAVORITE, ReviewAction.FAVORITE)))
+        assertEquals(setOf("a", "b"), vm.state.value.favorites)
+    }
+
     // Prozessende im Dateiwähler: das Archiv wartet auf die Bibliothek statt eine leere Liste zu sichern
     @Test fun anArchiveChosenWhileTheLibraryLoadsContainsTheLibrary() = runBlocking {
         val app = RuntimeEnvironment.getApplication()
