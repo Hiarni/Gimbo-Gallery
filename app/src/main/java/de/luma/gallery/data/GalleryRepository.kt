@@ -309,8 +309,7 @@ class GalleryRepository(private val context: Context, private val projectDatabas
 
     suspend fun checkSource(item: GalleryMedia) = withContext(Dispatchers.IO) {
         requireMessage(!isTrashed(item), R.string.source_in_trash)
-        val stream = if (item.isDemo) context.assets.open(item.uri.path!!.removePrefix("/android_asset/"))
-            else resolver.openInputStream(item.uri)
+        val stream = PhotoEngine.openDemo(context, item) ?: resolver.openInputStream(item.uri)
         requireNotNull(stream).use { require(it.read() != -1) }
     }
 

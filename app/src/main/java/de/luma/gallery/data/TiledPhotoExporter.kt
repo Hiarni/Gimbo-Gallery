@@ -20,7 +20,7 @@ internal class TiledPhotoExporter(private val context: Context, private val regi
         var raster: DiskRaster?=null
         val active=currentCoroutineContext();val check={active.ensureActive()}
         try {
-            val input=if(item.isDemo) context.assets.open(item.uri.path!!.removePrefix("/android_asset/")) else requireNotNull(context.contentResolver.openInputStream(item.uri))
+            val input=PhotoEngine.openDemo(context,item) ?: requireNotNull(context.contentResolver.openInputStream(item.uri))
             input.use { stream -> source.outputStream().use { target -> val buffer=ByteArray(65536);while(true){check();val n=stream.read(buffer);if(n<0)break;target.write(buffer,0,n)} } }
             val decoder=runCatching { regions(source) }.getOrNull()
             requireMessage(decoder!=null,R.string.large_format_unsupported)

@@ -35,6 +35,10 @@ object PhotoEngine {
         } finally { if (flattened !== bitmap) flattened.recycle() }
     }
 
+    // Demo-Bilder liegen in den App-Assets; null heißt: über den ContentResolver öffnen
+    internal fun openDemo(context: Context, media: de.luma.gallery.model.GalleryMedia): java.io.InputStream? =
+        if (media.isDemo) context.assets.open(media.uri.path!!.removePrefix("/android_asset/")) else null
+
     fun decode(context: Context, uri: Uri, maxEdge: Int): Bitmap = decode(context, uri) { _, _ -> maxEdge }
 
     fun decode(context: Context, uri: Uri, maxEdge: (Int, Int) -> Int): Bitmap {

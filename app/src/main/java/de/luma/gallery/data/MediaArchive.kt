@@ -226,7 +226,7 @@ class MediaArchive(private val context: Context, private val backups: ProjectBac
             directory?.usableSpace?.takeIf { it > 0 }
         }
     } catch (_: Exception) { null }
-    private fun open(source: GalleryMedia): InputStream = if (source.isDemo) context.assets.open(source.uri.path!!.removePrefix("/android_asset/")) else OriginalStreams.open(context, source.uri)
+    private fun open(source: GalleryMedia): InputStream = PhotoEngine.openDemo(context, source) ?: OriginalStreams.open(context, source.uri)
     private suspend fun copy(input: InputStream, output: OutputStream?, limit: Long): Pair<Long, String> {
         val digest = MessageDigest.getInstance("SHA-256"); val buffer = ByteArray(65536); var total = 0L
         while (true) { currentCoroutineContext().ensureActive(); val count = input.read(buffer); if (count < 0) break

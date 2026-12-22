@@ -1,5 +1,6 @@
 package de.luma.gallery
 
+import de.luma.gallery.data.sha256Hex
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -132,7 +133,7 @@ object Updater {
             return@exclusive
         }
         // Genau das signierte Paket: ein ausgetauschtes oder unterwegs verändertes wird nicht installiert
-        if (info.sha256.isEmpty() || sha256(file) != info.sha256) {
+        if (info.sha256.isEmpty() || file.inputStream().use(::sha256Hex) != info.sha256) {
             file.delete()
             state = UpdateState.Failed(R.string.update_invalid, info)
             return@exclusive
@@ -238,12 +239,6 @@ object Updater {
             verify(byteArrayOf(0x30, seq.size.toByte()) + seq)
         }
     }.getOrDefault(false)
-
-    private fun sha256(file: File): String {
-        val md = java.security.MessageDigest.getInstance("SHA-256")
-        file.inputStream().use { input -> val buf = ByteArray(64 * 1024); while (true) { val n = input.read(buf); if (n < 0) break; md.update(buf, 0, n) } }
-        return md.digest().joinToString("") { "%02x".format(it) }
-    }
 
     /** Nur dieselbe App mit höherem versionCode; gleiche oder ältere Versionen nie. */
     internal fun acceptable(archivePackage: String?, archiveCode: Long, ownPackage: String, installedCode: Long) =

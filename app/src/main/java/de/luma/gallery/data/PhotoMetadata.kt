@@ -40,7 +40,7 @@ object PhotoMetadata {
                 R.string.metadata_permission_required)
             MediaStore.setRequireOriginal(source.uri)
         } else source.uri
-        val stream = if (source.isDemo) context.assets.open(source.uri.path!!.removePrefix("/android_asset/")) else context.contentResolver.openInputStream(uri)
+        val stream = PhotoEngine.openDemo(context, source) ?: context.contentResolver.openInputStream(uri)
         return requireNotNull(stream).use(::ExifInterface)
     }
     suspend fun info(context: Context, source: GalleryMedia): List<Pair<Int, String>> = withContext(Dispatchers.IO) {
