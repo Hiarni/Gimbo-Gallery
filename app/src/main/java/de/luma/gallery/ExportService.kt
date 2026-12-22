@@ -23,11 +23,12 @@ class ExportService : Service() {
     private var cancelRequested = false
     private val strings get() = localizedResources(this)
     private val manager get() = getSystemService(NotificationManager::class.java)
-    // Nur Fehler am Quellbild überspringen. Voller Speicher oder fehlendes Ziel unterbrechen wie bisher, damit „Fortsetzen“ nach dem Freiräumen greift
-    private fun sourceFailure(item: de.luma.gallery.model.GalleryMedia, error: Exception): Boolean {
-        if (error is android.graphics.ImageDecoder.DecodeException) return true
-        if ((error as? de.luma.gallery.localization.ResourceFailure)?.messageRes in setOf(R.string.image_memory_limit, R.string.large_format_unsupported)) return true
-        return runCatching { (if (item.isDemo) assets.open(item.uri.path!!.removePrefix("/android_asset/")) else contentResolver.openInputStream(item.uri))?.use { it.read() } }.getOrNull() == null
+    // Fehler am Ziel (Datei nicht anlegbar, Speicher fast voll) unterbrechen wie bisher, damit „Fortsetzen“ nach dem Freiräumen greift.
+    // Alles andere liegt am einzelnen Bild und wird übersprungen. Nur statfs, kein Zugriff auf Anbieter: läuft im Hauptthread
+    private fun targetFailure(error: Exception): Boolean {
+        if ((error as? de.luma.gallery.localization.ResourceFailure)?.messageRes in setOf(R.string.storage_unavailable, R.string.file_create_failed)) return true
+        @Suppress("DEPRECATION") val shared = android.os.Environment.getExternalStorageDirectory()
+        return runCatching { shared.usableSpace < LOW_SPACE || cacheDir.usableSpace < LOW_SPACE }.getOrDefault(false)
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -90,7 +91,7 @@ class ExportService : Service() {
                             try { repository.saveVideoFile(file, outputName) } finally { file.delete() }
                         }
                     }
-                    } catch (error: Exception) { if (error is CancellationException || !batch || !sourceFailure(current, error)) throw error; skipped++ }
+                    } catch (error: Exception) { if (error is CancellationException || !batch || targetFailure(error)) throw error; skipped++ }
                     catch (error: OutOfMemoryError) { if (!batch) throw error; skipped++ }
                     val finished = task.copy(completed = index + 1, skipped = skipped)
                     request = finished
@@ -136,5 +137,5 @@ class ExportService : Service() {
     }
     override fun onTimeout(startId: Int, fgsType: Int) { job?.cancel(); stopSelf() }
     override fun onDestroy() { scope.cancel(); wake.release(); super.onDestroy() }
-    companion object { const val START = "de.luma.gallery.EXPORT"; const val CANCEL = "de.luma.gallery.CANCEL_EXPORT"; private const val CHANNEL = "luma-exports"; private const val NOTICE = 2001 }
+    companion object { const val START = "de.luma.gallery.EXPORT"; const val CANCEL = "de.luma.gallery.CANCEL_EXPORT"; private const val CHANNEL = "luma-exports"; private const val NOTICE = 2001; private const val LOW_SPACE = 64L * 1024 * 1024 }
 }
