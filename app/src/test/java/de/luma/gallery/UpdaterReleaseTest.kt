@@ -44,12 +44,12 @@ class UpdaterReleaseTest {
         assertEquals(sha, info.sha256)
     }
 
-    // Nur ein Release mit gültiger Gimbo-Signatur über genau dieses Paket wird angeboten
-    @Test fun ignoresUnsignedOrForeignSignedReleases() {
-        assertNull(parse(release(signature = null)))
-        assertNull(parse(release(digest = "cd".repeat(32))))
-        assertNull(parse(release(signature = sign("Gimbo-Gallery-2.31.0.apk\n$sha"))))
-        assertNull(Updater.parseRelease(release()))
+    // Nur ein Release mit gültiger Gimbo-Signatur über genau dieses Paket ist installierbar (sha256 gesetzt)
+    @Test fun unsignedOrForeignSignedReleasesAreNotInstallable() {
+        assertEquals("", parse(release(signature = null))!!.sha256)
+        assertEquals("", parse(release(digest = "cd".repeat(32)))!!.sha256)
+        assertEquals("", parse(release(signature = sign("Gimbo-Gallery-2.31.0.apk\n$sha")))!!.sha256)
+        assertEquals("", Updater.parseRelease(release())!!.sha256)
     }
 
     @Test fun ignoresDraftsAndPrereleases() {

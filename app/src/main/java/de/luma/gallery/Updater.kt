@@ -109,6 +109,8 @@ object Updater {
         prefs(ctx).edit().putLong("checked", System.currentTimeMillis()).apply()
         state = when {
             info.isFailure -> before?.let { UpdateState.Available(it) } ?: UpdateState.Failed(R.string.update_offline, null)
+            // Neuere Version ohne gültige Signatur: sagen statt „aktuell“, installiert wird sie nie
+            info.getOrNull()?.let { newer(BuildConfig.VERSION_NAME, it.version) && it.sha256.isEmpty() } == true -> UpdateState.Failed(R.string.update_unsigned, null)
             info.getOrNull()?.let { newer(BuildConfig.VERSION_NAME, it.version) } == true -> UpdateState.Available(info.getOrNull()!!)
             else -> UpdateState.UpToDate
         }
@@ -183,8 +185,8 @@ object Updater {
     }
 
     /**
-     * Antwort der Releases-API: null bei Entwurf, Vorabversion, ohne APK dieser Version oder ohne gültige Gimbo-Signatur;
-     * eine Nicht-HTTPS-Adresse gilt als Fehler.
+     * Antwort der Releases-API: null bei Entwurf, Vorabversion oder ohne APK dieser Version; ohne gültige Gimbo-Signatur
+     * bleibt sha256 leer (nicht installierbar); eine Nicht-HTTPS-Adresse gilt als Fehler.
      */
     internal fun parseRelease(json: String, key: String = RELEASE_KEY): UpdateInfo? {
         val root = JSONObject(json)
@@ -196,9 +198,8 @@ object Updater {
         val url = apk.getString("browser_download_url")
         kotlin.check(url.startsWith("https://")) { "url" }
         val body = root.optString("body")
-        val sha = apk.optString("digest").removePrefix("sha256:").lowercase().takeIf { it.length == 64 } ?: return null
-        if (!signed(body, name, sha, key)) return null
-        return UpdateInfo(version, url, apk.optLong("size"), notes(body), sha)
+        val sha = apk.optString("digest").removePrefix("sha256:").lowercase().takeIf { it.length == 64 && signed(body, name, it, key) }
+        return UpdateInfo(version, url, apk.optLong("size"), notes(body), sha.orEmpty())
     }
 
     /**
