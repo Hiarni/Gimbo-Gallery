@@ -68,15 +68,15 @@ fun AlbumsScreen(albums: List<VirtualAlbum>, library: List<GalleryMedia>, loadin
     val grid=rememberLazyGridState()
     val scope=rememberCoroutineScope()
     // Während eines Scans setzt sich der Bildschirm mehrmals je Sekunde neu zusammen: nur bei neuen Daten neu rechnen
-    val importedFiles=remember(library,importedReferences) {library.filter {it.id in importedReferences || it.isImported}}
-    val deviceLibrary=remember(library) {library.filterNot {it.isImported}}
-    val byId=remember(library) {library.associateBy {it.id}}
+    val importedFiles=rememberMemo("albums.imported",library,importedReferences) {library.filter {it.id in importedReferences || it.isImported}}
+    val deviceLibrary=rememberMemo("albums.device",library) {library.filterNot {it.isImported}}
+    val byId=rememberMemo("albums.byId",library) {library.associateBy {it.id}}
     // Erkennung prüft Namen per Regex: beim ersten Mal je Bibliothek im Hintergrund
     val screenshotCount by produceState<Int?>(null,library) {value=kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {library.count {it.isScreenshot}}}
     val names=remember(locale) {java.text.Collator.getInstance(locale).apply {strength=java.text.Collator.PRIMARY}}
     val albumCards=remember(albums,byId) {albums.map {AlbumCard("virtual:${it.id}",it.id,it.name,it.mediaIds.mapNotNull {id->byId[id]},it.mediaIds.size)}}
     // Ordner nach Speicherort und Pfad getrennt; gleichnamige Ordner tragen den Speicherort im Namen
-    val folderCards=remember(deviceLibrary,locale) {
+    val folderCards=rememberMemo("albums.folders",deviceLibrary,locale) {
         val groups=deviceLibrary.groupBy {it.folder}
         val sameNames=groups.values.groupingBy {it.first().album}.eachCount().filterValues {it>1}.keys
         groups.map {(key,files)->

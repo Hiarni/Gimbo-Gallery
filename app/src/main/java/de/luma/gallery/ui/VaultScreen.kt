@@ -49,7 +49,7 @@ fun VaultScreen(library:List<GalleryMedia>,initialSources:List<GalleryMedia>,onB
     val scope=rememberCoroutineScope()
     var error by remember {mutableStateOf<String?>(null)}
     var opening by remember {mutableStateOf(false)}
-    val known=remember(initialSources,library) {(initialSources+library).associateBy {it.id}}
+    val known=rememberMemo("vault.known",initialSources,library) {(initialSources+library).associateBy {it.id}}
     var importIds by rememberIdList(boundedTransferIds,initialSources) {initialSources.map {it.id}}
     val imports=remember(importIds,known) {importIds.mapNotNull {known[it]}}
     fun setImports(items:List<GalleryMedia>) {importIds=items.map {it.id}}
@@ -146,7 +146,7 @@ fun VaultScreen(library:List<GalleryMedia>,initialSources:List<GalleryMedia>,onB
                 Box {
                     OutlinedButton(onClick={albumMenu=true},enabled=!state.running && !state.pending) {Icon(LumaIcons.FolderOpen,null);Text(strings.getString(R.string.album))}
                     DropdownMenu(albumMenu,{albumMenu=false}) {
-                        library.filter {!it.isImported && !it.isDemo}.groupBy {it.folder}.values.sortedBy {it.first().album.lowercase()}.forEach {media->val album=media.first().album
+                        rememberMemo("vault.folders",library) {library.filter {!it.isImported && !it.isDemo}.groupBy {it.folder}.values.sortedBy {it.first().album.lowercase()}}.forEach {media->val album=media.first().album
                             DropdownMenuItem(text={Text(album)},onClick={albumMenu=false;setImports(media)})
                         }
                     }

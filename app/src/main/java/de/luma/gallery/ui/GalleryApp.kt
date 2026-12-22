@@ -982,6 +982,19 @@ internal fun <T> rememberIdList(saver: androidx.compose.runtime.saveable.Saver<T
     return state
 }
 
+// Teure Ableitungen der ganzen Bibliothek (Gruppieren, Tabellen) überleben das Verlassen eines Reiters: beim nächsten Besuch nur neu, wenn sich die Eingaben geändert haben
+internal class Memos : androidx.lifecycle.ViewModel() { val slots = HashMap<String, Pair<List<Any?>, Any?>>() }
+@Composable
+internal fun <T> rememberMemo(name: String, vararg inputs: Any?, compute: () -> T): T {
+    val memos = androidx.lifecycle.viewmodel.compose.viewModel<Memos>()
+    return remember(*inputs) {
+        val keys = inputs.toList()
+        @Suppress("UNCHECKED_CAST")
+        val cached = memos.slots[name]?.takeIf { (old, _) -> old.size == keys.size && keys.indices.all { old[it] === keys[it] || old[it] == keys[it] } }?.second as T?
+        cached ?: compute().also { memos.slots[name] = keys to it }
+    }
+}
+
 internal fun applyReviewMarks(vm:GalleryViewModel,session:ReviewSession) {
     val archive=session.selected(ReviewAction.ARCHIVE);if(archive.isNotEmpty()) vm.archive(archive,true)
     val favorites=session.selected(ReviewAction.FAVORITE)-vm.state.value.favorites;if(favorites.isNotEmpty()) vm.favoriteAll(favorites)
