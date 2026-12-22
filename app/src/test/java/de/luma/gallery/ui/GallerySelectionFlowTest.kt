@@ -173,6 +173,8 @@ class GallerySelectionFlowTest {
         compose.onNodeWithText("Favoriten").performClick()
         compose.onNodeWithContentDescription(photos[0].name).performScrollTo().performTouchInput { longClick() }
         compose.onNodeWithText("1 ausgewählt").assertExists()
+        // TalkBack hört, dass der Knopf den Favoriten aufhebt, nicht nur „Favorit“
+        compose.onNode(hasText("Favorit") and hasClickAction(), useUnmergedTree = false).assert(SemanticsMatcher.expectValue(androidx.compose.ui.semantics.SemanticsProperties.StateDescription, "Als Favorit gespeichert"))
         compose.onNodeWithText("Favorit").performClick()
         compose.waitForIdle()
         compose.runOnIdle { assertEquals(emptySet<String>(), vm.gallerySelection) }

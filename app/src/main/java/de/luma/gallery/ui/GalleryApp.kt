@@ -548,7 +548,7 @@ fun GalleryApp(vm: GalleryViewModel) {
                     if(chosen.size==1) { vm.beginEditor(chosen.first()); openedId=chosen.first().id; editing=true; selection=emptySet() }
                     else batchIds=chosen.map {it.id}
                 }, !state.exporting && (chosen.size==1 || chosen.size<=100 && chosen.all { !it.isVideo })) }
-                item { ActionButton(if(allFavorite) LumaIcons.Favorite else LumaIcons.FavoriteBorder,strings.getString(R.string.favorite),{vm.favoriteAll(selection)}) }
+                item { ActionButton(if(allFavorite) LumaIcons.Favorite else LumaIcons.FavoriteBorder,strings.getString(R.string.favorite),{vm.favoriteAll(selection)},selected=allFavorite) }
                 item { ActionButton(LumaIcons.Share,strings.getString(R.string.share),{share(context,chosen)},chosen.size<=MEDIA_ACTION_LIMIT) }
                 item {ActionButton(LumaIcons.Review,strings.getString(R.string.review_title),{startReview(chosen)},chosen.any(::canManageMedia))}
                 item { ActionButton(LumaIcons.Move,strings.getString(R.string.move),{transferSelection(chosen,true)},transferAllowed && chosen.size<=MEDIA_ACTION_LIMIT && manageable) }
