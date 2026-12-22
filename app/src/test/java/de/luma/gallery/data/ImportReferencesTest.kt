@@ -20,6 +20,16 @@ import java.io.File
 @Config(sdk=[29])
 class ImportReferencesTest {
     @org.junit.Before fun mediaStore() = TestPlatform.emptyMediaStore()
+    // Archiv-Wiederherstellung in einen Cloud-Ordner: ein unlesbares Video darf die Anmeldung der übrigen nicht abbrechen
+    @Test fun anUnreadableRestoredFileDoesNotStopTheRegistration():Unit=runBlocking {
+        val app=RuntimeEnvironment.getApplication()
+        app.getSharedPreferences("luma",0).edit().clear().commit()
+        val broken=Uri.parse("content://broken.test/video")
+        val known=Uri.parse("content://broken.test/photo")
+        val photo=de.luma.gallery.model.GalleryMedia(known.toString(),known,"Photo.jpg","Import",0,size=4,isImported=true)
+        GalleryRepository(app).registerGranted(listOf(broken,known),mapOf(known to photo))
+        assertEquals(setOf(broken.toString(),known.toString()),app.getSharedPreferences("luma",0).getStringSet("imports",null))
+    }
     @Test fun importedReferencesHaveExplicitOriginAndRemovalPreservesFilesDraftsAndCloudCopies():Unit=runBlocking {
         val app=RuntimeEnvironment.getApplication()
         val file=File(app.cacheDir,"import-reference.png").apply {writeBytes(byteArrayOf(1,2,3,4))}

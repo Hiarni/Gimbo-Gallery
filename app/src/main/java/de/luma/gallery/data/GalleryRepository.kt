@@ -277,9 +277,10 @@ class GalleryRepository internal constructor(private val context: Context, priva
     // Android behält nur begrenzt viele Freigaben, und jeder Import wird beim Laden einzeln beschrieben
     internal val importBudget get() = if (Build.VERSION.SDK_INT >= 30) 400 else 100
 
-    internal suspend fun registerGranted(uris: List<Uri>) = withContext(Dispatchers.IO) {importsMutex.withLock {
+    // known: schon bekannte Angaben (Archiv-Wiederherstellung), sonst je Datei auslesen; eine unlesbare Datei bleibt angemeldet und wird beim Laden beschrieben
+    internal suspend fun registerGranted(uris: List<Uri>, known: Map<Uri, GalleryMedia> = emptyMap()) = withContext(Dispatchers.IO) {importsMutex.withLock {
         val persistent = prefs.getStringSet("imports", emptySet())!!.toMutableSet()
-        uris.forEach { cacheImport(describe(it)); persistent += it.toString() }
+        uris.forEach { uri -> (known[uri] ?: runCatching { describe(uri) }.getOrNull())?.let(::cacheImport); persistent += uri.toString() }
         check(prefs.edit().putStringSet("imports",persistent).commit())
     }}
 

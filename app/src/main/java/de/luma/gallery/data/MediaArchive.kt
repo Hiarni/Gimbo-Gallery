@@ -157,7 +157,7 @@ class MediaArchive(private val context: Context, private val backups: ProjectBac
         journal.folder=folder.toString()
         val remapped = linkedMapOf<String, GalleryMedia>()
         val ids = mutableMapOf<String, String>()
-        val imports = mutableListOf<Uri>()
+        val imports = mutableListOf<GalleryMedia>()
         var group = folder
         var groupFiles = emptyMap<String, Uri>()
         val reservedNames = mutableSetOf<String>()
@@ -187,7 +187,7 @@ class MediaArchive(private val context: Context, private val backups: ProjectBac
                 journal.done(index, true)
                 val indexed = if (m.mime.startsWith("image/") || m.mime.startsWith("video/")) libraryUri(runCatching { android.provider.MediaStore.getMediaUri(context, target) }.getOrNull(), m.mime) else null
                 val restored = m.source.copy(id = (indexed ?: target).toString(), uri = indexed ?: target, name = tools.describe(target).name, size = m.bytes, isDemo = false, isImported = if (indexed != null) false else m.source.isImported)
-                if (indexed == null && (m.mime.startsWith("image/") || m.mime.startsWith("video/"))) imports += target
+                if (indexed == null && (m.mime.startsWith("image/") || m.mime.startsWith("video/"))) imports += restored
                 reservedNames += restored.name.lowercase(java.util.Locale.ROOT)
                 remapped[m.source.uri.toString()] = restored; ids[m.source.id] = restored.id
                 progress(index+1,checked.media.size)
@@ -207,7 +207,7 @@ class MediaArchive(private val context: Context, private val backups: ProjectBac
         }
         val albums = checked.backup.albums.map { a -> a.copy(mediaIds = a.mediaIds.mapNotNull { ids[it] ?: remapped[it]?.id }.toSet()) }
         val uris = checked.media.filter { it.mime.startsWith("image/") || it.mime.startsWith("video/") }.map { remapped.getValue(it.source.uri.toString()).uri }
-        if (imports.isNotEmpty()) GalleryRepository(context).registerGranted(imports)
+        if (imports.isNotEmpty()) GalleryRepository(context).registerGranted(imports.map { it.uri }, imports.associateBy { it.uri })
         backups.restore(BackupReview(projects, albums),journal.id)
         uris
     }
