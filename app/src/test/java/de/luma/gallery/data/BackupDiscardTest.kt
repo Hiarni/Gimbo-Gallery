@@ -118,6 +118,16 @@ class BackupDiscardTest {
         } finally {resolver.persistedUriPermissions.toList().forEach {runCatching {resolver.releasePersistableUriPermission(it.uri,flags)}};BackupController.update(BackupSnapshot())}
     }
 
+    // Ab dem Start einer Wiederherstellung ist der Prüfdialog zu: Pause, Fehler und Fortsetzen laufen über die Aufgabenkarte
+    @Test fun startingARestoreClosesItsReview()=kotlinx.coroutines.runBlocking {
+        try {
+            BackupController.update(BackupSnapshot(backup=BackupReview(emptyList(),emptyList())))
+            BackupController.start(context,BackupOperation.PROJECT_RESTORE,review=BackupReview(emptyList(),emptyList()))
+            assertNull(BackupController.state.value.backup)
+            assertNull(BackupController.state.value.archive)
+        } finally {BackupController.update(BackupSnapshot());java.io.File(context.filesDir,"gimbo-backup-task.json").delete()}
+    }
+
     // Nach Androids Zeitlimit bleibt der Auftrag auf RUNNING, darf aber nicht automatisch weiter: auch dann nur einmal lesen
     @Test fun aTimedOutJournalIsReadOnceNotOnEveryReturnToTheApp()=kotlinx.coroutines.runBlocking {
         BackupController.update(BackupSnapshot())

@@ -79,6 +79,8 @@ object BackupController {
             previous?.let {old->keepFinishedRestore(context,old);runCatching {discard(context,old,archive?.file,uri)};if(previousUri(old)!=uri) releaseUnusedPermission(context,previousUri(old))}
             cleanOrphans(context,setOfNotNull(archive?.file))
         }
+        // Der Dienst liest aus dem Journal: der Prüfdialog schließt, Pause und Fehler landen auf der Aufgabenkarte statt unter ihm
+        if(operation==BackupOperation.ARCHIVE_RESTORE || operation==BackupOperation.PROJECT_RESTORE) update(state.value.copy(archive=null,backup=null))
         launch(context)
     }
     private fun launch(context:Context) {
