@@ -993,8 +993,7 @@ internal fun MediaGrid(media: List<GalleryMedia>, columns: Int, favorites: Set<S
     val locale = strings.appLocale
     val timeZone=java.util.TimeZone.getDefault()
     val groups = remember(media, groupByDay,timeZone.id) {
-        val keyFormat=SimpleDateFormat("yyyy-MM-dd",Locale.ROOT).apply {this.timeZone=timeZone}
-        if(groupByDay) media.groupBy {if(it.timestamp==0L) "unknown" else keyFormat.format(Date(it.timestamp))} else mapOf("all" to media)
+        if(groupByDay) dayGroups(media,timeZone) else mapOf("all" to media)
     }
     val fallbackGrid=androidx.compose.foundation.lazy.grid.rememberLazyGridState()
     val grid=gridState ?: fallbackGrid
@@ -1214,4 +1213,22 @@ internal fun pickableFor(mime: String, item: GalleryMedia) = when {
     mime.contains("video") -> item.isVideo
     mime.contains("image") -> !item.isVideo
     else -> true
+}
+
+// Tagesgruppen mit Schlüssel „yyyy-MM-dd“ (monthStartIndices nimmt davon 7 Zeichen). Formatiert wird nur beim Tageswechsel:
+// sonst kostete jede neue Liste bei 100.000 Medien hunderte Millisekunden im Hauptthread
+internal fun dayGroups(media: List<GalleryMedia>, zone: java.util.TimeZone,
+    keyOf: (Long) -> String = SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).apply { timeZone = zone }.let { format -> { time: Long -> format.format(Date(time)) } }): Map<String, List<GalleryMedia>> {
+    val calendar = java.util.Calendar.getInstance(zone)
+    fun dayStart(time: Long, days: Int): Long {
+        calendar.timeInMillis = time; if (days != 0) calendar.add(java.util.Calendar.DAY_OF_MONTH, days)
+        listOf(java.util.Calendar.HOUR_OF_DAY, java.util.Calendar.MINUTE, java.util.Calendar.SECOND, java.util.Calendar.MILLISECOND).forEach { calendar.set(it, 0) }
+        return calendar.timeInMillis
+    }
+    var start = Long.MAX_VALUE; var end = Long.MIN_VALUE; var key = ""
+    return media.groupBy { item ->
+        val time = item.timestamp
+        if (time == 0L) "unknown"
+        else { if (time < start || time >= end) { key = keyOf(time); start = dayStart(time, 0); end = dayStart(time, 1) }; key }
+    }
 }
