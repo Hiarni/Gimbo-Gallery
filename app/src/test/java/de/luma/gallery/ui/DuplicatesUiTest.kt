@@ -20,6 +20,27 @@ class DuplicatesUiTest {
     @get:Rule val compose=createAndroidComposeRule<androidx.activity.ComponentActivity>()
     private val photos=(1..2).map {GalleryMedia("$it",Uri.parse("content://media/external/images/media/$it"),"$it.jpg","Camera",0,size=100)}
     private fun report(kind:DuplicateKind)=DuplicateReport(listOf(DuplicateGroup("group",kind,photos.map {DuplicateFile(it,"hash",100)})),2,0)
+    // Prozessende während der Frage nach Benachrichtigungen: die Antwort kommt vor der Bibliothek, eine leere Suche löschte das alte Ergebnis
+    @Test @Config(sdk=[35]) fun anAnswerBeforeTheLibraryIsLoadedStartsNoEmptyScan() {
+        var launched:Int?=null;var answer=false;var scans=0;var media by mutableStateOf(photos)
+        val registry=object:androidx.activity.result.ActivityResultRegistry() {
+            override fun <I,O> onLaunch(requestCode:Int,contract:androidx.activity.result.contract.ActivityResultContract<I,O>,input:I,options:androidx.core.app.ActivityOptionsCompat?) {launched=requestCode}
+        }
+        val owner=object:androidx.activity.result.ActivityResultRegistryOwner {override val activityResultRegistry=registry}
+        val restore=androidx.compose.ui.test.junit4.StateRestorationTester(compose)
+        restore.setContent {
+            remember {!answer || registry.dispatchResult(launched!!,android.app.Activity.RESULT_OK,android.content.Intent())}
+            CompositionLocalProvider(androidx.activity.compose.LocalActivityResultRegistryOwner provides owner) {
+                LumaTheme(AppSettings()) {DuplicatesScreen(GalleryState(media=media),emptySet(),{},{},{_,_->scans++},{},{},{_,_->},{})}}
+        }
+        compose.onNodeWithText("Prüfung starten").performScrollTo().performClick()
+        compose.runOnIdle {assertNotNull(launched);assertEquals(0,scans);media=emptyList();answer=true}
+        restore.emulateSavedInstanceStateRestore();compose.runOnIdle {assertEquals(0,scans)}
+        // Nur gedreht: die Bibliothek ist da, die Suche startet
+        compose.runOnIdle {media=photos;answer=false;launched=null}
+        compose.onNodeWithText("Prüfung starten").performScrollTo().performClick()
+        compose.runOnIdle {answer=true};restore.emulateSavedInstanceStateRestore();compose.runOnIdle {assertEquals(1,scans)}
+    }
     @Test fun selectingCopiesKeepsOneUncheckedAndHandsTheSelectionToTheRemovalReview() {
         var selected by mutableStateOf(emptySet<String>())
         var removal:Set<String>?=null

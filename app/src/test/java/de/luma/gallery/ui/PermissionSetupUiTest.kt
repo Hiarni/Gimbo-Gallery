@@ -24,7 +24,7 @@ class PermissionSetupUiTest {
         val restore = androidx.compose.ui.test.junit4.StateRestorationTester(compose)
         restore.setContent {
             // Wie im echten Ablauf liegt die Antwort schon bereit, wenn die Seite neu entsteht
-            androidx.compose.runtime.remember { if (answer) registry.dispatchResult(launched!!, android.app.Activity.RESULT_OK, android.content.Intent()) }
+            androidx.compose.runtime.remember { !answer || registry.dispatchResult(launched!!, android.app.Activity.RESULT_OK, android.content.Intent()) }
             androidx.compose.runtime.CompositionLocalProvider(androidx.activity.compose.LocalActivityResultRegistryOwner provides owner) { start = rememberWithNotifications { started++ } }
         }
         compose.runOnIdle { start() }

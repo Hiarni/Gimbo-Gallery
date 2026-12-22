@@ -60,7 +60,8 @@ fun DuplicatesScreen(state:GalleryState,selection:Set<String>,onSelection:(Set<S
         val own=report.groups.filter {it.kind==kind}.flatMapTo(HashSet()) {g->g.files.map {it.media.id}}
         onSelection((ids+(currentSelection-own)).take(MEDIA_ACTION_LIMIT).toSet())
     }
-    val scan=rememberWithNotifications {onScan(similar,archived)}
+    // Nach einem Prozessende kommt die Antwort vor der Bibliothek: eine leere Suche löschte nur das alte Ergebnis
+    val scan=rememberWithNotifications {if(state.media.isNotEmpty()) onScan(similar,archived)}
     Column(Modifier.fillMaxSize().safeDrawingPadding()) {
         Row(Modifier.fillMaxWidth().padding(horizontal=8.dp),verticalAlignment=Alignment.CenterVertically) {
             IconButton(onClick=onBack) {Icon(LumaIcons.ArrowBack,strings.getString(R.string.back))}

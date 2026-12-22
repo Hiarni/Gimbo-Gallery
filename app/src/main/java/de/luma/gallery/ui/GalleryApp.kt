@@ -174,7 +174,7 @@ fun GalleryApp(vm: GalleryViewModel) {
     var savedReview by remember {mutableStateOf(reviewDraft.read())}
     var reviewIds by rememberSaveable {mutableStateOf<List<String>?>(null)}
     val extrasLibrary=remember(state.media,state.archived) {state.media.filter {it.id !in state.archived}}
-    val scanMoods=rememberWithNotifications {vm.scanMoods(extrasLibrary)}
+    val scanMoods=rememberWithNotifications {if(extrasLibrary.isNotEmpty()) vm.scanMoods(extrasLibrary)}
     var album by rememberSaveable { mutableStateOf<String?>(null) }
     var importsOpen by rememberSaveable {mutableStateOf(false)}
     // Rückfragen bleiben beim Drehen offen
