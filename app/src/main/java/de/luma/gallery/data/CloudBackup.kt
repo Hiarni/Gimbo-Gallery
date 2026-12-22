@@ -184,7 +184,7 @@ class CloudBackup(private val context:Context) {
                     }
                     // Unterscheidet nur der fehlende Standort die alte Kopie, wird sie ersetzt statt als alte Fassung behalten: sonst lägen nach der Freigabe alle Fotos doppelt in der Cloud
                     val upgrade=intact && hash!=null && previous!!.redacted && located && previous.name==m.name && redactedHash(m.uri)==previous.hash
-                    if(records.size>=MAX_LEDGER && !config.mirror && !upgrade) records.firstOrNull {it.source !in keys}?.let {old->records=records-old;dirty=true}
+                    if(records.size>=MAX_LEDGER && !config.mirror && !upgrade) records.firstOrNull {it.source !in keys}?.let {old->records=records-old;orphans[old.name]?.remove(old);dirty=true}
                     if(records.size>=MAX_LEDGER && !upgrade) {skipped++;return@forEachIndexed}
                     val adopted=if(hash==null) null else adoptable.firstOrNull {it.size==hash.size && tools.fingerprint(it.uri)==hash}
                     val created=if(adopted!=null) adopted.uri to hash!! else {

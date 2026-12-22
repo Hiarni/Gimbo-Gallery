@@ -377,6 +377,21 @@ open class GalleryOperationsTest {
         assertTrue(records.size<=CloudBackup.MAX_LEDGER)
         assertFalse(records.single {it.source==media(1).uri.toString()}.redacted)
     }
+    // Volles Ledger: macht ein neues Foto den Eintrag des verschobenen frei, wird das verschobene neu gesichert statt still übergangen
+    @Test fun aMovedFileIsNeverSkippedWhenTheLedgerIsFull()=runBlocking {
+        val cloud=cloud();app.getSharedPreferences("luma-cloud",0).edit().putBoolean("mirror",false).commit();cloud.synchronize()
+        // Die neuen sind kleiner und kommen deshalb zuerst an die Reihe
+        originals.add(10,byteArrayOf(9));originals.add(3,byteArrayOf(8));originals.files[9]=originals.files.remove(1L)!!;originals.names[9]="Photo-1.jpg"
+        val file=File(app.filesDir,"luma-cloud-ledger.json");val real=org.json.JSONArray(file.readText());val ledger=org.json.JSONArray()
+        while(ledger.length()<CloudBackup.MAX_LEDGER-real.length()) ledger.put(org.json.JSONObject().put("id","pad-${ledger.length()}").put("source",media(2).uri.toString())
+            .put("target","content://luma.test.docs/document/pad").put("name","Pad").put("hash","0").put("size",1))
+        for(n in 0 until real.length()) ledger.put(real.get(n))
+        file.writeText(ledger.toString())
+        cloud.synchronize();val sources=cloud.records().map {it.source}
+        val skipped=cloud.status().message?.takeIf {"30.000" in it || "30,000" in it}?.substringBefore(' ')?.toInt() ?: 0
+        // Nur ein Platz war frei: was nicht hineinpasst, muss als übersprungen gemeldet sein
+        assertEquals(sources.count {it in listOf(3L,9L,10L).map {id->media(id).uri.toString()}},3-skipped)
+    }
     @Test fun aBackupFolderInsideAVeryFullParentStillWorks()=runBlocking {
         repeat(5001) {docs.addFolder("full-$it","target","Ordner $it")}
         val cloud=cloud();cloud.synchronize();assertEquals(2,cloud.records().size)
