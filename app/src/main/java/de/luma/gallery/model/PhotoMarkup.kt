@@ -38,6 +38,8 @@ data class PhotoMarkup(val id: String, val kind: MarkupKind,
         requireMessage(color in 0xFF000000L..0xFFFFFFFFL && width.isFinite() && width in MARKUP_WIDTH_MIN..MARKUP_WIDTH_MAX &&
             blockSize.isFinite() && blockSize in MARKUP_BLOCK_MIN..MARKUP_BLOCK_MAX, R.string.invalid_markup)
     }
+    // Neue Markierung im Stil der letzten, aber immer sichtbar: eine unter „Ebenen“ ausgeblendete Vorlage ließe jeden neuen Strich verschwinden
+    fun next(id: String, points: List<MarkupPoint>) = copy(id = id, points = points, visible = true, opacity = if (opacity > 0f) opacity else 1f)
     val stroke get() = kind in listOf(MarkupKind.BRUSH, MarkupKind.CLONE, MarkupKind.HEAL, MarkupKind.INPAINT)
     val left get() = points.minOf { it.x }
     val top get() = points.minOf { it.y }

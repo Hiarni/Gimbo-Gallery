@@ -16,6 +16,13 @@ class PhotoMarkupTest {
         assertEquals(mark.color, resized.color)
     }
 
+    @Test fun aNewMarkupTakesTheStyleButNeverTheHiddenStateOfTheLastOne() {
+        val hidden = PhotoMarkup("old", MarkupKind.BRUSH, listOf(MarkupPoint(.1f, .1f)), color = 0xFF00FF00L, width = .03f, visible = false, opacity = 0f)
+        val next = hidden.next("new", listOf(MarkupPoint(.5f, .5f)))
+        assertTrue(next.visible); assertEquals(1f, next.opacity, 0f)
+        assertEquals(0xFF00FF00L, next.color); assertEquals(.03f, next.width, 0f); assertEquals("new", next.id)
+        assertEquals(.4f, hidden.copy(opacity = .4f).next("n", hidden.points).opacity, 0f)
+    }
     @Test fun invalidCoordinatesWidthsColorsAndUnboundedObjectsAreRejected() {
         for (value in listOf(Float.NaN, Float.POSITIVE_INFINITY, -19.5f, 20.5f))
             assertThrows(IllegalArgumentException::class.java) { MarkupPoint(value, .5f) }

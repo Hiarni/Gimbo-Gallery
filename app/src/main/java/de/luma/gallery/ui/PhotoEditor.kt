@@ -164,8 +164,8 @@ fun PhotoEditor(item: GalleryMedia, vm: GalleryViewModel, session: EditorSession
                         { draft = draft.withText(it) }, { commit(draft) }, { commit(draft.copy(texts = it)) })
                     PhotoToolPage.MARKUP -> PhotoMarkupControls(draft.markups, selectedMarkup, markupTool,
                         { markupTool = it; selectedMarkupId = null }, { selectedMarkupId = it },
-                        { val mark = draft.markups.lastOrNull { it.kind == markupTool }?.copy(id = UUID.randomUUID().toString(),
-                            points = listOf(de.luma.gallery.model.MarkupPoint(.3f, .3f), de.luma.gallery.model.MarkupPoint(.7f, .7f)))
+                        { val mark = draft.markups.lastOrNull { it.kind == markupTool }?.next(UUID.randomUUID().toString(),
+                            listOf(de.luma.gallery.model.MarkupPoint(.3f, .3f), de.luma.gallery.model.MarkupPoint(.7f, .7f)))
                             ?: PhotoMarkup(UUID.randomUUID().toString(), markupTool, color = if (markupTool == MarkupKind.COVER) 0xFF000000L else 0xFFFF5252L)
                             createMarkup(mark); selectedMarkupId = mark.id },
                         { draft = draft.withMarkup(it) }, { commit(draft) }, { commit(draft.copy(markups = it)) })

@@ -67,7 +67,7 @@ fun PhotoMarkupPreview(bitmap: Bitmap, selected: PhotoMarkup?, tool: MarkupKind,
                         if (gesture == null && canAdd && image.width > 0 && image.height > 0 && image.contains(at)) {
                             val start = point(at)
                             val points = if (tool in listOf(MarkupKind.BRUSH, MarkupKind.CLONE, MarkupKind.HEAL, MarkupKind.INPAINT)) listOf(start) else listOf(start, start)
-                            pending = template?.copy(id = UUID.randomUUID().toString(), points = points) ?: PhotoMarkup(UUID.randomUUID().toString(), tool,
+                            pending = template?.next(UUID.randomUUID().toString(), points) ?: PhotoMarkup(UUID.randomUUID().toString(), tool,
                                 points = points, color = if (tool == MarkupKind.COVER) 0xFF000000L else 0xFFFF5252L)
                         }
                     }, onDragEnd = { end() }, onDragCancel = { pending = null; if (moving) finish(); moving = false }) { event, delta ->
