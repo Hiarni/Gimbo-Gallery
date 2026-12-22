@@ -236,6 +236,25 @@ class GallerySelectionFlowTest {
         compose.onNodeWithText(RuntimeEnvironment.getApplication().getString(de.luma.gallery.R.string.backup_replace_title)).assertExists()
     }
 
+    // Benachrichtigung „Stimmungen“ bei offenem Papierkorb: die danach gewählte Sammlung liegt vorn, nicht hinter dem Papierkorb
+    @Test fun aCollectionOpenedAboveTheTrashIsVisible() {
+        val app = RuntimeEnvironment.getApplication()
+        val originals = de.luma.gallery.data.GalleryOperationsTest.OriginalProvider().apply { attachInfo(app, android.content.pm.ProviderInfo().apply { authority = "media" }) }
+        org.robolectric.shadows.ShadowContentResolver.registerProviderInternal("media", originals)
+        originals.add(1, byteArrayOf(1)); originals.add(2, byteArrayOf(2))
+        try {
+            compose.setContent { GalleryApp(vm) }
+            compose.waitUntil(10_000) { shadowOf(android.os.Looper.getMainLooper()).idle(); vm.state.value.media.size == 6 }
+            compose.onNodeWithContentDescription("Alben").performClick()
+            compose.onNodeWithText("Papierkorb").performClick()
+            compose.runOnIdle { vm.launchRequest.value = "MOODS" }
+            compose.waitUntil(10_000) { compose.onAllNodesWithText("1970", substring = true).fetchSemanticsNodes().isNotEmpty() }
+            compose.onAllNodesWithText("1970", substring = true).onFirst().performClick()
+            compose.waitForIdle()
+            compose.onNodeWithContentDescription("Photo-1.jpg").assertExists()
+        } finally { originals.files.values.forEach { it.delete() } }
+    }
+
     // Eine Benachrichtigung (Duplikate, Stimmungen, Einstellungen, Kachel) darf eine offene Collage nicht ohne Rückfrage verwerfen
     @Test fun aNotificationKeepsAnOpenCollage() {
         compose.setContent { GalleryApp(vm) }

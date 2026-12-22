@@ -724,6 +724,8 @@ fun GalleryApp(vm: GalleryViewModel) {
                                 uiScope.launch {try {vm.verifyDuplicateRemoval(ids)?.let {items->requestMediaAction(PendingMediaAction(removalAction(),items),ActionOrigin.DUPLICATES)}} finally {duplicateChecking=false}}
                             })
                         creativeOpen -> CreativeScreen(extrasLibrary,{creativeOpen=false},::startCollage,state.moodAnalysis,{withNotifications {vm.scanMoods(extrasLibrary)}},vm::pauseMoods,vm::resumeMoods) {media,title->
+                            // Über Einstellungen, Papierkorb, Dateien oder Projekten geöffnet: die Sammlung läge sonst dahinter
+                            trashOpen=false;settingsOpen=false;filesOpen=false;managedFolder=null;managedFolderAction=null;if(projectsOpen) {projectsOpen=false;vm.closeEditor()}
                             keepBackPage();creativeIds=media.map {it.id};creativeTitle=title;creativeOpen=false;selection=emptySet();page=0;filter=MediaFilter.ALL;album=null;virtualAlbumId=null;importsOpen=false;archivedOpen=false;headerOffset=0f
                         }
                         trashOpen -> TrashScreen(state.trash, state.trashLoading, state.trashError,
