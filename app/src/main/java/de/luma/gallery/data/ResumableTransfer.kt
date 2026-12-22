@@ -5,6 +5,7 @@ import android.net.Uri
 import android.provider.DocumentsContract
 import de.luma.gallery.R
 import de.luma.gallery.localization.requireMessage
+import androidx.core.net.toUri
 import kotlinx.coroutines.*
 import java.util.Locale
 
@@ -23,18 +24,27 @@ internal class ResumableTransfer(private val context: Context, private val check
     }
     private suspend fun childIds(parent: String) = listings.getOrPut(parent) { tools.children(Uri.parse(parent)).mapTo(HashSet()) { DocumentsContract.getDocumentId(it.uri) } }
     suspend fun run(task: TransferTask, progress: suspend (DocumentTransferProgress) -> Unit) {
-        listings.clear()
+        listings.clear(); moved.clear()
         try { transfer(task, progress) } catch (e: Throwable) { if (pending) withContext(NonCancellable) { runCatching { checkpoint(task) } }; throw e }
         // Auch nach Pause oder Fehler: was schon gelöscht ist, liegt nur noch unter der neuen ID
         finally { if (task.move) withContext(NonCancellable + Dispatchers.IO) { runCatching { MovedMedia(context).record(movedIds(task)) } } }
         if (pending) save(task, true)
     }
+    private val moved = HashMap<String, String>()
+    private fun resolve(node: TransferNode): Boolean {
+        val old = node.media ?: return true
+        moved[old] = libraryId(context, (node.target ?: return true).toUri(), node.mime.startsWith("video/")) ?: return false
+        return true
+    }
+    // Das meiste ist schon beim Löschen zugeordnet. Eben geschriebene Kopien liest Android kurz verzögert ein; Ziele außerhalb der Bibliothek
+    // (Cloud) bekommen nie eine ID: deshalb höchstens zwei Sekunden, so lange lässt sich nicht pausieren
     private suspend fun movedIds(task: TransferTask): Map<String, String> {
-        val open = task.nodes.filter { it.removed && it.media != null && it.target != null }.toMutableList(); val moved = HashMap<String, String>()
-        // Eben geschriebene Kopien liest Android kurz verzögert in die Bibliothek ein
-        repeat(5) { round ->
-            if (round > 0 && open.isNotEmpty()) delay(400)
-            open.removeAll { n -> libraryId(context, Uri.parse(n.target), n.mime.startsWith("video/"))?.let { moved[n.media!!] = it } != null }
+        val open = task.nodes.filter { it.removed && it.media != null && it.media !in moved }.toMutableList()
+        val end = android.os.SystemClock.elapsedRealtime() + 2000
+        while (open.isNotEmpty()) {
+            open.removeAll { android.os.SystemClock.elapsedRealtime() < end && resolve(it) }
+            if (open.isEmpty() || android.os.SystemClock.elapsedRealtime() + 400 >= end) break
+            delay(400)
         }
         return moved
     }
@@ -158,8 +168,9 @@ internal class ResumableTransfer(private val context: Context, private val check
         // Löschabsicht für alle auf einmal sichern statt vor jeder Datei: fehlt eine Quelle nach einem Abbruch, gilt sie nur
         // als gelöscht, weil ihre Kopie oben schon geprüft wurde
         if (task.move) task.nodes.forEach { if (!it.removed) {
+            ensureActive()
             it.deleting = true
-            if (it.mime.startsWith("image/") || it.mime.startsWith("video/")) it.media = libraryId(context, Uri.parse(it.source), it.mime.startsWith("video/"))
+            if (it.mime.startsWith("image/") || it.mime.startsWith("video/")) it.media = libraryId(context, it.source.toUri(), it.mime.startsWith("video/"))
         } }
         save(task, true)
         if (task.move) for ((index, node) in task.nodes.withIndex().toList().asReversed()) {
@@ -175,6 +186,7 @@ internal class ResumableTransfer(private val context: Context, private val check
                 requireMessage(DocumentsContract.deleteDocument(resolver, Uri.parse(node.source)), R.string.folder_delete_failed)
                 node.removed = true; save(task, false)
             }
+            resolve(node)
         }
     }
     private suspend fun exists(task: TransferTask, index: Int): Boolean {
