@@ -94,7 +94,7 @@ internal class SafeReplacement(private val context:Context,private val clearDraf
                 } finally {rendered.recycle()}
             }
         } else {
-            val file=VideoExporter(context).export(source,requireNotNull(video),progress)
+            val file=VideoExporter(context).export(source,requireNotNull(video),keepMetadata=true,progress=progress)
             // Gleiche Partition: umbenennen statt GB-weise kopieren
             try {if(!file.renameTo(edited)) file.inputStream().use {input->edited.outputStream().use {input.copyTo(it)}}} finally {file.delete()}
         }

@@ -19,8 +19,13 @@ import kotlin.coroutines.resumeWithException
 
 @androidx.annotation.OptIn(UnstableApi::class)
 class VideoExporter(private val context: Context) {
-    companion object { fun estimatedBytes(recipe: VideoRecipe, durationMs: Long) = (recipe.bitrate + 256_000L) * durationMs / 8000 * 11 / 10 + 16L * 1024 * 1024 }
-    suspend fun export(item: GalleryMedia, recipe: VideoRecipe, progress: (Int?) -> Unit = {}): File {
+    companion object {
+        fun estimatedBytes(recipe: VideoRecipe, durationMs: Long) = (recipe.bitrate + 256_000L) * durationMs / 8000 * 11 / 10 + 16L * 1024 * 1024
+        // Kopien ohne Standort und XMP wie bei Fotos: Media3 übernähme beides aus Quellen außerhalb der Mediathek (dort ist der Standort ohne Freigabe schon leer)
+        internal val withoutLocation = androidx.media3.transformer.InAppMp4Muxer.MetadataProvider { entries ->
+            entries.removeIf { it is androidx.media3.container.Mp4LocationData || it is androidx.media3.container.XmpData } }
+    }
+    suspend fun export(item: GalleryMedia, recipe: VideoRecipe, keepMetadata: Boolean = false, progress: (Int?) -> Unit = {}): File {
         var generated: File? = null
         try { return withContext(Dispatchers.Main) {
             requireMessage(recipe.isValid(item.durationMs), R.string.video_clip_min_length)
@@ -41,6 +46,7 @@ class VideoExporter(private val context: Context) {
                 var poll: Runnable? = null
                 fun finish() { poll?.let(handler::removeCallbacks) }
                 val transformer = Transformer.Builder(context).setVideoMimeType(MimeTypes.VIDEO_H264).setAudioMimeType(MimeTypes.AUDIO_AAC)
+                    .apply { if (!keepMetadata) setMuxerFactory(androidx.media3.transformer.InAppMp4Muxer.Factory(withoutLocation)) }
                     .setEncoderFactory(DefaultEncoderFactory.Builder(context).setEnableFallback(true)
                         .setRequestedVideoEncoderSettings(VideoEncoderSettings.Builder().setBitrate(recipe.bitrate).build()).build())
                     .addListener(object : Transformer.Listener {
