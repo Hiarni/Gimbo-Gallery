@@ -81,7 +81,7 @@ class PhotoToolsUiTest {
         compose.onNodeWithText("Kopie speichern").performClick()
         compose.runOnIdle { assertEquals(PhotoExportOptions(PhotoFormat.PNG, 1280, 95), selected) }
     }
-    @Test fun jpegMetadataChoiceIsReturnedAndPngExplicitlyOmitsIt() {
+    @Test fun aPngExportKeepsTheMetadataChoiceForJpeg() {
         var selected: PhotoExportOptions? = null
         compose.setContent { MaterialTheme {
             PhotoExportDialog(PhotoExportOptions(), {}, { selected = it })
@@ -92,7 +92,7 @@ class PhotoToolsUiTest {
         compose.runOnIdle { assertEquals(de.luma.gallery.model.MetadataMode.CAMERA, selected!!.metadata) }
         compose.onNodeWithText("PNG").performScrollTo().performClick()
         compose.onNodeWithText("Kopie speichern").performClick()
-        compose.runOnIdle { assertEquals(PhotoFormat.PNG, selected!!.format); assertEquals(de.luma.gallery.model.MetadataMode.NONE, selected!!.metadata) }
+        compose.runOnIdle { assertEquals(PhotoFormat.PNG, selected!!.format); assertEquals(de.luma.gallery.model.MetadataMode.CAMERA, selected!!.metadata) }
     }
 
 }

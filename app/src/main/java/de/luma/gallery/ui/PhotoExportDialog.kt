@@ -43,8 +43,8 @@ fun PhotoExportDialog(initial: PhotoExportOptions, onDismiss: () -> Unit, onExpo
     }
     CompactDialog(strings.getString(R.string.export),onDismiss,actions={
  TextButton(enabled = !requestingLocation, onClick = {
-        if (options.format == PhotoFormat.PNG) onExport(options.copy(metadata = MetadataMode.NONE))
-        else if (needsMediaLocation && options.metadata == MetadataMode.CAMERA_AND_LOCATION &&
+        // PNG bekommt nie Metadaten; die Wahl für JPEG bleibt trotzdem gemerkt
+        if (options.format == PhotoFormat.JPEG && needsMediaLocation && options.metadata == MetadataMode.CAMERA_AND_LOCATION &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_MEDIA_LOCATION) != PackageManager.PERMISSION_GRANTED) {
             requestingLocation = true; locationPermission.launch(Manifest.permission.ACCESS_MEDIA_LOCATION)
         } else onExport(options)
