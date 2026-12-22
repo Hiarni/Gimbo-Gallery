@@ -74,10 +74,10 @@ class VaultInboxTest {
         val vault = File(app.filesDir, "gimbo-vault").apply { mkdirs() }
         val pending = File(vault, "pending").apply { writeBytes(byteArrayOf(1)) }
         try {
-            VaultController.discardInbox(app, listOf(uri(shared)))
+            assertNull(VaultController.discardInbox(app, listOf(uri(shared))))
             assertTrue(shared.exists())
             pending.delete()
-            VaultController.discardInbox(app, listOf(uri(shared)))
+            kotlinx.coroutines.runBlocking { VaultController.discardInbox(app, listOf(uri(shared)))!!.join() }
             assertFalse(shared.exists())
         } finally { vault.deleteRecursively() }
     }

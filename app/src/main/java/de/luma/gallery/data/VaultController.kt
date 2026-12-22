@@ -82,11 +82,18 @@ object VaultController {
         } finally {master.fill(0)}
         refresh(context)
     }}
-    /** Geteilte Kopien verwerfen, die kein offener Auftrag mehr braucht; ist der Auftrag nicht lesbar (gesperrt, beschädigt), bleiben sie. */
-    fun discardInbox(context:Context,uris:List<android.net.Uri>) {
-        val keep=if(!VaultInbox.pending(context)) emptySet() else runCatching {val master=keyCopy()
-            try {VaultInbox.referenced(context,VaultRepository(context).pending(master))} finally {master.fill(0)}}.getOrNull() ?: return
-        uris.forEach {uri->VaultInbox.file(context,uri)?.takeIf {it !in keep}?.delete()}
+    private val background=kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob()+Dispatchers.IO)
+    /** Geteilte Kopien verwerfen, die kein offener Auftrag mehr braucht; ist der Auftrag nicht lesbar (gesperrt, beschädigt), bleiben sie.
+     *  Den Schlüssel sofort kopieren (gleich danach wird gesperrt), Entschlüsseln und Löschen laufen im Hintergrund. */
+    fun discardInbox(context:Context,uris:List<android.net.Uri>):kotlinx.coroutines.Job? {
+        if(uris.isEmpty()) return null
+        val master=if(!VaultInbox.pending(context)) null else runCatching {keyCopy()}.getOrNull() ?: return null
+        return background.launch {
+            try {
+                val keep=if(master==null) emptySet() else runCatching {VaultInbox.referenced(context,VaultRepository(context).pending(master))}.getOrNull() ?: return@launch
+                uris.forEach {uri->VaultInbox.file(context,uri)?.takeIf {it !in keep}?.delete()}
+            } finally {master?.fill(0)}
+        }
     }
     suspend fun start(context:Context,media:List<GalleryMedia>)=taskMutex.withLock {withContext(Dispatchers.IO) {
         require(media.isNotEmpty() && media.size<=5000 && !state.value.running && !state.value.pending)
