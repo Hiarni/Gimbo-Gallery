@@ -18,6 +18,6 @@ fun refreshWidgets(context: Context) {
     }
 }
 
-// Tipp aufs Foto: in eigener Task wie „Öffnen mit“. Sonst landete er per onNewIntent in der offenen Galerie, verdrängte Collage oder Editor, und Zurück beendete die App
+// Tipp aufs Foto: läuft die Galerie schon, kommt er per onNewIntent als Anfrage aus der App, Zurück führt dann in die Galerie zurück
 internal fun viewIntent(context: Context, uri: Uri) = Intent(Intent.ACTION_VIEW, uri).setClass(context, MainActivity::class.java)
-    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_DOCUMENT or Intent.FLAG_ACTIVITY_MULTIPLE_TASK)
+    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)

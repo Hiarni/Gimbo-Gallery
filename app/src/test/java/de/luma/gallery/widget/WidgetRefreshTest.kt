@@ -26,10 +26,11 @@ class WidgetRefreshTest {
         val updates = shadowOf(context).broadcastIntents.filter { it.action == AppWidgetManager.ACTION_APPWIDGET_UPDATE }
         assertEquals(setOf(RandomPhotoWidget::class.java.name, OnThisDayWidget::class.java.name), updates.map { it.component!!.className }.toSet())
     }
-    @Test fun tappingAWidgetOpensItsOwnTaskInsteadOfTheRunningGallery() {
+    // Kein eigener Task je Tipp: sonst stapelten sich Galerien, jede mit eigener Bibliotheksbeobachtung
+    @Test fun tappingAWidgetDoesNotPileUpGalleryTasks() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val intent = viewIntent(context, android.net.Uri.parse("content://media/external/images/media/1"))
-        val own = android.content.Intent.FLAG_ACTIVITY_NEW_DOCUMENT or android.content.Intent.FLAG_ACTIVITY_MULTIPLE_TASK
-        assertEquals(own, intent.flags and own)
+        assertEquals(0, intent.flags and (android.content.Intent.FLAG_ACTIVITY_NEW_DOCUMENT or android.content.Intent.FLAG_ACTIVITY_MULTIPLE_TASK))
+        assertEquals(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION, intent.flags and android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
 }

@@ -402,7 +402,10 @@ fun GalleryApp(vm: GalleryViewModel) {
         else { filter = pickFilter(request.mime); page = if (filter == MediaFilter.VIDEOS) 1 else 0; album = null; virtualAlbumId = null; selection = emptySet() }
     }
     // Von außen geöffnet: Zurück aus Ansicht oder Editor führt in die aufrufende App
-    LaunchedEffect(openedId) { if (openedId == null && external?.item != null) { vm.external.value = null; activity?.finish() } }
+    // Kam die Anfrage in die schon laufende Galerie (Widget, Benachrichtigung), führt Zurück in die Galerie, statt die App zu beenden
+    LaunchedEffect(openedId) { external?.takeIf { openedId == null && it.item != null }?.let { vm.external.value = null; if (!it.inApp) activity?.finish() } }
+    // Für eine andere App geöffnet (Auswahl, „Öffnen mit“): keine eigenen Rückfragen zu Papierkorb oder Verschieben in deren Ablauf
+    val foreign = external?.inApp == false
     // Fragt die andere App nur nach Fotos oder nur nach Videos, darf über die Reiter nichts anderes zurückgehen
     fun pickAccepts(item: GalleryMedia) = picking == null || pickableFor(picking.mime, item)
     // Beim Ziehen kommt die Abweisung je Schritt: nur eine Meldung zeigen, nicht eine Warteschlange
@@ -442,13 +445,13 @@ fun GalleryApp(vm: GalleryViewModel) {
         if (!originals.isNullOrEmpty()) mediaRequest = MediaRequest(PendingMediaAction(MediaAction.DELETE, originals.map { it.media }), ActionOrigin.VAULT, originals)
     }
     val moveBlocked=moveKeep || moveChecking || moveFinishing || runningOrigin==ActionOrigin.MOVE
-    LaunchedEffect(transfer.moveSources, state.pendingMediaAction==null, mediaRequest==null, state.exporting, moveBlocked) {
-        if(transfer.moveSources.isNotEmpty() && !moveBlocked && vm.state.value.pendingMediaAction==null && mediaRequest==null && !vm.state.value.exporting)
+    LaunchedEffect(transfer.moveSources, state.pendingMediaAction==null, mediaRequest==null, state.exporting, moveBlocked, foreign) {
+        if(transfer.moveSources.isNotEmpty() && !moveBlocked && !foreign && vm.state.value.pendingMediaAction==null && mediaRequest==null && !vm.state.value.exporting)
             requestMediaAction(PendingMediaAction(MediaAction.DELETE,transfer.moveSources),ActionOrigin.MOVE)
     }
     LaunchedEffect(trashOpen) { if (trashOpen) vm.refreshTrash() }
-    LaunchedEffect(state.trash,state.trashLoading,mediaRequest==null,transfer.moveSources.isEmpty()) {
-        if(!state.trashLoading && !vm.trashPrompted && mediaRequest==null && transfer.moveSources.isEmpty() && vm.dueTrash().isNotEmpty()) {
+    LaunchedEffect(state.trash,state.trashLoading,mediaRequest==null,transfer.moveSources.isEmpty(),foreign) {
+        if(!state.trashLoading && !foreign && !vm.trashPrompted && mediaRequest==null && transfer.moveSources.isEmpty() && vm.dueTrash().isNotEmpty()) {
             vm.trashPrompted=true; requestMediaAction(PendingMediaAction(MediaAction.DELETE,vm.dueTrash()))
         }
     }

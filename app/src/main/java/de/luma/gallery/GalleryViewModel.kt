@@ -654,13 +654,13 @@ class GalleryViewModel @JvmOverloads constructor(application: Application,
         }
     }
 
-    fun openExternal(kind: ExternalKind, uri: Uri, type: String?) = viewModelScope.launch {
+    fun openExternal(kind: ExternalKind, uri: Uri, type: String?, inApp: Boolean = false) = viewModelScope.launch {
         try {
             // Nur content://: ein file://-Pfad öffnete Dateien mit den Rechten der Galerie, auch ihre eigenen privaten (wie beim Tresor-Eingang)
             requireMessage(uri.scheme == android.content.ContentResolver.SCHEME_CONTENT, R.string.image_open_failed)
             val item = state.value.media.find { it.id == uri.toString() }
                 ?: kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { repository.describe(uri, fallbackMime = type) }
-            external.value = ExternalRequest(kind, item)
+            external.value = ExternalRequest(kind, item, inApp = inApp)
         } catch (error: Exception) {
             if (error is CancellationException) throw error
             mutableMessages.emit(error.userMessage(strings, R.string.image_open_failed))
@@ -739,4 +739,5 @@ class GalleryViewModel @JvmOverloads constructor(application: Application,
 }
 
 enum class ExternalKind { VIEW, EDIT, PICK }
-data class ExternalRequest(val kind: ExternalKind, val item: GalleryMedia? = null, val mime: String = "*/*", val multiple: Boolean = false)
+// inApp: kam per onNewIntent in die laufende Galerie (Widget, Benachrichtigung): Zurück führt dann in die Galerie statt aus der App
+data class ExternalRequest(val kind: ExternalKind, val item: GalleryMedia? = null, val mime: String = "*/*", val multiple: Boolean = false, val inApp: Boolean = false)

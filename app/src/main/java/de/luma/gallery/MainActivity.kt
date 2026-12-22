@@ -65,13 +65,13 @@ class MainActivity : AppCompatActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        launchRequest(intent)
+        launchRequest(intent, inApp = true)
     }
     private companion object {
         // Je Prozess; null nach Prozessende, damit die Startarbeit auch bei wiederhergestellter Activity läuft
         var startedLanguage: String?=null
     }
-    private fun launchRequest(intent: Intent?) {
+    private fun launchRequest(intent: Intent?, inApp: Boolean = false) {
         model.requestHandled=true
         intent?.getStringExtra("gimbo.analysis")?.takeIf {it=="DUPLICATES" || it=="MOODS"}?.let {model.launchRequest.value=it}
         intent?.getStringExtra(EXTRA_OPEN)?.takeIf {it==OPEN_REVIEW}?.let {model.launchRequest.value=it}
@@ -83,8 +83,8 @@ class MainActivity : AppCompatActivity() {
             model.vaultIncomingType=intent.type;model.vaultIncoming.value=uris;return
         }
         when(intent?.action) {
-            Intent.ACTION_VIEW, Intent.ACTION_EDIT -> intent.data?.let {model.openExternal(if(intent.action==Intent.ACTION_VIEW) ExternalKind.VIEW else ExternalKind.EDIT,it,intent.type)}
-            Intent.ACTION_SEND -> androidx.core.content.IntentCompat.getParcelableExtra(intent,Intent.EXTRA_STREAM,android.net.Uri::class.java)?.let {model.openExternal(ExternalKind.EDIT,it,intent.type)}
+            Intent.ACTION_VIEW, Intent.ACTION_EDIT -> intent.data?.let {model.openExternal(if(intent.action==Intent.ACTION_VIEW) ExternalKind.VIEW else ExternalKind.EDIT,it,intent.type,inApp)}
+            Intent.ACTION_SEND -> androidx.core.content.IntentCompat.getParcelableExtra(intent,Intent.EXTRA_STREAM,android.net.Uri::class.java)?.let {model.openExternal(ExternalKind.EDIT,it,intent.type,inApp)}
             Intent.ACTION_GET_CONTENT, Intent.ACTION_PICK -> model.external.value=ExternalRequest(ExternalKind.PICK,mime=pickMime(intent.type,intent.getStringArrayExtra(Intent.EXTRA_MIME_TYPES),intent.data?.let(contentResolver::getType)),
                 multiple=intent.getBooleanExtra(Intent.EXTRA_ALLOW_MULTIPLE,false))
         }

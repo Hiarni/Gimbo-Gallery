@@ -79,6 +79,29 @@ class GallerySelectionFlowTest {
         compose.onNodeWithText("Bearbeiten").assertExists()
     }
 
+    // Widget-Tipp in die laufende Galerie: Zurück aus der Ansicht führt in die Galerie, statt die App zu beenden
+    @Test fun anImageOpenedInTheRunningGalleryReturnsToItOnBack() {
+        compose.setContent { GalleryApp(vm) }
+        loaded()
+        val second = vm.state.value.media.first { it.name == "Berge.jpg" }
+        compose.runOnIdle { vm.external.value = ExternalRequest(ExternalKind.VIEW, second, inApp = true) }
+        compose.onNodeWithText("Bearbeiten").assertExists()
+        compose.runOnIdle { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        compose.runOnIdle { assertEquals(null, vm.external.value); assertFalse(compose.activity.isFinishing) }
+    }
+
+    // Auswahl für eine andere App: ein offenes Verschieben fragt nicht mitten in deren Ablauf nach dem Abschließen
+    @Test fun aPickForAnotherAppDoesNotAskToFinishAMove() {
+        try {
+            compose.setContent { GalleryApp(vm) }
+            loaded()
+            compose.runOnIdle { vm.external.value = ExternalRequest(ExternalKind.PICK, mime = "image/*") }
+            compose.runOnIdle { de.luma.gallery.data.TransferController.update(de.luma.gallery.data.TransferSnapshot(moveSources = vm.state.value.media.take(1))) }
+            compose.runOnIdle { shadowOf(android.os.Looper.getMainLooper()).idle() }
+            compose.runOnIdle { assertEquals(null, vm.mediaRequest) }
+        } finally { de.luma.gallery.data.TransferController.update(de.luma.gallery.data.TransferSnapshot()) }
+    }
+
     // Aufgaben-Pille im Papierkorb: die Übertragung muss sichtbar aufgehen, nicht verdeckt hinter dem Papierkorb
     @Test fun theTransferPillOpensFileToolsFromTheTrash() {
         try {
