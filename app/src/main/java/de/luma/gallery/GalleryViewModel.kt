@@ -333,15 +333,17 @@ class GalleryViewModel @JvmOverloads constructor(application: Application,
 
     fun saveMediaArchive(uri:Uri) = backupTask {de.luma.gallery.data.BackupController.start(getApplication(),de.luma.gallery.data.BackupOperation.ARCHIVE_WRITE,uri,state.value.media)}
     fun readMediaArchive(uri:Uri) = backupTask {de.luma.gallery.data.BackupController.start(getApplication(),de.luma.gallery.data.BackupOperation.ARCHIVE_READ,uri)}
+    // Nach Prozessende im Ordnerwähler ist die Prüfung noch nicht geladen: erst aus dem Journal holen, statt die Wahl zu verwerfen
+    private suspend fun pendingReview() = de.luma.gallery.data.BackupController.let { it.recover(getApplication()); it.state.value }
     fun restoreMediaArchive(tree:Uri) = backupTask {
-        val review=state.value.archiveReview ?: return@backupTask
+        val review=state.value.archiveReview ?: pendingReview().archive ?: return@backupTask
         de.luma.gallery.data.BackupController.start(getApplication(),de.luma.gallery.data.BackupOperation.ARCHIVE_RESTORE,tree,archive=review)
     }
     fun saveBackup(uri:Uri) = backupTask {de.luma.gallery.data.BackupController.start(getApplication(),de.luma.gallery.data.BackupOperation.PROJECT_WRITE,uri)}
     fun readBackup(uri:Uri) = backupTask {de.luma.gallery.data.BackupController.start(getApplication(),de.luma.gallery.data.BackupOperation.PROJECT_READ,uri)}
     fun dismissBackup() = backupTask {de.luma.gallery.data.BackupController.dismiss(getApplication())}
     fun restoreBackup() = backupTask {
-        val review=state.value.backupReview ?: return@backupTask
+        val review=state.value.backupReview ?: pendingReview().backup ?: return@backupTask
         de.luma.gallery.data.BackupController.start(getApplication(),de.luma.gallery.data.BackupOperation.PROJECT_RESTORE,review=review)
     }
     fun cancelBackup() {de.luma.gallery.data.BackupController.pause(getApplication())}

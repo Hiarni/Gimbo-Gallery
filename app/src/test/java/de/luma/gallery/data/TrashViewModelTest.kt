@@ -54,6 +54,18 @@ class TrashViewModelTest {
     }
 
     // Die Rückkehr direkt nach dem Start (ON_RESUME) darf die eben geladene Bibliothek nicht ein zweites Mal ganz lesen
+    // Prozessende im Ordnerwähler: die Prüfung steht nur im Journal, die Wahl des Nutzers darf trotzdem nicht ins Leere gehen
+    @Test fun aRestoreChosenBeforeTheReviewIsReloadedStillStarts() = runBlocking {
+        val app = RuntimeEnvironment.getApplication()
+        BackupController.update(BackupSnapshot())
+        BackupController.write(app, org.json.JSONObject().put("id", java.util.UUID.randomUUID().toString()).put("operation", BackupOperation.PROJECT_READ.name)
+            .put("status", "REVIEW").put("backup", de.luma.gallery.data.ProjectBackup.encode(BackupReview(emptyList(), emptyList()))))
+        try {
+            vm.restoreBackup()
+            await { BackupController.read(app)?.optString("operation") == BackupOperation.PROJECT_RESTORE.name }
+        } finally { BackupController.update(BackupSnapshot()); java.io.File(app.filesDir, "gimbo-backup-task.json").delete() }
+    }
+
     // Verschoben: die Kopie hat eine neue ID, Favorit, Archiv und Alben ziehen mit (auch wenn die neue ID schon im Album war)
     @Test fun movedMediaKeepFavoritesArchiveAndAlbums() = runBlocking {
         val prefs = RuntimeEnvironment.getApplication().getSharedPreferences("luma", 0)
