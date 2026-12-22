@@ -142,14 +142,17 @@ internal class SelectionTransfer(private val context:Context) {
                     else android.provider.MediaStore.Images.Media.getContentUri(android.provider.MediaStore.VOLUME_EXTERNAL)
                 n.media.id to android.content.ContentUris.withAppendedId(collection,found).toString() } } }.toMap()
     }
-    suspend fun verifyMove():List<GalleryMedia> = withContext(Dispatchers.IO) {
+    // ids: was der Nutzer im Löschdialog bestätigt. Abgewählte bleiben unberührt, und eine inzwischen gelöschte Quelle
+    // blockiert nicht den Rest: ihre fertige Kopie bleibt einfach als Kopie
+    suspend fun verifyMove(ids:Set<String>):List<GalleryMedia> = withContext(Dispatchers.IO) {
         val task=requireNotNull(SelectionJournal(context).read());require(task.move&&task.waiting)
         val tools=DocumentTools(context);val children=tools.children(tools.root(Uri.parse(task.tree))).map { it.uri.toString() }.toSet()
-        task.copies.forEach { n ->
+        val confirmed=task.copies.filter { it.media.id in ids && !gone(it.media.uri) }
+        confirmed.forEach { n ->
             requireMessage(n.target in children,R.string.copy_verification_failed)
             val expected=DocumentTools.Fingerprint(n.size,n.hash!!)
             requireMessage(tools.fingerprint(Uri.parse(n.target))==expected,R.string.copy_verification_failed)
             requireMessage(tools.fingerprint(n.media.uri,true)==expected,R.string.copy_source_changed)
-        };task.copies.map { it.media }
+        };confirmed.map { it.media }
     }
 }

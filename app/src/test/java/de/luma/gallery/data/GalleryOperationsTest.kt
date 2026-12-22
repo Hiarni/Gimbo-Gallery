@@ -38,6 +38,7 @@ open class GalleryOperationsTest {
     }
     @After fun cleanup() {docs.folder.deleteRecursively();(originals.files.values+originals.located.values).forEach {it.delete()};SelectionJournal(app).delete()}
     private fun media(id:Long)=GalleryMedia(OriginalProvider.uri(id).toString(),OriginalProvider.uri(id),"Photo-$id.jpg","Camera",1000,size=3)
+    private val both get()=setOf(media(1).id,media(2).id)
     private fun task(move:Boolean=false)=SelectionTask(tree.toString(),move,listOf(SelectionCopy(media(1)),SelectionCopy(media(2))))
     protected fun cloud():CloudBackup {
         app.getSharedPreferences("luma-cloud",0).edit().putString("tree",tree.toString()).putBoolean("mirror",true).commit()
@@ -140,17 +141,27 @@ open class GalleryOperationsTest {
         org.robolectric.Shadows.shadowOf(app).grantPermissions(android.Manifest.permission.ACCESS_MEDIA_LOCATION)
         assertEquals(2,SelectionTransfer(app).run(initial) {}.size)
         assertTrue(SelectionJournal(app).read()!!.waiting);assertEquals(2,originals.files.size)
-        assertEquals(2,SelectionTransfer(app).verifyMove().size)
+        assertEquals(2,SelectionTransfer(app).verifyMove(both).size)
         originals.files.getValue(1).writeBytes(byteArrayOf(9,9,9))
-        assertTrue(runCatching {SelectionTransfer(app).verifyMove()}.isFailure)
+        assertTrue(runCatching {SelectionTransfer(app).verifyMove(both)}.isFailure)
         assertEquals(2,originals.files.size)
+    }
+    // Abgewählt und inzwischen geändert: blockiert die bestätigten nicht. Nach dem Kopieren gelöschte Quelle: Rest geht weiter, ihre Kopie bleibt
+    @Test fun confirmingAMoveChecksOnlyChosenAndStillExistingSources()=runBlocking {
+        org.robolectric.Shadows.shadowOf(app).grantPermissions(android.Manifest.permission.ACCESS_MEDIA_LOCATION)
+        val initial=task(true);SelectionJournal(app).write(initial);SelectionTransfer(app).run(initial) {}
+        originals.files.getValue(2).writeBytes(byteArrayOf(9,9,9))
+        assertEquals(listOf(media(1).id),SelectionTransfer(app).verifyMove(setOf(media(1).id)).map {it.id})
+        originals.broken+=2;originals.files.remove(2L)
+        assertEquals(listOf(media(1).id),SelectionTransfer(app).verifyMove(both).map {it.id})
+        assertEquals(setOf("Photo-1.jpg","Photo-2.jpg"),DocumentTools(app).children(DocumentTools(app).root(tree)).map {it.name}.toSet())
     }
     @Test fun sourceChangesAndDestinationCorruptionStopResumptionWithoutDeletion()=runBlocking {
         org.robolectric.Shadows.shadowOf(app).grantPermissions(android.Manifest.permission.ACCESS_MEDIA_LOCATION)
         val initial=task(true);SelectionJournal(app).write(initial);SelectionTransfer(app).run(initial) {}
         val copy=SelectionJournal(app).read()!!.copies.first()
         docs.records.getValue(DocumentsContract.getDocumentId(Uri.parse(copy.target))).file!!.writeBytes(byteArrayOf(8))
-        assertTrue(runCatching {SelectionTransfer(app).verifyMove()}.isFailure);assertEquals(2,originals.files.size)
+        assertTrue(runCatching {SelectionTransfer(app).verifyMove(both)}.isFailure);assertEquals(2,originals.files.size)
     }
     @Test fun cloudSkipsUnchangedFilesAndKeepsChangedVersionsUntilDeletionReview()=runBlocking {
         val cloud=cloud();cloud.synchronize();assertEquals(2,cloud.records().size)
@@ -233,7 +244,7 @@ open class GalleryOperationsTest {
         val initial=task(true);SelectionJournal(app).write(initial);SelectionTransfer(app).run(initial) {}
         val copied=DocumentTools(app).children(DocumentTools(app).root(tree)).first {it.name=="Photo-1.jpg"}
         assertArrayEquals(byteArrayOf(1,2,3,77),docs.records.getValue(DocumentsContract.getDocumentId(copied.uri)).file!!.readBytes())
-        assertEquals(2,SelectionTransfer(app).verifyMove().size)
+        assertEquals(2,SelectionTransfer(app).verifyMove(both).size)
         val cloud=cloud();cloud.synchronize()
         assertTrue(cloud.records().any {it.source==media(1).uri.toString() && it.size==4L})
     }

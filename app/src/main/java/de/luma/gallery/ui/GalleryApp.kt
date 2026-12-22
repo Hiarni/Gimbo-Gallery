@@ -902,7 +902,7 @@ fun GalleryApp(vm: GalleryViewModel) {
                                 result.verified
                             }
                             ActionOrigin.DUPLICATES->vm.verifyDuplicateRemoval(confirmedIds)
-                            ActionOrigin.MOVE->de.luma.gallery.data.TransferController.verifyMove(context).filter {it.id in confirmedIds}
+                            ActionOrigin.MOVE->de.luma.gallery.data.TransferController.verifyMove(context,confirmedIds)
                             else->confirmedItems
                         }
                         if(items!=null && items.isNotEmpty()) {

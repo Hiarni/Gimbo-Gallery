@@ -44,7 +44,7 @@ object TransferController {
         withContext(Dispatchers.IO) { SelectionJournal(context).write(SelectionTask(target.toString(),move,media.map { SelectionCopy(it) })) }
         launch(context)
     }
-    suspend fun verifyMove(context: Context) = SelectionTransfer(context).verifyMove()
+    suspend fun verifyMove(context: Context, ids: Set<String>) = SelectionTransfer(context).verifyMove(ids)
     suspend fun finishMove(context: Context) = mutex.withLock {
         withContext(Dispatchers.IO) { val tree = runCatching { SelectionJournal(context).read()?.tree }.getOrNull(); SelectionJournal(context).delete(); tree?.let { releaseUnusedPermission(context, Uri.parse(it)) } }
         update(state.value.copy(moveSources=emptyList(),interrupted=false))
