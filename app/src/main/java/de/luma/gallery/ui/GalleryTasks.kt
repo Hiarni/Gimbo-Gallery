@@ -43,6 +43,8 @@ internal fun GalleryTasks(state:GalleryState,transfer:TransferSnapshot,vm:Galler
     val backupPending=state.backupBusy || state.backupSnapshot.interrupted
     val count=listOf(duplicatePending,moodPending,transferPending,exportPending,backupPending,vault.running,cloud!=null).count {it}
     var expanded by remember {mutableStateOf(false)}
+    // Sonst öffnete sich die Liste bei der nächsten Aufgabe von selbst
+    LaunchedEffect(count==0) {if(count==0) expanded=false}
     if(count==0) return
     // Pille mit Name und Fortschritt der ersten Aufgabe; eine einzelne Aufgabe mit eigener Seite öffnet direkt
     data class Line(val title:String,val done:Int,val total:Int,val active:Boolean,val open:(()->Unit)?)
