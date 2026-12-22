@@ -65,7 +65,8 @@ object MediaDetails {
                     add(R.string.info_transfer,m.extractMetadata(MediaMetadataRetriever.METADATA_KEY_COLOR_TRANSFER))
                     add(R.string.info_color_space,m.extractMetadata(MediaMetadataRetriever.METADATA_KEY_COLOR_STANDARD))
                 }
-                if(original) add(R.string.info_location,m.extractMetadata(MediaMetadataRetriever.METADATA_KEY_LOCATION))
+                // Dateien außerhalb von MediaStore (eingelesene Ordner) schwärzt Android nicht: dort wie bisher direkt
+                if(original || location && media.uri.authority != MediaStore.AUTHORITY) add(R.string.info_location,m.extractMetadata(MediaMetadataRetriever.METADATA_KEY_LOCATION))
             } }
             add(R.string.info_duration,"%.3f s".format(strings.appLocale,media.durationMs/1000.0))
             val extractor = MediaExtractor()
