@@ -410,8 +410,8 @@ fun GalleryApp(vm: GalleryViewModel) {
         val target = activity ?: return
         val items = chosen.filter { pickAccepts(it) }
         if (items.isEmpty()) return
-        val result = Intent().setData(items.first().uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        result.clipData = android.content.ClipData.newUri(context.contentResolver, items.first().name, items.first().uri).apply { items.drop(1).forEach { addItem(android.content.ClipData.Item(it.uri)) } }
+        val result = pickResult(context, items)
+        if (result == null) { uiScope.launch { snackbar.showSnackbar(strings.getString(R.string.invalid_media_limit, MEDIA_ACTION_LIMIT)) }; return }
         target.setResult(Activity.RESULT_OK, result); target.finish()
     }
     // Tabelle je Bibliothek: geöffnetes Medium und Auswahl ohne Suche durch die ganze Liste
@@ -937,6 +937,14 @@ fun GalleryApp(vm: GalleryViewModel) {
 private fun Set<String>.toggle(id: String) = if (id in this) this - id else this + id
 
 internal data class MediaRequest(val action:PendingMediaAction,val origin:ActionOrigin,val vault:List<de.luma.gallery.data.VaultItem> = emptyList())
+
+// Antwort an eine andere App; über MEDIA_ACTION_LIMIT keine: Tausende Adressen sprengen die Übergabe, die Galerie stürzte dann beim Beenden ab
+internal fun pickResult(context: android.content.Context, items: List<GalleryMedia>): Intent? {
+    if (items.isEmpty() || items.size > MEDIA_ACTION_LIMIT) return null
+    return Intent().setData(items.first().uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION).apply {
+        clipData = android.content.ClipData.newUri(context.contentResolver, items.first().name, items.first().uri).apply { items.drop(1).forEach { addItem(android.content.ClipData.Item(it.uri)) } }
+    }
+}
 
 internal const val SAVED_ID_LIMIT = 1000
 // ID-Listen im gespeicherten Zustand: über SAVED_ID_LIMIT nichts speichern, sonst sprengt das Bundle die Größengrenze und die App stürzt ab
