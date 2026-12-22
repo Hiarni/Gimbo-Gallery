@@ -37,4 +37,16 @@ class AlbumSectionsTest {
         compose.onNodeWithText("Urlaub").assertDoesNotExist()
         compose.onNodeWithText("Schnellzugriff").assertExists()
     }
+
+    // Zugeklappte eigene Alben dürfen bei „Alle auswählen“ nicht mitkommen, sonst entfernt „Entfernen“ unsichtbare Alben
+    @Test fun selectAllOnlyTakesWhatIsShown() {
+        val beach = GalleryMedia("beach", Uri.EMPTY, "Strand.jpg", "Strand", 0)
+        compose.setContent { MaterialTheme { AlbumsScreen(listOf(album), listOf(photo, beach), false, null, false, {}, {}, {}, { _, _ -> }, {},
+            onFavorites = {}, collapsedSections = setOf("albums")) } }
+        compose.onNodeWithContentDescription("Albumvorschau Kamera").performTouchInput { longClick() }
+        compose.onNodeWithText("1 ausgewählt").assertExists()
+        compose.onNodeWithText("Alle auswählen").performClick()
+        compose.onNodeWithText("2 ausgewählt").assertExists()
+        compose.onNodeWithText("Album entfernen").assertDoesNotExist()
+    }
 }

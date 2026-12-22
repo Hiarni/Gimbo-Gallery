@@ -91,7 +91,9 @@ fun AlbumsScreen(albums: List<VirtualAlbum>, library: List<GalleryMedia>, loadin
     val cardsByKey=remember(orderedAlbums,folders,importedFiles,importsName) {(orderedAlbums+folders).associateBy {it.key}+("imports" to AlbumCard("imports","imports",importsName,importedFiles))}
     // Verschieben gilt immer der sichtbaren Reihenfolge und schaltet auf die eigene Reihenfolge um
     fun reorder(key:String,direction:Int) {moveAlbumCard(orderedAlbums,folders,key,direction,order)?.let(onArrange)}
-    val keys=remember(orderedAlbums,importedReferences.isNotEmpty(),folders) {orderedAlbums.map {it.key}+(if(importedReferences.isNotEmpty()) listOf("imports") else emptyList())+folders.map {it.key}}
+    // Nur Sichtbares ist auswählbar: zugeklappte oder ausgeblendete Bereiche zählen bei „Alle auswählen“ und Entfernen nicht mit
+    val albumsShown="albums" !in hiddenSections && sectionOpen("albums");val foldersShown=sectionOpen("folders")
+    val keys=remember(orderedAlbums,importedReferences.isNotEmpty(),folders,albumsShown,foldersShown) {(if(albumsShown) orderedAlbums.map {it.key} else emptyList())+(if(importedReferences.isNotEmpty()) listOf("imports") else emptyList())+(if(foldersShown) folders.map {it.key} else emptyList())}
     LaunchedEffect(keys) {selection=selection.intersect(keys.toSet())}
     val virtualSelection=selection.filter {it.startsWith("virtual:")}.map {it.removePrefix("virtual:")}.toSet()
     val folderSelection=selection.filter {it.startsWith("folder:")}.mapNotNull {cardsByKey[it]?.folderName}
