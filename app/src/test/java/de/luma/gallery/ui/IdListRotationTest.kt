@@ -36,4 +36,23 @@ class IdListRotationTest {
         Robolectric.buildActivity(Host::class.java).setup(); frames()
         assertEquals(emptyList<String>(), Host.held!!.value)
     }
+    // Geschlossen und neu geöffnet (ohne Drehen): leer, auch wenn vorher über der Grenze ausgewählt war
+    class Toggle : ComponentActivity() {
+        override fun onCreate(savedInstanceState: Bundle?) {
+            super.onCreate(savedInstanceState)
+            setContent { val open = androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(true) }; shown = open
+                if (open.value) held = rememberIdList(boundedTransferIds) { emptyList() } }
+        }
+        companion object { var held: MutableState<List<String>>? = null; var shown: MutableState<Boolean>? = null }
+    }
+    @Test fun aClosedListStartsEmptyWhenReopenedAfterRotation() {
+        val controller = Robolectric.buildActivity(Toggle::class.java).setup(); frames()
+        val many = List(SAVED_ID_LIMIT + 1) { "id-$it" }
+        Toggle.held!!.value = many; frames()
+        controller.recreate(); frames()
+        assertEquals(many, Toggle.held!!.value)
+        Toggle.shown!!.value = false; frames()
+        Toggle.shown!!.value = true; frames()
+        assertEquals(emptyList<String>(), Toggle.held!!.value)
+    }
 }

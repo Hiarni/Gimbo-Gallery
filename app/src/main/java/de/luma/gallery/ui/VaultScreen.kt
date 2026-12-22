@@ -54,8 +54,10 @@ fun VaultScreen(library:List<GalleryMedia>,initialSources:List<GalleryMedia>,onB
     val imports=remember(importIds,known) {importIds.mapNotNull {known[it]}}
     fun setImports(items:List<GalleryMedia>) {importIds=items.map {it.id}}
     var locating by rememberIdList(boundedTransferIds) {emptyList()}
-    var picking by remember {mutableStateOf(false)}
-    var pickLibrary by remember {mutableStateOf<List<GalleryMedia>?>(null)}
+    // Bleibt beim Drehen offen: sonst käme die gemerkte Auswahl beim nächsten „Hinzufügen“ vorbefüllt zurück und würde mit importiert
+    var picking by androidx.compose.runtime.saveable.rememberSaveable {mutableStateOf(false)}
+    var pickIds by rememberIdList<List<String>?>(boundedIds) {null}
+    val pickLibrary=remember(pickIds,known) {pickIds?.mapNotNull {known[it]}}
     var albumMenu by remember {mutableStateOf(false)}
     var selected by rememberIdList(boundedSelection) {emptySet()}
     var removing by remember {mutableStateOf(false)}
@@ -83,7 +85,7 @@ fun VaultScreen(library:List<GalleryMedia>,initialSources:List<GalleryMedia>,onB
         return
     }
     if(picking && state.unlocked) MediaChoiceDialog((pickLibrary?:library).filter {!it.isDemo},1,5000,strings.getString(R.string.vault_add),{picking=false}) {items->picking=false;setImports(items)}
-    LaunchedEffect(imports,state.unlocked) {if(state.unlocked && imports.size>5000) {pickLibrary=imports;setImports(emptyList());picking=true}}
+    LaunchedEffect(imports,state.unlocked) {if(state.unlocked && imports.size>5000) {pickIds=importIds;setImports(emptyList());picking=true}}
     if(imports.isNotEmpty() && state.unlocked) CompactDialog(strings.getString(R.string.vault_add),{setImports(emptyList())},actions={
         TextButton(onClick={setImports(emptyList())}) {Text(strings.getString(R.string.cancel))}
         Button(onClick={val sources=imports;setImports(emptyList())
@@ -140,7 +142,7 @@ fun VaultScreen(library:List<GalleryMedia>,initialSources:List<GalleryMedia>,onB
             Spacer(Modifier.weight(1f))
         } else {
             Row(Modifier.padding(horizontal=16.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                FilledTonalButton(onClick={pickLibrary=null;picking=true},enabled=!state.running && !state.pending) {Icon(LumaIcons.Add,null);Text(strings.getString(R.string.vault_add))}
+                FilledTonalButton(onClick={pickIds=null;picking=true},enabled=!state.running && !state.pending) {Icon(LumaIcons.Add,null);Text(strings.getString(R.string.vault_add))}
                 Box {
                     OutlinedButton(onClick={albumMenu=true},enabled=!state.running && !state.pending) {Icon(LumaIcons.FolderOpen,null);Text(strings.getString(R.string.album))}
                     DropdownMenu(albumMenu,{albumMenu=false}) {

@@ -948,27 +948,33 @@ internal const val SAVED_ID_LIMIT = 1000
 // ID-Listen im gespeicherten Zustand: über SAVED_ID_LIMIT nichts speichern, sonst sprengt das Bundle die Größengrenze und die App stürzt ab
 private fun <T:Collection<String>?> boundedSaver(restore:(ArrayList<String>)->T)=
     androidx.compose.runtime.saveable.Saver<T,ArrayList<String>>(save={ids->ids?.takeIf {it.size<=SAVED_ID_LIMIT}?.let {ArrayList(it)}},restore=restore)
-private val boundedIds = boundedSaver<List<String>?> {it}
+internal val boundedIds = boundedSaver<List<String>?> {it}
 internal val boundedTransferIds = boundedSaver<List<String>> {it}
 private val boundedIdSet = boundedSaver<Set<String>?> {it.toSet()}
 internal val boundedSelection = boundedSaver<Set<String>> {it.toSet()}
 
 // Lange ID-Listen überstehen das Drehen im ViewModel der Activity (ohne Grenze); der gespeicherte Zustand (bis SAVED_ID_LIMIT) dient nur nach einem Prozessende.
-// Schlüssel ist die Stelle in der Oberfläche; geschlossen (nicht nur gedreht) wird der Eintrag verworfen, damit ein neues Öffnen leer beginnt
-internal class IdLists : androidx.lifecycle.ViewModel() { val values = HashMap<Int, Pair<List<Any?>, MutableState<*>>>() }
+// Verknüpft über einen kleinen Schlüssel im gespeicherten Zustand: nur wer ihn nach dem Drehen zurückbekommt, bekommt auch die Liste zurück
+internal class IdLists : androidx.lifecycle.ViewModel() {
+    // Höchstens 16 Listen: Einträge von Bildschirmen, die nach dem Drehen nicht wiederkommen, fallen nach und nach heraus
+    val values = object : LinkedHashMap<String, MutableState<*>>(16, .75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, MutableState<*>>?) = size > 16
+    }
+}
 @Composable
 internal fun <T> rememberIdList(saver: androidx.compose.runtime.saveable.Saver<T, ArrayList<String>>, vararg inputs: Any?, initial: () -> T): MutableState<T> {
-    val key = currentCompositeKeyHash
     val lists = androidx.lifecycle.viewmodel.compose.viewModel<IdLists>()
     val activity = androidx.activity.compose.LocalActivity.current
+    val token = rememberSaveable(*inputs) { java.util.UUID.randomUUID().toString() }
     // Über der Grenze ist im gespeicherten Zustand nichts: dann gilt der Stand von vor dem Drehen
     @Suppress("UNCHECKED_CAST")
-    val state = rememberSaveable(*inputs, stateSaver = saver) {
-        mutableStateOf(lists.values[key]?.takeIf { it.first == inputs.toList() }?.let { it.second.value as T } ?: initial())
+    val state = rememberSaveable(*inputs, stateSaver = saver) { mutableStateOf(lists.values[token]?.let { it.value as T } ?: initial()) }
+    // Das State-Objekt selbst merken: jede Änderung kommt an, auch wenn die Liste nie gezeichnet, nur in Rückrufen gelesen wird.
+    // Geschlossen (nicht nur gedreht) wird der Eintrag verworfen, damit ein neues Öffnen leer beginnt
+    DisposableEffect(token, state) {
+        lists.values[token] = state
+        onDispose { if (activity?.isChangingConfigurations != true) lists.values.remove(token) }
     }
-    // Das State-Objekt selbst merken: jede Änderung kommt an, auch wenn die Liste nie gezeichnet, nur in Rückrufen gelesen wird
-    remember(state) { lists.values[key] = inputs.toList() to state }
-    DisposableEffect(state) { onDispose { if (activity?.isChangingConfigurations != true && lists.values[key]?.second === state) lists.values.remove(key) } }
     return state
 }
 

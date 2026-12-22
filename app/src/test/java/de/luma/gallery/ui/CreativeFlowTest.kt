@@ -48,6 +48,15 @@ class CreativeFlowTest {
         compose.onNodeWithText("Weiter").performClick()
         assertEquals(listOf(photos[1],photos[0]),selected)
     }
+    // Drehen bei offener Fotoauswahl: der Dialog bleibt samt Auswahl offen (sonst käme die Auswahl beim nächsten Öffnen ungefragt zurück)
+    @Test fun thePhotoChoiceStaysOpenWithItsSelectionAcrossRotation() {
+        val restore=androidx.compose.ui.test.junit4.StateRestorationTester(compose)
+        restore.setContent {LumaTheme(AppSettings()) {CreativeScreen(photos,{},{_,_->}) {_,_->}}}
+        compose.onAllNodesWithText("Collage erstellen").onFirst().performClick()
+        compose.onNode(hasContentDescription(photos[0].name) and hasAnyAncestor(isDialog())).performClick()
+        restore.emulateSavedInstanceStateRestore()
+        compose.onNode(hasText("Auswahl aufheben") and hasAnyAncestor(isDialog())).assertExists()
+    }
     @Test fun colorMoodsOnlyShowPhotosThatAreStillInTheLibrary() {
         val gone=GalleryMedia("gone",Uri.parse("content://media/external/images/media/99"),"Gone.png","Camera",0)
         val moods=listOf(MoodPhoto(photos[0],PhotoMood.WARM,1f),MoodPhoto(photos[1],PhotoMood.WARM,.9f),MoodPhoto(gone,PhotoMood.WARM,.8f),

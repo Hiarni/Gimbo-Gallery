@@ -28,8 +28,9 @@ import java.time.format.DateTimeFormatter
 fun CreativeScreen(media:List<GalleryMedia>,onBack:()->Unit,onCollage:(List<GalleryMedia>,Long)->Unit,analysis:de.luma.gallery.data.AnalysisSnapshot=de.luma.gallery.data.AnalysisSnapshot(),
     onAnalyze:()->Unit={},onPause:()->Unit={},onResume:()->Unit={},onCollection:(List<GalleryMedia>,String)->Unit) {
     val strings=appStrings()
-    var pick by remember {mutableStateOf(false)}
-    var selectedMood by remember {mutableStateOf<PhotoMood?>(null)}
+    // Auswahldialoge bleiben beim Drehen offen, sonst käme ihre gemerkte Auswahl beim nächsten Öffnen ungewollt zurück
+    var pick by rememberSaveable {mutableStateOf(false)}
+    var selectedMood by rememberSaveable {mutableStateOf<PhotoMood?>(null)}
     val scanning=analysis.task?.active==true
     val count=analysis.task?.done?:0
     val total=analysis.task?.total?:0
