@@ -403,8 +403,12 @@ fun GalleryApp(vm: GalleryViewModel) {
     }
     // Von außen geöffnet: Zurück aus Ansicht oder Editor führt in die aufrufende App
     LaunchedEffect(openedId) { if (openedId == null && external?.item != null) { vm.external.value = null; activity?.finish() } }
-    fun deliver(items: List<GalleryMedia>) {
+    // Fragt die andere App nur nach Fotos oder nur nach Videos, darf über die Reiter nichts anderes zurückgehen
+    fun pickAccepts(item: GalleryMedia) = picking == null || pickableFor(picking.mime, item)
+    fun refusePick() { uiScope.launch { snackbar.showSnackbar(strings.getString(R.string.pick_wrong_type)) } }
+    fun deliver(chosen: List<GalleryMedia>) {
         val target = activity ?: return
+        val items = chosen.filter { pickAccepts(it) }
         if (items.isEmpty()) return
         val result = Intent().setData(items.first().uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         result.clipData = android.content.ClipData.newUri(context.contentResolver, items.first().name, items.first().uri).apply { items.drop(1).forEach { addItem(android.content.ClipData.Item(it.uri)) } }
@@ -831,11 +835,12 @@ fun GalleryApp(vm: GalleryViewModel) {
                                         onColumns = { sessionColumns = it; vm.galleryColumns = it; if (state.settings.rememberGrid) vm.settings(state.settings.copy(columns = it)) },
                                         onSelection = { selection = it }, animate = state.settings.thumbnailAnimations, revision = state.thumbnailRevision, gridState=galleryGrid, groupByDay = state.settings.groupByDay && state.settings.sort == MediaSort.DATE, monthOverview = state.settings.sort == MediaSort.DATE, tiles = state.settings.tileStyle, videoLength = state.settings.showVideoLength, pinch = state.settings.pinchColumns, scrubberAlways = state.settings.scrubberAlways, dragSelect = state.settings.dragSelect,
                                         onOpen = { item -> when {
+                                            picking != null && !pickAccepts(item) -> refusePick()
                                             picking != null && !picking.multiple -> if (!item.isDemo) deliver(listOf(item))
                                             picking != null || selection.isNotEmpty() -> selection = selection.toggle(item.id)
                                             else -> openedId = item.id
                                         } },
-                                        onSelect = { selection = selection.toggle(it.id) }) }
+                                        onSelect = { if (pickAccepts(it)) selection = selection.toggle(it.id) else refusePick() }) }
                                 }
                             }
                         }
@@ -1202,4 +1207,11 @@ internal fun share(context: android.content.Context, media: List<GalleryMedia>) 
     }
     runCatching { context.startActivity(Intent.createChooser(intent, strings.getString(R.string.share))) }
     } finally { de.luma.gallery.data.SharePrivacy.busy = false } }
+}
+
+// Gleiche Regel wie der Startfilter: nur Fotos, nur Videos oder alles
+internal fun pickableFor(mime: String, item: GalleryMedia) = when {
+    mime.contains("video") -> item.isVideo
+    mime.contains("image") -> !item.isVideo
+    else -> true
 }

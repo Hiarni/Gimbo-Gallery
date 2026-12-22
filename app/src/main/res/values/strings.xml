@@ -940,6 +940,7 @@
         <item quantity="other">%1$d projects that use them were left out.</item>
     </plurals>
     <string name="pick_title">Choose media</string>
+    <string name="pick_wrong_type">That doesn\'t match what the other app asked for</string>
     <string name="pick_hint">Tap a photo or video to choose it</string>
     <string name="pick_hint_multiple">Tap to choose, then confirm</string>
     <string name="pick_done">Choose (%1$d)</string>

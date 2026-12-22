@@ -931,6 +931,7 @@
         <item quantity="other">%1$d Projekte, die sie verwenden, wurden ausgelassen.</item>
     </plurals>
     <string name="pick_title">Medien auswählen</string>
+    <string name="pick_wrong_type">Das passt nicht zur Anfrage der anderen App</string>
     <string name="pick_hint">Tippe auf ein Foto oder Video, um es zu wählen</string>
     <string name="pick_hint_multiple">Antippen zum Wählen, dann bestätigen</string>
     <string name="pick_done">Auswählen (%1$d)</string>

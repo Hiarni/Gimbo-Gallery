@@ -52,7 +52,9 @@ class GallerySelectionFlowTest {
         val tree = android.provider.DocumentsContract.buildTreeDocumentUri("luma.test.docs", "root")
         val imported = listOf("Strand", "Berge", "Stadt").map { name -> provider.add(name, "root", "$name.jpg", bytes)
             android.provider.DocumentsContract.buildDocumentUriUsingTree(tree, name).toString() }.toSet()
-        app.getSharedPreferences("luma", 0).edit().putStringSet("imports", imported).commit()
+        provider.add("Clip", "root", "Clip.mp4", bytes); provider.records["Clip"] = provider.records.getValue("Clip").copy(mime = "video/mp4")
+        val clip = android.provider.DocumentsContract.buildDocumentUriUsingTree(tree, "Clip").toString()
+        app.getSharedPreferences("luma", 0).edit().putStringSet("imports", imported + clip).commit()
         database = Room.inMemoryDatabaseBuilder(app, ProjectDatabase::class.java).build()
         vm = GalleryViewModel(app, ProjectRepository(database))
         ViewModelProvider(store, viewModelFactory { initializer { vm } })[GalleryViewModel::class.java]
@@ -61,7 +63,7 @@ class GallerySelectionFlowTest {
 
     private fun loaded() = compose.waitUntil(10_000) {
         shadowOf(android.os.Looper.getMainLooper()).idle()
-        !vm.state.value.loading && vm.state.value.media.size == 3
+        !vm.state.value.loading && vm.state.value.media.size == 4
     }
 
     @Test fun aNewSearchTermDropsSelectedItemsThatAreNoLongerShown() {
@@ -88,5 +90,17 @@ class GallerySelectionFlowTest {
         restore.emulateSavedInstanceStateRestore()
         compose.waitForIdle()
         compose.runOnIdle { assertEquals(1, vm.gallerySelection.size) }
+    }
+
+    // Eine App will ein Foto: ein Video über den Videos-Reiter darf nicht zurückgehen
+    @Test fun aPhotoRequestNeverReturnsAVideoChosenInTheVideosTab() {
+        vm.external.value = ExternalRequest(ExternalKind.PICK, mime = "image/*")
+        compose.setContent { GalleryApp(vm) }
+        loaded()
+        compose.onAllNodesWithText("Videos").onFirst().performClick()
+        compose.onNodeWithContentDescription("Clip.mp4").performScrollTo().performClick()
+        compose.waitForIdle()
+        assertFalse(compose.activity.isFinishing)
+        compose.onNodeWithText("Das passt nicht zur Anfrage der anderen App").assertExists()
     }
 }
