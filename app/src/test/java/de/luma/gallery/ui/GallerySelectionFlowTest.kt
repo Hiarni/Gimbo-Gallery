@@ -66,6 +66,19 @@ class GallerySelectionFlowTest {
         !vm.state.value.loading && vm.state.value.media.size == 4
     }
 
+    // Widget oder „Öffnen mit“ bei offenem Editor: der Editor darf nicht mit Bild B und den Bearbeitungen von A weiterlaufen
+    @Test fun anImageOpenedFromOutsideClosesTheEditorInsteadOfEditingTheWrongFile() {
+        compose.setContent { GalleryApp(vm) }
+        loaded()
+        val media = vm.state.value.media
+        val first = media.first { it.name == "Strand.jpg" }; val second = media.first { it.name == "Berge.jpg" }
+        compose.runOnIdle { vm.beginEditor(first) }
+        compose.waitUntil(10_000) { shadowOf(android.os.Looper.getMainLooper()).idle(); vm.state.value.editor?.source?.id == first.id }
+        compose.runOnIdle { vm.external.value = ExternalRequest(ExternalKind.VIEW, second) }
+        compose.waitUntil(10_000) { shadowOf(android.os.Looper.getMainLooper()).idle(); vm.state.value.editor == null }
+        compose.onNodeWithText("Bearbeiten").assertExists()
+    }
+
     @Test fun aNewSearchTermDropsSelectedItemsThatAreNoLongerShown() {
         compose.setContent { GalleryApp(vm) }
         loaded()

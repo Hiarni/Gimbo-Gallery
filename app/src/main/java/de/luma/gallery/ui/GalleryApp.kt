@@ -394,7 +394,9 @@ fun GalleryApp(vm: GalleryViewModel) {
         if (request === vm.handledExternal) return@LaunchedEffect
         vm.handledExternal = request
         val item = request.item
-        if (item != null) { openedId = item.id; if (request.kind == de.luma.gallery.ExternalKind.EDIT) { vm.beginEditor(item); editing = true } }
+        // Ein offener Editor gehört zum bisherigen Bild: erst schließen, sonst liefe er mit dem neuen Bild und den alten Bearbeitungen weiter
+        if (item != null) { if (state.editor != null) { editing = false; vm.closeEditor() }
+            openedId = item.id; if (request.kind == de.luma.gallery.ExternalKind.EDIT) { vm.beginEditor(item); editing = true } }
         else { filter = pickFilter(request.mime); page = if (filter == MediaFilter.VIDEOS) 1 else 0; album = null; virtualAlbumId = null; selection = emptySet() }
     }
     // Von außen geöffnet: Zurück aus Ansicht oder Editor führt in die aufrufende App
@@ -650,9 +652,9 @@ fun GalleryApp(vm: GalleryViewModel) {
                             }
                         }
                         state.settingsLoading && opened == null && !settingsOpen -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-                        opened != null && editing && editor != null -> key(editor.token) {
-                            if (opened.isVideo) VideoEditor(opened, vm, editor, onBack = leaveEditor)
-                            else PhotoEditor(opened, vm, editor, onBack = leaveEditor)
+                        opened != null && editing && editor != null && editor.source.id == opened.id -> key(editor.token) {
+                            if (editor.source.isVideo) VideoEditor(editor.source, vm, editor, onBack = leaveEditor)
+                            else PhotoEditor(editor.source, vm, editor, onBack = leaveEditor)
                         }
                         opened != null -> {
                             // Liste beim Öffnen festhalten: „Favorit aufheben“ in den Favoriten nähme das Bild sonst heraus und das Blättern endete.
