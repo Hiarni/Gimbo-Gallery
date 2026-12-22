@@ -60,7 +60,8 @@ fun CloudBackupControls() {
             if(running!=null) { LinearProgressIndicator(Modifier.fillMaxWidth());val done=running.progress.getInt("done",0);val total=running.progress.getInt("total",0)
                 Text(running.progress.getString("name")?.takeIf {it.isNotBlank()}?.let {strings.getString(R.string.cloud_progress,done,total,it)} ?: "$done / $total") }
             if(running!=null) TextButton(onClick={CloudScheduler.cancel(context)}) {Text(strings.getString(R.string.cancel))}
-            if(state.mirror) OutlinedButton(onClick={run {val list=repository.deletionReview();withContext(Dispatchers.Main) {review=list}}},enabled=!busy,modifier=Modifier.fillMaxWidth()) {Text(strings.getString(R.string.cloud_review_deletions))}
+            // Während eines Laufs hält der Abgleich die Sperre: die Prüfung wartete sonst bis zu seinem Ende
+            if(state.mirror) OutlinedButton(onClick={run {val list=repository.deletionReview();withContext(Dispatchers.Main) {review=list}}},enabled=!busy&&running==null,modifier=Modifier.fillMaxWidth()) {Text(strings.getString(R.string.cloud_review_deletions))}
             Text(strings.getString(R.string.cloud_restore_hint),style=MaterialTheme.typography.bodySmall)
             Text(strings.getString(R.string.cloud_schedule_hint),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
         }
