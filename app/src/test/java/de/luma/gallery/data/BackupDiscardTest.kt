@@ -37,6 +37,16 @@ class BackupDiscardTest {
         assertFalse(journal.has("media"));assertFalse(journal.has("backup"));assertEquals("COMPLETE",journal.getString("status"))
     }
 
+    // Die Freigabe-Prüfung liest nur das Ziel: es steht vor der Medienliste, auch dahinter wird es gefunden
+    @Test fun theTargetIsReadWithoutTheMediaList() {
+        val big=org.json.JSONArray().apply {repeat(2000) {put(org.json.JSONObject().put("id","m$it"))}}
+        BackupController.write(context,task(BackupOperation.ARCHIVE_WRITE,"RUNNING",null).put("uri","content://tree/a").put("media",big))
+        assertEquals("content://tree/a",BackupController.targetUri(context))
+        BackupController.write(context,org.json.JSONObject().put("media",big).put("id","x").put("uri","content://tree/b"))
+        assertEquals("content://tree/b",BackupController.targetUri(context))
+        BackupController.write(context,task(BackupOperation.ARCHIVE_WRITE,"RUNNING",null).put("media",big))
+        assertEquals(BackupController.read(context)!!.optString("uri").ifEmpty {null},BackupController.targetUri(context))
+    }
     @Test fun aPausedJournalIsReadOnceNotOnEveryReturnToTheApp()=kotlinx.coroutines.runBlocking {
         BackupController.update(BackupSnapshot())
         try {

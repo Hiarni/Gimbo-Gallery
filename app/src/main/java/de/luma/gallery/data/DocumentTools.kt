@@ -51,7 +51,7 @@ internal fun releaseUnusedPermission(context: Context, uri: Uri?, ignoreOpen: Bo
     if (!ignoreOpen && key in openFolders) return
     val held = resolver.persistedUriPermissions.filter { runCatching { permissionKey(it.uri.toString()) }.getOrNull() == key }.takeIf { it.isNotEmpty() } ?: return
     val used = try {
-        (listOf(context.getSharedPreferences("luma-cloud", Context.MODE_PRIVATE).getString("tree", null), BackupController.read(context)?.optString("uri"), SelectionJournal(context).read()?.tree) +
+        (listOf(context.getSharedPreferences("luma-cloud", Context.MODE_PRIVATE).getString("tree", null), BackupController.targetUri(context), SelectionJournal(context).read()?.tree) +
             TransferJournal(context).read()?.let { listOf(it.source, it.destination) }.orEmpty() +
             context.getSharedPreferences("luma", Context.MODE_PRIVATE).getStringSet("imports", emptySet()).orEmpty() + BackupController.restoreTrees(context)).mapNotNull(::permissionKey).toSet()
     } catch (_: Exception) { return }

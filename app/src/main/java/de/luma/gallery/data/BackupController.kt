@@ -30,6 +30,19 @@ object BackupController {
         if(!file.baseFile.exists() && !File(file.baseFile.path+".bak").exists()) return null
         return file.openRead().use {JSONObject(it.readBytes().toString(Charsets.UTF_8))}
     }
+    // Nur das Ziel lesen, ohne das Journal (Medienliste und Projektstand, oft zig MB) ganz einzulesen: die Freigabe-Prüfung läuft nach jeder Übertragung
+    internal fun targetUri(context:Context):String? {
+        val file=journal(context)
+        if(!file.baseFile.exists() && !File(file.baseFile.path+".bak").exists()) return null
+        return file.openRead().use {stream->android.util.JsonReader(stream.reader()).use {json->
+            json.beginObject()
+            while(json.hasNext()) {
+                if(json.nextName()=="uri") return@use if(json.peek()==android.util.JsonToken.NULL) null else json.nextString()
+                json.skipValue()
+            }
+            null
+        }}
+    }
     internal fun write(context:Context,task:JSONObject) {
         keepFinishedRestore(context,task)
         journal(context).writeJson(task)
