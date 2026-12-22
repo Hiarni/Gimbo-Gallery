@@ -90,6 +90,16 @@ class GallerySelectionFlowTest {
         compose.runOnIdle { assertEquals(null, vm.external.value); assertFalse(compose.activity.isFinishing) }
     }
 
+    // „Öffnen mit“ für eine Datei außerhalb der Bibliothek: Favorit und Archiv würden nur eine Wegwerf-Adresse speichern
+    @Test fun aForeignFileCannotBeFavoritedOrArchived() {
+        compose.setContent { GalleryApp(vm) }
+        loaded()
+        val foreign = vm.state.value.media.first { it.name == "Berge.jpg" }.copy(id = "content://other.app/shared/1")
+        compose.runOnIdle { vm.external.value = ExternalRequest(ExternalKind.VIEW, foreign) }
+        compose.onNodeWithContentDescription("Favorit").assertIsNotEnabled()
+        compose.runOnIdle { assertTrue(vm.state.value.favorites.isEmpty()) }
+    }
+
     // Auswahl für eine andere App: ein offenes Verschieben fragt nicht mitten in deren Ablauf nach dem Abschließen
     @Test fun aPickForAnotherAppDoesNotAskToFinishAMove() {
         try {

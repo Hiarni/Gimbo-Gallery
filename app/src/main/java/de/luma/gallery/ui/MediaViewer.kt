@@ -40,7 +40,7 @@ import kotlin.math.abs
 @Composable
 internal fun MediaViewer(item: GalleryMedia, state: GalleryState, onBack: () -> Unit, onEdit: () -> Unit,
     onFavorite: () -> Unit, onMove: (Int) -> Unit, onTrash: () -> Unit, onAlbum: () -> Unit, canPrevious: Boolean, canNext: Boolean,
-    onArchive: () -> Unit = {}, onRemoveImport:(()->Unit)?=null, strip: List<GalleryMedia> = emptyList()) {
+    onArchive: () -> Unit = {}, onRemoveImport:(()->Unit)?=null, strip: List<GalleryMedia> = emptyList(), inLibrary: Boolean = true) {
     val strings = appStrings()
     val context = LocalContext.current
     var info by remember { mutableStateOf(false) }
@@ -87,10 +87,11 @@ internal fun MediaViewer(item: GalleryMedia, state: GalleryState, onBack: () -> 
         when (action) {
             ViewerGesture.CLOSE -> leave()
             ViewerGesture.INFO -> info = true
-            ViewerGesture.FAVORITE -> onFavorite()
+            // Favorit, Archiv und Album merken sich die Adresse: bei fremden Dateien (z. B. per „Öffnen mit“) wäre sie nach dem Schließen wertlos
+            ViewerGesture.FAVORITE -> if (inLibrary) onFavorite()
             ViewerGesture.SHARE -> share(context, listOf(item))
             ViewerGesture.EDIT -> onEdit()
-            ViewerGesture.ARCHIVE -> onArchive()
+            ViewerGesture.ARCHIVE -> if (inLibrary) onArchive()
             ViewerGesture.TRASH -> if (state.pendingMediaAction == null) {
                 // Wie in der Auswahlleiste: Fremde Dateien (z. B. per „Öffnen mit“) lassen sich nicht löschen, Import-Verweise nur entfernen
                 if (de.luma.gallery.model.canManageMedia(item)) onTrash() else onRemoveImport?.invoke()
@@ -240,7 +241,7 @@ internal fun MediaViewer(item: GalleryMedia, state: GalleryState, onBack: () -> 
                     }
                 }
                 if(canNext) IconButton(onClick={controls=false;slideshow=true}) {Icon(LumaIcons.PlayArrow,strings.getString(R.string.slideshow),tint=Color.White)}
-                IconButton(onClick=onFavorite,modifier=Modifier.semantics {
+                IconButton(onClick=onFavorite,enabled=inLibrary,modifier=Modifier.semantics {
                     selected=item.id in state.favorites
                     stateDescription=strings.getString(if(item.id in state.favorites) R.string.favorite_is_saved else R.string.favorite_not_saved)
                 }) {Icon(if(item.id in state.favorites) LumaIcons.Favorite else LumaIcons.FavoriteBorder,strings.getString(R.string.favorite),tint=if(item.id in state.favorites) Color(readableAccent(state.settings.accent.toInt(),0xFF202027.toInt())) else Color.White)}
@@ -286,9 +287,9 @@ internal fun MediaViewer(item: GalleryMedia, state: GalleryState, onBack: () -> 
                             ViewerAction(LumaIcons.More,strings.getString(R.string.more_actions),Modifier.fillMaxWidth(),{more=true},horizontal=horizontal)
                             DropdownMenu(more,{more=false},shape=RoundedCornerShape(20.dp),containerColor=MaterialTheme.colorScheme.surfaceContainerHigh) {
                                 DropdownMenuItem(text={Text(strings.getString(R.string.album))},leadingIcon={Icon(LumaIcons.FolderOpen,null)},
-                                    enabled=!state.savingAlbum,onClick={more=false;onAlbum()})
+                                    enabled=!state.savingAlbum && inLibrary,onClick={more=false;onAlbum()})
                                 DropdownMenuItem(text={Text(strings.getString(if(item.id in state.archived) R.string.unarchive else R.string.library_archive))},
-                                    leadingIcon={Icon(LumaIcons.Archive,null)},onClick={more=false;onArchive()})
+                                    leadingIcon={Icon(LumaIcons.Archive,null)},enabled=inLibrary,onClick={more=false;onArchive()})
                                 if(!item.isVideo) DropdownMenuItem(text={Text(strings.getString(R.string.use_as))},leadingIcon={Icon(LumaIcons.PhotoLibrary,null)},onClick={
                                     more=false
                                     val intent=android.content.Intent(android.content.Intent.ACTION_ATTACH_DATA).setDataAndType(item.uri,"image/*").putExtra("mimeType","image/*").addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)

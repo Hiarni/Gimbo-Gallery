@@ -678,7 +678,7 @@ fun GalleryApp(vm: GalleryViewModel) {
                             onAlbum = { albumPickerIds = setOf(opened.id) },
                             onRemoveImport=if(opened.id in state.importedReferences) ({importsToRemove=setOf(opened.id)}) else null,
                             canPrevious = openedIndex > 0,
-                            canNext = openedIndex >= 0 && openedIndex < viewerMedia.lastIndex)
+                            canNext = openedIndex >= 0 && openedIndex < viewerMedia.lastIndex, inLibrary = opened.id in mediaIndex)
                         }
                         collageIds!=null -> {
                             val sources=collageIds.orEmpty().mapNotNull {id->mediaIndex[id]?.value}
