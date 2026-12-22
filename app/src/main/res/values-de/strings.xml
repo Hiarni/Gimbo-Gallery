@@ -118,6 +118,7 @@
     <string name="import_failed">Import fehlgeschlagen. Bitte erneut über die Dateiauswahl öffnen.</string>
     <string name="import_too_many">Zu viele Dateien ausgewählt. Android behält den Zugriff nur auf eine begrenzte Zahl ausgewählter Dateien (noch frei: %1$d). Wähle weniger Dateien aus oder entferne zuerst Importverweise.</string>
     <string name="transfer_sources_missing">Einige ausgewählte Dateien sind nicht mehr verfügbar. Es wurde nichts kopiert oder verschoben. Wähle die Dateien erneut aus.</string>
+    <string name="vault_space_needed">Nicht genug Speicher frei. Gib Speicher frei und setze die gespeicherte Tresor-Aufgabe dann fort.</string>
     <string name="vault_location_required">Der Tresor braucht Zugriff auf die Standortdaten deiner Fotos, sonst gingen sie beim Entfernen der Originale verloren. Erlaube den Zugriff, um fortzufahren.</string>
     <string name="move_location_required">Zum Verschieben braucht die App Zugriff auf die Standortdaten deiner Fotos, sonst gingen sie verloren. Erlaube den Zugriff oder kopiere die Dateien stattdessen.</string>
     <string name="media_action_wait_export">Bitte warte, bis der laufende Export abgeschlossen ist.</string>

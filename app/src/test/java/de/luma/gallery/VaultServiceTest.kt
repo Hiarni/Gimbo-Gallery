@@ -46,10 +46,29 @@ class VaultServiceTest {
         assertEquals(2,VaultRepository(context).items(key).size)
         assertNull(VaultRepository(context).pending(key));assertNull(VaultController.state.value.error)
     }
+    // Voller Speicher: anhalten und die Aufgabe behalten, statt alle restlichen Einträge als fehlgeschlagen abzuhaken
+    @Test fun aFullDiskStopsTheTaskAndKeepsItForLater() {
+        Robolectric.setupContentProvider(FullDisk::class.java,"gimbo.test.full")
+        run(listOf(file("a.bin"),GalleryMedia("full",Uri.parse("content://gimbo.test.full/x.jpg"),"full.jpg","Camera",0,size=5000),file("c.bin")))
+        assertEquals(context.getString(R.string.vault_space_needed),VaultController.state.value.error)
+        val left=VaultRepository(context).pending(key)!!
+        assertEquals(1,left.getInt("done"));assertEquals(1,VaultRepository(context).items(key).size)
+    }
     @Test fun aMissingLocationPermissionStopsTheTaskWithItsReasonAndKeepsIt() {
         run(listOf(file("a.bin"),GalleryMedia("m",Uri.parse("content://media/external/images/media/5"),"m.jpg","Camera",0),file("c.bin")))
         assertEquals(context.getString(R.string.vault_location_required),VaultController.state.value.error)
         val left=VaultRepository(context).pending(key)!!
         assertEquals(1,left.getInt("done"));assertEquals(1,VaultRepository(context).items(key).size)
     }
+}
+
+// Liefert beim Lesen „kein Platz“, wie ein volles Gerät mitten im Import
+class FullDisk:android.content.ContentProvider() {
+    override fun onCreate()=true
+    override fun getType(uri:Uri)="image/jpeg"
+    override fun openFile(uri:Uri,mode:String):android.os.ParcelFileDescriptor=throw java.io.FileNotFoundException("write failed: ENOSPC (No space left on device)")
+    override fun query(uri:Uri,p:Array<out String>?,s:String?,a:Array<out String>?,o:String?):android.database.Cursor?=null
+    override fun insert(uri:Uri,v:android.content.ContentValues?):Uri?=null
+    override fun delete(uri:Uri,s:String?,a:Array<out String>?)=0
+    override fun update(uri:Uri,v:android.content.ContentValues?,s:String?,a:Array<out String>?)=0
 }

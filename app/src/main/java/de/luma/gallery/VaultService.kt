@@ -57,7 +57,10 @@ class VaultService:Service() {
                             else RecipeJson.readMedia(source.getJSONObject("source")).let {media->repository.import(master,source.getString("id"),media);de.luma.gallery.data.VaultInbox.discard(this@VaultService,media.uri)}
                         } catch(e:Exception) {
                             // Fehlt die Standortfreigabe, scheitert jeder weitere Eintrag genauso: anhalten und den Grund nennen, die Aufgabe bleibt zum Fortsetzen
-                            if(e is CancellationException || (e as? de.luma.gallery.localization.ResourceFailure)?.messageRes==R.string.vault_location_required) throw e;failed++
+                            if(e is CancellationException || (e as? de.luma.gallery.localization.ResourceFailure)?.messageRes==R.string.vault_location_required) throw e
+                            // Voller Speicher ebenso: sonst schlügen alle restlichen Einträge fehl und die Aufgabe (samt geteilter Kopien) wäre weg
+                            if(de.luma.gallery.noSpace(e)) de.luma.gallery.localization.messageError(R.string.vault_space_needed)
+                            failed++
                         } catch(_:OutOfMemoryError) {failed++}
                         request.put("done",index+1).put("failed",failed)
                         // Höchstens alle 2 s sichern: Pause sichert den Stand ohnehin, nach einem Absturz sind Import, Löschen und Wiederherstellen wiederholbar
