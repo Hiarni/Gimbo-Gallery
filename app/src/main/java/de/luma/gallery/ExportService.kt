@@ -23,6 +23,13 @@ class ExportService : Service() {
     private var cancelRequested = false
     private val strings get() = localizedResources(this)
     private val manager get() = getSystemService(NotificationManager::class.java)
+    // Nur Fehler am Quellbild überspringen. Voller Speicher oder fehlendes Ziel unterbrechen wie bisher, damit „Fortsetzen“ nach dem Freiräumen greift
+    private fun sourceFailure(item: de.luma.gallery.model.GalleryMedia, error: Exception): Boolean {
+        if (error is android.graphics.ImageDecoder.DecodeException) return true
+        if ((error as? de.luma.gallery.localization.ResourceFailure)?.messageRes in setOf(R.string.image_memory_limit, R.string.large_format_unsupported)) return true
+        return runCatching { (if (item.isDemo) assets.open(item.uri.path!!.removePrefix("/android_asset/")) else contentResolver.openInputStream(item.uri))?.use { it.read() } }.getOrNull() == null
+    }
+
     override fun onBind(intent: Intent?): IBinder? = null
     override fun onCreate() { super.onCreate(); manager.createNotificationChannel(NotificationChannel(CHANNEL, strings.getString(R.string.export_channel), NotificationManager.IMPORTANCE_LOW)) }
     private fun notification(progress: Int? = null, completed: Int = 0, total: Int = 1) = NotificationCompat.Builder(this, CHANNEL)
@@ -83,7 +90,7 @@ class ExportService : Service() {
                             try { repository.saveVideoFile(file, outputName) } finally { file.delete() }
                         }
                     }
-                    } catch (error: Exception) { if (error is CancellationException || !batch) throw error; skipped++ }
+                    } catch (error: Exception) { if (error is CancellationException || !batch || !sourceFailure(current, error)) throw error; skipped++ }
                     catch (error: OutOfMemoryError) { if (!batch) throw error; skipped++ }
                     val finished = task.copy(completed = index + 1, skipped = skipped)
                     request = finished
