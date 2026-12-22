@@ -46,7 +46,7 @@ object Updater {
     fun automatic(ctx: Context, on: Boolean) { prefs(ctx).edit().putBoolean("automatic", on).apply(); Notices.schedule(ctx) }
     fun keepFile(ctx: Context) = prefs(ctx).getBoolean("keepFile", false)
     fun keepFile(ctx: Context, on: Boolean) = prefs(ctx).edit().putBoolean("keepFile", on).apply()
-    private fun folder(ctx: Context) = File(ctx.applicationContext.cacheDir, "update")
+    internal fun folder(ctx: Context) = File(ctx.applicationContext.cacheDir, "update")
 
     /** Beim App-Start: übrig gebliebene Update-Dateien im Cache löschen, außer eine Installation läuft (behaltene liegen in Downloads). */
     fun cleanup(ctx: Context) {
