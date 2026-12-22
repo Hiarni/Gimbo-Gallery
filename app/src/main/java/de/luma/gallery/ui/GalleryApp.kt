@@ -687,7 +687,9 @@ fun GalleryApp(vm: GalleryViewModel) {
                         }
                         reviewIds!=null && state.loading && reviewIds.orEmpty().any {mediaIndex[it]==null} -> Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center) {CircularProgressIndicator()}
                         reviewIds!=null -> CompositionLocalProvider(LocalReviewDraft provides reviewDraft) {
-                            ReviewScreen(reviewIds.orEmpty(),state.media,state.settings,{reviewIds=null;reviewDraft.clear();savedReview=null},
+                            // Nur die Einträge dieser Runde aus der vorhandenen Tabelle, nicht eine zweite über die ganze Bibliothek
+                            val reviewMedia=remember(reviewIds,mediaIndex) {reviewIds.orEmpty().mapNotNull {mediaIndex[it]?.value}}
+                            ReviewScreen(reviewIds.orEmpty(),reviewMedia,state.settings,{reviewIds=null;reviewDraft.clear();savedReview=null},
                                 // Entwurf wird bei jeder Entscheidung gespeichert; „Aussortieren fortsetzen“ holt ihn zurück
                                 onPause={reviewIds=null;savedReview=reviewDraft.read()},onReviewSound={vm.settings(state.settings.copy(reviewSound=it))}) {session->
                             val removeIds=session.selected(ReviewAction.REMOVE)

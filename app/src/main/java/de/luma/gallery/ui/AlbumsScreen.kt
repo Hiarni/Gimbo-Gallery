@@ -125,7 +125,7 @@ fun AlbumsScreen(albums: List<VirtualAlbum>, library: List<GalleryMedia>, loadin
         val actions=mapOf("favorites" to onFavorites,"review" to onReview,"vault" to onVault,"trash" to onTrash,"archive" to onArchive,"screenshots" to onScreenshots,"creative" to onCreative,"duplicates" to onDuplicates)
         val tiles=shortcutKeys.mapNotNull {key->
             if(key.startsWith("album:")) cardsByKey["virtual:${key.removePrefix("album:")}"]?.let {card->
-                Triple(key,{if(selection.isEmpty()) onOpen(card.id)},@Composable {ShortcutTile(card.name,null,null,albumCover(card.items,covers[card.key]),card.items.size,Modifier.fillMaxWidth(),revision=revision)})
+                Triple(key,{if(selection.isEmpty()) onOpen(card.id)},@Composable {ShortcutTile(card.name,null,null,remember(card.items,covers[card.key]) {albumCover(card.items,covers[card.key])},card.items.size,Modifier.fillMaxWidth(),revision=revision)})
             } else shortcutInfo[key]?.let {(label,icon,hue)->actions[key]?.let {open->
                 val count=when(key) {"screenshots"->screenshotCount;"favorites"->favoriteCount;else->null}
                 val text=strings.getString(if(key=="review" && reviewResume) R.string.review_resume else label)
@@ -170,7 +170,7 @@ fun AlbumsScreen(albums: List<VirtualAlbum>, library: List<GalleryMedia>, loadin
         }
         items(if("albums" in hiddenSections || !sectionOpen("albums")) emptyList() else orderedAlbums, key = { it.key }) { card ->
             val subtitle=if(card.items.size==card.assigned) strings.getQuantityString(R.plurals.media_count,card.items.size,card.items.size) else strings.getString(R.string.album_counts,card.items.size,card.assigned)
-            AlbumCardTile(card.key,card.name,subtitle,albumCover(card.items,covers[card.key]),revision,card.key in selection,selection.isNotEmpty(),!roomy || tileWidth<150.dp,
+            AlbumCardTile(card.key,card.name,subtitle,remember(card.items,covers[card.key]) {albumCover(card.items,covers[card.key])},revision,card.key in selection,selection.isNotEmpty(),!roomy || tileWidth<150.dp,
                 {onOpen(card.id)},{toggle(card.key)},if(!roomy) null else {close->
                 if(onSecureMedia!=null) DropdownMenuItem(text={Text(strings.getString(R.string.vault_secure))},leadingIcon={Icon(LumaIcons.Lock,null)},enabled=card.items.isNotEmpty(),onClick={close();onSecureMedia(card.items)})
                 DropdownMenuItem(text={Text(strings.getString(R.string.select_album))},onClick={close();selection=selection+card.key})
@@ -183,7 +183,7 @@ fun AlbumsScreen(albums: List<VirtualAlbum>, library: List<GalleryMedia>, loadin
         }
         if(importedReferences.isNotEmpty()) item(key="imports") {
             Column {
-                AlbumCardTile("imports",importsName,strings.getString(R.string.album_counts,importedFiles.size,importedReferences.size),albumCover(importedFiles,covers["imports"]),revision,
+                AlbumCardTile("imports",importsName,strings.getString(R.string.album_counts,importedFiles.size,importedReferences.size),remember(importedFiles,covers["imports"]) {albumCover(importedFiles,covers["imports"])},revision,
                     "imports" in selection,selection.isNotEmpty(),!roomy || tileWidth<150.dp,onOpenImports,{toggle("imports")},if(!roomy) null else {close->
                     DropdownMenuItem(text={Text(strings.getString(R.string.select_album))},onClick={close();selection=selection+"imports"})
                     DropdownMenuItem(text={Text(strings.getString(R.string.albums2_cover))},leadingIcon={Icon(LumaIcons.PhotoLibrary,null)},enabled=importedFiles.isNotEmpty(),onClick={close();coverKey="imports"})
@@ -204,7 +204,7 @@ fun AlbumsScreen(albums: List<VirtualAlbum>, library: List<GalleryMedia>, loadin
             }
         }
         items(if(sectionOpen("folders")) folders else emptyList(), key = { it.key }) { card ->
-            AlbumCardTile(card.key,card.name,strings.getQuantityString(R.plurals.media_count,card.items.size,card.items.size),albumCover(card.items,covers[card.key]),revision,
+            AlbumCardTile(card.key,card.name,strings.getQuantityString(R.plurals.media_count,card.items.size,card.items.size),remember(card.items,covers[card.key]) {albumCover(card.items,covers[card.key])},revision,
                 card.key in selection,selection.isNotEmpty(),!roomy || tileWidth<150.dp,{onFolder(card.id)},{toggle(card.key)},if(!roomy) null else {close->
                 if(onSecureMedia!=null) DropdownMenuItem(text={Text(strings.getString(R.string.vault_secure))},leadingIcon={Icon(LumaIcons.Lock,null)},enabled=card.items.isNotEmpty(),onClick={close();onSecureMedia(card.items)})
                 DropdownMenuItem(text={Text(strings.getString(R.string.select_album))},onClick={close();selection=selection+card.key})
