@@ -76,4 +76,17 @@ class BackupDiscardTest {
         discard(complete)
         assertTrue(exists("kept"))
     }
+
+    // Musik wiederhergestellter Videoprojekte liegt nur im Zielordner: Schließen der fertigen Wiederherstellung darf dessen Freigabe nicht entziehen
+    @Test fun aFinishedRestoreKeepsItsFolderAccess()=kotlinx.coroutines.runBlocking {
+        val resolver=context.contentResolver
+        val flags=android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+        resolver.takePersistableUriPermission(tree,flags)
+        try {
+            BackupController.update(BackupSnapshot())
+            BackupController.write(context,task(BackupOperation.ARCHIVE_RESTORE,"COMPLETE",null).put("uri",tree.toString()))
+            BackupController.dismiss(context)
+            assertTrue(resolver.persistedUriPermissions.any {it.uri==tree})
+        } finally {resolver.persistedUriPermissions.toList().forEach {runCatching {resolver.releasePersistableUriPermission(it.uri,flags)}};BackupController.update(BackupSnapshot())}
+    }
 }

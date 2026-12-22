@@ -52,6 +52,8 @@ object BackupController {
         context.contentResolver.query(uri,arrayOf(android.provider.OpenableColumns.SIZE),null,null,null)?.use {if(it.moveToFirst() && !it.isNull(0)) it.getLong(0) else 0L} ?: 0L
     } catch(e:Exception) {0L}
     private fun previousUri(task:JSONObject?)=task?.optString("uri")?.takeIf {it.isNotBlank()}?.let(Uri::parse)
+    // Nach einer fertigen Wiederherstellung liegen Musik und Tonspuren der Projekte nur in diesem Ordner: die Freigabe muss bleiben
+    private fun releasable(task:JSONObject?)=!(task?.optString("operation")==BackupOperation.ARCHIVE_RESTORE.name && task.optString("status")=="COMPLETE")
     suspend fun start(context:Context,operation:BackupOperation,uri:Uri?=null,media:List<GalleryMedia> = emptyList(),review:BackupReview?=null,archive:ArchiveReview?=null)=mutex.withLock {
         check(!state.value.running)
         uri?.takeIf {it.scheme=="content"}?.let {source->
@@ -65,7 +67,7 @@ object BackupController {
             val task=JSONObject().put("id",UUID.randomUUID().toString()).put("operation",operation.name).put("uri",uri?.toString())
                 .put("media",JSONArray(media.map(RecipeJson::media))).put("backup",snapshot).put("source",archive?.file?.name).put("status","RUNNING").put("preexisting",preexisting)
             write(context,task)
-            previous?.let {old->runCatching {discard(context,old,archive?.file,uri)};if(previousUri(old)!=uri) releaseUnusedPermission(context,previousUri(old))}
+            previous?.let {old->runCatching {discard(context,old,archive?.file,uri)};if(previousUri(old)!=uri && releasable(old)) releaseUnusedPermission(context,previousUri(old))}
             cleanOrphans(context,setOfNotNull(archive?.file))
         }
         launch(context)
@@ -111,7 +113,7 @@ object BackupController {
             task?.let {discard(context,it)}
             journal(context).delete()
             cleanOrphans(context,emptySet())
-            releaseUnusedPermission(context,previousUri(task))
+            if(releasable(task)) releaseUnusedPermission(context,previousUri(task))
         }
         state.value.archive?.file?.takeIf {it.name.startsWith("gimbo-backup-") && it.parentFile==context.filesDir}?.delete()
         update(BackupSnapshot(event=state.value.event))
