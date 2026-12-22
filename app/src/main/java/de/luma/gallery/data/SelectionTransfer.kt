@@ -42,8 +42,7 @@ internal class SelectionJournal(context: Context) {
                 .put("video",m.isVideo).put("duration",m.durationMs).put("bytes",m.size).put("target",n.target).put("size",n.size).put("hash",n.hash).put("planned",n.planned))
         }
         val o=JSONObject().put("v",1).put("tree",task.tree).put("move",task.move).put("waiting",task.waiting).put("items",a)
-        val stream=file.startWrite()
-        try { stream.write(o.toString().toByteArray());file.finishWrite(stream) } catch(e:Throwable) { file.failWrite(stream);throw e }
+        file.writeJson(o)
     }
     fun delete()=file.delete()
 }

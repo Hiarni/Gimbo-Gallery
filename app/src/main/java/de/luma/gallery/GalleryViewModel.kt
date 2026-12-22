@@ -252,9 +252,7 @@ class GalleryViewModel @JvmOverloads constructor(application: Application,
     }
     fun renameAlbum(id: String, name: String) = albumWrite { albumRepository.rename(id, name) }
     fun deleteAlbums(ids:Set<String>) = albumWrite {albumRepository.deleteMany(ids);mutableMessages.emit(strings.getString(R.string.album_removed))}
-    fun deleteAlbum(id: String) = albumWrite {
-        albumRepository.delete(id); mutableMessages.emit(strings.getString(R.string.album_removed))
-    }
+    fun deleteAlbum(id: String) = deleteAlbums(setOf(id))
     fun addToAlbum(id: String, ids: Set<String>) = albumWrite {
         val count = albumRepository.add(id, ids)
         mutableMessages.emit(if (count == 0) strings.getString(R.string.media_already_assigned) else strings.getQuantityString(R.plurals.album_media_added, count, count))
@@ -623,11 +621,7 @@ class GalleryViewModel @JvmOverloads constructor(application: Application,
         try { de.luma.gallery.data.TransferController.startSelection(getApplication(),items,target,move) }
         catch(e: Exception) { if(e is CancellationException) throw e; mutableMessages.emit(e.userMessage(strings,R.string.file_action_failed)) }
     }
-    fun favorite(id: String) {
-        val favorites = repository.favorites().let { if (id in it) it - id else it + id }
-        repository.saveFavorites(favorites)
-        mutableState.update { it.copy(favorites = favorites) }
-    }
+    fun favorite(id: String) = favoriteAll(setOf(id))
 
     // Favoriten, Archiv und Alben hängen an der ID: nach dem Verschieben auf die neue ID der Kopie umschreiben
     internal suspend fun remapMoved(moved: Map<String, String>) {

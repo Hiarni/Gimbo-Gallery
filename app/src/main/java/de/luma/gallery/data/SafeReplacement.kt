@@ -37,10 +37,7 @@ internal class SafeReplacement(private val context:Context,private val clearDraf
     private fun directory(id:String)=File(context.filesDir,"luma-replacement-$id").also {require(java.util.UUID.fromString(id).toString()==id)}
     private fun hash(file:File)=file.inputStream().use(::sha256Hex)
     private fun hash(uri:Uri)=requireNotNull(resolver.openInputStream(android.provider.MediaStore.setRequireOriginal(uri))).use(::sha256Hex)
-    private fun write(file:AtomicFile,json:JSONObject) {
-        val stream=file.startWrite()
-        try {stream.write(json.toString().toByteArray());file.finishWrite(stream)} catch(e:Throwable) {file.failWrite(stream);throw e}
-    }
+    private fun write(file:AtomicFile,json:JSONObject)=file.writeJson(json)
     suspend fun replace(task:ExportRequest,progress:(Int?)->Unit={},onCommitted:()->Unit={})=withContext(Dispatchers.IO) {
         require(task.overwrite && task.items.size==1)
         val item=task.items.single();requireMessage(canManageMedia(item),R.string.local_media_only)

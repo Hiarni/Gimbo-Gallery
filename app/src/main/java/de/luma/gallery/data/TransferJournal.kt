@@ -51,8 +51,7 @@ internal class TransferJournal(context: Context) {
     private val file = AtomicFile(File(context.filesDir, "luma-transfer.json"))
     fun write(task: TransferTask) {
         val data = task.json().toByteArray(); require(data.size <= 8 * 1024 * 1024)
-        val stream = file.startWrite()
-        try { stream.write(data); file.finishWrite(stream) } catch (e: Throwable) { file.failWrite(stream); throw e }
+        file.writeAtomically(data)
     }
     fun read(): TransferTask? {
         if (!file.baseFile.exists() && !File(file.baseFile.path + ".bak").exists()) return null

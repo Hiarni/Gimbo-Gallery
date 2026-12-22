@@ -88,10 +88,12 @@ internal fun onThisDayCandidates(context: Context, today: Calendar): List<Pair<U
     val projection = arrayOf(MediaStore.MediaColumns._ID, MediaStore.Images.Media.DATE_TAKEN, MediaStore.MediaColumns.DATE_ADDED)
     val hidden = archivedUris(context)
     val items = mutableListOf<Pair<Uri, Long>>()
+    // Ein Kalender für alle Zeilen statt einer je Foto (die Abfrage läuft über die ganze Bibliothek)
+    val reuse = Calendar.getInstance(today.timeZone)
     context.contentResolver.query(collection, projection, selection, null, "${MediaStore.MediaColumns._ID} ASC")?.use { cursor ->
         while (cursor.moveToNext()) {
             val taken = cursor.getLong(1).takeIf { it > 0 } ?: (cursor.getLong(2) * 1000)
-            if (!isOnThisDay(taken, today)) continue
+            if (!isOnThisDay(taken, today, reuse)) continue
             val uri = ContentUris.withAppendedId(collection, cursor.getLong(0))
             if (uri.toString() !in hidden) items += uri to taken
         }

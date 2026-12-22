@@ -27,9 +27,7 @@ object ExportController {
     internal fun update(value: ExportSnapshot) { mutable.value = value }
     private fun journal(context: Context) = AtomicFile(File(context.filesDir, "luma-export.json"))
     internal suspend fun write(context: Context, request: ExportRequest) = withContext(Dispatchers.IO) {
-        val file = journal(context); var stream: java.io.FileOutputStream? = null
-        try { stream = file.startWrite(); stream.write(request.json().toByteArray(Charsets.UTF_8)); file.finishWrite(stream) }
-        catch (error: Throwable) { stream?.let(file::failWrite); throw error }
+        journal(context).writeAtomically(request.json().toByteArray(Charsets.UTF_8))
     }
     internal suspend fun read(context: Context): ExportRequest? = withContext(Dispatchers.IO) {
         val file = journal(context)
@@ -39,9 +37,11 @@ object ExportController {
         }
     }
     internal fun remove(context: Context) { journal(context).delete() }
+    // Zwischendateien von Export und Kachel-Export im Cache (auch beim App-Start aufgeräumt)
+    internal fun isLeftover(file: File) = (file.name.startsWith("luma_export_") && file.extension == "mp4") || file.name.startsWith("luma_tile_") || file.name.startsWith("luma_metadata_")
     suspend fun inspect(context: Context) = mutex.withLock {
         if (state.value.running) return@withLock
-        withContext(Dispatchers.IO) { context.cacheDir.listFiles()?.filter { (it.name.startsWith("luma_export_") && it.extension == "mp4") || it.name.startsWith("luma_tile_") || it.name.startsWith("luma_metadata_") }?.forEach { it.delete() } }
+        withContext(Dispatchers.IO) { context.cacheDir.listFiles()?.filter(::isLeftover)?.forEach { it.delete() } }
         try { read(context)?.let { request -> if (!state.value.running) update(state.value.copy(interrupted = true, completed = request.completed, total = request.outputCount,
             pendingOverwrite = request.items.singleOrNull()?.uri?.takeIf { request.overwrite })) } }
         catch (error: Exception) { if (!state.value.running) update(state.value.copy(interrupted = true)); throw error }

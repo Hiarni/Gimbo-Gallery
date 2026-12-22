@@ -52,9 +52,7 @@ class VaultRepository(context:Context) {
         }
         val master=ByteArray(32).also {SecureRandom().nextBytes(it)}
         val cipher=Cipher.getInstance("AES/GCM/NoPadding").apply {init(Cipher.ENCRYPT_MODE,key);updateAAD(AAD)}
-        var stream:java.io.FileOutputStream?=null
-        try {stream=envelope.startWrite();stream.write(cipher.iv+cipher.doFinal(master));envelope.finishWrite(stream)}
-        catch(e:Throwable) {master.fill(0);stream?.let(envelope::failWrite);throw e}
+        try {envelope.writeAtomically(cipher.iv+cipher.doFinal(master))} catch(e:Throwable) {master.fill(0);throw e}
         return master
     }
     internal fun cipher(key:ByteArray,mode:Int,id:String,iv:ByteArray?=null)=Cipher.getInstance("AES/GCM/NoPadding").apply {
@@ -63,9 +61,7 @@ class VaultRepository(context:Context) {
     }
     internal fun seal(key:ByteArray,name:String,json:JSONObject) {
         val file=AtomicFile(File(directory,name));val encryption=cipher(key,Cipher.ENCRYPT_MODE,name)
-        var stream:java.io.FileOutputStream?=null
-        try {stream=file.startWrite();stream.write(encryption.iv+encryption.doFinal(json.toString().toByteArray(Charsets.UTF_8)));file.finishWrite(stream)}
-        catch(e:Throwable) {stream?.let(file::failWrite);throw e}
+        file.writeAtomically(encryption.iv+encryption.doFinal(json.toString().toByteArray(Charsets.UTF_8)))
     }
     internal fun unseal(key:ByteArray,name:String):JSONObject {
         val file=AtomicFile(File(directory,name));val bytes=file.openRead().use {it.readBytes()};require(bytes.size>=28)

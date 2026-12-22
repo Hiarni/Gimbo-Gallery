@@ -64,8 +64,10 @@ object VideoEffects {
 }
 
 
+// Eigene Schnittstelle statt (Long) -> Float: die Funktionstypen packten je Sample Zeit und Faktor in Objekte
+fun interface GainEnvelope { fun gain(ms: Long): Float }
 @androidx.annotation.OptIn(UnstableApi::class)
-class VolumeAudioProcessor(private val volume: Float, private val durationMs: Long, private val fadeInMs: Long = 0, private val fadeOutMs: Long = 0, private val originUs: Long = 0, private val speed: Float = 1f, private val envelope: (Long) -> Float = { 1f }) : BaseAudioProcessor() {
+class VolumeAudioProcessor(private val volume: Float, private val durationMs: Long, private val fadeInMs: Long = 0, private val fadeOutMs: Long = 0, private val originUs: Long = 0, private val speed: Float = 1f, private val envelope: GainEnvelope = GainEnvelope { 1f }) : BaseAudioProcessor() {
     private var samples = 0L
     override fun onConfigure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {
         if (inputAudioFormat.encoding != C.ENCODING_PCM_16BIT && inputAudioFormat.encoding != C.ENCODING_PCM_FLOAT)
@@ -81,7 +83,7 @@ class VolumeAudioProcessor(private val volume: Float, private val durationMs: Lo
         val channels = inputAudioFormat.channelCount
         while (inputBuffer.hasRemaining()) {
             val time = samples / channels * 1000.0 / inputAudioFormat.sampleRate
-            val gain = volume * envelope(time.toLong()) * minOf(1.0, if (fadeInMs > 0) time / fadeInMs else 1.0,
+            val gain = volume * envelope.gain(time.toLong()) * minOf(1.0, if (fadeInMs > 0) time / fadeInMs else 1.0,
                 if (fadeOutMs > 0) (durationMs - time).coerceAtLeast(0.0) / fadeOutMs else 1.0).toFloat()
             if (inputAudioFormat.encoding == C.ENCODING_PCM_16BIT) output.putShort((inputBuffer.short * gain).toInt().coerceIn(-32768, 32767).toShort())
             else output.putFloat((inputBuffer.float * gain).coerceIn(-1f, 1f))
