@@ -99,6 +99,9 @@ internal class SafeReplacement(private val context:Context,private val clearDraf
         val editedHash=hash(edited)
         currentCoroutineContext().ensureActive()
         requireMessage(hash(item.uri)==originalHash,R.string.copy_source_changed)
+        // Schreibrecht prüfen, bevor Projekte umgeleitet werden („rw“ kürzt nicht): nach einem Neustart fehlt die Freigabe,
+        // sonst zeigten die Projekte auf die versteckte Kopie und „Verwerfen“ hielte das unberührte Original für unvollständig
+        resolver.openFileDescriptor(item.uri,"rw")?.close() ?: throw java.io.IOException()
         val saved=JSONObject().put("uri",item.uri.toString()).put("original",old.name).put("originalHash",originalHash)
             .put("editedHash",editedHash).put("phase","WRITING").put("draftId",item.id).put("draft",draftSnapshot(item.id)).put("name",item.name).put("volume",volume(item.uri))
         // Ab dem Umleiten der Projekte kein Abbruch mehr, sonst zeigten sie auf eine versteckte Kopie und das Original bliebe.

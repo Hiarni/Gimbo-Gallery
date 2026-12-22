@@ -155,6 +155,19 @@ class SafeReplacementTest {
         val resumed=runCatching {SafeReplacement(app).replace(task)}.exceptionOrNull() as de.luma.gallery.localization.ResourceFailure
         assertEquals(de.luma.gallery.R.string.overwrite_restored_as_copy,resumed.messageRes);assertEquals(1,provider.inserted.size)
     }
+    // Ohne Schreibrecht (Freigabe nach Neustart weg): scheitern, bevor Projekte umgeleitet werden oder das Journal „WRITING“ sagt
+    @Test fun withoutWriteAccessNothingIsRedirectedOrMarkedAsWriting()=runBlocking {
+        val recipe=VideoRecipe(0,5000,overlays=listOf(VideoOverlay("overlay",imageUri=task.items.single().uri.toString(),startMs=0,endMs=1000)))
+        app.getSharedPreferences("luma",0).edit().putString("videoRecipe:other",RecipeJson.video(recipe)).commit()
+        val sources=File(app.filesDir,"luma-project-sources")
+        try {
+            val before=provider.file.readBytes();provider.denyWrites=true
+            assertTrue(runCatching {SafeReplacement(app).replace(task)}.isFailure)
+            assertTrue(sources.list().isNullOrEmpty())
+            assertFalse(SafeReplacement(app).phase(task.id)=="WRITING")
+            assertArrayEquals(before,provider.file.readBytes())
+        } finally {app.getSharedPreferences("luma",0).edit().clear().commit();sources.deleteRecursively()}
+    }
     // Nach einem Neustart fehlt das Schreibrecht: Fortsetzen scheitert, Verwerfen bringt das Original als Kopie zurück statt festzuhängen
     @Test fun discardingWithoutWriteAccessStillBringsTheOriginalBack()=runBlocking {
         val before=provider.file.readBytes();provider.failWrites=2
@@ -244,6 +257,8 @@ class SafeReplacementTest {
             created[uri.path]?.let {return ParcelFileDescriptor.open(it,if(mode.contains('w')) ParcelFileDescriptor.MODE_READ_WRITE or ParcelFileDescriptor.MODE_TRUNCATE else ParcelFileDescriptor.MODE_READ_ONLY)}
             if(deleted) throw java.io.FileNotFoundException(uri.toString())
             if(denyWrites && mode.contains('w')) throw SecurityException("No write access")
+            // Nur Probe auf Schreibrecht, schreibt nichts
+            if(mode=="rw") return ParcelFileDescriptor.open(file,ParcelFileDescriptor.MODE_READ_WRITE)
             if(!mode.contains('w')) onRead?.invoke()
             if(mode.contains('w')) {
                 writes++
