@@ -34,6 +34,12 @@ data class ReviewSession(val ids:List<String>,val decisions:List<ReviewAction> =
     fun choose(action:ReviewAction,keep:Int=0)=if(finished) this else copy(decisions=decisions+seriesDecisions(action,currentCard.size,keep))
     fun undo()=if(decisions.isEmpty()) this else copy(decisions=decisions.take(starts?.get(step-1) ?: (decisions.size-1)))
     fun selected(action:ReviewAction)=ids.zip(decisions).filter {it.second==action}.map {it.first}.toSet()
+    // Ohne schon gelöschte Dateien, die Entscheidungen der übrigen bleiben (Abbruch mitten im Löschen); leer gewordene Karten fallen weg
+    fun without(gone:Set<String>):ReviewSession {
+        val keep=ids.indices.filter {ids[it] !in gone}
+        val cards=starts?.let {s->(0 until steps).map {c->(s[c] until s[c+1]).count {ids[it] !in gone}}.filter {it>0}}.orEmpty()
+        return ReviewSession(keep.map {ids[it]},keep.filter {it<decisions.size}.map {decisions[it]},cards)
+    }
     // Ohne die Dateien, die es nicht mehr gibt; leer gewordene Karten fallen weg
     fun retain(existing:Set<String>):ReviewSession {
         if(starts==null) return ReviewSession(ids.filter {it in existing})

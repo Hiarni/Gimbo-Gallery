@@ -56,6 +56,17 @@ class ReviewSeriesTest {
         assertEquals(listOf("a"),ReviewSession(listOf("a","b")).retain(setOf("a")).ids)
     }
 
+    // Android 10, Abbruch mitten im Löschen: Gelöschtes verschwindet aus dem Entwurf, die übrigen Entscheidungen bleiben
+    @Test fun deletedFilesLeaveTheDraftButOtherDecisionsStay() {
+        val R=ReviewAction.REMOVE;val K=ReviewAction.KEEP
+        val single=ReviewSession(listOf("a","b","c","d"),listOf(R,K,R))
+        val rest=single.without(setOf("a"))
+        assertEquals(listOf("b","c","d"),rest.ids);assertEquals(listOf(K,R),rest.decisions);assertEquals(setOf("c"),rest.selected(R))
+        val series=ReviewSession(listOf("a","b","c","d","e"),listOf(K,R,R,R),listOf(2,2,1))
+        val left=series.without(setOf("b","c","d"))
+        assertEquals(listOf("a","e"),left.ids);assertEquals(listOf(K),left.decisions);assertEquals(listOf(1,1),left.groups);assertEquals(1,left.step)
+    }
+
     @Test fun photosWithoutCaptureTimeNeverFormASeries() {
         // Ohne DATE_TAKEN vergibt Android date_added im Sekundentakt beim Einlesen: das ist keine Serienaufnahme
         val copied=(0 until 50).map {media(base+it*1000L).copy(takenKnown=false)}

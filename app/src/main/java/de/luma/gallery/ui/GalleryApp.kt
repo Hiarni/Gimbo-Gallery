@@ -339,8 +339,12 @@ fun GalleryApp(vm: GalleryViewModel) {
             else if(origin==ActionOrigin.DUPLICATES || vm.state.value.duplicateReport!=null) vm.removeDuplicateMembers(ids)
             duplicateSelection=duplicateSelection-ids;duplicatePreviewIds=duplicatePreviewIds?.minus(ids)
         }
-        // Teilweise gelöscht: nur das Gelöschte zählen, der Entwurf bleibt zum Fortsetzen (Gelöschtes fällt dort von selbst heraus)
-        if(success && origin==ActionOrigin.REVIEW) {if(!partial) {reviewDraft.read()?.let {applyReviewMarks(vm,it)};reviewDraft.clear();savedReview=null};vm.recordReview(bytes,ids.size)}
+        // Teilweise gelöscht: nur das Gelöschte zählen, der Entwurf bleibt ohne die gelöschten Dateien zum Fortsetzen
+        if(success && origin==ActionOrigin.REVIEW) {
+            if(partial) {reviewDraft.read()?.let {reviewDraft.save(it.without(ids))};savedReview=reviewDraft.read()}
+            else {reviewDraft.read()?.let {applyReviewMarks(vm,it)};reviewDraft.clear();savedReview=null}
+            vm.recordReview(bytes,ids.size)
+        }
         if(origin==ActionOrigin.MOVE) vm.finishMove(if(success) ids else emptySet())
     }
     val trashLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
