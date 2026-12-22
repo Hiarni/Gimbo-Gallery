@@ -117,4 +117,20 @@ class GallerySelectionFlowTest {
         compose.runOnIdle { assertEquals(emptySet<String>(), vm.gallerySelection) }
         compose.onNodeWithText("Das passt nicht zur Anfrage der anderen App").assertExists()
     }
+
+    // Favorit aufheben lässt das Foto aus der Favoriten-Seite verschwinden: es darf nicht unsichtbar ausgewählt bleiben
+    @Config(qualifiers = "de-w411dp-h891dp")
+    @Test fun unfavoritedMediaLeaveTheSelectionOnTheFavoritesPage() {
+        compose.setContent { GalleryApp(vm) }
+        loaded()
+        val photos = vm.state.value.media.filter { !it.isVideo }.take(2)
+        compose.runOnIdle { photos.forEach { vm.favorite(it.id) } }
+        compose.onNodeWithContentDescription("Alben").performClick()
+        compose.onNodeWithText("Favoriten").performClick()
+        compose.onNodeWithContentDescription(photos[0].name).performScrollTo().performTouchInput { longClick() }
+        compose.onNodeWithText("1 ausgewählt").assertExists()
+        compose.onNodeWithText("Favorit").performClick()
+        compose.waitForIdle()
+        compose.runOnIdle { assertEquals(emptySet<String>(), vm.gallerySelection) }
+    }
 }

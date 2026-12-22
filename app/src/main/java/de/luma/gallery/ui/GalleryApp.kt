@@ -385,9 +385,9 @@ fun GalleryApp(vm: GalleryViewModel) {
     var permissionSetup by rememberSaveable { mutableStateOf(!PermissionSetup.done(context) && external == null) }
     if (permissionSetup) PermissionSetupDialog(onChanged = { permissionsVersion++; vm.refresh() }, onClose = { permissionSetup = false })
     val picking = external?.takeIf { it.kind == de.luma.gallery.ExternalKind.PICK }
-    // Neuer Suchbegriff: Auswahl auf die sichtbaren Treffer kürzen, sonst träfen Löschen oder Archivieren Unsichtbares
+    // Neuer Suchbegriff oder aufgehobener Favorit: Auswahl auf die sichtbaren Medien kürzen, sonst träfen Löschen oder Archivieren Unsichtbares
     LaunchedEffect(page, query, visibleMedia) {
-        if (page == 4 && selection.isNotEmpty()) {
+        if ((page == 4 || filter == MediaFilter.FAVORITES) && selection.isNotEmpty()) {
             val shown = visibleMedia.mapTo(HashSet()) { it.id }
             val kept = selection.filterTo(HashSet()) { it in shown }
             if (kept.size != selection.size) selection = kept
