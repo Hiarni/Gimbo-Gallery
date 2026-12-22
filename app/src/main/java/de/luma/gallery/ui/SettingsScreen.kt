@@ -72,7 +72,6 @@ fun SettingsScreen(state: GalleryState, onBack: () -> Unit, onSettings: (AppSett
     val updateWaiting = Updater.infoOf(Updater.state) != null
     val problems = de.luma.gallery.Notices.problems
     // Reihenfolge nur beim Öffnen festlegen, damit nichts springt, während man im Bereich ist
-    val updateFirst = remember { updateWaiting }
     // Von einer Benachrichtigung angefragter Bereich zuerst, dann Probleme, dann ein wartendes Update
     var first by remember { mutableStateOf(listOfNotNull(settingsRequest.value) + problems + listOfNotNull("update".takeIf { updateWaiting })) }
     val list = androidx.compose.foundation.lazy.rememberLazyListState()

@@ -17,7 +17,6 @@ internal class AlbumCard(
     val legacyKey: String? = null,
 ) {
     val newest: Long = items.maxOfOrNull { it.timestamp } ?: Long.MIN_VALUE
-    val isFolder get() = key.startsWith("folder:")
 }
 
 internal fun sortAlbumCards(cards: List<AlbumCard>, sort: AlbumSort, order: List<String>, names: Comparator<in String>): List<AlbumCard> {
