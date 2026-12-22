@@ -67,6 +67,21 @@ class BackupTransferRulesTest {
         assertEquals(listOf("p","v","o"),cloudOrder(listOf(video to 0,old to 2,photo to 0)).map {it.first.id})
     }
 
+    @Test fun finishedFolderTransferGivesBackOnlyTheTargetFolderAccess() {
+        val resolver=RuntimeEnvironment.getApplication().contentResolver
+        val flags=android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+        val browse=DocumentsContract.buildTreeDocumentUri("luma.test.docs","browse");val target=DocumentsContract.buildTreeDocumentUri("luma.test.docs","target")
+        listOf(browse,target).forEach {resolver.takePersistableUriPermission(it,flags)}
+        try {
+            val source=DocumentsContract.buildDocumentUriUsingTree(browse,"browse/Urlaub").toString()
+            // Ziel im selben Baum wie die Quelle: das Recht gehört der Dateiansicht und bleibt
+            releaseTransferTarget(RuntimeEnvironment.getApplication(),TransferTask(source,DocumentsContract.buildDocumentUriUsingTree(browse,"browse").toString(),false))
+            assertEquals(2,resolver.persistedUriPermissions.size)
+            releaseTransferTarget(RuntimeEnvironment.getApplication(),TransferTask(source,DocumentsContract.buildDocumentUriUsingTree(target,"target").toString(),false))
+            assertEquals(listOf(browse),resolver.persistedUriPermissions.map {it.uri})
+        } finally {resolver.persistedUriPermissions.toList().forEach {resolver.releasePersistableUriPermission(it.uri,flags)}}
+    }
+
     @Test fun recordsOnUnmountedVolumesAreNeverOfferedForDeletion() {
         assertTrue(cloudKeepsVolume("1234-5678",setOf("external_primary")))
         assertFalse(cloudKeepsVolume("1234-5678",setOf("external_primary","1234-5678")))

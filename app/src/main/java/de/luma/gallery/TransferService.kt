@@ -57,7 +57,7 @@ class TransferService : Service() {
                     val journal = TransferJournal(this@TransferService)
                     val task = withContext(Dispatchers.IO) { requireNotNull(journal.read()) }
                     ResumableTransfer(this@TransferService) { checkpoint -> withContext(Dispatchers.IO) { journal.write(checkpoint) } }.run(task, progress)
-                    withContext(Dispatchers.IO) { journal.delete() }
+                    withContext(Dispatchers.IO) { journal.delete(); releaseTransferTarget(this@TransferService, task) }
                 }
                 success = true; message = strings.getString(R.string.file_action_done)
             } catch (e: CancellationException) { throw e }

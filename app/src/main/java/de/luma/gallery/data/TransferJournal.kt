@@ -13,6 +13,10 @@ internal data class TransferNode(val source: String, val parent: Int, val name: 
     var size: Long = -1, var hash: String? = null, var deleting: Boolean = false, var removed: Boolean = false) {
     val directory get() = mime == android.provider.DocumentsContract.Document.MIME_TYPE_DIR
 }
+// Nach dem Erfolg braucht nur die Dateiansicht noch den Quellordner; das Recht auf den Zielordner zählte sonst dauerhaft gegen das Import-Budget
+internal fun releaseTransferTarget(context: Context, task: TransferTask) {
+    if (permissionKey(task.destination) != permissionKey(task.source)) releaseUnusedPermission(context, Uri.parse(task.destination))
+}
 internal data class TransferTask(val source: String, val destination: String, val move: Boolean,
     val nodes: MutableList<TransferNode> = mutableListOf(), var verified: Boolean = false, var sourceParent: String? = null) {
     fun json(): String = JSONObject().put("version", 1).put("source", source).put("destination", destination)
