@@ -34,6 +34,14 @@ class ExportControllerTest {
             assertFalse(ExportController.state.value.interrupted)
         } finally { ExportController.remove(context); ExportController.update(ExportSnapshot()) }
     }
+    // Ein Prozessende beim Übertragen der Metadaten darf keine 100-MB-Zwischendatei im Cache zurücklassen
+    @Test fun leftoverMetadataCopiesAreRemovedWithOtherExportRests() = runBlocking {
+        val context = RuntimeEnvironment.getApplication()
+        ExportController.update(ExportSnapshot()); ExportController.remove(context)
+        val rest = java.io.File.createTempFile("luma_metadata_", ".jpg", context.cacheDir)
+        ExportController.inspect(context)
+        assertFalse(rest.exists())
+    }
     private suspend fun runBatch(context: android.app.Application, items: List<GalleryMedia>) {
         ExportController.write(context, ExportRequest(items = items, photo = PhotoRecipe()))
         val service = org.robolectric.Robolectric.buildService(de.luma.gallery.ExportService::class.java,

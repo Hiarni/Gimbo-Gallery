@@ -39,7 +39,7 @@ object ExportController {
     internal fun remove(context: Context) { journal(context).delete() }
     suspend fun inspect(context: Context) = mutex.withLock {
         if (state.value.running) return@withLock
-        withContext(Dispatchers.IO) { context.cacheDir.listFiles()?.filter { (it.name.startsWith("luma_export_") && it.extension == "mp4") || it.name.startsWith("luma_tile_") }?.forEach { it.delete() } }
+        withContext(Dispatchers.IO) { context.cacheDir.listFiles()?.filter { (it.name.startsWith("luma_export_") && it.extension == "mp4") || it.name.startsWith("luma_tile_") || it.name.startsWith("luma_metadata_") }?.forEach { it.delete() } }
         try { read(context)?.let { request -> if (!state.value.running) update(state.value.copy(interrupted = true, completed = request.completed, total = request.outputCount)) } }
         catch (error: Exception) { if (!state.value.running) update(state.value.copy(interrupted = true)); throw error }
     }
