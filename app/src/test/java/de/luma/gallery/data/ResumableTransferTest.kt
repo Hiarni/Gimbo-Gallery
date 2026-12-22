@@ -159,6 +159,19 @@ class ResumableTransferTest {
         assertEquals(mapOf("A.jpg" to listOf<Byte>(1),"B.jpg" to listOf<Byte>(2)),copies)
         assertTrue(TransferJournal(context).read()!!.nodes.all{it.target!=null && (it.directory || it.hash!=null)})
     }
+    // Unterordner angelegt, aber noch nicht vermerkt (Journal nur alle 2 s): beim Fortsetzen derselbe Ordner, kein zweiter „Sub (1)“
+    @Test fun aCreatedButUnrecordedSubfolderIsAdoptedOnResume()=runBlocking {
+        provider.addFolder("folder","root","Folder");provider.addFolder("sub","folder","Sub");provider.add("a","sub","A.jpg",byteArrayOf(1))
+        provider.addFolder("dest","target","Folder");provider.addFolder("made","dest","Sub")
+        val task=task("folder").apply {
+            nodes+=TransferNode(uri("folder").toString(),-1,"Folder",DocumentsContract.Document.MIME_TYPE_DIR,0,target=uri("dest").toString(),targetName="Folder")
+            nodes+=TransferNode(uri("sub").toString(),0,"Sub",DocumentsContract.Document.MIME_TYPE_DIR,0,targetName="Sub")
+            nodes+=TransferNode(uri("a").toString(),1,"A.jpg","image/jpeg",0,targetName="A.jpg")
+        }
+        engine().run(task){}
+        assertEquals(uri("made").toString(),task.nodes[1].target)
+        assertEquals(listOf("Sub"),provider.records.values.filter{it.parent=="dest"}.map{it.name})
+    }
     @Test fun plannedNameNeverAdoptsAFileThatAnotherEntryAlreadyOwns()=runBlocking {
         provider.addFolder("folder","root","Folder");provider.add("a","folder","A.jpg",byteArrayOf(1));provider.add("b","folder","B.jpg",byteArrayOf(2))
         // Der Anbieter hat die Kopie von A beim Anlegen "B.jpg" genannt
