@@ -49,6 +49,10 @@ object ExportController {
     internal suspend fun markServiceRunning() = mutex.withLock { update(state.value.copy(running = true, interrupted = false)) }
     suspend fun start(context: Context, request: ExportRequest) = mutex.withLock {
         requireMessage(!state.value.running && !state.value.interrupted, R.string.export_already_pending)
+        // Kurz nach dem Start hat inspect() einen liegengebliebenen Auftrag vielleicht noch nicht gemeldet: nie überschreiben, sonst verwaist die Sicherung eines Originals
+        val pending = try { read(context) != null } catch (error: Exception) { if (error is kotlinx.coroutines.CancellationException) throw error; true }
+        if (pending) update(state.value.copy(interrupted = true))
+        requireMessage(!pending, R.string.export_already_pending)
         write(context, request)
         launch(context, request)
     }

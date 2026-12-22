@@ -127,4 +127,19 @@ class ExportControllerTest {
             assertFalse(ExportController.state.value.interrupted)
         } finally { ExportController.remove(context); ExportController.update(ExportSnapshot()) }
     }
+
+    // Ein neuer Export vor inspect() darf einen liegengebliebenen Auftrag (etwa ein unterbrochenes Überschreiben) nicht ersetzen
+    @Test fun aNewExportNeverReplacesAnUnreportedPendingOne() = runBlocking {
+        val context = RuntimeEnvironment.getApplication()
+        val photo = GalleryMedia("ref", Uri.parse("content://test/image"), "Original", "", 0)
+        val pending = ExportRequest(items = listOf(photo), photo = PhotoRecipe())
+        ExportController.update(ExportSnapshot())
+        try {
+            ExportController.write(context, pending)
+            val failure = runCatching { ExportController.start(context, ExportRequest(items = listOf(photo.copy(id = "other")), photo = PhotoRecipe())) }.exceptionOrNull()
+            assertEquals(de.luma.gallery.R.string.export_already_pending, (failure as de.luma.gallery.localization.ResourceFailure).messageRes)
+            assertEquals(pending, ExportController.read(context))
+            assertTrue(ExportController.state.value.interrupted)
+        } finally { ExportController.remove(context); ExportController.update(ExportSnapshot()) }
+    }
 }
