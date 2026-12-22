@@ -52,6 +52,8 @@ fun FileToolsScreen(onBack: () -> Unit, onChanged: () -> Unit,requestedFolder:St
     var localBusy by remember { mutableStateOf(false) }
     val transfer by TransferController.state.collectAsState()
     val busy = localBusy || transfer.running
+    // Wie TransferController.startDocumentAction: während eine Übertragung unterbrochen ist oder ein Verschieben auf das Löschen wartet, keine Dateiaktionen
+    val documentActionsBlocked = transfer.interrupted || transfer.moveSources.isNotEmpty()
     LaunchedEffect(Unit) { runCatching { TransferController.inspect(context) } }
     var error by remember { mutableStateOf<String?>(null) }
     var status by remember { mutableStateOf<String?>(null) }
@@ -135,7 +137,7 @@ fun FileToolsScreen(onBack: () -> Unit, onChanged: () -> Unit,requestedFolder:St
         Text(strings.getString(R.string.file_tools_hint), style = MaterialTheme.typography.bodySmall)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = { treePicker.launch(null) }, enabled = !busy) { Text(strings.getString(R.string.choose_folder)) }
-            OutlinedButton(onClick = { renamed = null; name = ""; naming = true }, enabled = !busy && parent?.canCreate == true) { Text(strings.getString(R.string.create_folder)) }
+            OutlinedButton(onClick = { renamed = null; name = ""; naming = true }, enabled = !busy && !documentActionsBlocked && parent?.canCreate == true) { Text(strings.getString(R.string.create_folder)) }
         }
         parent?.let { Text(it.name, style = MaterialTheme.typography.titleMedium) }
         if (busy) {
@@ -182,10 +184,10 @@ fun FileToolsScreen(onBack: () -> Unit, onChanged: () -> Unit,requestedFolder:St
                             Box {
                                 IconButton(onClick = { menu = true }, enabled = !busy) { Icon(LumaIcons.More, strings.getString(R.string.project_actions, item.name)) }
                                 DropdownMenu(menu, { menu = false }) {
-                                    if (item.renameable) DropdownMenuItem(text = { Text(strings.getString(R.string.rename)) }, onClick = { menu = false; renamed = item; name = item.name; naming = true })
+                                    if (item.renameable) DropdownMenuItem(text = { Text(strings.getString(R.string.rename)) }, onClick = { menu = false; renamed = item; name = item.name; naming = true }, enabled = !documentActionsBlocked)
                                     DropdownMenuItem(text = { Text(strings.getString(R.string.copy_file)) }, onClick = { menu = false; source = item; moving = false; targetPicker.launch(null) }, enabled = !transfer.interrupted)
                                     if (item.deletable) DropdownMenuItem(text = { Text(strings.getString(R.string.move_file)) }, onClick = { menu = false; source = item; moving = true; targetPicker.launch(null) }, enabled = !transfer.interrupted)
-                                    if (item.deletable) DropdownMenuItem(text = { Text(strings.getString(R.string.delete)) }, onClick = { menu = false; deleting = item },
+                                    if (item.deletable) DropdownMenuItem(text = { Text(strings.getString(R.string.delete)) }, onClick = { menu = false; deleting = item }, enabled = !documentActionsBlocked,
                                         colors = MenuDefaults.itemColors(textColor = MaterialTheme.colorScheme.error))
                                 }
                             }
