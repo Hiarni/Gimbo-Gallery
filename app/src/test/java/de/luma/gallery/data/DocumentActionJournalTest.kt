@@ -49,6 +49,13 @@ class DocumentActionJournalTest {
         assertTrue(provider.records.containsKey("source"))
         assertEquals("Other.jpg", provider.records.getValue("source").name)
     }
+    // Abgelehnt (Name schon vergeben): kein Journal bleibt liegen, das danach als „unterbrochen“ alle Übertragungen sperrt
+    @Test fun aRefusedActionLeavesNoJournalBehind() = runBlocking {
+        DocumentActionJournal(context).write(DocumentActionTask(DocumentAction.DELETE, parent, source(), "Photo.jpg"))
+        provider.records.getValue("source").name = "Other.jpg"
+        assertTrue(runCatching { replay() }.isFailure)
+        assertNull(DocumentActionJournal(context).read())
+    }
     @Test fun appliedRenameIsNotAppliedTwice() = runBlocking {
         val original = source()
         DocumentActionJournal(context).write(DocumentActionTask(DocumentAction.RENAME, parent, original, "Renamed.jpg"))

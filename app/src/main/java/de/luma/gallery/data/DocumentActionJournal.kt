@@ -21,7 +21,8 @@ class DocumentActionJournal(context:Context) {
     fun delete()=file.delete()
     suspend fun run(context:Context,task:DocumentActionTask) {
         val tools=DocumentTools(context)
-        when(task.action) {
+        // Abgelehnt (Name schon vergeben, Datei geändert): erledigt statt „unterbrochen“; nur ein Prozessende oder Pausieren lässt das Journal liegen
+        try { when(task.action) {
             DocumentAction.CREATE->{if(tools.children(task.parent).none {it.directory && it.name==task.name}) tools.createFolder(task.parent,task.name)}
             DocumentAction.RENAME->{val source=requireNotNull(task.source);val current=tools.find(source.uri)
                 if(current!=null && current.name!=task.name) {
@@ -31,7 +32,7 @@ class DocumentActionJournal(context:Context) {
             DocumentAction.DELETE->{val source=requireNotNull(task.source);val current=tools.find(source.uri)
                 if(current!=null) {require(current.name==source.name && current.mime==source.mime);tools.delete(task.parent,current)}
             }
-        }
+        } } catch(e:Exception) { if(e !is kotlinx.coroutines.CancellationException) delete();throw e }
         delete()
     }
 }

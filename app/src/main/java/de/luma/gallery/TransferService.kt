@@ -38,7 +38,7 @@ class TransferService : Service() {
         wake.acquire()
         TransferController.update(TransferController.state.value.copy(running=true,interrupted=false))
         job = scope.launch {
-            var success = false; var skipped = 0
+            var success = false; var skipped = 0; var single = false
             var message = strings.getString(R.string.transfer_interrupted)
             try {
                 val progress: suspend (DocumentTransferProgress) -> Unit = { p ->
@@ -48,7 +48,7 @@ class TransferService : Service() {
                 }
                 val selected = withContext(Dispatchers.IO) { SelectionJournal(this@TransferService).read() }
                 val document=withContext(Dispatchers.IO) {DocumentActionJournal(this@TransferService).read()}
-                if(document!=null) DocumentActionJournal(this@TransferService).run(this@TransferService,document)
+                if(document!=null) { single = true; DocumentActionJournal(this@TransferService).run(this@TransferService,document) }
                 else if (selected != null) {
                     val transfer = SelectionTransfer(this@TransferService)
                     val sources = transfer.run(selected, progress); skipped = transfer.skipped
@@ -64,14 +64,15 @@ class TransferService : Service() {
             } catch (e: CancellationException) { throw e }
             catch (e: Exception) { TaskRecovery.automatic(this@TransferService,"transfer",false); message = e.userMessage(strings, R.string.file_action_failed) }
             catch (e:OutOfMemoryError) {TaskRecovery.automatic(this@TransferService,"transfer",false);message=strings.getString(R.string.image_memory_limit)}
-            finally { finish(success, message); stopForeground(STOP_FOREGROUND_REMOVE); job = null; stopSelf() }
+            // Eine abgelehnte Einzelaktion ist erledigt, nicht unterbrochen: sonst sperrte sie alle weiteren Übertragungen
+            finally { finish(success, message, !success && !(single && runCatching { DocumentActionJournal(this@TransferService).read() }.getOrNull() == null)); stopForeground(STOP_FOREGROUND_REMOVE); job = null; stopSelf() }
         }
         return START_STICKY
     }
-    private fun finish(success: Boolean, message: String) {
+    private fun finish(success: Boolean, message: String, interrupted: Boolean = !success) {
         if(success) TaskRecovery.automatic(this,"transfer",false)
         val old = TransferController.state.value
-        TransferController.update(old.copy(running = false, interrupted = !success, message = message, event = old.event + 1))
+        TransferController.update(old.copy(running = false, interrupted = interrupted, message = message, event = old.event + 1))
         de.luma.gallery.data.showDoneNotice(this, CHANNEL, NOTICE + 100, strings.getString(R.string.transfer_channel), message)
     }
     override fun onTimeout(startId: Int, fgsType: Int) { job?.cancel(); stopSelf() }
