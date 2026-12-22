@@ -90,6 +90,12 @@ class ExportControllerTest {
             assertEquals(0, ExportController.read(context)!!.skipped)
         } finally { ExportController.remove(context); ExportController.update(ExportSnapshot()); file.delete() }
     }
+    @Test fun aFullDeviceIsRecognisedEvenWhenWrapped() {
+        val full = java.io.IOException("write failed", android.system.ErrnoException("write", android.system.OsConstants.ENOSPC))
+        assertTrue(de.luma.gallery.noSpace(RuntimeException("export", full)))
+        assertTrue(de.luma.gallery.noSpace(java.io.IOException("write failed: ENOSPC (No space left on device)")))
+        assertFalse(de.luma.gallery.noSpace(java.io.IOException("unexpected end of stream")))
+    }
     @Test fun skippedCountSurvivesTheJournal() = runBlocking<Unit> {
         val context = RuntimeEnvironment.getApplication()
         val photo = GalleryMedia("ref", Uri.parse("content://test/image"), "Original", "", 0)

@@ -16,6 +16,11 @@ import de.luma.gallery.localization.userMessage
 import kotlinx.coroutines.*
 
 
+// „Kein Platz“ vom System, auch eingepackt (Media3, Streams): ein großes Video gibt seine Teildatei danach frei, die Platzprüfung allein sähe dann wieder genug
+internal fun noSpace(error: Throwable): Boolean = generateSequence(error) { it.cause }.take(8).any {
+    (it as? android.system.ErrnoException)?.errno == android.system.OsConstants.ENOSPC || it.message.orEmpty().contains("ENOSPC") || it.message.orEmpty().contains("No space left")
+}
+
 class ExportService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var job: Job? = null
@@ -27,6 +32,7 @@ class ExportService : Service() {
     // Alles andere liegt am einzelnen Bild und wird übersprungen. Nur statfs, kein Zugriff auf Anbieter: läuft im Hauptthread
     private fun targetFailure(error: Exception): Boolean {
         if ((error as? de.luma.gallery.localization.ResourceFailure)?.messageRes in setOf(R.string.storage_unavailable, R.string.file_create_failed)) return true
+        if (noSpace(error)) return true
         @Suppress("DEPRECATION") val shared = android.os.Environment.getExternalStorageDirectory()
         return runCatching { shared.usableSpace < LOW_SPACE || cacheDir.usableSpace < LOW_SPACE }.getOrDefault(false)
     }
