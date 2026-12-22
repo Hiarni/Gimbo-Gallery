@@ -79,13 +79,13 @@ object DuplicateScanner {
         }.sortedWith(compareBy<DuplicateGroup> {it.kind}.thenByDescending {it.files.size})
         DuplicateReport(result,files.size+unique,unavailable,original)
     }
-    suspend fun verify(context:Context,report:DuplicateReport,ids:Set<String>):List<GalleryMedia> {
+    suspend fun verify(context:Context,report:DuplicateReport,ids:Set<String>):List<GalleryMedia> = withContext(Dispatchers.IO) {
         val selected=report.safeSelection(ids)
         // Eine Kopie im Papierkorb bleibt lesbar, läuft aber ab: behalten zählt nur, was außerhalb liegt
         val repository=GalleryRepository(context)
         val keepers=report.groups.filter {group->group.files.any {it.media.id in ids}}.map {group->group.files.first {it.media.id !in ids && !repository.isTrashed(it.media)}}
         for(file in selected+keepers) require(hash(context,file.media,report.original).first==file.sha256)
-        return selected.map {it.media}
+        selected.map {it.media}
     }
     // Perceptual hash (DCT of a 32×32 grey image) plus a 9×8 colour thumbnail; both are box-averaged so small previews do not alias.
     private val cosines=Array(8) {k->DoubleArray(32) {n->cos((2*n+1)*k*PI/64)}}
