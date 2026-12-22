@@ -132,6 +132,8 @@ object Updater {
             state = UpdateState.Failed(R.string.update_download_failed, info)
             return@exclusive
         }
+        // Während des Downloads gestartete Arbeit (Export, Sicherung) würde das stille Update sonst abbrechen
+        if (busy()) { file.delete(); state = UpdateState.Failed(R.string.update_wait_for_tasks, info); return@exclusive }
         // Genau das signierte Paket: ein ausgetauschtes oder unterwegs verändertes wird nicht installiert
         if (info.sha256.isEmpty() || file.inputStream().use(::sha256Hex) != info.sha256) {
             file.delete()

@@ -28,11 +28,13 @@ class UpdaterInstallTest {
             while (!server.isClosed) runCatching { server.accept().use { socket ->
                 val reader = socket.getInputStream().bufferedReader()
                 while (reader.readLine().orEmpty().isNotEmpty()) Unit
+                onRequest()
                 socket.getOutputStream().apply { write("HTTP/1.1 200 OK\r\nContent-Length: ${bytes.size}\r\nConnection: close\r\n\r\n".toByteArray()); write(bytes); flush() }
             } }
         }.apply { isDaemon = true }.start()
     }
-    @After fun stop() { server.close(); Updater.state = UpdateState.Idle }
+    @Volatile private var onRequest: () -> Unit = {}
+    @After fun stop() { server.close(); Updater.state = UpdateState.Idle; de.luma.gallery.data.BackupController.update(de.luma.gallery.data.BackupSnapshot()) }
     private fun hex(data: ByteArray) = MessageDigest.getInstance("SHA-256").digest(data).joinToString("") { "%02x".format(it) }
     private fun install(sha: String): UpdateInfo {
         val info = UpdateInfo("99.0.0", url, bytes.size.toLong(), emptyList(), sha)
@@ -43,6 +45,13 @@ class UpdaterInstallTest {
     private fun nothingInstalled() {
         assertTrue(app.packageManager.packageInstaller.mySessions.isEmpty())
         assertTrue(Updater.folder(app).listFiles().orEmpty().isEmpty())
+    }
+    // Eine Sicherung, die während des Downloads startet, hält das Update zurück: sonst beendet es die App mitten darin
+    @Test fun workStartedDuringTheDownloadHoldsTheInstallBack() {
+        onRequest = { de.luma.gallery.data.BackupController.update(de.luma.gallery.data.BackupSnapshot(running = true)) }
+        val info = install(hex(bytes))
+        assertEquals(UpdateState.Failed(R.string.update_wait_for_tasks, info), Updater.state)
+        nothingInstalled()
     }
     @Test fun aWrongChecksumIsDeletedAndNeverInstalled() {
         val info = install("0".repeat(64))
