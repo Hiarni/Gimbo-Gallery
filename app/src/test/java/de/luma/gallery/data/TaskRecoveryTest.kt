@@ -51,4 +51,22 @@ class TaskRecoveryTest {
             TaskRecovery.automatic(context, "export", false); ExportController.remove(context); ExportController.update(ExportSnapshot())
         }
     }
+
+    // Voller Speicher: das Schreiben scheitert; das darf nicht werfen (Absturzschleife) und nicht ungezählt weiterlaufen lassen
+    @Test fun aFullDiskNeitherCrashesNorResumesWithoutCounting() {
+        val prefs = context.getSharedPreferences("full-disk", android.content.Context.MODE_PRIVATE)
+        val full = object : android.content.ContextWrapper(context) {
+            override fun getSharedPreferences(name: String?, mode: Int) = object : android.content.SharedPreferences by prefs {
+                // put/remove geben sonst den echten Editor zurück, dessen commit gelänge
+                override fun edit(): android.content.SharedPreferences.Editor = object : android.content.SharedPreferences.Editor by prefs.edit() {
+                    override fun putBoolean(key: String?, value: Boolean) = this
+                    override fun putInt(key: String?, value: Int) = this
+                    override fun remove(key: String?) = this
+                    override fun commit() = false
+                }
+            }
+        }
+        TaskRecovery.automatic(full, "transfer", false)
+        assertFalse(TaskRecovery.attempt(full, "transfer"))
+    }
 }

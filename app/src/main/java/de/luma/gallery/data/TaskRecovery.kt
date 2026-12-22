@@ -8,13 +8,15 @@ import kotlinx.coroutines.sync.withLock
 object TaskRecovery {
     private val mutex=Mutex()
     private fun preferences(context:Context)=context.getSharedPreferences("gimbo-task-recovery",Context.MODE_PRIVATE)
-    internal fun automatic(context:Context,task:String,value:Boolean) {check(preferences(context).edit().putBoolean(task,value).also {if(!value) it.remove("$task-attempts")}.commit())}
+    // Kein check(): bei vollem Speicher scheitert das Schreiben, und eine Ausnahme hier (oft im catch eines Dienstes) brächte die App bei jedem Start erneut zum Absturz
+    internal fun automatic(context:Context,task:String,value:Boolean) {preferences(context).edit().putBoolean(task,value).also {if(!value) it.remove("$task-attempts")}.commit()}
     internal fun eligible(context:Context,task:String)=preferences(context).getBoolean(task,false)
     // Automatische Anläufe ohne Fortschritt: stürzt ein Element nativ ab, liefe die App sonst bei jedem Start erneut in den Absturz
     internal fun attempt(context:Context,task:String):Boolean {
         val count=preferences(context).getInt("$task-attempts",0)
         if(count>=2) return false
-        check(preferences(context).edit().putInt("$task-attempts",count+1).commit()); return true
+        // Ungezählt nie automatisch weiter: sonst gäbe es gerade bei vollem Speicher keine Grenze
+        return preferences(context).edit().putInt("$task-attempts",count+1).commit()
     }
     internal fun progressed(context:Context,task:String) {preferences(context).edit().remove("$task-attempts").commit()}
     suspend fun recover(context:Context)=mutex.withLock {
