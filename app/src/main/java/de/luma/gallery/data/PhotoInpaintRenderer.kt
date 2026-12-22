@@ -25,8 +25,9 @@ object PhotoInpaintRenderer {
         result += mark.copy(points = dense.subList(start, dense.size).toList())
         return result
     }
-    fun draw(bitmap: Bitmap, mark: PhotoMarkup, check: () -> Unit, frameWidth: Int = bitmap.width, frameHeight: Int = bitmap.height, originX: Int = 0, originY: Int = 0) =
-        pieces(mark, frameWidth, frameHeight).forEach { drawPiece(bitmap, it, check, frameWidth, frameHeight, originX, originY) }
+    fun draw(bitmap: Bitmap, mark: PhotoMarkup, check: () -> Unit, frameWidth: Int = bitmap.width, frameHeight: Int = bitmap.height, originX: Int = 0, originY: Int = 0,
+             budget: Long = (Runtime.getRuntime().maxMemory() * .3 / 40).toLong()) =
+        pieces(mark, frameWidth, frameHeight, budget).forEach { drawPiece(bitmap, it, check, frameWidth, frameHeight, originX, originY) }
     private fun drawPiece(bitmap: Bitmap, mark: PhotoMarkup, check: () -> Unit, frameWidth: Int, frameHeight: Int, originX: Int, originY: Int) {
         val radius = maxOf(1f, minOf(frameWidth, frameHeight) * mark.width / 2)
         val left = floor(mark.left * frameWidth - originX - radius - 4).toInt().coerceAtLeast(0)
