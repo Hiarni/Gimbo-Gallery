@@ -128,9 +128,9 @@ class MediaArchive(private val context: Context, private val backups: ProjectBac
                 else requireMessage(stored.size == -1L || stored.size == size, R.string.backup_invalid)
                 ArchiveMedia(RecipeJson.readMedia(m.getJSONObject("source")), entry, mime, size, hash)
             }
-            requireMessage(entries.map { it.source.uri.toString() }.distinct().size == entries.size, R.string.backup_invalid)
-            val refs = backup.projects.flatMap(::archiveReferences)
-            requireMessage(refs.all { ref -> entries.any { it.source.uri.toString() == ref } }, R.string.backup_invalid)
+            val known = entries.mapTo(HashSet()) { it.source.uri.toString() }
+            requireMessage(known.size == entries.size, R.string.backup_invalid)
+            requireMessage(backup.projects.flatMap(::archiveReferences).all { it in known }, R.string.backup_invalid)
             ArchiveReview(file, backup, entries)
         }
     }
