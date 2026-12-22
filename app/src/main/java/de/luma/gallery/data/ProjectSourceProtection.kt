@@ -13,6 +13,8 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.withLock
 
 internal class ProjectSourceProtection(private val context:Context,private val database:ProjectDatabase=ProjectDatabase.get(context)) {
+    // Die Sicherung liegt zwischen Kopie und Transaktion noch ohne Verweis: das Aufräumen beim Start darf sie dann nicht löschen
+    private companion object {val files=kotlinx.coroutines.sync.Mutex()}
     private val folder get()=File(context.filesDir,"luma-project-sources")
     private fun uri(file:File)=androidx.core.content.FileProvider.getUriForFile(context,"${context.packageName}.project-sources",file).toString()
     private val prefs get()=context.getSharedPreferences("luma",0)
@@ -36,10 +38,10 @@ internal class ProjectSourceProtection(private val context:Context,private val d
         file.inputStream().use {input->val bytes=ByteArray(65536);while(true) {val n=input.read(bytes);if(n<0) break;digest.update(bytes,0,n)}}
         return digest.digest().joinToString("") {"%02x".format(it)}
     }
-    suspend fun protect(item:GalleryMedia,original:File,taskId:String)=withContext(Dispatchers.IO) {
-        database.withTransaction {
-            val backup=File(folder,"$taskId.${original.extension}")
-            val target=uri(backup);val id="protected:$taskId"
+    suspend fun protect(item:GalleryMedia,original:File,taskId:String)=withContext(Dispatchers.IO) {files.withLock {
+        val backup=File(folder,"$taskId.${original.extension}")
+        val target=uri(backup);val id="protected:$taskId"
+        suspend fun pending():Pair<List<ProjectEntity>,List<Pair<String,String>>> {
             val rows=database.projects().all()
             val changed=rows.mapNotNull {row->
                 val recipe=JSONObject(row.recipeJson)
@@ -54,18 +56,24 @@ internal class ProjectSourceProtection(private val context:Context,private val d
                 val json=runCatching {JSONObject(value as String)}.getOrNull() ?: return@mapNotNull null
                 if(redirect(json,item.uri.toString(),target,id)) key to json.toString() else null
             }
+            return changed to drafts
+        }
+        if(pending().let {(changed,drafts)->changed.isEmpty() && drafts.isEmpty()}) return@withLock
+        // Kopieren und Prüfen außerhalb der Transaktion: ein GB-Video sperrte sonst jedes Speichern von Projekten; Unbenutztes räumt cleanupUnused weg
+        folder.mkdirs()
+        if(!backup.exists()) {
+            val atomic=AtomicFile(backup);val stream=atomic.startWrite()
+            try {original.inputStream().use {it.copyTo(stream)};atomic.finishWrite(stream)} catch(e:Throwable) {atomic.failWrite(stream);throw e}
+        }
+        require(hash(backup)==hash(original))
+        database.withTransaction {
+            val (changed,drafts)=pending()
             if(changed.isEmpty() && drafts.isEmpty()) return@withTransaction
-            folder.mkdirs()
-            if(!backup.exists()) {
-                val atomic=AtomicFile(backup);val stream=atomic.startWrite()
-                try {original.inputStream().use {it.copyTo(stream)};atomic.finishWrite(stream)} catch(e:Throwable) {atomic.failWrite(stream);throw e}
-            }
-            require(hash(backup)==hash(original))
             changed.forEach {check(database.projects().replace(it)==1)}
             if(drafts.isNotEmpty()) check(prefs.edit().also {editor->drafts.forEach {(key,value)->editor.putString(key,value)}}.commit())
         }
-    }
-    suspend fun cleanupUnused()=withContext(Dispatchers.IO) {
+    }}
+    suspend fun cleanupUnused()=withContext(Dispatchers.IO) {files.withLock {
         database.withTransaction {
             val rows=database.projects().all()
             val references=rows.map {it.sourceUri}+rows.map {it.recipeJson}+prefs.all.filterKeys {it.startsWith("videoRecipe:")}.values.map {it.toString()}+
@@ -75,7 +83,7 @@ internal class ProjectSourceProtection(private val context:Context,private val d
                 if(references.none {it==uri || it.contains(uri) || it.contains(uri.replace("/","\\/"))}) file.delete()
             }
         }
-    }
+    }}
 }
 
 internal object VideoGrants {
