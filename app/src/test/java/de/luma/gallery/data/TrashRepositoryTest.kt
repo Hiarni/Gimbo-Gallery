@@ -165,9 +165,11 @@ class TrashRepositoryTest {
         val requests = mutableListOf<Pair<String, Bundle>>()
         var denyImages = false; var denyVideos = false; var failQueries = false; var nullCursor = false
         var directMutations = 0
+        @Volatile var gate: java.util.concurrent.CountDownLatch? = null
         override fun onCreate() = true
         override fun getType(uri: Uri) = "image/jpeg"
         override fun query(uri: Uri, projection: Array<out String>?, queryArgs: Bundle?, cancellationSignal: CancellationSignal?): Cursor? {
+            gate?.await(10, java.util.concurrent.TimeUnit.SECONDS)
             args += Bundle(queryArgs ?: Bundle())
             return result(uri, projection!!, queryArgs?.getInt(MediaStore.QUERY_ARG_MATCH_TRASHED, MediaStore.MATCH_EXCLUDE) ?: MediaStore.MATCH_EXCLUDE)
         }

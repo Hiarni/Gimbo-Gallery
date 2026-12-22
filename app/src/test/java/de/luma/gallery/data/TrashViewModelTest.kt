@@ -53,7 +53,6 @@ class TrashViewModelTest {
         while (!condition()) delay(10)
     }
 
-    // Die Rückkehr direkt nach dem Start (ON_RESUME) darf die eben geladene Bibliothek nicht ein zweites Mal ganz lesen
     // Prozessende im Dateiwähler: das Archiv wartet auf die Bibliothek statt eine leere Liste zu sichern
     @Test fun anArchiveChosenWhileTheLibraryLoadsContainsTheLibrary() = runBlocking {
         val app = RuntimeEnvironment.getApplication()
@@ -61,6 +60,8 @@ class TrashViewModelTest {
         provider.rows += TrashRepositoryTest.Row(1, trashed = false)
         // Neue Instanz wie nach dem Prozessende: ihre Bibliothek lädt noch, wenn das Ergebnis des Wählers eintrifft
         val fresh = ViewModelStore()
+        // Laden anhalten, bis die Wahl eingetroffen ist: sonst ist die Bibliothek unter Last schon fertig und der Test prüft nichts
+        val gate = java.util.concurrent.CountDownLatch(1); provider.gate = gate
         val restarted = ViewModelProvider(fresh, object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST") override fun <T : androidx.lifecycle.ViewModel> create(modelClass: Class<T>): T =
                 GalleryViewModel(app, ProjectRepository(database)) as T
@@ -68,9 +69,11 @@ class TrashViewModelTest {
         try {
             assertTrue(restarted.state.value.loading)
             restarted.saveMediaArchive(Uri.parse("content://luma.test.docs/document/Backup.zip"))
+            delay(100); assertNull(BackupController.read(app)); gate.countDown()
             await { BackupController.read(app)?.optString("operation") == BackupOperation.ARCHIVE_WRITE.name }
             assertEquals(1, BackupController.read(app)!!.getJSONArray("media").length())
         } finally {
+            gate.countDown(); provider.gate = null
             TestPlatform.clearViewModels(fresh, restarted)
             BackupController.update(BackupSnapshot()); java.io.File(app.filesDir, "gimbo-backup-task.json").delete()
         }
@@ -113,6 +116,7 @@ class TrashViewModelTest {
         assertEquals(setOf("other", "mine", "both"), vm.state.value.favorites)
     }
 
+    // Die Rückkehr direkt nach dem Start (ON_RESUME) darf die eben geladene Bibliothek nicht ein zweites Mal ganz lesen
     @Test fun returningRightAfterTheStartDoesNotLoadTheLibraryAgain() = runBlocking {
         provider.rows += TrashRepositoryTest.Row(1, trashed = false)
         await { !vm.state.value.loading }
