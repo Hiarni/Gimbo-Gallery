@@ -5,12 +5,14 @@ import de.luma.gallery.R
 import androidx.core.net.toUri
 import androidx.room.withTransaction
 import de.luma.gallery.model.*
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import java.util.UUID
 
 class ProjectRepository(internal val database: ProjectDatabase, private val now: () -> Long = System::currentTimeMillis) {
     private val dao = database.projects()
-    val projects = dao.observeAll().map { rows -> rows.mapNotNull { row -> runCatching { row.toProject() }.getOrNull() } }
+    // Jede Änderung liest alle Rezepte neu ein (mit Pinselstrichen bis zu einigen 100 KB JSON): nicht im Hauptthread
+    val projects = dao.observeAll().map { rows -> rows.mapNotNull { row -> runCatching { row.toProject() }.getOrNull() } }.flowOn(kotlinx.coroutines.Dispatchers.Default)
 
     suspend fun find(id: String): EditorProject? = dao.find(id)?.toProject()
 
