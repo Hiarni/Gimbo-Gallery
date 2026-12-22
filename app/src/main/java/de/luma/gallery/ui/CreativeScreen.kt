@@ -35,18 +35,21 @@ fun CreativeScreen(media:List<GalleryMedia>,onBack:()->Unit,onCollage:(List<Gall
     val total=analysis.task?.total?:0
     val current=remember(media) {media.associateBy {it.id}}
     val moods=remember(analysis.moods,current) {analysis.moods?.mapNotNull {mood->current[mood.media.id]?.takeIf {!it.isVideo}?.let {mood.copy(media=it)}}}
+    // Einmal je Ergebnis gruppieren: der Fortschritt einer laufenden Analyse zeichnet die Seite sekündlich neu
+    val moodGroups=remember(moods) {moods?.let(::groupMoods)}
+    val photoCount=remember(media) {media.count {!it.isVideo}}
     // Bei großen Bibliotheken dauert das Gruppieren spürbar: im Hintergrund rechnen, bis dahin keine (falsche) „Keine Erinnerungen“-Zeile
     val today=LocalDate.now()
     val memories by produceState<List<de.luma.gallery.model.MediaMemory>?>(null,media,today) {value=kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {mediaMemories(media,today)}}
     if(pick) PhotoChoiceDialog(media.filter {!it.isVideo},2,9,{pick=false}) {photos->pick=false;onCollage(photos,0xFFF8F7FA)}
-    selectedMood?.let {mood->PhotoChoiceDialog(moods.orEmpty().filter {it.mood==mood}.sortedByDescending {it.score}.map {it.media},2,9,{selectedMood=null}) {photos->selectedMood=null;onCollage(photos,mood.background)}}
+    selectedMood?.let {mood->PhotoChoiceDialog(moodGroups?.get(mood).orEmpty(),2,9,{selectedMood=null}) {photos->selectedMood=null;onCollage(photos,mood.background)}}
     Column(Modifier.fillMaxSize().safeDrawingPadding()) {
         Row(Modifier.fillMaxWidth().padding(horizontal=8.dp),verticalAlignment=Alignment.CenterVertically) {
             IconButton(onClick=onBack) {Icon(LumaIcons.ArrowBack,strings.getString(R.string.back))}
             Text(strings.getString(R.string.creative_title),style=MaterialTheme.typography.titleLarge)
         }
         LazyColumn(Modifier.weight(1f).pageWidth(),contentPadding=PaddingValues(16.dp),verticalArrangement=Arrangement.spacedBy(16.dp)) {
-            item {Button(onClick={pick=true},enabled=media.count {!it.isVideo}>=2,modifier=Modifier.fillMaxWidth()) {Icon(LumaIcons.Collage,null);Spacer(Modifier.width(8.dp));Text(strings.getString(R.string.collage_create))}}
+            item {Button(onClick={pick=true},enabled=photoCount>=2,modifier=Modifier.fillMaxWidth()) {Icon(LumaIcons.Collage,null);Spacer(Modifier.width(8.dp));Text(strings.getString(R.string.collage_create))}}
             item {Text(strings.getString(R.string.memories_title),style=MaterialTheme.typography.titleLarge);Text(strings.getString(R.string.memories_hint),style=MaterialTheme.typography.bodySmall)}
             val shown=memories.orEmpty()
             if(memories?.isEmpty()==true) item {Text(strings.getString(R.string.memories_empty),style=MaterialTheme.typography.bodyMedium)}
@@ -60,7 +63,7 @@ fun CreativeScreen(media:List<GalleryMedia>,onBack:()->Unit,onCollage:(List<Gall
             }
             item {Text(strings.getString(R.string.moods_title),style=MaterialTheme.typography.titleLarge);Text(strings.getString(R.string.moods_hint),style=MaterialTheme.typography.bodySmall)}
             item {
-                OutlinedButton(onClick=onAnalyze,enabled=!scanning && media.any {!it.isVideo},modifier=Modifier.fillMaxWidth()) {Text(strings.getString(if(moods==null) R.string.moods_analyze else R.string.moods_refresh))}
+                OutlinedButton(onClick=onAnalyze,enabled=!scanning && photoCount>0,modifier=Modifier.fillMaxWidth()) {Text(strings.getString(if(moods==null) R.string.moods_analyze else R.string.moods_refresh))}
                 if(scanning) {
                     LinearProgressIndicator(progress={if(total==0) 0f else count.toFloat()/total},modifier=Modifier.fillMaxWidth())
                     Text(strings.getString(R.string.review_progress,count,total))
@@ -70,9 +73,9 @@ fun CreativeScreen(media:List<GalleryMedia>,onBack:()->Unit,onCollage:(List<Gall
                 if(analysis.task?.status in listOf(de.luma.gallery.data.AnalysisStatus.PAUSED,de.luma.gallery.data.AnalysisStatus.FAILED)) OutlinedButton(onClick=onResume) {Text(strings.getString(R.string.background_resume))}
                 (analysis.error ?: analysis.task?.error)?.let {Text(it,color=MaterialTheme.colorScheme.error)}
             }
-            if(moods!=null && PhotoMood.entries.none {mood->moods.orEmpty().count {it.mood==mood}>=2}) item {Text(strings.getString(R.string.moods_empty))}
-            items(PhotoMood.entries.filter {mood->moods.orEmpty().count {it.mood==mood}>=2}) {mood->
-                val photos=moods.orEmpty().filter {it.mood==mood}.sortedByDescending {it.score}.map {it.media}
+            if(moodGroups!=null && moodGroups.isEmpty()) item {Text(strings.getString(R.string.moods_empty))}
+            items(moodGroups.orEmpty().keys.toList()) {mood->
+                val photos=moodGroups.orEmpty().getValue(mood)
                 CreativeCard(strings.getString(mood.labelRes),photos,{onCollection(photos,strings.getString(mood.labelRes))}) {
                     TextButton(onClick={selectedMood=mood}) {Text(strings.getString(R.string.moodboard_create))}
                 }
@@ -128,4 +131,10 @@ internal fun MediaChoiceDialog(media:List<GalleryMedia>,minimum:Int,maximum:Int,
             }
         }
     }
+}
+
+// Stimmungen mit mindestens zwei Fotos, in der Reihenfolge von PhotoMood, je Stimmung die besten zuerst
+internal fun groupMoods(moods:List<de.luma.gallery.model.MoodPhoto>):Map<PhotoMood,List<GalleryMedia>> {
+    val byMood=moods.groupBy {it.mood}
+    return PhotoMood.entries.mapNotNull {mood->byMood[mood]?.takeIf {it.size>=2}?.let {mood to it.sortedByDescending {p->p.score}.map {p->p.media}}}.toMap()
 }
