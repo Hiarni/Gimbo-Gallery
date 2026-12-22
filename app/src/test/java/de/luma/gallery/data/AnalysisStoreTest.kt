@@ -69,6 +69,16 @@ class AnalysisStoreTest {
             assertEquals(3,report.checked);assertEquals(0,report.unavailable);assertEquals(DuplicateKind.EXACT,report.groups.single().kind)
         }
     }
+    // Pause mitten im Bild: die Vormerkung „ohne Ergebnis“ verschwindet, das Foto wird beim Fortsetzen erneut ausgewertet
+    @Test fun aPauseDuringAnImageDropsItsMarkSoItIsAnalyzedAgain():Unit=runBlocking {
+        AnalysisStore(context).use {store->
+            val task=store.create(AnalysisKind.MOODS,media)
+            runCatching {store.markedWhile(task,"mood","a") {throw kotlinx.coroutines.CancellationException("pause")}}
+            assertEquals(false,store.checkpoint(task,"mood","a").first)
+            runCatching {store.markedWhile(task,"mood","b") {error("decoder")}}
+            assertEquals(true to null,store.checkpoint(task,"mood","b"))
+        }
+    }
     @Test fun explicitPauseCannotBeOverwrittenByALateCompletion() {
         AnalysisStore(context).use {store->
             val task=store.create(AnalysisKind.DUPLICATES,media)

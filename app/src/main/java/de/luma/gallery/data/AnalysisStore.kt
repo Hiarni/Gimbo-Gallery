@@ -69,6 +69,14 @@ internal class AnalysisStore(context:Context):SQLiteOpenHelper(context.applicati
     fun saveCheckpoint(task:AnalysisTask,phase:String,key:String,value:JSONObject?) {
         writableDatabase.insertWithOnConflict("checkpoints",null,ContentValues().apply {put("job",task.id);put("phase",phase);put("key",key);put("value",value?.toString())},SQLiteDatabase.CONFLICT_REPLACE)
     }
+    // Vor riskanter Arbeit „ohne Ergebnis“ vormerken: stürzt der native Decoder ab, überspringt der nächste Lauf das Bild, statt wieder daran zu sterben.
+    // Pause oder Abbruch nehmen die Vormerkung zurück, sonst bliebe das Bild nach dem Fortsetzen ohne Ergebnis
+    internal suspend fun <T> markedWhile(task:AnalysisTask,phase:String,key:String,work:suspend ()->T):T {
+        saveCheckpoint(task,phase,key,null)
+        return try {work()} catch(e:kotlinx.coroutines.CancellationException) {
+            writableDatabase.delete("checkpoints","job=? AND phase=? AND key=?",arrayOf(task.id,phase,key));throw e
+        }
+    }
     fun checkpoints(task:AnalysisTask)=object:DuplicateScanner.Checkpoints {
         private fun phase(original:Boolean)=if(original) "hash-original" else "hash"
         override fun file(media:GalleryMedia,original:Boolean):Pair<Boolean,DuplicateFile?> {
