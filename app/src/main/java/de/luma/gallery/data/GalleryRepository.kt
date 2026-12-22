@@ -334,7 +334,7 @@ class GalleryRepository internal constructor(private val context: Context, priva
         requireNotNull(stream).use { require(it.read() != -1) }
     }
 
-    private fun isTrashed(item: GalleryMedia): Boolean {
+    internal fun isTrashed(item: GalleryMedia): Boolean {
         if (Build.VERSION.SDK_INT < 30 || !canManageMedia(item)) return false
         val args = Bundle().apply { putInt(MediaStore.QUERY_ARG_MATCH_TRASHED, MediaStore.MATCH_INCLUDE) }
         return resolver.query(item.uri, arrayOf(MediaStore.MediaColumns.IS_TRASHED), args, null)?.use {

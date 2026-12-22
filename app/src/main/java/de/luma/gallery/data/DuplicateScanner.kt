@@ -81,7 +81,9 @@ object DuplicateScanner {
     }
     suspend fun verify(context:Context,report:DuplicateReport,ids:Set<String>):List<GalleryMedia> {
         val selected=report.safeSelection(ids)
-        val keepers=report.groups.filter {group->group.files.any {it.media.id in ids}}.map {group->group.files.first {it.media.id !in ids}}
+        // Eine Kopie im Papierkorb bleibt lesbar, läuft aber ab: behalten zählt nur, was außerhalb liegt
+        val repository=GalleryRepository(context)
+        val keepers=report.groups.filter {group->group.files.any {it.media.id in ids}}.map {group->group.files.first {it.media.id !in ids && !repository.isTrashed(it.media)}}
         for(file in selected+keepers) require(hash(context,file.media,report.original).first==file.sha256)
         return selected.map {it.media}
     }

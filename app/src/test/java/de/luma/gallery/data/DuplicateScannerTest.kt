@@ -64,6 +64,31 @@ class DuplicateScannerTest {
         assertTrue(runCatching {DuplicateScanner.verify(context,report,setOf("b.png"))}.isFailure)
         assertTrue(files[1].exists())
     }
+    // Kopie A landet während der Suche im Papierkorb: B ist dann die letzte lebende Kopie
+    @Test @Config(sdk=[35]) fun aCopyInTheTrashNeverCountsAsTheKeptOne():Unit=runBlocking {
+        val context=RuntimeEnvironment.getApplication();val trashed=mutableSetOf("1")
+        val provider=object:android.content.ContentProvider() {
+            override fun onCreate()=true
+            override fun query(uri:Uri,projection:Array<out String>?,args:android.os.Bundle?,signal:android.os.CancellationSignal?)=
+                android.database.MatrixCursor(projection!!).apply {addRow(arrayOf(if(uri.lastPathSegment in trashed) 1 else 0))}
+            override fun query(uri:Uri,projection:Array<out String>?,selection:String?,selectionArgs:Array<out String>?,sortOrder:String?)=query(uri,projection,null,null)
+            override fun openFile(uri:Uri,mode:String)=android.os.ParcelFileDescriptor.open(files[0],android.os.ParcelFileDescriptor.MODE_READ_ONLY)
+            override fun getType(uri:Uri):String?=null
+            override fun insert(uri:Uri,values:android.content.ContentValues?):Uri?=null
+            override fun delete(uri:Uri,selection:String?,selectionArgs:Array<out String>?)=0
+            override fun update(uri:Uri,values:android.content.ContentValues?,selection:String?,selectionArgs:Array<out String>?)=0
+        }
+        provider.attachInfo(context,android.content.pm.ProviderInfo().apply {authority="media";exported=true})
+        org.robolectric.shadows.ShadowContentResolver.registerProviderInternal("media",provider)
+        val copies=(1..3).map {GalleryMedia("$it",Uri.parse("content://media/external/images/media/$it"),"$it.png","Camera",0,size=files[0].length())}
+        val pair=DuplicateScanner.scan(context,copies.take(2),false) {_,_,_->}
+        assertEquals(setOf("1","2"),pair.groups.single().files.map {it.media.id}.toSet())
+        assertTrue(runCatching {DuplicateScanner.verify(context,pair,setOf("2"))}.isFailure)
+        // Liegt noch eine dritte Kopie außerhalb, darf die zweite weg
+        val three=DuplicateScanner.scan(context,copies,false) {_,_,_->}
+        assertEquals(listOf(copies[1]),DuplicateScanner.verify(context,three,setOf("2")))
+        trashed.clear();assertEquals(listOf(copies[1]),DuplicateScanner.verify(context,pair,setOf("2")))
+    }
     @Test fun undecodablePreviewsAreCountedPerFileAndTheHashModeIsRecorded():Unit=runBlocking {
         val context=RuntimeEnvironment.getApplication()
         val broken=listOf("x.png","y.png").map {File(folder,it).apply {writeBytes("not an image".toByteArray())}}
