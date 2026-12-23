@@ -12,6 +12,60 @@
 
 </div>
 
+## 2.50.2
+- “Share without location” now fully removes the location from PNG and WebP images too
+- Moving through “Files” keeps favourites, archive, albums, album covers and the cloud copy
+- Archive, backup and vault carry on or report the reason with full storage, unreadable or very large files instead of failing
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Gallery@main/docs/badges/fix-en-39.svg" alt="39 bug fixes – Show list"></picture></summary>
+
+<br>
+
+| Area | What is better now |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Gallery-8B5CF6?style=flat-square" alt="Gallery"></picture> | Sorting, album choice, custom colour and the start page are fully usable in landscape |
+| <picture><img src="https://img.shields.io/badge/Full_view-0EA5E9?style=flat-square" alt="Full view"></picture> | Swipe gestures for favourite and archive also work if the picture was touched before the library had loaded |
+| <picture><img src="https://img.shields.io/badge/Albums-10B981?style=flat-square" alt="Albums"></picture> | A chosen album cover is kept after its photo is moved |
+| <picture><img src="https://img.shields.io/badge/Albums-10B981?style=flat-square" alt="Albums"></picture> | Large albums no longer slow down the interface |
+| <picture><img src="https://img.shields.io/badge/Duplicates-F97316?style=flat-square" alt="Duplicates"></picture> | A copy in the trash no longer counts as the kept one when removing duplicates, so the last photo is always preserved |
+| <picture><img src="https://img.shields.io/badge/Duplicates-F97316?style=flat-square" alt="Duplicates"></picture> | Marks are kept when Android ends the app in the background |
+| <picture><img src="https://img.shields.io/badge/Duplicates-F97316?style=flat-square" alt="Duplicates"></picture> | The selection buttons only affect what the filter shows and keep other marks |
+| <picture><img src="https://img.shields.io/badge/Duplicates-F97316?style=flat-square" alt="Duplicates"></picture> | The search also starts if you rotate while being asked about notifications |
+| <picture><img src="https://img.shields.io/badge/Ideas-A855F7?style=flat-square" alt="Ideas"></picture> | A chosen collection opens in front of trash, settings and files instead of behind them |
+| <picture><img src="https://img.shields.io/badge/Ideas-A855F7?style=flat-square" alt="Ideas"></picture> | An open collage is kept when a widget opens a photo on top of it |
+| <picture><img src="https://img.shields.io/badge/Editor-F59E0B?style=flat-square" alt="Editor"></picture> | Overwriting PNG images keeps the capture date, location and camera |
+| <picture><img src="https://img.shields.io/badge/Editor-F59E0B?style=flat-square" alt="Editor"></picture> | Arrows keep their direction when resized, and straight arrows no longer vanish |
+| <picture><img src="https://img.shields.io/badge/Editor-F59E0B?style=flat-square" alt="Editor"></picture> | A PNG export no longer changes the remembered metadata choice |
+| <picture><img src="https://img.shields.io/badge/Editor-F59E0B?style=flat-square" alt="Editor"></picture> | Project, text and trim dialogs keep their input when the device is rotated |
+| <picture><img src="https://img.shields.io/badge/Videos-EC4899?style=flat-square" alt="Videos"></picture> | Edits made while clips or music are being imported are no longer lost |
+| <picture><img src="https://img.shields.io/badge/Videos-EC4899?style=flat-square" alt="Videos"></picture> | A changed keyframe is replaced instead of duplicated |
+| <picture><img src="https://img.shields.io/badge/Videos-EC4899?style=flat-square" alt="Videos"></picture> | The first keyframe keeps its other values when saved |
+| <picture><img src="https://img.shields.io/badge/Sharing-DB2777?style=flat-square" alt="Sharing"></picture> | “Share without location” now fully removes the location from WebP images too |
+| <picture><img src="https://img.shields.io/badge/Sharing-DB2777?style=flat-square" alt="Sharing"></picture> | “Share without location” also removes the location from text data in PNG images |
+| <picture><img src="https://img.shields.io/badge/Sharing-DB2777?style=flat-square" alt="Sharing"></picture> | A picture with the wrong file extension no longer makes sharing fail |
+| <picture><img src="https://img.shields.io/badge/Sharing-DB2777?style=flat-square" alt="Sharing"></picture> | With full storage a message appears instead of a truncated picture being shared |
+| <picture><img src="https://img.shields.io/badge/Files-14B8A6?style=flat-square" alt="Files"></picture> | Moving into the same folder leaves the file alone instead of creating a “(2)” copy and deleting the original |
+| <picture><img src="https://img.shields.io/badge/Files-14B8A6?style=flat-square" alt="Files"></picture> | A missing memory card no longer blocks transfers from internal storage |
+| <picture><img src="https://img.shields.io/badge/Files-14B8A6?style=flat-square" alt="Files"></picture> | “New folder” only creates in the folder that is shown |
+| <picture><img src="https://img.shields.io/badge/Files-14B8A6?style=flat-square" alt="Files"></picture> | Moving through “Files” keeps favourites, archive, albums and album covers |
+| <picture><img src="https://img.shields.io/badge/Files-14B8A6?style=flat-square" alt="Files"></picture> | The folder stays visible after rotating in the target picker |
+| <picture><img src="https://img.shields.io/badge/Vault-EF4444?style=flat-square" alt="Vault"></picture> | “Remove originals” no longer crashes when a photo is in the vault twice |
+| <picture><img src="https://img.shields.io/badge/Vault-EF4444?style=flat-square" alt="Vault"></picture> | Restoring again brings the original back even if the earlier file has been overwritten since |
+| <picture><img src="https://img.shields.io/badge/Vault-EF4444?style=flat-square" alt="Vault"></picture> | Pausing with full storage no longer crashes the app |
+| <picture><img src="https://img.shields.io/badge/Backup-6366F1?style=flat-square" alt="Backup"></picture> | A single unreadable file no longer blocks the whole media archive; it is skipped and reported |
+| <picture><img src="https://img.shields.io/badge/Backup-6366F1?style=flat-square" alt="Backup"></picture> | A full storage now shows a message instead of crashing the app |
+| <picture><img src="https://img.shields.io/badge/Backup-6366F1?style=flat-square" alt="Backup"></picture> | A video with an implausible duration no longer blocks the media archive |
+| <picture><img src="https://img.shields.io/badge/Backup-6366F1?style=flat-square" alt="Backup"></picture> | Pausing at the last moment no longer puts the finished backup at risk |
+| <picture><img src="https://img.shields.io/badge/Backup-6366F1?style=flat-square" alt="Backup"></picture> | A file over 20 GB no longer blocks the media archive; it is skipped and reported |
+| <picture><img src="https://img.shields.io/badge/Cloud_backup-0284C7?style=flat-square" alt="Cloud backup"></picture> | Partial copies left by a disconnected target are cleaned up by the next run |
+| <picture><img src="https://img.shields.io/badge/Cloud_backup-0284C7?style=flat-square" alt="Cloud backup"></picture> | Moved photos keep their copy instead of being uploaded again |
+| <picture><img src="https://img.shields.io/badge/Widgets-EAB308?style=flat-square" alt="Widgets"></picture> | An archived or deleted photo disappears from the widget even when no other one takes its place |
+| <picture><img src="https://img.shields.io/badge/Background-0F766E?style=flat-square" alt="Background"></picture> | The task list no longer opens by itself |
+| <picture><img src="https://img.shields.io/badge/Settings-64748B?style=flat-square" alt="Settings"></picture> | Rotating during a request no longer opens it twice |
+
+</details>
+
 ## 2.50.1
 - Signed updates: the app only installs updates with a valid Gimbo signature and waits until export, copying, backup or vault work is done
 - Much faster: large photo exports many times over, smoother masks and retouching, start, search and grid without stutter even in large libraries

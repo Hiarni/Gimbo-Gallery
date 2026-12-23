@@ -12,6 +12,60 @@
 
 </div>
 
+## 2.50.2
+- „Ohne Standort teilen“ entfernt den Standort jetzt auch aus PNG- und WebP-Bildern vollständig
+- Verschieben über „Dateien“ behält Favoriten, Archiv, Alben, Titelbild und die Cloud-Kopie
+- Archiv, Sicherung und Tresor laufen bei vollem Speicher, unlesbaren oder sehr großen Dateien weiter oder melden den Grund, statt abzubrechen
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Gallery@main/docs/badges/fix-de-39.svg" alt="39 Fehlerbehebungen – Liste anzeigen"></picture></summary>
+
+<br>
+
+| Bereich | Was jetzt besser ist |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Galerie-8B5CF6?style=flat-square" alt="Galerie"></picture> | Sortieren, Albumwahl, eigene Farbe und die Startseite lassen sich im Querformat vollständig bedienen |
+| <picture><img src="https://img.shields.io/badge/Vollansicht-0EA5E9?style=flat-square" alt="Vollansicht"></picture> | Wischgesten für Favorit und Archiv wirken auch, wenn das Bild vor dem Laden der Galerie berührt wurde |
+| <picture><img src="https://img.shields.io/badge/Alben-10B981?style=flat-square" alt="Alben"></picture> | Ein gewähltes Titelbild bleibt nach dem Verschieben des Fotos erhalten |
+| <picture><img src="https://img.shields.io/badge/Alben-10B981?style=flat-square" alt="Alben"></picture> | Große Alben bremsen die Oberfläche nicht mehr |
+| <picture><img src="https://img.shields.io/badge/Duplikate-F97316?style=flat-square" alt="Duplikate"></picture> | Beim Entfernen zählt eine Kopie im Papierkorb nicht mehr als behaltene Kopie, das letzte Foto bleibt sicher erhalten |
+| <picture><img src="https://img.shields.io/badge/Duplikate-F97316?style=flat-square" alt="Duplikate"></picture> | Markierungen bleiben erhalten, wenn Android die App im Hintergrund beendet |
+| <picture><img src="https://img.shields.io/badge/Duplikate-F97316?style=flat-square" alt="Duplikate"></picture> | Die Auswahlknöpfe wirken nur auf das, was der Filter zeigt, und lassen andere Markierungen stehen |
+| <picture><img src="https://img.shields.io/badge/Duplikate-F97316?style=flat-square" alt="Duplikate"></picture> | Die Suche startet auch, wenn man während der Frage nach Benachrichtigungen dreht |
+| <picture><img src="https://img.shields.io/badge/Ideen-A855F7?style=flat-square" alt="Ideen"></picture> | Eine gewählte Sammlung öffnet sich vor Papierkorb, Einstellungen und Dateien statt dahinter |
+| <picture><img src="https://img.shields.io/badge/Ideen-A855F7?style=flat-square" alt="Ideen"></picture> | Die offene Collage bleibt erhalten, wenn ein Widget ein Foto darüber öffnet |
+| <picture><img src="https://img.shields.io/badge/Editor-F59E0B?style=flat-square" alt="Editor"></picture> | Beim Überschreiben von PNG-Bildern bleiben Aufnahmedatum, Ort und Kamera erhalten |
+| <picture><img src="https://img.shields.io/badge/Editor-F59E0B?style=flat-square" alt="Editor"></picture> | Pfeile behalten ihre Richtung beim Ändern der Größe, und gerade Pfeile verschwinden nicht mehr |
+| <picture><img src="https://img.shields.io/badge/Editor-F59E0B?style=flat-square" alt="Editor"></picture> | Ein PNG-Export ändert die gemerkte Wahl der Metadaten nicht mehr |
+| <picture><img src="https://img.shields.io/badge/Editor-F59E0B?style=flat-square" alt="Editor"></picture> | Projekt-, Text- und Schnittdialoge behalten beim Drehen ihre Eingaben |
+| <picture><img src="https://img.shields.io/badge/Videos-EC4899?style=flat-square" alt="Videos"></picture> | Schnitte während des Einlesens von Clips oder Musik gehen nicht mehr verloren |
+| <picture><img src="https://img.shields.io/badge/Videos-EC4899?style=flat-square" alt="Videos"></picture> | Ein geänderter Keyframe wird ersetzt statt verdoppelt |
+| <picture><img src="https://img.shields.io/badge/Videos-EC4899?style=flat-square" alt="Videos"></picture> | Der erste Keyframe behält beim Speichern seine übrigen Werte |
+| <picture><img src="https://img.shields.io/badge/Teilen-DB2777?style=flat-square" alt="Teilen"></picture> | „Ohne Standort teilen“ entfernt den Standort jetzt auch aus WebP-Bildern vollständig |
+| <picture><img src="https://img.shields.io/badge/Teilen-DB2777?style=flat-square" alt="Teilen"></picture> | „Ohne Standort teilen“ entfernt den Standort auch aus Textangaben in PNG-Bildern |
+| <picture><img src="https://img.shields.io/badge/Teilen-DB2777?style=flat-square" alt="Teilen"></picture> | Ein Bild mit falscher Dateiendung lässt das Teilen nicht mehr scheitern |
+| <picture><img src="https://img.shields.io/badge/Teilen-DB2777?style=flat-square" alt="Teilen"></picture> | Bei vollem Speicher erscheint eine Meldung, statt dass ein halbes Bild geteilt wird |
+| <picture><img src="https://img.shields.io/badge/Dateien-14B8A6?style=flat-square" alt="Dateien"></picture> | Verschieben in denselben Ordner lässt die Datei in Ruhe, statt eine Kopie „(2)“ anzulegen und das Original zu löschen |
+| <picture><img src="https://img.shields.io/badge/Dateien-14B8A6?style=flat-square" alt="Dateien"></picture> | Eine fehlende Speicherkarte blockiert Übertragungen vom Gerätespeicher nicht mehr |
+| <picture><img src="https://img.shields.io/badge/Dateien-14B8A6?style=flat-square" alt="Dateien"></picture> | „Neuer Ordner“ legt nur noch im angezeigten Ordner an |
+| <picture><img src="https://img.shields.io/badge/Dateien-14B8A6?style=flat-square" alt="Dateien"></picture> | Beim Verschieben über „Dateien“ bleiben Favoriten, Archiv, Alben und Titelbild erhalten |
+| <picture><img src="https://img.shields.io/badge/Dateien-14B8A6?style=flat-square" alt="Dateien"></picture> | Der Ordner bleibt sichtbar, wenn man in der Zielauswahl dreht |
+| <picture><img src="https://img.shields.io/badge/Tresor-EF4444?style=flat-square" alt="Tresor"></picture> | „Originale entfernen“ stürzt nicht mehr ab, wenn ein Foto zweimal im Tresor liegt |
+| <picture><img src="https://img.shields.io/badge/Tresor-EF4444?style=flat-square" alt="Tresor"></picture> | Erneutes Zurückholen bringt das Original auch dann wieder, wenn die frühere Datei inzwischen überschrieben wurde |
+| <picture><img src="https://img.shields.io/badge/Tresor-EF4444?style=flat-square" alt="Tresor"></picture> | Pausieren bei vollem Speicher lässt die App nicht mehr abstürzen |
+| <picture><img src="https://img.shields.io/badge/Sicherung-6366F1?style=flat-square" alt="Sicherung"></picture> | Eine nicht lesbare Datei verhindert nicht mehr das ganze Medienarchiv, sie wird übersprungen und gemeldet |
+| <picture><img src="https://img.shields.io/badge/Sicherung-6366F1?style=flat-square" alt="Sicherung"></picture> | Bei vollem Speicher erscheint eine Meldung, statt dass die App abstürzt |
+| <picture><img src="https://img.shields.io/badge/Sicherung-6366F1?style=flat-square" alt="Sicherung"></picture> | Ein Video mit unsinniger Dauer verhindert das Medienarchiv nicht mehr |
+| <picture><img src="https://img.shields.io/badge/Sicherung-6366F1?style=flat-square" alt="Sicherung"></picture> | Eine Pause im letzten Moment gefährdet die fertige Sicherung nicht mehr |
+| <picture><img src="https://img.shields.io/badge/Sicherung-6366F1?style=flat-square" alt="Sicherung"></picture> | Eine Datei über 20 GB verhindert das Medienarchiv nicht mehr, sie wird übersprungen und gemeldet |
+| <picture><img src="https://img.shields.io/badge/Cloud--Sicherung-0284C7?style=flat-square" alt="Cloud-Sicherung"></picture> | Halbe Kopien nach einem getrennten Ziel räumt der nächste Lauf weg |
+| <picture><img src="https://img.shields.io/badge/Cloud--Sicherung-0284C7?style=flat-square" alt="Cloud-Sicherung"></picture> | Verschobene Fotos behalten ihre Kopie, statt noch einmal hochgeladen zu werden |
+| <picture><img src="https://img.shields.io/badge/Widgets-EAB308?style=flat-square" alt="Widgets"></picture> | Ein archiviertes oder gelöschtes Foto verschwindet aus dem Widget, auch wenn kein anderes nachrückt |
+| <picture><img src="https://img.shields.io/badge/Hintergrund-0F766E?style=flat-square" alt="Hintergrund"></picture> | Die Aufgabenliste öffnet sich nicht mehr von selbst |
+| <picture><img src="https://img.shields.io/badge/Einstellungen-64748B?style=flat-square" alt="Einstellungen"></picture> | Drehen während einer Abfrage öffnet sie nicht mehr doppelt |
+
+</details>
+
 ## 2.50.1
 - Signierte Updates: die App installiert nur Updates mit gültiger Gimbo-Signatur und wartet, bis Export, Kopieren, Sicherung oder Tresor fertig sind
 - Deutlich schneller: großer Foto-Export um ein Vielfaches, Masken und Retusche flüssiger, Start, Suche und Raster ohne Ruckeln auch bei großen Bibliotheken
