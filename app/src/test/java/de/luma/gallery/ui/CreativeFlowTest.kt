@@ -10,6 +10,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import de.luma.gallery.model.*
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.StandardTestDispatcher
 import org.junit.*
 import org.junit.Assert.*
 import org.junit.runner.RunWith
@@ -20,12 +22,14 @@ import java.io.File
 import java.time.LocalDate
 import java.time.ZoneId
 
+@OptIn(ExperimentalTestApi::class,ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk=[29],qualifiers="de-w360dp-h740dp")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @LooperMode(LooperMode.Mode.PAUSED)
 class CreativeFlowTest {
-    @get:Rule val compose=createAndroidComposeRule<ComponentActivity>()
+    // Ohne eigenen Dispatcher geht es nach withContext(IO) auf dem Hintergrund-Thread weiter: die Vorschau käme mitten ins Layout
+    @get:Rule val compose=createAndroidComposeRule<ComponentActivity>(StandardTestDispatcher())
     private lateinit var files:List<File>
     private lateinit var photos:List<GalleryMedia>
     @Before fun source() {
@@ -40,6 +44,7 @@ class CreativeFlowTest {
     @Test fun memoriesOpenTheirCollectionAndManualCollageChoicePreservesSelectionOrder() {
         var collection:List<GalleryMedia>?=null;var selected:List<GalleryMedia>?=null
         compose.setContent {LumaTheme(AppSettings()) {CreativeScreen(photos,{}, {media,_->selected=media},onCollection={media,_->collection=media})}}
+        compose.waitUntil(15_000) {compose.onAllNodesWithText("An diesem Tag · ${LocalDate.now().year-1}").fetchSemanticsNodes().isNotEmpty()}
         compose.onNodeWithText("An diesem Tag · ${LocalDate.now().year-1}").performClick()
         assertEquals(photos,collection)
         compose.onAllNodesWithText("Collage erstellen").onFirst().performClick()
