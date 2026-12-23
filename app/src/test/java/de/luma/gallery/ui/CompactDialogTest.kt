@@ -5,7 +5,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.unit.Density
 import de.luma.gallery.model.*
 import org.junit.Assert.*
@@ -20,7 +19,7 @@ import org.robolectric.annotation.*
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @LooperMode(LooperMode.Mode.PAUSED)
 class CompactDialogTest {
-    @get:Rule val compose=createComposeRule()
+    @get:Rule val compose=composeRule()
 
     @Test fun photoExportKeepsActionsInsideThePanelWithLargeTextAndScrollableSettings() {
         var saved:PhotoExportOptions?=null

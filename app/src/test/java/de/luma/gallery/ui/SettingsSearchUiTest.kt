@@ -3,7 +3,6 @@ package de.luma.gallery.ui
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.*
 import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.createComposeRule
 import de.luma.gallery.GalleryState
 import de.luma.gallery.model.*
 import org.junit.Assert.*
@@ -18,7 +17,7 @@ import org.robolectric.annotation.*
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @LooperMode(LooperMode.Mode.PAUSED)
 class SettingsSearchUiTest {
-    @get:Rule val compose = createComposeRule()
+    @get:Rule val compose = composeRule()
 
     @Test fun categoriesStartClosedAndSearchOpensOnlyMatches() {
         var settings by mutableStateOf(AppSettings())

@@ -4,7 +4,6 @@ import android.net.Uri
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.StateRestorationTester
-import androidx.compose.ui.test.junit4.createComposeRule
 import de.luma.gallery.R
 import de.luma.gallery.model.GalleryMedia
 import org.junit.Assert.assertEquals
@@ -18,7 +17,7 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [29])
 class MediaChoiceUiTest {
-    @get:Rule val compose = createComposeRule()
+    @get:Rule val compose = composeRule()
     private fun text(id: Int, vararg args: Any) = RuntimeEnvironment.getApplication().getString(id, *args)
     private val media = List(1500) { GalleryMedia("m$it", Uri.parse("content://media/external/images/media/$it"), "IMG_$it.jpg", "Camera", it.toLong()) }
 

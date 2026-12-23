@@ -1,8 +1,6 @@
 package de.luma.gallery.ui
 
-import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.core.app.ApplicationProvider
 import de.luma.gallery.model.AppSettings
 import org.junit.*
@@ -32,7 +30,7 @@ class PermissionSetupUiTest {
         restore.emulateSavedInstanceStateRestore()
         compose.runOnIdle { org.junit.Assert.assertEquals(1, started) }
     }
-    @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+    @get:Rule val compose = activityRule()
 
     @Test fun listsMissingPermissionsAndLaterMarksSetupAsDone() {
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()

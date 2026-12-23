@@ -3,7 +3,6 @@ package de.luma.gallery.ui
 import android.net.Uri
 import androidx.compose.runtime.*
 import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import de.luma.gallery.GalleryState
 import de.luma.gallery.model.*
 import org.junit.*
@@ -17,7 +16,7 @@ import org.robolectric.annotation.*
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @LooperMode(LooperMode.Mode.PAUSED)
 class DuplicatesUiTest {
-    @get:Rule val compose=createAndroidComposeRule<androidx.activity.ComponentActivity>()
+    @get:Rule val compose=activityRule()
     private val photos=(1..2).map {GalleryMedia("$it",Uri.parse("content://media/external/images/media/$it"),"$it.jpg","Camera",0,size=100)}
     private fun report(kind:DuplicateKind)=DuplicateReport(listOf(DuplicateGroup("group",kind,photos.map {DuplicateFile(it,"hash",100)})),2,0)
     // Prozessende während der Frage nach Benachrichtigungen: die Antwort kommt vor der Bibliothek, eine leere Suche löschte das alte Ergebnis

@@ -8,7 +8,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.createComposeRule
 import de.luma.gallery.model.*
 import org.junit.Assert.*
 import org.junit.Rule
@@ -24,7 +23,7 @@ import org.robolectric.annotation.LooperMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @LooperMode(LooperMode.Mode.PAUSED)
 class PhotoAdjustmentsUiTest {
-    @get:Rule val compose = createComposeRule()
+    @get:Rule val compose = composeRule()
     private val initial = PhotoRecipe(exposure = .2f, temperature = .4f, cropBounds = CropBounds(.1f, .2f, .7f, .8f),
         highlights = -.3f, shadows = .5f, sharpness = .4f, curves = PhotoCurves(red = ToneCurve(midtones = .7f)))
 

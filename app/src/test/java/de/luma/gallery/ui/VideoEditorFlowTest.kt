@@ -2,13 +2,11 @@ package de.luma.gallery.ui
 
 import android.media.MediaMetadataRetriever
 import android.net.Uri
-import androidx.activity.ComponentActivity
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.*
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.viewmodel.initializer
@@ -34,7 +32,7 @@ import java.io.File
 @SQLiteMode(SQLiteMode.Mode.NATIVE)
 @LooperMode(LooperMode.Mode.PAUSED)
 class VideoEditorFlowTest {
-    @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+    @get:Rule val compose = activityRule()
 
     @Test fun completeEditorOpensWithTimelinePreviewAndCanClose() {
         withEditor { vm, _, _ ->

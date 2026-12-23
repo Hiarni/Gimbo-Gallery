@@ -6,7 +6,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.unit.dp
 import org.junit.Assert.*
 import org.junit.Rule
@@ -18,7 +17,7 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [29], qualifiers = "w1000dp-h600dp")
 class EditorPanesTest {
-    @get:Rule val compose = createComposeRule()
+    @get:Rule val compose = composeRule()
     @Test fun wideWindowPlacesControlsBesideThePreview() {
         compose.setContent { EditorPanes(Modifier.requiredSize(900.dp, 400.dp), { Text("Preview", it) }, { Text("Controls", it) }) }
         val preview = compose.onNodeWithText("Preview").fetchSemanticsNode().boundsInRoot

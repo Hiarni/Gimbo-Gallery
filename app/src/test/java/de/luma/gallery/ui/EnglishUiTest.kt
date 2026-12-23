@@ -7,7 +7,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.createComposeRule
 import de.luma.gallery.GalleryState
 import de.luma.gallery.localization.AppLanguage
 import de.luma.gallery.model.*
@@ -23,7 +22,7 @@ import org.robolectric.annotation.*
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @LooperMode(LooperMode.Mode.PAUSED)
 class EnglishUiTest {
-    @get:Rule val compose = createComposeRule()
+    @get:Rule val compose = composeRule()
 
     @Test fun settingsOfferAllLanguagesAndSelectionAndEnglishAppearanceControlsAreAccessible() {
         val language = mutableStateOf(AppLanguage.SYSTEM)

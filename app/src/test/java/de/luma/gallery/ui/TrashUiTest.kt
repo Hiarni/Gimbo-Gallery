@@ -6,7 +6,6 @@ import androidx.compose.ui.test.*
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import de.luma.gallery.model.*
 import org.junit.Assert.*
 import org.junit.Rule
@@ -22,7 +21,7 @@ import org.robolectric.annotation.LooperMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @LooperMode(LooperMode.Mode.PAUSED)
 class TrashUiTest {
-    @get:Rule val compose = createAndroidComposeRule<androidx.activity.ComponentActivity>()
+    @get:Rule val compose = activityRule()
     private val photo = GalleryMedia("1", Uri.EMPTY, "Foto.jpg", "Urlaub", 0)
     private val video = GalleryMedia("2", Uri.EMPTY, "Video.mp4", "Urlaub", 0, true)
 

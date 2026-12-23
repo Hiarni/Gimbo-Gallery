@@ -4,7 +4,6 @@ import android.net.Uri
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.*
 import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.createComposeRule
 import de.luma.gallery.model.*
 import org.junit.Assert.*
 import org.junit.Rule
@@ -16,7 +15,7 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [29], qualifiers = "de")
 class AlbumSectionsTest {
-    @get:Rule val compose = createComposeRule()
+    @get:Rule val compose = composeRule()
     private val album = VirtualAlbum("album-id", "Urlaub", setOf("photo"), 0, 0)
     private val photo = GalleryMedia("photo", Uri.EMPTY, "Foto.jpg", "Kamera", 0)
 

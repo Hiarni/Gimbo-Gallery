@@ -11,7 +11,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.*
 import androidx.compose.ui.semantics.SemanticsActions
-import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.unit.dp
 import de.luma.gallery.model.*
 import org.junit.*
@@ -24,7 +23,7 @@ import org.robolectric.annotation.*
 @Config(sdk=[29],qualifiers="de")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class AdvancedEditorsUiTest {
-    @get:Rule val compose=createComposeRule()
+    @get:Rule val compose=composeRule()
     @Test fun brushSelectionAcceptsGesturePointsAndCommitsOnlyAtGestureEnd(){
         val bitmap=Bitmap.createBitmap(300,300,Bitmap.Config.ARGB_8888)
         val mask=mutableStateOf(PhotoMask("brush",MaskShape.BRUSH,width=1f,height=1f,feather=0f));var commits=0

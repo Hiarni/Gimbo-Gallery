@@ -4,14 +4,10 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.net.Uri
-import androidx.activity.ComponentActivity
 import androidx.compose.material3.Surface
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import de.luma.gallery.model.*
-import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.test.StandardTestDispatcher
 import org.junit.*
 import org.junit.Assert.*
 import org.junit.runner.RunWith
@@ -22,14 +18,12 @@ import java.io.File
 import java.time.LocalDate
 import java.time.ZoneId
 
-@OptIn(ExperimentalTestApi::class,ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk=[29],qualifiers="de-w360dp-h740dp")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @LooperMode(LooperMode.Mode.PAUSED)
 class CreativeFlowTest {
-    // Ohne eigenen Dispatcher geht es nach withContext(IO) auf dem Hintergrund-Thread weiter: die Vorschau käme mitten ins Layout
-    @get:Rule val compose=createAndroidComposeRule<ComponentActivity>(StandardTestDispatcher())
+    @get:Rule val compose=activityRule()
     private lateinit var files:List<File>
     private lateinit var photos:List<GalleryMedia>
     @Before fun source() {

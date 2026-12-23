@@ -1,10 +1,8 @@
 package de.luma.gallery.ui
 
-import androidx.activity.ComponentActivity
 import androidx.compose.runtime.*
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import de.luma.gallery.model.AppSettings
 import org.junit.Assert.*
 import org.junit.Rule
@@ -18,7 +16,7 @@ import org.robolectric.annotation.*
 @Config(sdk = [29], qualifiers = "de")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class EditorSliderTest {
-    @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+    @get:Rule val compose = activityRule()
     @Test fun aValueBeyondTheUsualRangeIsShownAndKept() {
         var value by mutableFloatStateOf(1.6f)
         compose.setContent { LumaTheme(AppSettings()) { EditorSlider("Breite", value, .01f..1f, { value = it }, {}) } }

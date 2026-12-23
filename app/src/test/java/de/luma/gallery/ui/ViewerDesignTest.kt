@@ -9,8 +9,6 @@ import android.net.Uri
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
-import androidx.activity.ComponentActivity
 import androidx.compose.ui.unit.Density
 import de.luma.gallery.GalleryState
 import de.luma.gallery.model.*
@@ -27,7 +25,7 @@ import java.io.File
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @LooperMode(LooperMode.Mode.PAUSED)
 class ViewerDesignTest {
-    @get:Rule val compose=createAndroidComposeRule<ComponentActivity>()
+    @get:Rule val compose=activityRule()
     private lateinit var file:File
     private lateinit var media:GalleryMedia
 

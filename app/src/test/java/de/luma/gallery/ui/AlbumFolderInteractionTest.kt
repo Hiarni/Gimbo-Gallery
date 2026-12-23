@@ -5,7 +5,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.*
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.createComposeRule
 import de.luma.gallery.model.*
 import org.junit.Assert.*
 import org.junit.Rule
@@ -19,7 +18,7 @@ import org.robolectric.annotation.*
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @LooperMode(LooperMode.Mode.PAUSED)
 class AlbumFolderInteractionTest {
-    @get:Rule val compose=createComposeRule()
+    @get:Rule val compose=composeRule()
     private val media=listOf("Kamera","Screenshots").mapIndexed {i,name->GalleryMedia("photo$i",Uri.EMPTY,"Photo$i.jpg",name,0)}
 
     @Test fun foldersAreSelectedInTheOverviewAndSingleFolderActionsTargetTheFolder() {

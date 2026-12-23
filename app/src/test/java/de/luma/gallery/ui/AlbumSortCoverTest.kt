@@ -4,7 +4,6 @@ import android.net.Uri
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.*
 import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.createComposeRule
 import de.luma.gallery.model.*
 import org.junit.Assert.*
 import org.junit.Rule
@@ -18,7 +17,7 @@ import org.robolectric.annotation.*
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @LooperMode(LooperMode.Mode.PAUSED)
 class AlbumSortCoverTest {
-    @get:Rule val compose = createComposeRule()
+    @get:Rule val compose = composeRule()
     private val media = listOf(
         GalleryMedia("p1", Uri.EMPTY, "K1.jpg", "Kamera", 100), GalleryMedia("p2", Uri.EMPTY, "K2.jpg", "Kamera", 300),
         GalleryMedia("p3", Uri.EMPTY, "U1.jpg", "Urlaub", 200), GalleryMedia("p4", Uri.EMPTY, "U2.jpg", "Urlaub", 50),

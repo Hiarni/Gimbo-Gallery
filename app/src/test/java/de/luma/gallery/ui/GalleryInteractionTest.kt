@@ -7,7 +7,6 @@ import androidx.compose.runtime.*
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.createComposeRule
 import de.luma.gallery.GalleryState
 import de.luma.gallery.model.*
 import org.junit.*
@@ -23,7 +22,7 @@ import java.io.File
 @Config(sdk=[29],qualifiers="de")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class GalleryInteractionTest {
-    @get:Rule val compose=createComposeRule()
+    @get:Rule val compose=composeRule()
     private lateinit var file:File
     @Before fun source() {
         file=File.createTempFile("gallery-interaction-", ".png",RuntimeEnvironment.getApplication().cacheDir)

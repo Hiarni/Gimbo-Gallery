@@ -9,7 +9,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.createComposeRule
 import de.luma.gallery.model.*
 import org.junit.Assert.*
 import org.junit.Rule
@@ -23,7 +22,7 @@ import org.robolectric.annotation.*
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @LooperMode(LooperMode.Mode.PAUSED)
 class PhotoCurvesUiTest {
-    @get:Rule val compose = createComposeRule()
+    @get:Rule val compose = composeRule()
 
     @Test fun accessibleSliderTargetsSelectedChannelAndKeepsOtherChannels() {
         val state = mutableStateOf(PhotoCurves(rgb = ToneCurve(midtones = .6f)))

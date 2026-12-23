@@ -10,7 +10,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.unit.dp
 import de.luma.gallery.model.CropBounds
 import de.luma.gallery.model.PhotoExportOptions
@@ -29,7 +28,7 @@ import org.robolectric.annotation.LooperMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @LooperMode(LooperMode.Mode.PAUSED)
 class PhotoToolsUiTest {
-    @get:Rule val compose = createComposeRule()
+    @get:Rule val compose = composeRule()
 
     @Test fun draggingFrameMovesCropAndCommitsOnce() {
         val state = mutableStateOf(CropBounds(.2f, .2f, .8f, .8f))

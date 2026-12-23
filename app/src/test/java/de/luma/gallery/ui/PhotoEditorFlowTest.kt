@@ -3,8 +3,6 @@ package de.luma.gallery.ui
 import androidx.compose.runtime.*
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
-import androidx.activity.ComponentActivity
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.viewmodel.initializer
@@ -34,7 +32,7 @@ import org.robolectric.annotation.*
 @LooperMode(LooperMode.Mode.PAUSED)
 @OptIn(ExperimentalCoroutinesApi::class)
 class PhotoEditorFlowTest {
-    @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+    @get:Rule val compose = activityRule()
     @Before fun setupMainDispatcher() { Dispatchers.setMain(UnconfinedTestDispatcher()) }
     @After fun resetMainDispatcher() { Dispatchers.resetMain() }
 

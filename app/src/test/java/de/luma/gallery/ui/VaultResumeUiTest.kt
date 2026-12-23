@@ -6,7 +6,6 @@ import androidx.activity.result.ActivityResultRegistryOwner
 import androidx.activity.result.contract.ActivityResultContract
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.core.app.ActivityOptionsCompat
 import de.luma.gallery.data.VaultController
 import de.luma.gallery.model.AppSettings
@@ -21,7 +20,7 @@ import org.robolectric.annotation.*
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @LooperMode(LooperMode.Mode.PAUSED)
 class VaultResumeUiTest {
-    @get:Rule val compose=createAndroidComposeRule<androidx.activity.ComponentActivity>()
+    @get:Rule val compose=activityRule()
     @After fun reset() {VaultController.update {it.copy(unlocked=false,pending=false,error=null)}}
     @Test fun aDeniedLocationStillResumesTheImport() {
         VaultController.update {it.copy(unlocked=true,pending=true,operation="IMPORT",running=false,items=emptyList())}

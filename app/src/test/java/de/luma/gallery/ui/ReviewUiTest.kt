@@ -5,7 +5,6 @@ import androidx.compose.runtime.*
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import de.luma.gallery.model.*
 import org.junit.*
 import org.junit.Assert.*
@@ -18,7 +17,7 @@ import org.robolectric.annotation.*
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @LooperMode(LooperMode.Mode.PAUSED)
 class ReviewUiTest {
-    @get:Rule val compose=createAndroidComposeRule<androidx.activity.ComponentActivity>()
+    @get:Rule val compose=activityRule()
     private lateinit var image:java.io.File
     @Before fun source() {
         image=java.io.File.createTempFile("review-test-", ".png",org.robolectric.RuntimeEnvironment.getApplication().cacheDir)

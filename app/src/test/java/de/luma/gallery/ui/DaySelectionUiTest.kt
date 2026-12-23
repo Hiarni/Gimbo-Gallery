@@ -10,8 +10,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
-import androidx.activity.ComponentActivity
 import de.luma.gallery.model.*
 import org.junit.*
 import org.junit.Assert.*
@@ -28,7 +26,7 @@ import java.util.TimeZone
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @LooperMode(LooperMode.Mode.PAUSED)
 class DaySelectionUiTest {
-    @get:Rule val compose=createAndroidComposeRule<ComponentActivity>()
+    @get:Rule val compose=activityRule()
     private lateinit var image:File
     private lateinit var originalZone:TimeZone
     @Before fun source() {

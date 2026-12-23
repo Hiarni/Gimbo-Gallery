@@ -1,7 +1,6 @@
 package de.luma.gallery.ui
 
 import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.viewmodel.initializer
@@ -29,7 +28,7 @@ import org.robolectric.annotation.*
 @LooperMode(LooperMode.Mode.PAUSED)
 @OptIn(ExperimentalCoroutinesApi::class)
 class AlbumGalleryFlowTest {
-    @get:Rule val compose = createAndroidComposeRule<androidx.activity.ComponentActivity>()
+    @get:Rule val compose = activityRule()
     @Before fun setMain() { de.luma.gallery.data.TestPlatform.emptyMediaStore();Dispatchers.setMain(android.os.Handler(android.os.Looper.getMainLooper()).asCoroutineDispatcher());PermissionSetup.markDone(androidx.test.core.app.ApplicationProvider.getApplicationContext()) }
     @After fun resetMain() { Dispatchers.resetMain() }
 

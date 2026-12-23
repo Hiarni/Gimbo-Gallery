@@ -1,6 +1,5 @@
 package de.luma.gallery.ui
 
-import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -8,7 +7,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import de.luma.gallery.model.AppSettings
@@ -23,7 +21,7 @@ import org.robolectric.annotation.*
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @LooperMode(LooperMode.Mode.PAUSED)
 class GalleryNavigationUiTest {
-    @get:Rule val compose=createAndroidComposeRule<ComponentActivity>()
+    @get:Rule val compose=activityRule()
     @Test fun narrowNavigationShowsCompleteNamesAndPreservesMinimumTouchTargets() {
         var page by mutableIntStateOf(0)
         compose.setContent {LumaTheme(AppSettings()) {Surface(Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.background) {GalleryNavigation(page) {page=it}}}}

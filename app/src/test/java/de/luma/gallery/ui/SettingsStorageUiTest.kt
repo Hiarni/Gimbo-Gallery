@@ -2,7 +2,6 @@ package de.luma.gallery.ui
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.createComposeRule
 import de.luma.gallery.GalleryState
 import de.luma.gallery.localization.AppLanguage
 import org.junit.Assert.*
@@ -17,7 +16,7 @@ import org.robolectric.annotation.*
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @LooperMode(LooperMode.Mode.PAUSED)
 class SettingsStorageUiTest {
-    @get:Rule val compose = createComposeRule()
+    @get:Rule val compose = composeRule()
     @Test fun retentionSliderSavesOnceWhenReleased() {
         val saved = mutableListOf<de.luma.gallery.model.AppSettings>()
         compose.setContent { MaterialTheme { SettingsScreen(GalleryState(settingsReady = true), {}, { saved += it }, {}, {}) } }

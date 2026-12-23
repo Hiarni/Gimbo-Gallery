@@ -8,7 +8,6 @@ import android.view.ViewGroup
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.lifecycle.Lifecycle
 import androidx.media3.common.*
 import androidx.media3.common.util.UnstableApi
@@ -29,7 +28,7 @@ import java.io.File
 @LooperMode(LooperMode.Mode.PAUSED)
 @androidx.annotation.OptIn(UnstableApi::class)
 class ReviewVideoUiTest {
-    @get:Rule val compose = createAndroidComposeRule<androidx.activity.ComponentActivity>()
+    @get:Rule val compose = activityRule()
     private lateinit var file: File
     private val players = mutableListOf<ReviewTestPlayer>()
     private val saved = mutableListOf<Boolean>()

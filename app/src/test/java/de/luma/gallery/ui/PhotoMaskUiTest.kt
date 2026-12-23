@@ -7,7 +7,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.unit.dp
 import de.luma.gallery.model.*
 import org.junit.Assert.*
@@ -21,7 +20,7 @@ import org.robolectric.annotation.*
 @Config(sdk = [29], qualifiers = "en")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class PhotoMaskUiTest {
-    @get:Rule val compose = createComposeRule()
+    @get:Rule val compose = composeRule()
     @Test fun dragMovesTheNeutralMaskAndCommitsOnceWithoutChangingItsAdjustment() {
         val bitmap = Bitmap.createBitmap(300, 300, Bitmap.Config.ARGB_8888)
         val selected = mutableStateOf(PhotoMask("mask", exposure = 0f)); var commits = 0

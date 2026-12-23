@@ -6,7 +6,6 @@ import android.net.Uri
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.createComposeRule
 import de.luma.gallery.R
 import de.luma.gallery.model.*
 import org.junit.*
@@ -24,7 +23,7 @@ import java.io.File
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @LooperMode(LooperMode.Mode.PAUSED)
 class BatchPhotoUiTest {
-    @get:Rule val compose = createComposeRule()
+    @get:Rule val compose = composeRule()
     private val app get() = RuntimeEnvironment.getApplication()
     private val files = mutableListOf<File>()
     private lateinit var items: List<GalleryMedia>

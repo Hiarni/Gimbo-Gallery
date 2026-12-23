@@ -1,10 +1,8 @@
 package de.luma.gallery.ui
 
 import android.net.Uri
-import androidx.activity.ComponentActivity
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import de.luma.gallery.GalleryState
 import de.luma.gallery.model.*
 import org.junit.*
@@ -16,7 +14,7 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk=[29],qualifiers="en-w360dp-h740dp")
 class ViewerGestureTest {
-    @get:Rule val compose=createAndroidComposeRule<ComponentActivity>()
+    @get:Rule val compose=activityRule()
     private val media=GalleryMedia("photo",Uri.parse("content://media/external/images/media/1"),"Sommerabend.jpg","Kamera",0)
     private var closed=0;private var trashed=0
 

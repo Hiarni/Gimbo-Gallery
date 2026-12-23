@@ -3,10 +3,8 @@ package de.luma.gallery.ui
 import android.net.Uri
 import android.view.View
 import android.view.ViewGroup
-import androidx.activity.ComponentActivity
 import androidx.compose.runtime.*
 import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.media3.ui.PlayerView
 import de.luma.gallery.GalleryState
 import de.luma.gallery.model.*
@@ -22,7 +20,7 @@ import org.robolectric.annotation.*
 @LooperMode(LooperMode.Mode.PAUSED)
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 class PlaybackUiTest {
-    @get:Rule val compose=createAndroidComposeRule<ComponentActivity>()
+    @get:Rule val compose=activityRule()
 
     @Test fun gallerySettingsAllowDisablingAutomaticVideoPlayback() {
         var settings by mutableStateOf(AppSettings())

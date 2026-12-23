@@ -3,7 +3,6 @@ package de.luma.gallery.ui
 import androidx.activity.compose.LocalActivityResultRegistryOwner
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import de.luma.gallery.data.DocumentToolsTest
 import de.luma.gallery.model.AppSettings
 import org.junit.*
@@ -16,7 +15,7 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk=[29],qualifiers="de-w360dp-h740dp")
 class FileToolsUiTest {
-    @get:Rule val compose=createAndroidComposeRule<androidx.activity.ComponentActivity>()
+    @get:Rule val compose=activityRule()
     private fun waitFor(text:String)=compose.waitUntil(10_000) {shadowOf(android.os.Looper.getMainLooper()).idle();compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()}
     // Der geöffnete Ordner ließ sich nicht lesen: „Neuer Ordner“ darf nicht unter dem Namen des vorigen Ordners im neuen anlegen
     @Test fun anUnreadableFolderOffersNoCreationUnderThePreviousName() {
