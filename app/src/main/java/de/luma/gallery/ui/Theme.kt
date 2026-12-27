@@ -31,6 +31,11 @@ val Inter = androidx.compose.ui.text.font.FontFamily(
     androidx.compose.ui.text.font.Font(de.luma.gallery.R.font.inter_semibold, FontWeight.Bold),
 )
 
+// Offene Ansichten auf schwarzem Grund (Vollansicht): Uhr und Akku bleiben darüber auch im hellen Design hell
+private val darkScreens = androidx.compose.runtime.mutableIntStateOf(0)
+@Composable
+internal fun LightSystemIcons() = androidx.compose.runtime.DisposableEffect(Unit) {darkScreens.intValue++;onDispose {darkScreens.intValue--}}
+
 @Composable
 fun LumaTheme(settings: AppSettings, content: @Composable () -> Unit) {
     val dark = when (settings.theme) {
@@ -47,11 +52,12 @@ fun LumaTheme(settings: AppSettings, content: @Composable () -> Unit) {
     LaunchedEffect(settings.systemColors, settings.accent) {
         de.luma.gallery.Notices.rememberAccent(context, if (settings.systemColors && android.os.Build.VERSION.SDK_INT >= 31) context.getColor(android.R.color.system_accent1_400) else settings.accent.toInt())
     }
+    val darkIcons = scheme.background.luminance() > .5f && darkScreens.intValue == 0
     SideEffect {
         activity?.let {
             WindowCompat.getInsetsController(it.window, it.window.decorView).apply {
-                isAppearanceLightStatusBars = scheme.background.luminance() > .5f
-                isAppearanceLightNavigationBars = scheme.background.luminance() > .5f
+                isAppearanceLightStatusBars = darkIcons
+                isAppearanceLightNavigationBars = darkIcons
             }
         }
     }

@@ -49,6 +49,7 @@ internal fun MediaViewer(item: GalleryMedia, state: GalleryState, onBack: () -> 
     var controls by remember { mutableStateOf(true) }
     // Android-Leisten folgen den eigenen Bedienelementen: ein Tippen blendet beide aus
     ImmersiveMedia(!controls)
+    LightSystemIcons()
     var dockHeight by remember {mutableIntStateOf(0)}
     val density=LocalDensity.current
     val playerInset=dockHeight+with(density) {24.dp.roundToPx()}+WindowInsets.safeDrawing.getBottom(density)
