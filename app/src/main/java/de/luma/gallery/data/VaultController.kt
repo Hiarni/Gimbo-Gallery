@@ -47,8 +47,8 @@ object VaultController {
                     done=pending?.optInt("done",0)?:if(damagedTask) 0 else state.value.done,total=pending?.optJSONArray("media")?.length()?:if(damagedTask) 0 else state.value.total,error=message)}
             }
         } catch(e:Throwable) {master.fill(0);resumeKey?.fill(0);throw e}
-        // Während des Einlesens fertig geworden: deren letzte Einträge fehlen in der eben gelesenen Liste
-        if(running && !state.value.running) refresh(context)
+        // Ist die Aufgabe während des Einlesens fertig geworden, fehlen deren letzte Einträge in der eben gelesenen Liste
+        if(running) refresh(context)
         resumeKey?.let {taskKey->
             try {
                 taskMutex.withLock {
