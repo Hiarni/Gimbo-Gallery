@@ -21,8 +21,6 @@ import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import org.json.JSONArray
-import org.json.JSONObject
 import java.util.UUID
 
 internal data class CloudRecord(val id:String,val source:String,val target:String,val name:String,val hash:String,val size:Long,val superseded:Boolean=false,val cloudName:String=name,val modified:String?=null,val volume:String?=null,
@@ -40,7 +38,7 @@ data class CloudStatus(val tree:String?=null,val automatic:Boolean=false,val wif
     val count:Int=0,val pending:Int=0,val message:String?=null,val destinationName:String?=null)
 class CloudBackup(private val context:Context) {
     private val prefs=context.getSharedPreferences("luma-cloud",Context.MODE_PRIVATE)
-    private val ledger=android.util.AtomicFile(java.io.File(context.filesDir,"luma-cloud-ledger.json"))
+    private val ledger=CloudLedger(context)
     val states=callbackFlow {
         val listener=android.content.SharedPreferences.OnSharedPreferenceChangeListener { _,_->trySend(status()) }
         prefs.registerOnSharedPreferenceChangeListener(listener);trySend(status())
@@ -67,28 +65,27 @@ class CloudBackup(private val context:Context) {
             val stale=old==tree.toString() && known!=null && tools.find(Uri.parse(known))?.directory!=true
             val provider=context.packageManager.resolveContentProvider(tree.authority.orEmpty(),0)?.loadLabel(context.packageManager)?.toString().orEmpty()
             prefs.edit(commit=true) {putString("tree",tree.toString());putString("destination",listOf(provider,root.name).filter {it.isNotBlank()}.joinToString(" · "));remove("message")
-                if(old!=tree.toString() || stale) {ledger.delete();remove("root");remove("leftovers");remove("inflight");remove("ledger");putInt("count",0);putInt("pending",0);putLong("last",0)} }
+                if(old!=tree.toString() || stale) {ledger.clear();remove("root");remove("leftovers");remove("inflight");putInt("count",0);putInt("pending",0);putLong("last",0)} }
         } catch(e:Exception) {if(old!=tree.toString()) releaseUnusedPermission(context,tree);throw e}
         if(old!=null && old!=tree.toString()) releaseUnusedPermission(context,Uri.parse(old))
     }
-    internal fun records():List<CloudRecord> {
-        val backup=java.io.File(ledger.baseFile.path+".bak")
-        val text=if(ledger.baseFile.exists() || backup.exists()) {
-            require((if(backup.exists()) backup else ledger.baseFile).length()<=MAX_BYTES);ledger.openRead().use {it.readBytes().toString(Charsets.UTF_8)}
-        } else prefs.getString("ledger","[]")!!
-        require(text.length<=MAX_BYTES)
-        val a=JSONArray(text);require(a.length()<=MAX_LEDGER)
-        return (0 until a.length()).map { i->val o=a.getJSONObject(i)
-            CloudRecord(o.getString("id"),o.getString("source"),o.getString("target"),o.getString("name"),o.getString("hash"),o.getLong("size"),o.optBoolean("old"),o.optString("cloudName",o.getString("name")),
-                o.optString("modified").takeIf {it.isNotEmpty()},o.optString("volume").takeIf {it.isNotEmpty()},o.optBoolean("redacted"))
+    internal fun records():List<CloudRecord> = ledger.read()
+    // Einträge nach ID in alter Reihenfolge; gemerkt und gespeichert wird nur, was sich geändert hat
+    private inner class Records {
+        private val all=LinkedHashMap<String,CloudRecord>();private val changed=LinkedHashMap<String,CloudRecord>();private val removed=LinkedHashSet<String>()
+        private var saved=android.os.SystemClock.elapsedRealtime()
+        init {ledger.read().associateByTo(all) {it.id}}
+        val list:Collection<CloudRecord> get()=all.values
+        val size get()=all.size
+        fun put(n:CloudRecord) {all[n.id]=n;changed[n.id]=n;removed-=n.id}
+        fun drop(id:String) {if(all.remove(id)!=null) {changed-=id;removed+=id}}
+        // Beim Sichern höchstens alle 2 s, vor dem Löschen einer Datei sofort
+        fun save(force:Boolean,pending:Int=prefs.getInt("pending",0)) {
+            val now=android.os.SystemClock.elapsedRealtime()
+            if(!force && now-saved<2000) return
+            ledger.save(changed.values,removed);changed.clear();removed.clear();saved=now
+            requireMessage(prefs.edit().putInt("count",all.values.count {!it.superseded}).putInt("pending",pending).commit(),R.string.storage_unavailable)
         }
-    }
-    private fun write(records:List<CloudRecord>,pending:Int=prefs.getInt("pending",0)) {
-        val a=JSONArray();records.forEach { n->a.put(JSONObject().put("id",n.id).put("source",n.source).put("target",n.target).put("name",n.name).put("hash",n.hash).put("size",n.size).put("old",n.superseded).put("cloudName",n.cloudName)
-            .put("modified",n.modified).put("volume",n.volume).apply {if(n.redacted) put("redacted",true)}) }
-        val bytes=a.toString().toByteArray(Charsets.UTF_8);requireMessage(bytes.size<=MAX_BYTES,R.string.cloud_limit)
-        try {ledger.writeAtomically(bytes)} catch(_:java.io.IOException) {messageError(R.string.storage_unavailable)}
-        requireMessage(prefs.edit().remove("ledger").putInt("count",records.count {!it.superseded}).putInt("pending",pending).commit(),R.string.storage_unavailable)
     }
     private fun local(media:List<de.luma.gallery.model.GalleryMedia>):Map<String,CloudLocal> {
         val wanted=media.mapTo(HashSet()) {it.uri.toString()};val result=HashMap<String,CloudLocal>()
@@ -132,11 +129,14 @@ class CloudBackup(private val context:Context) {
     suspend fun synchronize(progress:suspend(Int,Int,String)->Unit={_,_,_->})=mutex.withLock {
         val config=status();requireMessage(config.tree!=null,R.string.cloud_choose_folder)
         val kinds=listOf(false,true).filter {if(it) config.videos else config.photos};val limited=kinds.any {!fullAccess(it)}
-        val own=ownFolder();val (copies,library)=GalleryRepository(context).loadLibrary().partition {inside(it.folder,own)}
+        val own=ownFolder();val (copies,rest)=GalleryRepository(context).loadLibrary().partition {inside(it.folder,own)}
+        // Kopien in einem früheren Sicherungsordner auf Gerät oder Karte: überspringen, solange das Original noch da ist. Ohne Original sind sie vielleicht das einzige Bild
+        val (former,originals)=rest.partition {FORMER_FOLDER.containsMatchIn(it.folder)}
+        val library=if(former.isEmpty()) rest else originals.mapTo(HashSet()) {it.name to it.size}.let {known->rest.filterNot {FORMER_FOLDER.containsMatchIn(it.folder) && (it.name to it.size) in known}}
         val media=library.filter {if(it.isVideo) config.videos else config.photos}
         // Ohne Freigabe liefert MediaStore einfach nichts: das wäre sonst eine „erfolgreiche“ Sicherung ohne Dateien. Einzeln hinzugefügte Dateien gehen auch so
         requireMessage(media.isNotEmpty() || !limited || partialAccess() || kinds.any(::fullAccess),R.string.cloud_access_missing)
-        val tools=DocumentTools(context);val folder=root();var records=records()
+        val tools=DocumentTools(context);val folder=root();val records=Records()
         val located=ContextCompat.checkSelfPermission(context,Manifest.permission.ACCESS_MEDIA_LOCATION)==PackageManager.PERMISSION_GRANTED
         val listing=tools.children(folder,MAX_LEDGER+LIMIT)
         val currentTargets=listing.associateBy {it.uri.toString()}
@@ -145,39 +145,35 @@ class CloudBackup(private val context:Context) {
         // Ebenso Reste, die sich nach einem Fehler nicht löschen ließen (Ziel war weg): vorgemerkt, bis das Löschen gelingt
         val stale=leftovers();val inflight=prefs.getString("inflight",null)
         val cutOff=if(stale.isEmpty() && inflight==null) emptySet() else {
-            val kept=records.mapTo(HashSet()) {it.target}
+            val kept=records.list.mapTo(HashSet()) {it.target}
             val (removed,stuck)=listing.filter {(it.name==inflight || it.uri.toString() in stale) && !it.directory && it.uri.toString() !in kept}.partition {runCatching {DocumentsContract.deleteDocument(context.contentResolver,it.uri)}.getOrDefault(false)}
             names-=removed.map {it.name.lowercase(java.util.Locale.ROOT)}.toSet()
             leftovers(stuck.map {it.uri.toString()}.toSet());removed.toSet()
         }
         val byName=listing.filter {!it.directory && it.size>=0 && it !in cutOff}.groupBy {it.name}
         val states=withContext(Dispatchers.IO) {local(media)};val keys=media.mapTo(HashSet()) {it.uri.toString()}
-        var dirty=false
         // Früher als eigene Fotos mitgesicherte Kopien: überzählig, über „Löschungen prüfen“ entfernbar
         val copied=copies.mapTo(HashSet()) {it.uri.toString()}
-        if(records.any {!it.superseded && it.source in copied}) {records=records.map {if(it.source in copied) it.copy(superseded=true) else it};dirty=true}
-        if(!config.mirror && records.any {it.superseded}) {records=records.filter {!it.superseded};dirty=true}
+        records.list.filter {!it.superseded && it.source in copied}.forEach {records.put(it.copy(superseded=true))}
+        if(!config.mirror) records.list.filter {it.superseded}.forEach {records.drop(it.id)}
         // Einträge ohne Kopie und ohne lebende Quelle (z. B. Abbruch beim Löschen) fallen weg, bevor ein neuer gleichnamiger Ziel-Uri sie erben kann
-        records.filter {it.target !in currentTargets && (it.superseded || it.source !in keys)}.takeIf {it.isNotEmpty()}?.let {gone->records=records-gone.toSet();dirty=true}
-        val active=records.filter {!it.superseded}.associateBy {it.source}.toMutableMap()
-        val referenced=records.mapTo(mutableSetOf()) {it.target}
+        records.list.filter {it.target !in currentTargets && (it.superseded || it.source !in keys)}.forEach {records.drop(it.id)}
+        val active=records.list.filter {!it.superseded}.associateBy {it.source}.toMutableMap()
+        val referenced=records.list.mapTo(mutableSetOf()) {it.target}
         // Einträge, deren Quelle fort ist, deren Kopie aber noch liegt: Verschieben gibt der Datei eine neue Adresse, ihr Eintrag zieht mit statt neu hochzuladen
         val mounted=try {MediaStore.getExternalVolumeNames(context)} catch(_:Exception) {emptySet()}
-        val orphans=records.filter {!it.superseded && it.source !in keys && !cloudKeepsVolume(it.volume,mounted) && currentTargets[it.target]?.name==it.cloudName}.groupByTo(HashMap()) {it.name}
+        val orphans=records.list.filter {!it.superseded && it.source !in keys && !cloudKeepsVolume(it.volume,mounted) && currentTargets[it.target]?.name==it.cloudName}.groupByTo(HashMap()) {it.name}
         val ranked=media.map {m->val previous=active[m.uri.toString()];m to cloudPriority(previous,cloudUnchanged(previous,states[m.uri.toString()],m.name,previous?.let {currentTargets[it.target]},located))}.let(::cloudOrder)
         // Über dem Limit Neues und Geändertes zuerst sichern; der Rest folgt im nächsten Lauf
         val ordered=ranked.take(LIMIT).map {it.first};val deferred=ranked.drop(LIMIT).count {it.second<2};var skipped=0;var failed=0
-        var saved=android.os.SystemClock.elapsedRealtime()
-        // Das Ledger wird ganz neu geschrieben: je größer, desto seltener (bei 30.000 Einträgen alle 32 s)
-        fun save(force:Boolean) {val now=android.os.SystemClock.elapsedRealtime();if(dirty && (force || now-saved>=2000+records.size)) {write(records);dirty=false;saved=now}}
-        fun replace(old:CloudRecord,updated:CloudRecord) {records=records.map {if(it.id==old.id) updated else it};active[updated.source]=updated;dirty=true;save(false)}
+        fun replace(updated:CloudRecord) {records.put(updated);active[updated.source]=updated;records.save(false)}
         try {
             ordered.forEachIndexed { i,m ->
                 currentCoroutineContext().ensureActive();progress(i,ordered.size,m.name)
                 val key=m.uri.toString();val state=states[key];val previous=active[key];val listed=previous?.let {currentTargets[it.target]}
                 try {
                     if(cloudUnchanged(previous,state,m.name,listed,located)) {
-                        if(state?.volume!=null && previous!!.volume!=state.volume) replace(previous,previous.copy(volume=state.volume))
+                        if(state?.volume!=null && previous!!.volume!=state.volume) replace(previous.copy(volume=state.volume))
                         return@forEachIndexed
                     }
                     val intact=previous!=null && listed!=null && listed.name==previous.cloudName && (listed.size<0 || listed.size==previous.size)
@@ -186,16 +182,16 @@ class CloudBackup(private val context:Context) {
                     val hash=if(previous!=null || adoptable.isNotEmpty() || moved.isNotEmpty()) tools.fingerprint(m.uri) else null
                     moved.firstOrNull {it.hash==hash?.sha256 && it.size==hash.size && currentTargets.getValue(it.target).size.let {size->size<0 || size==it.size}}?.let {old->
                         orphans.getValue(m.name).remove(old)
-                        replace(old,old.copy(source=key,modified=state?.takeIf {it.size==hash!!.size}?.modified,volume=state?.volume,redacted=old.redacted && !located))
+                        replace(old.copy(source=key,modified=state?.takeIf {it.size==hash!!.size}?.modified,volume=state?.volume,redacted=old.redacted && !located))
                         return@forEachIndexed
                     }
                     if(intact && hash!=null && previous!!.hash==hash.sha256 && previous.size==hash.size && previous.name==m.name) {
-                        replace(previous,previous.copy(modified=state?.takeIf {it.size==hash.size}?.modified,volume=state?.volume ?: previous.volume,redacted=previous.redacted && !located))
+                        replace(previous.copy(modified=state?.takeIf {it.size==hash.size}?.modified,volume=state?.volume ?: previous.volume,redacted=previous.redacted && !located))
                         return@forEachIndexed
                     }
                     // Unterscheidet nur der fehlende Standort die alte Kopie, wird sie ersetzt statt als alte Fassung behalten: sonst lägen nach der Freigabe alle Fotos doppelt in der Cloud
                     val upgrade=intact && hash!=null && previous!!.redacted && located && previous.name==m.name && redactedHash(m.uri)==previous.hash
-                    if(records.size>=MAX_LEDGER && !config.mirror && !upgrade) records.firstOrNull {it.source !in keys}?.let {old->records=records-old;orphans[old.name]?.remove(old);dirty=true}
+                    if(records.size>=MAX_LEDGER && !config.mirror && !upgrade) records.list.firstOrNull {it.source !in keys}?.let {old->records.drop(old.id);orphans[old.name]?.remove(old)}
                     if(records.size>=MAX_LEDGER && !upgrade) {skipped++;return@forEachIndexed}
                     val adopted=if(hash==null) null else adoptable.firstOrNull {it.size==hash.size && tools.fingerprint(it.uri)==hash}
                     val created=if(adopted!=null) adopted.uri to hash!! else {
@@ -213,9 +209,14 @@ class CloudBackup(private val context:Context) {
                     }
                     val record=CloudRecord(UUID.randomUUID().toString(),key,created.first.toString(),m.name,created.second.sha256,created.second.size,cloudName=adopted?.name ?: tools.describe(created.first).name,
                         modified=state?.takeIf {it.size==created.second.size}?.modified,volume=state?.volume,redacted=!located && OriginalStreams.eligible(m.uri))
-                    val replaced=upgrade && withContext(NonCancellable) {runCatching {DocumentsContract.deleteDocument(context.contentResolver,Uri.parse(previous!!.target))}.getOrDefault(false)}
-                    records=records.mapNotNull {if(it.id==previous?.id) it.takeIf {intact && config.mirror && !replaced && records.size<MAX_LEDGER}?.copy(superseded=true) else it}+record
-                    active[key]=record;referenced+=record.target;dirty=true;save(false)
+                    // Erst den neuen Eintrag sichern, dann die alte Kopie löschen: ein Prozessende dazwischen ließe sonst die neue ohne Eintrag und damit doppelt liegen
+                    if(previous!=null) {if(intact && (config.mirror || upgrade) && records.size<MAX_LEDGER) records.put(previous.copy(superseded=true)) else records.drop(previous.id)}
+                    records.put(record);active[key]=record;referenced+=record.target
+                    if(upgrade) withContext(NonCancellable) {
+                        records.save(true)
+                        if(runCatching {DocumentsContract.deleteDocument(context.contentResolver,Uri.parse(previous!!.target))}.getOrDefault(false) || !config.mirror) records.drop(previous!!.id)
+                    }
+                    records.save(false)
                 } catch(e:CancellationException) {throw e} catch(e:Exception) {
                     // Eine unlesbare Quelle (veralteter MediaStore-Eintrag) überspringen; fehlender Zielordner und volles Verzeichnis bleiben endgültig
                     if(e is de.luma.gallery.localization.ResourceFailure && e.messageRes in listOf(R.string.cloud_limit,R.string.storage_unavailable)) throw e
@@ -225,12 +226,12 @@ class CloudBackup(private val context:Context) {
                     failed++
                 }
             }
-        } finally {withContext(NonCancellable) {runCatching {save(true)}}}
-        val pending=if(config.mirror) candidates(records).size else 0
+        } finally {withContext(NonCancellable) {runCatching {records.save(true)}}}
+        val pending=if(config.mirror) candidates(records.list).size else 0
         val strings=de.luma.gallery.localization.localizedResources(context)
         val notes=listOfNotNull(failed.takeIf {it>0}?.let {strings.getQuantityString(R.plurals.vault_items_failed,it,it)},skipped.takeIf {it>0}?.let {strings.getQuantityString(R.plurals.cloud_skipped,it,it)},
             deferred.takeIf {it>0}?.let {strings.getQuantityString(R.plurals.cloud_deferred,it,it)},if(limited) strings.getString(R.string.limited_access_hint) else null)
-        write(records,pending);prefs.edit {putLong("last",System.currentTimeMillis());if(notes.isEmpty()) remove("message") else putString("message",notes.joinToString(" "))};progress(ordered.size,ordered.size,"")
+        records.save(true,pending);prefs.edit {putLong("last",System.currentTimeMillis());if(notes.isEmpty()) remove("message") else putString("message",notes.joinToString(" "))};progress(ordered.size,ordered.size,"")
     }
     private fun fullAccess(video:Boolean):Boolean {
         val permission=if(Build.VERSION.SDK_INT>=33) {if(video) Manifest.permission.READ_MEDIA_VIDEO else Manifest.permission.READ_MEDIA_IMAGES} else Manifest.permission.READ_EXTERNAL_STORAGE
@@ -242,7 +243,7 @@ class CloudBackup(private val context:Context) {
             context.contentResolver.openInputStream(uri)!!.use {hashWhileActive(it).sha256}
         }.getOrElse {if(it is CancellationException) throw it;null}
     }
-    private suspend fun candidates(records:List<CloudRecord>):List<CloudRecord> = withContext(Dispatchers.IO) {
+    private suspend fun candidates(records:Collection<CloudRecord>):List<CloudRecord> = withContext(Dispatchers.IO) {
         if(!status().mirror) return@withContext emptyList()
         val args=Bundle().apply {if(Build.VERSION.SDK_INT>=30) {putInt(MediaStore.QUERY_ARG_MATCH_TRASHED,MediaStore.MATCH_INCLUDE);putInt(MediaStore.QUERY_ARG_MATCH_PENDING,MediaStore.MATCH_INCLUDE)}}
         // Verschobene Dateien haben eine neue Adresse, und erst der nächste Abgleich zieht ihren Eintrag um: bis dahin ist die Kopie keine Löschung
@@ -277,26 +278,24 @@ class CloudBackup(private val context:Context) {
         prefs.edit {if(prefs.getString("message",null)==prefs.getString("deleteMessage",null)) remove("message");remove("deleteMessage")}
     }
     private suspend fun deleteLocked(ids:Set<String>)=mutex.withLock {
-        val tools=DocumentTools(context);val folder=root();val records=records();val allowed=candidates(records).associateBy {it.id}
+        val tools=DocumentTools(context);val folder=root();val records=Records();val allowed=candidates(records.list).associateBy {it.id}
         val children=tools.children(folder,MAX_LEDGER+LIMIT).associateBy {it.uri.toString()}
-        // Ledger höchstens alle 2 s (plus 1 ms je Eintrag) schreiben; geht ein Stand verloren, fehlt nur das Ziel und synchronize verwirft den Eintrag vor dem nächsten Kopieren
-        val removed=HashSet<String>();var dirty=false;var saved=android.os.SystemClock.elapsedRealtime();var kept=0
-        fun remaining()=records.filter {it.id !in removed}
+        // Höchstens alle 2 s speichern; geht ein Stand verloren, fehlt nur das Ziel und synchronize verwirft den Eintrag vor dem nächsten Kopieren
+        var kept=0
         try {
             for(id in ids) {
                 currentCoroutineContext().ensureActive();val n=allowed[id]?:continue
-                if(children[n.target]==null) {removed+=id;dirty=true;continue}
-                // Umbenannte oder geänderte Kopie gehört jetzt dem Nutzer: behalten und mit den übrigen weitermachen, am Ende einmal melden
+                if(children[n.target]==null) {records.drop(id);continue}
+                // Umbenannte oder geänderte Kopie gehört jetzt dem Nutzer: Datei behalten, Eintrag loslassen (sonst stünde sie in jeder Prüfung wieder), am Ende einmal melden
                 val target=Uri.parse(n.target)
-                if(children[n.target]?.name!=n.cloudName || tools.fingerprint(target)!=DocumentTools.Fingerprint(n.size,n.hash)) {kept++;continue}
+                if(children[n.target]?.name!=n.cloudName || tools.fingerprint(target)!=DocumentTools.Fingerprint(n.size,n.hash)) {kept++;records.drop(id);continue}
                 withContext(NonCancellable+Dispatchers.IO) {
                     requireMessage(DocumentsContract.deleteDocument(context.contentResolver,target),R.string.provider_action_unsupported)
-                    removed+=id;dirty=true
-                    val now=android.os.SystemClock.elapsedRealtime();if(now-saved>=2000+records.size) {write(remaining());dirty=false;saved=now}
+                    records.drop(id);records.save(false)
                 }
             }
-        } catch(e:Throwable) {if(dirty) withContext(NonCancellable) {runCatching {write(remaining())}};throw e}
-        val left=remaining();write(left,candidates(left).size)
+        } catch(e:Throwable) {withContext(NonCancellable) {runCatching {records.save(true)}};throw e}
+        records.save(true,candidates(records.list).size)
         requireMessage(kept==0,R.string.cloud_conflict)
     }
     companion object {
@@ -305,5 +304,6 @@ class CloudBackup(private val context:Context) {
         private val mutex=Mutex()
         // Läuft gerade eine Sicherung? Das Update wartet dann, statt sie mitten in einer Datei abzubrechen
         internal val running get()=mutex.isLocked
-        const val LIMIT=20_000;const val MAX_LEDGER=30_000;private const val MAX_BYTES=24*1024*1024}
+        const val LIMIT=20_000;const val MAX_LEDGER=100_000
+        private val FORMER_FOLDER=Regex("/Gimbo-Galerie-Backup-[0-9a-f]{8}(/|$)")}
 }

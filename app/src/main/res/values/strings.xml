@@ -640,9 +640,9 @@
     <string name="cloud_change_folder">Change backup folder</string>
     <string name="cloud_access_missing">Nothing can be backed up without access to your photos and videos. Allow it under Settings → Privacy → Permissions.</string>
     <string name="cloud_folder_changed">The backup folder or a file was moved externally. Reconnect the folder before continuing.</string>
-    <string name="cloud_limit">This backup keeps track of up to 30,000 photos, videos and older versions. If older versions fill it up, review cloud deletions.</string>
+    <string name="cloud_limit">This backup keeps track of up to 100,000 photos, videos and older versions. If older versions fill it up, review cloud deletions.</string>
     <string name="cloud_interrupted">Android stopped the last backup early. It continues with the next run; verified copies have been kept.</string>
-    <string name="cloud_conflict">A cloud copy was changed externally. It has been kept; check it before continuing.</string>
+    <string name="cloud_conflict">Copies changed or renamed outside the app were not deleted. They stay in the cloud, but Gimbo Galerie no longer manages them.</string>
     <string name="cloud_failed">Backup could not finish. Verified copies have been kept.</string>
     <string name="cloud_progress">%1$d / %2$d · %3$s</string>
     <string name="folder_on_device">%1$s · Device</string>
@@ -934,7 +934,7 @@
     <string name="vault_check_interrupted">The check was interrupted. The originals are still in the gallery.</string>
     <string name="update_unsigned">The new update has no valid Gimbo signature and will not be installed.</string>
     <string name="update_wait_for_tasks">Install once the export, copy, backup or vault task has finished; the update would interrupt it.</string>
-    <string name="backup_too_large">The library is too large for one media archive (at most 60,000 files and 100 GB).</string>
+    <string name="backup_too_large">The library is too large for one media archive (at most 60,000 files and 100 GB). Use the cloud and folder backup instead.</string>
     <string name="project_limit">You can have at most 1,000 projects. Delete projects you no longer need.</string>
     <string name="backup_projects_too_large">Projects and albums together are too large to back up (at most 8 MB). Delete old projects or albums you no longer need.</string>
     <string name="backup_replaces_existing">This replaces the existing file. If the new backup fails, the old one is lost.</string>
@@ -1160,8 +1160,8 @@
     <string name="gesture_drag_select_hint">Touch and hold a photo, then drag over more</string>
     <string name="review_up">Swipe up</string>
     <plurals name="cloud_skipped">
-        <item quantity="one">%1$d photo or video was not backed up: the backup already keeps track of 30,000 photos, videos and older versions. Review cloud deletions to make room.</item>
-        <item quantity="other">%1$d photos and videos were not backed up: the backup already keeps track of 30,000 photos, videos and older versions. Review cloud deletions to make room.</item>
+        <item quantity="one">%1$d photo or video was not backed up: the backup already keeps track of 100,000 photos, videos and older versions. Review cloud deletions to make room.</item>
+        <item quantity="other">%1$d photos and videos were not backed up: the backup already keeps track of 100,000 photos, videos and older versions. Review cloud deletions to make room.</item>
     </plurals>
     <plurals name="cloud_deferred">
         <item quantity="one">%1$d more photo or video will be backed up in the next run.</item>

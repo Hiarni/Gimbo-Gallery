@@ -333,9 +333,13 @@ open class GalleryOperationsTest {
         val record=docs.records.getValue(DocumentsContract.getDocumentId(Uri.parse(old.target)))
         record.name="Kept by user.jpg"
         assertTrue(runCatching {cloud.deleteConfirmed(setOf(old.id))}.isFailure)
-        record.name=old.cloudName;record.file!!.writeBytes(byteArrayOf(44))
-        assertTrue(runCatching {cloud.deleteConfirmed(setOf(old.id))}.isFailure)
-        assertTrue(cloud.records().any {it.id==old.id})
+        // Die Kopie gehört jetzt dem Nutzer: sie bleibt liegen, steht aber nicht mehr in jeder Prüfung
+        assertTrue(record in docs.records.values);assertTrue(cloud.deletionReview().isEmpty())
+        originals.files.getValue(2).writeBytes(byteArrayOf(9,9,9));cloud.synchronize()
+        val changed=cloud.records().first {it.superseded};val file=docs.records.getValue(DocumentsContract.getDocumentId(Uri.parse(changed.target)))
+        file.file!!.writeBytes(byteArrayOf(44))
+        assertTrue(runCatching {cloud.deleteConfirmed(setOf(changed.id))}.isFailure)
+        assertTrue(file in docs.records.values);assertTrue(cloud.deletionReview().isEmpty())
     }
     // Eine umbenannte Kopie darf das Löschen der übrigen bestätigten Kopien nicht abbrechen
     @Test fun oneRenamedCopyDoesNotStopTheOtherDeletions()=runBlocking {
@@ -347,11 +351,13 @@ open class GalleryOperationsTest {
         assertEquals(de.luma.gallery.R.string.cloud_conflict,failure.messageRes)
         // Auch wenn die Seite beim Drehen verschwunden ist: das Ergebnis steht danach in der Cloud-Karte
         assertEquals(de.luma.gallery.localization.localizedResources(app).getString(de.luma.gallery.R.string.cloud_conflict),cloud.status().message)
-        assertEquals(listOf(old[0].id),cloud.records().filter {it.superseded}.map {it.id})
+        assertTrue(cloud.records().none {it.superseded});assertTrue(docs.records.values.any {it.name=="Kept by user.jpg"})
         assertFalse(docs.records.containsKey(DocumentsContract.getDocumentId(Uri.parse(old[1].target))))
         // Danach erfolgreich gelöscht: die alte Fehlermeldung verschwindet
-        docs.records.getValue(DocumentsContract.getDocumentId(Uri.parse(old[0].target))).name=old[0].cloudName
-        cloud.deleteConfirmed(setOf(old[0].id))
+        app.getSharedPreferences("luma-cloud",0).getString("message",null)!!.let {message->
+            originals.files.getValue(1).writeBytes(byteArrayOf(5,5,5));cloud.synchronize()
+            app.getSharedPreferences("luma-cloud",0).edit().putString("message",message).putString("deleteMessage",message).commit()}
+        cloud.deleteConfirmed(cloud.deletionReview().map {it.first}.toSet())
         assertEquals(null,cloud.status().message)
     }
     // Volles Cloud-Ziel: einmal „Speicher nicht verfügbar“ statt jede Datei als fehlgeschlagen zu zählen
@@ -413,7 +419,7 @@ open class GalleryOperationsTest {
         val cloud=cloud();cloud.synchronize()
         val old=cloud.records().single {it.source==media(1).uri.toString()}.target
         docs.blockedDeletes+=DocumentsContract.getDocumentId(Uri.parse(old))
-        val file=File(app.filesDir,"luma-cloud-ledger.json");val ledger=org.json.JSONArray(file.readText())
+        val file=File(app.filesDir,"luma-cloud-ledger.json");val ledger=legacyLedger(cloud.records())
         // Platzhalter mit fehlender Kopie zu einem vorhandenen Foto: bleiben im Ledger, bis es voll ist
         while(ledger.length()<CloudBackup.MAX_LEDGER) ledger.put(org.json.JSONObject().put("id","pad-${ledger.length()}").put("source",media(2).uri.toString())
             .put("target","content://luma.test.docs/document/pad").put("name","Pad").put("hash","0").put("size",1))
@@ -429,15 +435,57 @@ open class GalleryOperationsTest {
         val cloud=cloud();app.getSharedPreferences("luma-cloud",0).edit().putBoolean("mirror",false).commit();cloud.synchronize()
         // Die neuen sind kleiner und kommen deshalb zuerst an die Reihe
         originals.add(10,byteArrayOf(9));originals.add(3,byteArrayOf(8));originals.files[9]=originals.files.remove(1L)!!;originals.names[9]="Photo-1.jpg"
-        val file=File(app.filesDir,"luma-cloud-ledger.json");val real=org.json.JSONArray(file.readText());val ledger=org.json.JSONArray()
+        val file=File(app.filesDir,"luma-cloud-ledger.json");val real=legacyLedger(cloud.records());val ledger=org.json.JSONArray()
         while(ledger.length()<CloudBackup.MAX_LEDGER-real.length()) ledger.put(org.json.JSONObject().put("id","pad-${ledger.length()}").put("source",media(2).uri.toString())
             .put("target","content://luma.test.docs/document/pad").put("name","Pad").put("hash","0").put("size",1))
         for(n in 0 until real.length()) ledger.put(real.get(n))
         file.writeText(ledger.toString())
         cloud.synchronize();val sources=cloud.records().map {it.source}
-        val skipped=cloud.status().message?.takeIf {"30.000" in it || "30,000" in it}?.substringBefore(' ')?.toInt() ?: 0
+        val skipped=cloud.status().message?.takeIf {"100.000" in it || "100,000" in it}?.substringBefore(' ')?.toInt() ?: 0
         // Nur ein Platz war frei: was nicht hineinpasst, muss als übersprungen gemeldet sein
         assertEquals(sources.count {it in listOf(3L,9L,10L).map {id->media(id).uri.toString()}},3-skipped)
+    }
+    // Liste, wie sie bis 2.50 als JSON-Datei gespeichert war
+    private fun legacyLedger(records:List<CloudRecord>)=org.json.JSONArray(records.map {org.json.JSONObject().put("id",it.id).put("source",it.source).put("target",it.target).put("name",it.name).put("hash",it.hash)
+        .put("size",it.size).put("old",it.superseded).put("cloudName",it.cloudName).put("modified",it.modified).put("volume",it.volume).put("redacted",it.redacted)})
+    @Test fun theOldLedgerFileMovesIntoTheDatabaseWithoutLosingAnything()=runBlocking {
+        val cloud=cloud();cloud.synchronize();originals.files.getValue(1).writeBytes(byteArrayOf(8,8,8));cloud.synchronize()
+        val before=cloud.records();assertEquals(3,before.size)
+        val file=File(app.filesDir,"luma-cloud-ledger.json");file.writeText(legacyLedger(before).toString());app.deleteDatabase("gimbo-cloud.db")
+        assertEquals(before,cloud.records());assertFalse(file.exists())
+        // Danach gilt nur noch die Datenbank
+        assertEquals(before,cloud.records())
+    }
+    // Neuer Sicherungsordner gewählt, der alte liegt noch im Gerätespeicher: seine Kopien sind keine neuen Fotos, außer das Original ist weg
+    @Test fun copiesInAFormerBackupFolderAreOnlyBackedUpWhenTheirOriginalIsGone()=runBlocking {
+        originals.add(20,byteArrayOf(1,2,3));originals.names[20]="Photo-1.jpg";originals.paths[20]="Backup/Gimbo-Galerie-Backup-0123abcd/"
+        originals.add(21,byteArrayOf(6,6,6));originals.names[21]="Only.jpg";originals.paths[21]="Backup/Gimbo-Galerie-Backup-0123abcd/"
+        val cloud=cloud();cloud.synchronize()
+        assertEquals(setOf(1L,2L,21L).map {media(it).uri.toString()}.toSet(),cloud.records().map {it.source}.toSet())
+    }
+    // Prozessende genau beim Löschen der alten Kopie: die neue muss schon verzeichnet sein, sonst läge sie danach doppelt
+    @Test fun theNewCopyIsRecordedBeforeTheOldOneIsDeleted()=runBlocking {
+        originals.located[1]=File.createTempFile("gallery-located-",".jpg",app.cacheDir).apply {writeBytes(byteArrayOf(1,2,3,77))}
+        val cloud=cloud();cloud.synchronize()
+        shadowOf(app).grantPermissions(android.Manifest.permission.ACCESS_MEDIA_LOCATION)
+        var atDelete:List<CloudRecord>?=null;docs.onDelete={if(atDelete==null) atDelete=CloudLedger(app).read()}
+        cloud.synchronize()
+        assertTrue(atDelete!!.any {it.source==media(1).uri.toString() && !it.redacted && !it.superseded})
+        assertEquals(2,cloud.records().size)
+    }
+    // Ohne Aufnahmezeit in der Datei bekommt eine verschobene Kopie von Android das heutige Datum: sie behält in der Galerie ihr altes
+    @Test fun movedMediaWithoutACaptureDateKeepTheirDate()=runBlocking {
+        shadowOf(app).grantPermissions(android.Manifest.permission.ACCESS_MEDIA_LOCATION)
+        val initial=task(true);SelectionJournal(app).write(initial);SelectionTransfer(app).run(initial) {}
+        SelectionJournal(app).read()!!.copies.forEachIndexed {i,c->originals.documents[DocumentsContract.getDocumentId(Uri.parse(c.target))]=50L+i}
+        originals.files.remove(1L)!!.delete();SelectionTransfer(app).movedIds(emptySet())
+        val copy=media(50).copy(name="Photo-1.jpg",timestamp=9000,takenKnown=false);val dates=MovedDates(app).all()
+        assertEquals(1000L,MovedDates.apply(copy,dates).timestamp)
+        // Andere Datei unter derselben ID oder eigene Aufnahmezeit: nichts ändern
+        assertEquals(9000L,MovedDates.apply(copy.copy(name="Other.jpg"),dates).timestamp)
+        assertEquals(9000L,MovedDates.apply(copy.copy(takenKnown=true),dates).timestamp)
+        originals.add(50,byteArrayOf(1,2,3));originals.names[50]="Photo-1.jpg";originals.untaken+=50L
+        assertEquals(1000L,GalleryRepository(app).loadLibrary().single {it.id==media(50).id}.timestamp)
     }
     @Test fun aBackupFolderInsideAVeryFullParentStillWorks()=runBlocking {
         repeat(5001) {docs.addFolder("full-$it","target","Ordner $it")}
@@ -468,6 +516,7 @@ open class GalleryOperationsTest {
             @Suppress("DEPRECATION") val uri=extras?.getParcelable<Uri>("uri") ?: return null
             return android.os.Bundle().apply {(documents[DocumentsContract.getDocumentId(uri)] ?: newDocuments?.takeIf {DocumentsContract.getDocumentId(uri).startsWith("new-")})?.let {putParcelable("uri",uri(it))}}
         }
+        val untaken=mutableSetOf<Long>() // ohne Aufnahmezeit
         var opens=0
         var onOpen:((Long)->Unit)?=null
         fun add(id:Long,bytes:ByteArray) {files[id]=File.createTempFile("gallery-source-", ".jpg",RuntimeEnvironment.getApplication().cacheDir).apply {writeBytes(bytes)}}
@@ -497,4 +546,3 @@ open class GalleryOperationsTest {
         companion object {fun uri(id:Long)=Uri.parse("content://media/external/images/media/$id")}
     }
 }
-        val untaken=mutableSetOf<Long>() // ohne Aufnahmezeit

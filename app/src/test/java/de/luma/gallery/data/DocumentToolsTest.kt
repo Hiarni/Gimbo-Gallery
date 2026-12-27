@@ -101,6 +101,7 @@ class DocumentToolsTest {
         // Manche Anbieter ersetzen Zeichen im gewünschten Namen
         var storedAs: (String) -> String = { it }
         val blockedDeletes = mutableSetOf<String>()
+        var onDelete: ((String) -> Unit)? = null
         // Gemeldete Größe, die vom Inhalt abweicht (manche Anbieter, z. B. Cloud-Platzhalter)
         val reportedSizes = mutableMapOf<String, Long>()
         val flagOverrides = mutableMapOf<String, Int>()
@@ -152,6 +153,7 @@ class DocumentToolsTest {
         }
         override fun renameDocument(documentId: String, displayName: String): String { records.getValue(documentId).name = displayName; return documentId }
         override fun deleteDocument(documentId: String) {
+            onDelete?.invoke(documentId)
             if (documentId in blockedDeletes || blockNewDeletes && documentId.startsWith("new-") || (documentId == "source" && failDeleteSource)) throw java.io.FileNotFoundException()
 
             check(records.values.none { it.parent == documentId }) { "Attempt to delete a populated folder" }

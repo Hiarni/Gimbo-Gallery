@@ -137,7 +137,7 @@ class BackupTransferRulesTest {
     @Test fun legacyLedgerIsMigratedWithoutDownloadingCloudCopies()=runBlocking {
         val cloud=cloud();cloud.synchronize()
         val legacy=org.json.JSONArray(cloud.records().map {org.json.JSONObject().put("id",it.id).put("source",it.source).put("target",it.target).put("name",it.name).put("hash",it.hash).put("size",it.size)}).toString()
-        java.io.File(app.filesDir,"luma-cloud-ledger.json").delete();app.getSharedPreferences("luma-cloud",0).edit().putString("ledger",legacy).commit()
+        app.deleteDatabase("gimbo-cloud.db");app.getSharedPreferences("luma-cloud",0).edit().putString("ledger",legacy).commit()
         originals.modified[1]=100;originals.modified[2]=200
         val copies=docs.records.keys.filter {it.startsWith("new-")}.toSet()
         cloud.synchronize()
@@ -172,7 +172,7 @@ class BackupTransferRulesTest {
 
     @Test fun lostLedgerAdoptsVerifiedCloudCopiesInsteadOfUploadingDuplicates()=runBlocking {
         val cloud=cloud();cloud.synchronize()
-        java.io.File(app.filesDir,"luma-cloud-ledger.json").delete()
+        app.deleteDatabase("gimbo-cloud.db")
         val copies=docs.records.keys.filter {it.startsWith("new-")}.toSet()
         cloud.synchronize()
         assertEquals(copies,docs.records.keys.filter {it.startsWith("new-")}.toSet());assertEquals(2,cloud.records().size)

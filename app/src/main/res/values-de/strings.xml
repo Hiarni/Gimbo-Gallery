@@ -631,9 +631,9 @@
     <string name="cloud_change_folder">Sicherungsordner wechseln</string>
     <string name="cloud_access_missing">Ohne Zugriff auf deine Fotos und Videos kann nichts gesichert werden. Erlaube ihn unter Einstellungen → Datenschutz → Berechtigungen.</string>
     <string name="cloud_folder_changed">Der Sicherungsordner oder eine Datei wurde extern verschoben. Den Ordner vor dem Fortsetzen erneut verbinden.</string>
-    <string name="cloud_limit">Diese Sicherung verwaltet bis zu 30.000 Fotos, Videos und ältere Versionen. Wenn ältere Versionen sie füllen, prüfe die Cloud-Löschungen.</string>
+    <string name="cloud_limit">Diese Sicherung verwaltet bis zu 100.000 Fotos, Videos und ältere Versionen. Wenn ältere Versionen sie füllen, prüfe die Cloud-Löschungen.</string>
     <string name="cloud_interrupted">Android hat die letzte Sicherung vorzeitig beendet. Sie wird beim nächsten Lauf fortgesetzt; geprüfte Kopien bleiben erhalten.</string>
-    <string name="cloud_conflict">Eine Cloud-Kopie wurde extern verändert. Sie bleibt erhalten; bitte vor dem Fortsetzen prüfen.</string>
+    <string name="cloud_conflict">Außerhalb der App geänderte oder umbenannte Kopien wurden nicht gelöscht. Sie bleiben in der Cloud, Gimbo Galerie verwaltet sie nicht mehr.</string>
     <string name="cloud_failed">Die Sicherung konnte nicht beendet werden. Geprüfte Kopien bleiben erhalten.</string>
     <string name="cloud_progress">%1$d / %2$d · %3$s</string>
     <string name="folder_on_device">%1$s · Gerät</string>
@@ -925,7 +925,7 @@
     <string name="vault_check_interrupted">Die Prüfung wurde unterbrochen. Die Originale sind noch in der Galerie.</string>
     <string name="update_unsigned">Das neue Update trägt keine gültige Gimbo-Signatur und wird nicht installiert.</string>
     <string name="update_wait_for_tasks">Erst installieren, wenn Export, Kopieren, Sicherung oder Tresor fertig sind: das Update würde sie abbrechen.</string>
-    <string name="backup_too_large">Die Mediathek ist zu groß für ein Medienarchiv (höchstens 60.000 Dateien und 100 GB).</string>
+    <string name="backup_too_large">Die Mediathek ist zu groß für ein Medienarchiv (höchstens 60.000 Dateien und 100 GB). Nutze dafür die Cloud- und Ordnersicherung.</string>
     <string name="project_limit">Es sind höchstens 1.000 Projekte möglich. Lösche Projekte, die du nicht mehr brauchst.</string>
     <string name="backup_projects_too_large">Projekte und Alben sind zusammen zu groß für die Sicherung (höchstens 8 MB). Lösche alte Projekte oder Alben, die du nicht mehr brauchst.</string>
     <string name="backup_replaces_existing">Damit wird die vorhandene Datei ersetzt. Schlägt die neue Sicherung fehl, ist die alte verloren.</string>
@@ -1151,8 +1151,8 @@
     <string name="gesture_drag_select_hint">Ein Foto gedrückt halten, dann über weitere ziehen</string>
     <string name="review_up">Nach oben wischen</string>
     <plurals name="cloud_skipped">
-        <item quantity="one">%1$d Foto oder Video wurde nicht gesichert: Die Sicherung verwaltet schon 30.000 Fotos, Videos und ältere Versionen. Prüfe die Cloud-Löschungen, um Platz zu schaffen.</item>
-        <item quantity="other">%1$d Fotos und Videos wurden nicht gesichert: Die Sicherung verwaltet schon 30.000 Fotos, Videos und ältere Versionen. Prüfe die Cloud-Löschungen, um Platz zu schaffen.</item>
+        <item quantity="one">%1$d Foto oder Video wurde nicht gesichert: Die Sicherung verwaltet schon 100.000 Fotos, Videos und ältere Versionen. Prüfe die Cloud-Löschungen, um Platz zu schaffen.</item>
+        <item quantity="other">%1$d Fotos und Videos wurden nicht gesichert: Die Sicherung verwaltet schon 100.000 Fotos, Videos und ältere Versionen. Prüfe die Cloud-Löschungen, um Platz zu schaffen.</item>
     </plurals>
     <plurals name="cloud_deferred">
         <item quantity="one">%1$d weiteres Foto oder Video wird im nächsten Lauf gesichert.</item>
