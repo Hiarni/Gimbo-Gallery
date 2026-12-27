@@ -91,16 +91,16 @@ class OnThisDayWidget : AppWidgetProvider() {
 internal fun onThisDayCandidates(context: Context, today: Calendar): List<Pair<Uri, Long>> {
     val collection = MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL)
     val selection = if (Build.VERSION.SDK_INT >= 30) "is_pending = 0 AND is_trashed = 0" else "is_pending = 0"
-    val projection = arrayOf(MediaStore.MediaColumns._ID, MediaStore.Images.Media.DATE_TAKEN, MediaStore.MediaColumns.DATE_ADDED)
-    val hidden = archivedUris(context)
+    val projection = arrayOf(MediaStore.MediaColumns._ID, MediaStore.Images.Media.DATE_TAKEN, MediaStore.MediaColumns.DATE_ADDED, MediaStore.MediaColumns.DISPLAY_NAME)
+    val hidden = archivedUris(context); val dates = de.luma.gallery.data.MovedDates(context).all()
     val items = mutableListOf<Pair<Uri, Long>>()
     // Ein Kalender für alle Zeilen statt einer je Foto (die Abfrage läuft über die ganze Bibliothek)
     val reuse = Calendar.getInstance(today.timeZone)
     context.contentResolver.query(collection, projection, selection, null, "${MediaStore.MediaColumns._ID} ASC")?.use { cursor ->
         while (cursor.moveToNext()) {
-            val taken = cursor.getLong(1).takeIf { it > 0 } ?: (cursor.getLong(2) * 1000)
-            if (!isOnThisDay(taken, today, reuse)) continue
             val uri = ContentUris.withAppendedId(collection, cursor.getLong(0))
+            val taken = cursor.getLong(1).takeIf { it > 0 } ?: de.luma.gallery.data.MovedDates.of(dates, uri.toString(), cursor.getString(3), cursor.getLong(2) * 1000)
+            if (!isOnThisDay(taken, today, reuse)) continue
             if (uri.toString() !in hidden) items += uri to taken
         }
     }

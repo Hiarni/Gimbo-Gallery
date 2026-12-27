@@ -117,12 +117,13 @@ class RandomPhotoWidget : AppWidgetProvider() {
     private val collection get() = MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL)
     // Gleiche Sammlung und Zeitstempel-Regel wie GalleryRepository.loadLibrary, damit die App das Foto per ID wiederfindet
     private val visible get() = if (Build.VERSION.SDK_INT >= 30) "is_pending = 0 AND is_trashed = 0" else "is_pending = 0"
-    private val projection = arrayOf(MediaStore.MediaColumns._ID, MediaStore.Images.Media.DATE_TAKEN, MediaStore.MediaColumns.DATE_ADDED)
+    private val projection = arrayOf(MediaStore.MediaColumns._ID, MediaStore.Images.Media.DATE_TAKEN, MediaStore.MediaColumns.DATE_ADDED, MediaStore.MediaColumns.DISPLAY_NAME)
 
-    private fun android.database.Cursor.photo() = Photo(getLong(0), ContentUris.withAppendedId(collection, getLong(0)), getLong(1).takeIf { it > 0 } ?: (getLong(2) * 1000))
+    private fun android.database.Cursor.photo(context: Context) = ContentUris.withAppendedId(collection, getLong(0)).let { uri -> Photo(getLong(0), uri,
+        getLong(1).takeIf { it > 0 } ?: de.luma.gallery.data.MovedDates.of(de.luma.gallery.data.MovedDates(context).all(), uri.toString(), getString(3), getLong(2) * 1000)) }
 
     private fun photo(context: Context, id: Long): Photo? =
-        context.contentResolver.query(collection, projection, "$visible AND ${MediaStore.MediaColumns._ID} = ?", arrayOf(id.toString()), null)?.use { if (it.moveToFirst()) it.photo() else null }
+        context.contentResolver.query(collection, projection, "$visible AND ${MediaStore.MediaColumns._ID} = ?", arrayOf(id.toString()), null)?.use { if (it.moveToFirst()) it.photo(context) else null }
             ?.takeIf { it.uri.toString() !in archivedUris(context) }
 
     // Nur der Cursor springt an eine zufällige Stelle; es wird nichts außer dieser einen Zeile gelesen
@@ -131,7 +132,7 @@ class RandomPhotoWidget : AppWidgetProvider() {
             val hidden = archivedUris(context)
             repeat(10) {
                 val index = pickRandom(cursor.count, Random.Default) { cursor.moveToPosition(it) && cursor.getLong(0) == exclude } ?: return null
-                val pick = if (cursor.moveToPosition(index)) cursor.photo() else null
+                val pick = if (cursor.moveToPosition(index)) cursor.photo(context) else null
                 if (pick != null && pick.uri.toString() !in hidden) return pick
             }
             null

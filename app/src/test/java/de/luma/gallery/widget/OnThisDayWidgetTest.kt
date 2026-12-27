@@ -62,11 +62,20 @@ class OnThisDayWidgetTest {
         assertEquals(listOf(1L), onThisDayCandidates(context, today).map { it.first.lastPathSegment!!.toLong() })
     }
 
+    // Verschoben und ohne Aufnahmezeit: es gilt das gemerkte Datum wie in der Galerie, nicht das der Kopie
+    @Test fun movedPhotosKeepTheirDay() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        ShadowContentResolver.registerProviderInternal("media", MediaProvider(listOf(5L to 0L)))
+        val taken = day(2022, Calendar.DECEMBER, 17).timeInMillis
+        de.luma.gallery.data.MovedDates(context).record(mapOf("content://media/external/images/media/5" to (taken to "A.jpg")))
+        assertEquals(listOf(taken), onThisDayCandidates(context, day(2026, Calendar.DECEMBER, 17)).map { it.second })
+    }
+
     class MediaProvider(private val rows: List<Pair<Long, Long>>) : ContentProvider() {
         override fun onCreate() = true
         override fun query(uri: Uri, projection: Array<out String>?, selection: String?, selectionArgs: Array<out String>?, sortOrder: String?): Cursor =
             MatrixCursor(requireNotNull(projection)).apply {
-                rows.forEach { (id, taken) -> addRow(projection.map<String, Any?> { column -> when (column) { "_id" -> id; "datetaken" -> taken; else -> 0L } }.toTypedArray()) }
+                rows.forEach { (id, taken) -> addRow(projection.map<String, Any?> { column -> when (column) { "_id" -> id; "datetaken" -> taken; "_display_name" -> "A.jpg"; "date_added" -> 1_790_000_000L; else -> 0L } }.toTypedArray()) }
             }
         override fun getType(uri: Uri) = "image/jpeg"
         override fun insert(uri: Uri, values: ContentValues?): Uri? = null

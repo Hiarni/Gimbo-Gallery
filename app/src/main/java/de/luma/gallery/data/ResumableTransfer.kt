@@ -27,7 +27,7 @@ internal class ResumableTransfer(private val context: Context, private val check
         listings.clear(); moved.clear(); dates.clear()
         try { transfer(task, progress) } catch (e: Throwable) { if (pending) withContext(NonCancellable) { runCatching { checkpoint(task) } }; throw e }
         // Auch nach Pause oder Fehler: was schon gelöscht ist, liegt nur noch unter der neuen ID
-        finally { if (task.move) withContext(NonCancellable + Dispatchers.IO) { runCatching { val ids = movedIds(task); MovedDates(context).record(dates); MovedMedia(context).record(ids) } } }
+        finally { if (task.move) withContext(NonCancellable + Dispatchers.IO) { runCatching { val ids = movedIds(task); MovedDates(context).record(dates, ids.keys); MovedMedia(context).record(ids) } } }
         if (pending) save(task, true)
     }
     private val moved = HashMap<String, String>()
@@ -35,7 +35,7 @@ internal class ResumableTransfer(private val context: Context, private val check
     private fun resolve(node: TransferNode): Boolean {
         val old = node.media ?: return true
         moved[old] = libraryId(context, (node.target ?: return true).toUri(), node.mime.startsWith("video/")) ?: return false
-        if (node.date > 0) dates[moved.getValue(old)] = node.date to (node.targetName ?: node.name)
+        if (node.date > 0) moved.getValue(old).let { new -> keptDate(context, new, node.date, node.targetName ?: node.name)?.let { dates[new] = it } }
         return true
     }
     // Das meiste ist schon beim Löschen zugeordnet. Eben geschriebene Kopien liest Android kurz verzögert ein; Ziele außerhalb der Bibliothek

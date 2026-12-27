@@ -660,7 +660,12 @@ class GalleryViewModel @JvmOverloads constructor(application: Application,
         moveFinishing.value = true
         viewModelScope.launch {
             try {
-                runCatching { remapMoved(de.luma.gallery.data.SelectionTransfer(getApplication()).movedIds(deleted)) }
+                runCatching {
+                    val moved = de.luma.gallery.data.SelectionTransfer(getApplication()).movedIds(deleted)
+                    // Das Neuladen nach dem Löschen lief schon, bevor das alte Datum der Kopien gemerkt war
+                    if (moved.isNotEmpty()) refresh()
+                    remapMoved(moved)
+                }
                     .onFailure { if (it is CancellationException) throw it }
                 de.luma.gallery.data.TransferController.finishMove(getApplication())
             }

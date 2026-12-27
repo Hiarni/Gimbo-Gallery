@@ -486,6 +486,11 @@ open class GalleryOperationsTest {
         assertEquals(9000L,MovedDates.apply(copy.copy(takenKnown=true),dates).timestamp)
         originals.add(50,byteArrayOf(1,2,3));originals.names[50]="Photo-1.jpg";originals.untaken+=50L
         assertEquals(1000L,GalleryRepository(app).loadLibrary().single {it.id==media(50).id}.timestamp)
+        // Kopie heißt anders als geplant: gemerkt wird der wirkliche Name. Hat sie eine Aufnahmezeit, wird nichts gemerkt
+        originals.names[50]="Photo-1 (2).jpg";SelectionTransfer(app).movedIds(emptySet())
+        assertEquals(1000L to "Photo-1 (2).jpg",MovedDates(app).all()[media(50).id])
+        MovedDates(app).record(mapOf("new" to (5L to "A.jpg")),setOf(media(50).id));assertEquals(setOf("new"),MovedDates(app).all().keys)
+        originals.untaken-=50L;SelectionTransfer(app).movedIds(emptySet());assertEquals(setOf("new"),MovedDates(app).all().keys)
     }
     @Test fun aBackupFolderInsideAVeryFullParentStillWorks()=runBlocking {
         repeat(5001) {docs.addFolder("full-$it","target","Ordner $it")}

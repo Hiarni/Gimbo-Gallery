@@ -164,8 +164,8 @@ internal class SelectionTransfer(private val context:Context) {
         task.copies.filter { it.target!=null && (it.media.id in deleted || gone(it)) }.mapNotNull { n -> n.target?.let { target ->
             // Eine unlesbare Antwort kostet nur diesen Eintrag, nicht die Zuordnungen aller anderen
             libraryId(context,Uri.parse(target),n.media.isVideo)?.let { id ->
-                dates[id]=n.media.timestamp to (n.planned ?: n.media.name)
-                n.media.id to id } } }.toMap().also { MovedDates(context).record(dates) }
+                keptDate(context,id,n.media.timestamp,n.planned ?: n.media.name)?.let { dates[id]=it }
+                n.media.id to id } } }.toMap().also { MovedDates(context).record(dates,it.keys) }
     }
     // ids: was der Nutzer im Löschdialog bestätigt. Abgewählte bleiben unberührt, und eine inzwischen gelöschte Quelle
     // blockiert nicht den Rest: ihre fertige Kopie bleibt einfach als Kopie

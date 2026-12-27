@@ -60,6 +60,10 @@ internal data class TransferTask(val source: String, val destination: String, va
 internal fun libraryId(context: Context, document: Uri, video: Boolean): String? =
     runCatching { android.provider.MediaStore.getMediaUri(context, document) }.getOrNull()?.takeIf { it.authority == "media" }?.lastPathSegment?.toLongOrNull()
         ?.let { android.content.ContentUris.withAppendedId(mediaCollection(video), it).toString() }
+// Was für die Kopie zu merken ist: nichts, wenn sie eine Aufnahmezeit hat. Der Name kommt aus der Bibliothek, der Anbieter kann den geplanten geändert haben
+internal fun keptDate(context: Context, copy: String, date: Long, planned: String): Pair<Long, String>? = runCatching {
+    context.contentResolver.query(Uri.parse(copy), arrayOf(android.provider.MediaStore.MediaColumns.DATE_TAKEN, android.provider.MediaStore.MediaColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+        if (!c.moveToFirst()) date to planned else if (c.getLong(0) > 0) null else date to (c.getString(1) ?: planned) } }.getOrDefault(date to planned)
 // Datum wie in der Galerie: Aufnahmezeit, sonst seit wann Android die Datei kennt
 internal fun libraryDate(context: Context, media: Uri): Long? = runCatching {
     context.contentResolver.query(media, arrayOf(android.provider.MediaStore.MediaColumns.DATE_TAKEN, android.provider.MediaStore.MediaColumns.DATE_ADDED), null, null, null)?.use { c ->
@@ -79,11 +83,16 @@ internal class MovedMedia(context: Context) {
 // Der Dateiname sichert ab, falls Android die IDs neu vergibt
 internal class MovedDates(context: Context) {
     private val prefs = context.getSharedPreferences("gimbo-moved-dates", Context.MODE_PRIVATE)
-    fun record(dates: Map<String, Pair<Long, String>>) { if (dates.isNotEmpty()) prefs.edit(commit = true) { dates.forEach { (id, value) -> if (value.first > 0) putString(id, "${value.first}|${value.second}") } } }
+    // replaced: alte IDs nach erneutem Verschieben, sonst wüchse die Liste mit jedem Mal
+    fun record(dates: Map<String, Pair<Long, String>>, replaced: Set<String> = emptySet()) { if (dates.isNotEmpty() || replaced.any(prefs::contains)) prefs.edit(commit = true) { replaced.forEach(::remove); dates.forEach { (id, value) -> if (value.first > 0) putString(id, "${value.first}|${value.second}") } } }
     fun all(): Map<String, Pair<Long, String>> = prefs.all.mapNotNull { (id, value) -> (value as? String)?.split('|', limit = 2)?.let { parts -> parts[0].toLongOrNull()?.let { id to (it to parts.getOrElse(1) { "" }) } } }.toMap()
     // Nur ohne eigene Aufnahmezeit: steht eine in der Datei (auch später geändert), gilt sie
-    companion object { fun apply(media: GalleryMedia, dates: Map<String, Pair<Long, String>>): GalleryMedia =
-        dates[media.id]?.takeIf { !media.takenKnown && it.second == media.name && it.first < media.timestamp }?.let { media.copy(timestamp = it.first) } ?: media }
+    companion object {
+        fun apply(media: GalleryMedia, dates: Map<String, Pair<Long, String>>): GalleryMedia =
+            if (media.takenKnown || dates.isEmpty()) media else of(dates, media.id, media.name, media.timestamp).let { if (it == media.timestamp) media else media.copy(timestamp = it) }
+        /** Datum eines Mediums ohne eigene Aufnahmezeit; added: seit wann Android die Datei kennt */
+        fun of(dates: Map<String, Pair<Long, String>>, id: String, name: String?, added: Long): Long = dates[id]?.takeIf { it.second == name && it.first < added }?.first ?: added
+    }
 }
 internal class TransferJournal(context: Context) {
     private val file = AtomicFile(File(context.filesDir, "luma-transfer.json"))
