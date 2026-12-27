@@ -739,7 +739,8 @@ fun GalleryApp(vm: GalleryViewModel) {
                             onBack={duplicatesOpen=false;duplicatePreviewIds=null;duplicateSelection=emptyList()},onScan=vm::scanDuplicates,onCancel=vm::cancelDuplicateScan,onReset=vm::resetDuplicateResults,onResume=vm::resumeDuplicateScan,
                             onPreview={group,item->duplicatePreviewIds=group.files.map {it.media.id};openedId=item.id},checking=duplicateChecking,onRemove={ids->
                                 duplicateChecking=true
-                                uiScope.launch {try {vm.verifyDuplicateRemoval(ids)?.let {items->requestMediaAction(PendingMediaAction(removalAction(),items),ActionOrigin.DUPLICATES)}} finally {duplicateChecking=false}}
+                                uiScope.launch {try {vm.verifyDuplicateRemoval(ids)?.let {items->requestMediaAction(PendingMediaAction(removalAction(),items),ActionOrigin.DUPLICATES)}}
+                                    catch(e:kotlinx.coroutines.CancellationException) {vm.interruptedNotice.value=strings.getString(R.string.duplicate_check_interrupted);throw e} finally {duplicateChecking=false}}
                             })
                         creativeOpen -> CreativeScreen(extrasLibrary,{creativeOpen=false},::startCollage,state.moodAnalysis,scanMoods,vm::pauseMoods,vm::resumeMoods) {media,title->
                             // Über Einstellungen, Papierkorb, Dateien oder Projekten geöffnet: die Sammlung läge sonst dahinter
@@ -968,6 +969,7 @@ fun GalleryApp(vm: GalleryViewModel) {
                     } finally {
                         when(origin) {ActionOrigin.MOVE->moveChecking=false;ActionOrigin.DUPLICATES->duplicateChecking=false;ActionOrigin.VAULT->vaultVerifying=null;else->{}}
                         if(finishMove) vm.finishMove()
+                            if(origin==ActionOrigin.DUPLICATES) vm.interruptedNotice.value=strings.getString(R.string.duplicate_check_interrupted)
                     }
                 }
             }) }
