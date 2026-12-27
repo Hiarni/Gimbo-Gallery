@@ -42,6 +42,7 @@ class VaultInboxTest {
         assertEquals("image/jpeg", VaultInbox.mimeOf(app, Uri.parse("$own/share/a.jpg"), "image/jpeg"))
         assertNull(VaultInbox.mimeOf(app, Uri.parse("$own/project_sources/a.jpg"), "image/jpeg"))
         assertNull(VaultInbox.mimeOf(app, Uri.parse("$own/vault_inbox/a.jpg"), "image/jpeg"))
+        assertNull(VaultInbox.mimeOf(app, Uri.parse("content://0@${app.packageName}.project-sources/vault_inbox/a.jpg"), "image/jpeg"))
         assertNull(VaultInbox.mimeOf(app, Uri.parse("file:///data/data/${app.packageName}/shared_prefs/luma.xml"), "image/jpeg"))
     }
     // Eine unlesbare Datei (Cloud nicht geladen, zu groß) fehlt nur selbst, die übrigen kommen in den Tresor

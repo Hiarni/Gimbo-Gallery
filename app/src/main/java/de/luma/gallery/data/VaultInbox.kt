@@ -33,10 +33,12 @@ object VaultInbox {
     }
     // Manche Apps teilen Dateien, deren Anbieter keinen Typ nennt; dann gilt der Typ der Freigabe selbst.
     // Nur für content://: ein file://-Pfad könnte auf eigene private Dateien zeigen, die die Galerie mit ihren Rechten lesen würde
+    // Eigener Anbieter: nur zum Teilen bereitgestellte Kopien. Andere Apps könnten sonst Projektquellen und Tresor-Eingang der Galerie nennen.
+    // Android lässt vor dem Namen noch eine Nutzernummer zu („0@…“)
+    internal fun internalFile(context:Context,uri:Uri)=uri.authority.orEmpty().substringAfterLast('@').startsWith("${context.packageName}.") && uri.pathSegments.firstOrNull()!="share"
     internal fun mimeOf(context:Context,uri:Uri,shared:String?):String? {
         if(uri.scheme!=android.content.ContentResolver.SCHEME_CONTENT) return null
-        // Eigener Anbieter: nur zum Teilen bereitgestellte Kopien. Andere Apps könnten sonst Projektquellen und Tresor-Eingang der Galerie nennen
-        if(uri.authority.orEmpty().startsWith("${context.packageName}.") && uri.pathSegments.firstOrNull()!="share") return null
+        if(internalFile(context,uri)) return null
         return (context.contentResolver.getType(uri) ?: shared)?.takeIf {it.startsWith("image/") || it.startsWith("video/")}
     }
     fun receive(context:Context,uris:List<Uri>,shared:String?=null,check:()->Unit={}):List<GalleryMedia> {
