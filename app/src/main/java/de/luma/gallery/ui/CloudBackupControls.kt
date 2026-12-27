@@ -5,6 +5,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -28,11 +29,16 @@ fun CloudBackupControls() {
     var review by remember {mutableStateOf<List<Pair<String,String>>?>(null)}
     var busy by remember {mutableStateOf(false)}
     var error by remember {mutableStateOf<String?>(null)}
-    var consent by remember {mutableStateOf(false)}
+    var reviewing by rememberSaveable {mutableStateOf(false)}
+    var consent by rememberSaveable {mutableStateOf(false)}
     // detached: läuft im Prozess weiter, wenn die Seite beim Drehen oder Verlassen verschwindet (Löschen soll nicht halb stehen bleiben)
     fun run(detached:Boolean=false,action:suspend()->Unit) {busy=true;error=null;scope.launch {
         try {if(detached) CloudBackup.detached.async {action()}.await() else withContext(Dispatchers.IO) {action()}} catch(e:Exception) {if(e is CancellationException) throw e;error=e.userMessage(strings,R.string.cloud_failed)} finally {busy=false}
     } }
+    // Nach dem Drehen neu holen: die Liste selbst kann für den gespeicherten Zustand zu groß sein
+    LaunchedEffect(reviewing) {if(reviewing) run {
+        try {val list=repository.deletionReview();withContext(Dispatchers.Main) {review=list}} catch(e:Exception) {if(e !is CancellationException) reviewing=false;throw e}
+    }}
     val picker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) {uri->if(uri!=null) run {repository.choose(uri)}}
     // Ohne diese Freigabe liefert Android die Fotos ohne Standort; wie beim ZIP-Archiv einmal fragen, eine Ablehnung gilt
     val location=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {picker.launch(state.tree?.let(android.net.Uri::parse))}
@@ -64,7 +70,7 @@ fun CloudBackupControls() {
             if(waiting) Text(strings.getString(R.string.cloud_waiting_network),style=MaterialTheme.typography.bodySmall)
             if(running!=null || waiting) TextButton(onClick={CloudScheduler.cancel(context)}) {Text(strings.getString(R.string.cancel))}
             // Während eines Laufs hält der Abgleich die Sperre: die Prüfung wartete sonst bis zu seinem Ende
-            if(state.mirror) OutlinedButton(onClick={run {val list=repository.deletionReview();withContext(Dispatchers.Main) {review=list}}},enabled=!busy&&running==null,modifier=Modifier.fillMaxWidth()) {Text(strings.getString(R.string.cloud_review_deletions))}
+            if(state.mirror) OutlinedButton(onClick={reviewing=true},enabled=!busy&&running==null,modifier=Modifier.fillMaxWidth()) {Text(strings.getString(R.string.cloud_review_deletions))}
             Text(strings.getString(R.string.cloud_restore_hint),style=MaterialTheme.typography.bodySmall)
             Text(strings.getString(R.string.cloud_schedule_hint),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
         }
@@ -73,7 +79,7 @@ fun CloudBackupControls() {
     }
     if(consent) AlertDialog(onDismissRequest={consent=false},title={Text(strings.getString(R.string.cloud_title))},text={Text(strings.getString(R.string.cloud_consent))},
         confirmButton={TextButton(onClick={consent=false;choose()}) {Text(strings.getString(R.string.continue_action))}},dismissButton={TextButton(onClick={consent=false}) {Text(strings.getString(R.string.cancel))}})
-    review?.let {list->AlertDialog(onDismissRequest={review=null},title={Text(strings.getString(R.string.cloud_review_deletions))},text={
+    review?.let {list->AlertDialog(onDismissRequest={review=null;reviewing=false},title={Text(strings.getString(R.string.cloud_review_deletions))},text={
         Text(if(list.isEmpty()) strings.getString(R.string.cloud_no_deletions) else strings.getString(R.string.cloud_delete_review,list.size)+"\n\n"+list.take(6).joinToString("\n") {it.second})
-    },confirmButton={TextButton(onClick={review=null;run(detached=true) {repository.deleteConfirmed(list.map {it.first}.toSet())}},enabled=list.isNotEmpty()) {Text(strings.getString(R.string.permanently_delete))}},dismissButton={TextButton(onClick={review=null}) {Text(strings.getString(R.string.cancel))}})}
+    },confirmButton={TextButton(onClick={review=null;reviewing=false;run(detached=true) {repository.deleteConfirmed(list.map {it.first}.toSet())}},enabled=list.isNotEmpty()) {Text(strings.getString(R.string.permanently_delete))}},dismissButton={TextButton(onClick={review=null;reviewing=false}) {Text(strings.getString(R.string.cancel))}})}
 }

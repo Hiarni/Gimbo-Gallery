@@ -34,6 +34,7 @@ open class GalleryOperationsTest {
         originals=OriginalProvider();originals.attachInfo(application,ProviderInfo().apply {authority="media";exported=true;grantUriPermissions=true})
         ShadowContentResolver.registerProviderInternal("media",originals)
         originals.add(1,byteArrayOf(1,2,3));originals.add(2,byteArrayOf(4,5,6))
+        shadowOf(application).grantPermissions(android.Manifest.permission.READ_EXTERNAL_STORAGE,android.Manifest.permission.READ_MEDIA_IMAGES,android.Manifest.permission.READ_MEDIA_VIDEO)
         SelectionJournal(app).delete()
     }
     @After fun cleanup() {docs.folder.deleteRecursively();(originals.files.values+originals.located.values).forEach {it.delete()};SelectionJournal(app).delete()}
@@ -196,7 +197,6 @@ open class GalleryOperationsTest {
         assertEquals(listOf(media(1).id),SelectionTransfer(app).verifyMove(both).map {it.id})
         assertEquals(setOf("Photo-1.jpg","Photo-2.jpg"),DocumentTools(app).children(DocumentTools(app).root(tree)).map {it.name}.toSet())
     }
-    @Test fun sourceChangesAndDestinationCorruptionStopResumptionWithoutDeletion()=runBlocking {
     // Nach dem Löschen beendet, bevor der Abschluss lief: beim Fortsetzen ziehen auch die Markierungen der schon gelöschten Originale um
     @Test fun marksOfOriginalsDeletedInAnInterruptedMoveFollowTheirCopies()=runBlocking {
         org.robolectric.Shadows.shadowOf(app).grantPermissions(android.Manifest.permission.ACCESS_MEDIA_LOCATION)
@@ -207,6 +207,7 @@ open class GalleryOperationsTest {
         assertEquals(mapOf(media(1).id to media(50).id),SelectionTransfer(app).movedIds(emptySet()))
         assertEquals(mapOf(media(1).id to media(50).id,media(2).id to media(51).id),SelectionTransfer(app).movedIds(setOf(media(2).id)))
     }
+    @Test fun sourceChangesAndDestinationCorruptionStopResumptionWithoutDeletion()=runBlocking {
         org.robolectric.Shadows.shadowOf(app).grantPermissions(android.Manifest.permission.ACCESS_MEDIA_LOCATION)
         val initial=task(true);SelectionJournal(app).write(initial);SelectionTransfer(app).run(initial) {}
         val copy=SelectionJournal(app).read()!!.copies.first()
@@ -221,11 +222,40 @@ open class GalleryOperationsTest {
         cloud.deleteConfirmed(cloud.deletionReview().map {it.first}.toSet())
         assertEquals(2,cloud.records().size);assertEquals(2,originals.files.size)
     }
+    // Ziel im Gerätespeicher oder auf der SD-Karte: Android nimmt die Kopien in die Bibliothek auf, sie werden nicht selbst wieder gesichert
+    @Test fun copiesInAFolderOnTheDeviceAreNotBackedUpAgain()=runBlocking {
+        val cloud=cloud();cloud.synchronize()
+        val folder=docs.records.getValue(DocumentsContract.getDocumentId(Uri.parse(app.getSharedPreferences("luma-cloud",0).getString("root",null)))).name
+        fun index(first:Long) {var id=first;cloud.records().forEach {r->val file=docs.records.getValue(DocumentsContract.getDocumentId(Uri.parse(r.target)))
+            if(originals.paths.keys.none {originals.names[it]==file.name}) {originals.add(id,file.file!!.readBytes());originals.names[id]=file.name;originals.paths[id]="Backup/$folder/";id++}}}
+        index(20);cloud.synchronize()
+        assertEquals(2,cloud.records().size);assertTrue(cloud.deletionReview().isEmpty())
+        // Ein gelöschtes Original wird trotz seiner eigenen Kopie in der Bibliothek angeboten
+        originals.files.remove(1L)!!.delete();assertEquals(listOf("Photo-1.jpg"),cloud.deletionReview().map {it.second})
+    }
+    @Test fun copiesBackedUpByMistakeCanBeRemoved()=runBlocking {
+        val cloud=cloud();cloud.synchronize()
+        val folder=docs.records.getValue(DocumentsContract.getDocumentId(Uri.parse(app.getSharedPreferences("luma-cloud",0).getString("root",null)))).name
+        // Stand früherer Versionen: die Kopie wurde wie ein eigenes Foto gesichert
+        originals.add(20,byteArrayOf(1,2,3));originals.names[20]="Photo-1.jpg";cloud.synchronize();assertEquals(3,cloud.records().size)
+        originals.paths[20]="Backup/$folder/";cloud.synchronize()
+        assertEquals(1,cloud.deletionReview().size);cloud.deleteConfirmed(cloud.deletionReview().map {it.first}.toSet())
+        assertEquals(both.map {it}.toSet(),cloud.records().map {it.source}.toSet())
+    }
+    // Zugriff entzogen: MediaStore liefert dann einfach nichts, das ist keine erfolgreiche Sicherung
+    @Test fun cloudBackupWithoutMediaAccessFails()=runBlocking {
+        val cloud=cloud()
+        shadowOf(app).denyPermissions(android.Manifest.permission.READ_EXTERNAL_STORAGE,android.Manifest.permission.READ_MEDIA_IMAGES,android.Manifest.permission.READ_MEDIA_VIDEO)
+        val failure=runCatching {cloud.synchronize()}.exceptionOrNull() as? de.luma.gallery.localization.ResourceFailure
+        assertEquals(de.luma.gallery.R.string.cloud_access_missing,failure?.messageRes);assertEquals(0L,cloud.status().lastSync)
+    }
     // Verschieben gibt der Datei eine neue MediaStore-Adresse: ihre Kopie bleibt die Kopie, statt neu hochgeladen und zum Löschen angeboten zu werden
     @Test fun aMovedFileKeepsItsCloudCopy()=runBlocking {
         val cloud=cloud();cloud.synchronize()
         val before=cloud.records().single {it.source==media(1).uri.toString()};val copies=docs.records.keys.toSet()
         originals.files[9]=originals.files.remove(1L)!!;originals.names[9]="Photo-1.jpg"
+        // Schon vor dem nächsten Abgleich nie zum Löschen angeboten
+        assertTrue(cloud.deletionReview().isEmpty())
         cloud.synchronize()
         assertEquals(copies,docs.records.keys.toSet());assertTrue(cloud.deletionReview().isEmpty());assertEquals(2,cloud.records().size)
         assertEquals(before.target,cloud.records().single {it.source==media(9).uri.toString()}.target)
@@ -426,6 +456,7 @@ open class GalleryOperationsTest {
         val documents=mutableMapOf<String,Long>()
         var newDocuments:Long?=null // ID, unter der neu angelegte Dokumente in der Bibliothek stehen
         val names=mutableMapOf<Long,String>()
+        val paths=mutableMapOf<Long,String>()
         override fun call(method:String,arg:String?,extras:android.os.Bundle?):android.os.Bundle? {
             @Suppress("DEPRECATION") val uri=extras?.getParcelable<Uri>("uri") ?: return null
             return android.os.Bundle().apply {(documents[DocumentsContract.getDocumentId(uri)] ?: newDocuments?.takeIf {DocumentsContract.getDocumentId(uri).startsWith("new-")})?.let {putParcelable("uri",uri(it))}}
@@ -449,7 +480,7 @@ open class GalleryOperationsTest {
             val id=uri.lastPathSegment?.toLongOrNull()
             files.filterKeys {id==null || it==id}.forEach { (key,file)->cursor.addRow(columns.map {column->when(column) {
                 "_id"->key;"_display_name"->(names[key] ?: "Photo-$key.jpg");"_size"->file.length();"date_added"->1000L;"datetaken"->1000000L;
-                "relative_path"->"Pictures/Camera/";"bucket_display_name"->"Camera";"date_modified"->(modified[key] ?: 0L);"volume_name"->"external_primary";else->0L
+                "relative_path"->(paths[key] ?: "Pictures/Camera/");"bucket_display_name"->"Camera";"date_modified"->(modified[key] ?: 0L);"volume_name"->"external_primary";else->0L
             }}) }
             return cursor
         }

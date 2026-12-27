@@ -629,6 +629,7 @@
     <string name="cloud_disable_first">Automatische Sicherung vor einem Zielwechsel ausschalten.</string>
     <string name="cloud_choose_folder">Sicherungsordner wählen</string>
     <string name="cloud_change_folder">Sicherungsordner wechseln</string>
+    <string name="cloud_access_missing">Ohne Zugriff auf deine Fotos und Videos kann nichts gesichert werden. Erlaube ihn unter Einstellungen → Datenschutz → Berechtigungen.</string>
     <string name="cloud_folder_changed">Der Sicherungsordner oder eine Datei wurde extern verschoben. Den Ordner vor dem Fortsetzen erneut verbinden.</string>
     <string name="cloud_limit">Diese Sicherung verwaltet bis zu 30.000 Fotos, Videos und ältere Versionen. Wenn ältere Versionen sie füllen, prüfe die Cloud-Löschungen.</string>
     <string name="cloud_interrupted">Android hat die letzte Sicherung vorzeitig beendet. Sie wird beim nächsten Lauf fortgesetzt; geprüfte Kopien bleiben erhalten.</string>

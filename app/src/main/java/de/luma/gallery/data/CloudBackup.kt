@@ -125,11 +125,19 @@ class CloudBackup(private val context:Context) {
     private fun leftovers():Set<String> = prefs.getStringSet("leftovers",null).orEmpty().toSet()
     // Beendet zugleich die Vormerkung der laufenden Kopie
     private fun leftovers(uris:Set<String>) {prefs.edit().remove("inflight").apply {if(uris.isEmpty()) remove("leftovers") else putStringSet("leftovers",uris)}.commit()}
+    // Name des eigenen Zielordners (zufällig, daher eindeutig): liegt er im Gerätespeicher oder auf der SD-Karte, stehen die Kopien selbst in der Bibliothek
+    private suspend fun ownFolder():String? = prefs.getString("root",null)?.let {DocumentTools(context).find(Uri.parse(it))?.name}
+    private fun inside(path:String?,own:String?)=own!=null && "/$own/" in "/$path/"
+    private fun partialAccess()=Build.VERSION.SDK_INT>=34 && ContextCompat.checkSelfPermission(context,Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED)==PackageManager.PERMISSION_GRANTED
     suspend fun synchronize(progress:suspend(Int,Int,String)->Unit={_,_,_->})=mutex.withLock {
         val config=status();requireMessage(config.tree!=null,R.string.cloud_choose_folder)
+        // Ohne Freigabe liefert MediaStore einfach nichts: das wäre sonst eine „erfolgreiche“ Sicherung ohne neue Dateien
+        val kinds=listOf(false,true).filter {if(it) config.videos else config.photos};val limited=kinds.any {!fullAccess(it)}
+        requireMessage(!limited || partialAccess() || kinds.any(::fullAccess),R.string.cloud_access_missing)
         val tools=DocumentTools(context);val folder=root();var records=records()
         val located=ContextCompat.checkSelfPermission(context,Manifest.permission.ACCESS_MEDIA_LOCATION)==PackageManager.PERMISSION_GRANTED
-        val media=GalleryRepository(context).loadLibrary().filter {if(it.isVideo) config.videos else config.photos}
+        val own=ownFolder();val (copies,library)=GalleryRepository(context).loadLibrary().partition {inside(it.folder,own)}
+        val media=library.filter {if(it.isVideo) config.videos else config.photos}
         val listing=tools.children(folder,MAX_LEDGER+LIMIT)
         val currentTargets=listing.associateBy {it.uri.toString()}
         val names=listing.mapTo(mutableSetOf()) {it.name.lowercase(java.util.Locale.ROOT)}
@@ -145,6 +153,9 @@ class CloudBackup(private val context:Context) {
         val byName=listing.filter {!it.directory && it.size>=0 && it !in cutOff}.groupBy {it.name}
         val states=withContext(Dispatchers.IO) {local(media)};val keys=media.mapTo(HashSet()) {it.uri.toString()}
         var dirty=false
+        // Früher als eigene Fotos mitgesicherte Kopien: überzählig, über „Löschungen prüfen“ entfernbar
+        val copied=copies.mapTo(HashSet()) {it.uri.toString()}
+        if(records.any {!it.superseded && it.source in copied}) {records=records.map {if(it.source in copied) it.copy(superseded=true) else it};dirty=true}
         if(!config.mirror && records.any {it.superseded}) {records=records.filter {!it.superseded};dirty=true}
         // Einträge ohne Kopie und ohne lebende Quelle (z. B. Abbruch beim Löschen) fallen weg, bevor ein neuer gleichnamiger Ziel-Uri sie erben kann
         records.filter {it.target !in currentTargets && (it.superseded || it.source !in keys)}.takeIf {it.isNotEmpty()}?.let {gone->records=records-gone.toSet();dirty=true}
@@ -218,7 +229,7 @@ class CloudBackup(private val context:Context) {
         val pending=if(config.mirror) candidates(records).size else 0
         val strings=de.luma.gallery.localization.localizedResources(context)
         val notes=listOfNotNull(failed.takeIf {it>0}?.let {strings.getQuantityString(R.plurals.vault_items_failed,it,it)},skipped.takeIf {it>0}?.let {strings.getQuantityString(R.plurals.cloud_skipped,it,it)},
-            deferred.takeIf {it>0}?.let {strings.getQuantityString(R.plurals.cloud_deferred,it,it)})
+            deferred.takeIf {it>0}?.let {strings.getQuantityString(R.plurals.cloud_deferred,it,it)},if(limited) strings.getString(R.string.limited_access_hint) else null)
         write(records,pending);prefs.edit {putLong("last",System.currentTimeMillis());if(notes.isEmpty()) remove("message") else putString("message",notes.joinToString(" "))};progress(ordered.size,ordered.size,"")
     }
     private fun fullAccess(video:Boolean):Boolean {
@@ -234,9 +245,14 @@ class CloudBackup(private val context:Context) {
     private suspend fun candidates(records:List<CloudRecord>):List<CloudRecord> = withContext(Dispatchers.IO) {
         if(!status().mirror) return@withContext emptyList()
         val args=Bundle().apply {if(Build.VERSION.SDK_INT>=30) {putInt(MediaStore.QUERY_ARG_MATCH_TRASHED,MediaStore.MATCH_INCLUDE);putInt(MediaStore.QUERY_ARG_MATCH_PENDING,MediaStore.MATCH_INCLUDE)}}
+        // Verschobene Dateien haben eine neue Adresse, und erst der nächste Abgleich zieht ihren Eintrag um: bis dahin ist die Kopie keine Löschung
+        val own=ownFolder();val owned=records.filter {!it.superseded}.mapTo(HashSet()) {it.source};val untracked=HashSet<Pair<String?,Long>>()
         val existing=listOf(false,true).associateWith {video->
             val collection=mediaCollection(video)
-            try {context.contentResolver.query(collection,arrayOf("_id"),args,null)?.use {c->HashSet<String>().apply {while(c.moveToNext()) add(android.content.ContentUris.withAppendedId(collection,c.getLong(0)).toString())}}}
+            try {context.contentResolver.query(collection,arrayOf("_id",MediaStore.MediaColumns.DISPLAY_NAME,MediaStore.MediaColumns.SIZE,MediaStore.MediaColumns.RELATIVE_PATH),args,null)?.use {c->HashSet<String>().apply {while(c.moveToNext()) {
+                val key=android.content.ContentUris.withAppendedId(collection,c.getLong(0)).toString();add(key)
+                if(key !in owned && !inside(c.getString(3),own)) untracked+=c.getString(1) to c.getLong(2)
+            }}}}
             catch(e:CancellationException) {throw e} catch(_:Exception) {null}
         }
         val mounted=try {MediaStore.getExternalVolumeNames(context)} catch(_:Exception) {emptySet()}
@@ -244,7 +260,7 @@ class CloudBackup(private val context:Context) {
             if(n.superseded) true
             else Uri.parse(n.source).let {uri->
                 val video=uri.pathSegments.getOrNull(1)=="video"
-                canManageMedia(de.luma.gallery.model.GalleryMedia(n.source,uri,n.name,"",0,isVideo=video)) && fullAccess(video) && existing[video]?.contains(n.source)==false && !cloudKeepsVolume(n.volume,mounted)
+                canManageMedia(de.luma.gallery.model.GalleryMedia(n.source,uri,n.name,"",0,isVideo=video)) && fullAccess(video) && existing[video]?.contains(n.source)==false && (n.name to n.size) !in untracked && !cloudKeepsVolume(n.volume,mounted)
             }
         }
     }
