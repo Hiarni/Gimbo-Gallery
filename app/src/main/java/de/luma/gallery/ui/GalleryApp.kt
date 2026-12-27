@@ -158,8 +158,10 @@ fun GalleryApp(vm: GalleryViewModel) {
     var vaultLocationPending by remember {mutableStateOf(vm.vaultLocationPending)}
     SideEffect {vm.vaultLocationPending=vaultLocationPending}
     DisposableEffect(vaultOpen,activity) {
-        if(vaultOpen) activity?.window?.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
-        onDispose {if(vaultOpen) activity?.window?.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)}
+        // Beim Aufräumen ist vaultOpen schon der neue Wert: der alte entscheidet, sonst blieben Screenshots danach überall gesperrt
+        val secure=vaultOpen
+        if(secure) activity?.window?.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+        onDispose {if(secure) activity?.window?.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)}
     }
     var duplicatesOpen by rememberSaveable {mutableStateOf(false)}
     // Duplikat-Gruppen und „Überzählige auswählen“ haben keine Obergrenze: begrenzt speichern, sonst stürzt die App beim Wechsel in den Hintergrund ab

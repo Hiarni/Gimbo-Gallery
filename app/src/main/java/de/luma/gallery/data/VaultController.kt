@@ -28,7 +28,7 @@ object VaultController {
     internal fun keyCopy():ByteArray=synchronized(monitor) {requireNotNull(key).copyOf()}
     suspend fun unlock(context:Context)=withContext(Dispatchers.IO) {
         val version=synchronized(monitor) {generation}
-        val repository=VaultRepository(context)
+        val repository=VaultRepository(context);val running=state.value.running
         val master=repository.unlock()
         var resumeKey:ByteArray?=null
         try {
@@ -47,6 +47,8 @@ object VaultController {
                     done=pending?.optInt("done",0)?:if(damagedTask) 0 else state.value.done,total=pending?.optJSONArray("media")?.length()?:if(damagedTask) 0 else state.value.total,error=message)}
             }
         } catch(e:Throwable) {master.fill(0);resumeKey?.fill(0);throw e}
+        // Während des Einlesens fertig geworden: deren letzte Einträge fehlen in der eben gelesenen Liste
+        if(running && !state.value.running) refresh(context)
         resumeKey?.let {taskKey->
             try {
                 taskMutex.withLock {

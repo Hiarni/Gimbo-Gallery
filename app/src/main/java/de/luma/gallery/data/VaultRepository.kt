@@ -72,11 +72,13 @@ class VaultRepository(context:Context) {
     internal fun items(key:ByteArray):List<VaultItem> = scan(key).first
     internal fun scan(key:ByteArray):Pair<List<VaultItem>,Int> {
         val files=directory.listFiles().orEmpty().filter {it.extension=="meta"}
+        // Während des Lesens gelöschte (laufende Tresor-Aufgabe) sind nicht beschädigt
+        var broken=0
         val items=files.mapNotNull {file->runCatching {
             val json=unseal(key,file.name)
             item(file.nameWithoutExtension,json)
-        }.getOrNull()}
-        return items.sortedByDescending {it.media.timestamp} to files.size-items.size
+        }.getOrNull().also {if(it==null && file.exists()) broken++}}
+        return items.sortedByDescending {it.media.timestamp} to broken
     }
     // Ältere Einträge ohne Typ: nach der Art der Datei schätzen
     private fun item(id:String,json:JSONObject):VaultItem {val media=RecipeJson.readMedia(json.getJSONObject("media"))
