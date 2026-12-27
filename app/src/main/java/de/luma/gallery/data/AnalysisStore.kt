@@ -17,7 +17,20 @@ data class AnalysisTask(val id:String,val kind:AnalysisKind,val similar:Boolean,
 }
 data class AnalysisSnapshot(val task:AnalysisTask?=null,val report:DuplicateReport?=null,val moods:List<MoodPhoto>?=null,val error:String?=null)
 
-internal class AnalysisStore(context:Context):SQLiteOpenHelper(context.applicationContext,"gimbo-analysis.db",null,1) {
+/** Alle teilen sich eine Verbindung: ein langer Start der Duplikatsuche ließ die Stimmungsanalyse sonst nach 2,5 s mit „database is locked“ scheitern. */
+internal class AnalysisStore(context:Context):AutoCloseable {
+    private val database=shared(context)
+    private val readableDatabase get()=database.readableDatabase
+    private val writableDatabase get()=database.writableDatabase
+    override fun close() {} // bleibt für die anderen offen
+    private companion object {
+        private var open:Pair<String,Database>?=null
+        fun shared(context:Context):Database=synchronized(this) {
+            val path=context.applicationContext.getDatabasePath("gimbo-analysis.db").path
+            open?.takeIf {it.first==path}?.second ?: Database(context).also {open?.second?.close();open=path to it}
+        }
+    }
+    private class Database(context:Context):SQLiteOpenHelper(context.applicationContext,"gimbo-analysis.db",null,1) {
     override fun onCreate(db:SQLiteDatabase) {
         db.execSQL("CREATE TABLE jobs (kind TEXT PRIMARY KEY, id TEXT NOT NULL, similar INTEGER NOT NULL, archived INTEGER NOT NULL, status TEXT NOT NULL, comparing INTEGER NOT NULL, done INTEGER NOT NULL, total INTEGER NOT NULL, error TEXT, result TEXT)")
         db.execSQL("CREATE TABLE sources (job TEXT NOT NULL, position INTEGER NOT NULL, media TEXT NOT NULL, PRIMARY KEY(job, position))")
@@ -26,6 +39,7 @@ internal class AnalysisStore(context:Context):SQLiteOpenHelper(context.applicati
         db.execSQL("CREATE TABLE members_found (job TEXT NOT NULL, group_position INTEGER NOT NULL, position INTEGER NOT NULL, value TEXT NOT NULL, PRIMARY KEY(job, group_position, position))")
     }
     override fun onUpgrade(db:SQLiteDatabase,oldVersion:Int,newVersion:Int)=error("Unsupported analysis database version")
+    }
     fun task(kind:AnalysisKind):AnalysisTask? = readableDatabase.query("jobs",null,"kind=?",arrayOf(kind.name),null,null,null).use { c ->
         if(!c.moveToFirst()) null else AnalysisTask(c.getString(c.getColumnIndexOrThrow("id")),kind,c.getInt(c.getColumnIndexOrThrow("similar"))!=0,
             c.getInt(c.getColumnIndexOrThrow("archived"))!=0,AnalysisStatus.valueOf(c.getString(c.getColumnIndexOrThrow("status"))),

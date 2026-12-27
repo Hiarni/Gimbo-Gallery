@@ -79,6 +79,13 @@ class AnalysisStoreTest {
             assertEquals(true to null,store.checkpoint(task,"mood","b"))
         }
     }
+    // Duplikatsuche und Stimmungen schreiben gleichzeitig: wer fertig ist, darf dem anderen die Verbindung nicht schließen
+    @Test fun storesShareOneConnectionThatStaysOpen() {
+        val first=AnalysisStore(context);first.task(AnalysisKind.MOODS)
+        AnalysisStore(context).use {it.task(AnalysisKind.DUPLICATES)}
+        val field=AnalysisStore::class.java.getDeclaredField("database").apply {isAccessible=true}
+        assertSame(field.get(first),field.get(AnalysisStore(context)));assertNull(first.task(AnalysisKind.MOODS))
+    }
     @Test fun explicitPauseCannotBeOverwrittenByALateCompletion() {
         AnalysisStore(context).use {store->
             val task=store.create(AnalysisKind.DUPLICATES,media)
