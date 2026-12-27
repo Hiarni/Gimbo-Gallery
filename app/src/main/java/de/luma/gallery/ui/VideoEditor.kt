@@ -138,7 +138,7 @@ fun VideoEditor(item: GalleryMedia, vm: GalleryViewModel, session: EditorSession
     var selected by rememberSaveable(session.token) { mutableStateOf("primary") }
     var page by rememberSaveable(session.token) { mutableStateOf(VideoToolPage.CLIPS) }
     var timelinePreview by rememberSaveable(session.token) { mutableStateOf(true) }
-    var previewPositionMs by remember { mutableLongStateOf(0) }
+    var previewPositionMs by remember { mutableLongStateOf(0) }; var previewSeek by remember { mutableIntStateOf(0) }
     var play by remember { mutableIntStateOf(0) }; var played by remember { mutableIntStateOf(0) }; var error by remember { mutableStateOf<String?>(null) }
     // Gespeichert: Androids Rückfrage zum Überschreiben liefert ihr Ergebnis nach dem Drehen nur an einen noch vorhandenen Knopf
     var confirm by rememberSaveable { mutableStateOf(false) }; var projectDialog by rememberSaveable { mutableStateOf(false) }
@@ -212,7 +212,7 @@ fun VideoEditor(item: GalleryMedia, vm: GalleryViewModel, session: EditorSession
     }
     val previewContent: @Composable (Modifier) -> Unit = { modifier ->
         Box(modifier.padding(8.dp)) {
-            if (timelinePreview) VideoCompositionPreview(item, draft, play, previewPositionMs, played, { played = it }) { error = it }
+            if (timelinePreview) VideoCompositionPreview(item, draft, play, previewPositionMs, previewSeek, played, { played = it }) { error = it }
             else active?.let { clip -> key(clip.id) { VideoPlayer(clip.source, clip.mute, clip.startMs, clip.endMs, play, { error = it }, draft, clip.speed, clip.volume, playHandled = played, onPlayHandled = { played = it }) } }
         }
     }
@@ -290,7 +290,7 @@ fun VideoEditor(item: GalleryMedia, vm: GalleryViewModel, session: EditorSession
             EditorSlider(strings.getString(R.string.audio_fade_in), draft.fadeInMs / 1000f, 0f..10f, { draft = draft.copy(fadeInMs = (it * 1000).toLong()) }, { commit(draft) })
             EditorSlider(strings.getString(R.string.audio_fade_out), draft.fadeOutMs / 1000f, 0f..10f, { draft = draft.copy(fadeOutMs = (it * 1000).toLong()) }, { commit(draft) })
             }
-            VideoToolPage.ADVANCED -> VideoAdvancedControls(item, draft, { draft = it }, { commit(draft) }, ::commit, { error = it }, { previewPositionMs = it; timelinePreview = true; played = play })
+            VideoToolPage.ADVANCED -> VideoAdvancedControls(item, draft, { draft = it }, { commit(draft) }, ::commit, { error = it }, { previewPositionMs = it; previewSeek++; timelinePreview = true; played = play }, scope, { current }, importing) { importing = it }
             }
             } }
             EditorToolStrip(VideoToolPage.entries, page, strings.getString(R.string.editor2_video_tools), { it.icon }, { strings.getString(it.labelRes) }) { page = it }

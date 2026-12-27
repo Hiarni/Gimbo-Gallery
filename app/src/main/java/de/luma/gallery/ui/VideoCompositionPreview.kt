@@ -24,20 +24,21 @@ import kotlinx.coroutines.flow.conflate
 import kotlin.coroutines.resume
 
 @Composable
-fun VideoCompositionPreview(item: GalleryMedia, recipe: VideoRecipe, playRequest: Int, seekMs: Long = 0, playHandled: Int = 0, onPlayHandled: (Int) -> Unit = {}, onError: (String) -> Unit) {
+fun VideoCompositionPreview(item: GalleryMedia, recipe: VideoRecipe, playRequest: Int, seekMs: Long = 0, seekRequest: Int = 0, playHandled: Int = 0, onPlayHandled: (Int) -> Unit = {}, onError: (String) -> Unit) {
     VideoPreview(item.uri, onError) { onFailure ->
-        CompositionSession(item, recipe, playRequest, seekMs, playHandled, onPlayHandled, onFailure)
+        CompositionSession(item, recipe, playRequest, seekMs to seekRequest, playHandled, onPlayHandled, onFailure)
     }
 }
 
 @androidx.annotation.OptIn(UnstableApi::class, androidx.media3.common.util.ExperimentalApi::class)
 @Composable
-private fun CompositionSession(item: GalleryMedia, recipe: VideoRecipe, playRequest: Int, seekMs: Long, playHandled: Int, onPlayHandled: (Int) -> Unit, onFailure: (Exception) -> Unit) {
+private fun CompositionSession(item: GalleryMedia, recipe: VideoRecipe, playRequest: Int, seekRequest: Pair<Long, Int>, playHandled: Int, onPlayHandled: (Int) -> Unit, onFailure: (Exception) -> Unit) {
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current
     val currentFailure by rememberUpdatedState(onFailure)
     val liveRecipe by rememberUpdatedState(recipe)
-    val liveSeek by rememberUpdatedState(seekMs)
+    // Stelle samt Zähler: dieselbe Stelle noch einmal antippen springt wieder dorthin
+    val liveSeek by rememberUpdatedState(seekRequest)
     val livePlay by rememberUpdatedState(playRequest)
     val liveHandled by rememberUpdatedState(playHandled)
     val played by rememberUpdatedState(onPlayHandled)
@@ -99,7 +100,7 @@ private fun CompositionSession(item: GalleryMedia, recipe: VideoRecipe, playRequ
                 val replay = play > lastPlay
                 val position = when {
                     replay -> 0L
-                    seeking -> seek
+                    seeking -> seek.first
                     else -> player.currentPosition
                 }.coerceIn(0, (duration - 1).coerceAtLeast(0))
                 val playing = (replay || !seeking && player.playWhenReady) && liveOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
