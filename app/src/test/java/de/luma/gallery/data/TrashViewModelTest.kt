@@ -121,6 +121,11 @@ class TrashViewModelTest {
         val private = java.io.File(RuntimeEnvironment.getApplication().filesDir, "secret.jpg").apply { writeBytes(byteArrayOf(1)) }
         vm.openExternal(de.luma.gallery.ExternalKind.VIEW, android.net.Uri.fromFile(private), "image/jpeg").join()
         assertNull(vm.external.value)
+        // Auch nicht mit dem Zusatz der eigenen Widgets
+        val app = RuntimeEnvironment.getApplication(); val inbox = java.io.File(app.filesDir, "vault-inbox").apply { mkdirs() }
+        val secret = java.io.File(inbox, "a.jpg").apply { writeBytes(byteArrayOf(1)) }
+        vm.openExternal(de.luma.gallery.ExternalKind.VIEW, android.net.Uri.parse("content://${app.packageName}.project-sources/vault_inbox/${secret.name}"), "image/jpeg", inApp = true).join()
+        assertNull(vm.external.value)
     }
 
     // Verschoben: die Kopie hat eine neue ID, Favorit, Archiv und Alben ziehen mit (auch wenn die neue ID schon im Album war)

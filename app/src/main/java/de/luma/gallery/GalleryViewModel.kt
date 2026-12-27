@@ -729,7 +729,7 @@ class GalleryViewModel @JvmOverloads constructor(application: Application,
     fun openExternal(kind: ExternalKind, uri: Uri, type: String?, inApp: Boolean = false) = viewModelScope.launch {
         try {
             // Nur content://: ein file://-Pfad öffnete Dateien mit den Rechten der Galerie, auch ihre eigenen privaten (wie beim Tresor-Eingang)
-            requireMessage(uri.scheme == android.content.ContentResolver.SCHEME_CONTENT && (inApp || !de.luma.gallery.data.VaultInbox.internalFile(getApplication(), uri)), R.string.image_open_failed)
+            requireMessage(uri.scheme == android.content.ContentResolver.SCHEME_CONTENT && !de.luma.gallery.data.VaultInbox.internalFile(getApplication(), uri), R.string.image_open_failed)
             val item = state.value.media.find { it.id == uri.toString() }
                 ?: kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { repository.describe(uri, fallbackMime = type) }
             external.value = ExternalRequest(kind, item, inApp = inApp)
