@@ -78,14 +78,14 @@ class DocumentTools(context: Context) {
     } catch (_: Exception) { false }
     // Cloud-Anbieter liefern zuerst oft eine unvollständige Liste („lädt noch“): fehlende Einträge gälten sonst als gelöscht.
     // Nur die Ordneransicht darf sie zeigen (partial); alles, was kopiert, sichert oder vergleicht, fragt bis zu 10 s neu und gibt dann auf
-    suspend fun children(parent: Uri, limit: Int = 5000, partial: Boolean = false, loadingRetries: Int = 20): List<DocumentEntry> = withContext(Dispatchers.IO) {
+    suspend fun children(parent: Uri, limit: Int = 5000, partial: Boolean = false, loadingRetries: Int = 20, onIncomplete: () -> Unit = {}): List<DocumentEntry> = withContext(Dispatchers.IO) {
         val result = mutableListOf<DocumentEntry>()
         val query = DocumentsContract.buildChildDocumentsUriUsingTree(parent, DocumentsContract.getDocumentId(parent))
         var attempt = 0
         while (true) {
             result.clear()
             val loading = resolver.query(query, COLUMNS, android.os.Bundle(), null)?.use { cursor ->
-                if (!partial && cursor.extras?.getBoolean(DocumentsContract.EXTRA_LOADING) == true) return@use true
+                if (cursor.extras?.getBoolean(DocumentsContract.EXTRA_LOADING) == true) { if (!partial) return@use true; onIncomplete() }
                 while (cursor.moveToNext()) {
                     currentCoroutineContext().ensureActive()
                     requireMessage(result.size < limit, R.string.folder_too_large)

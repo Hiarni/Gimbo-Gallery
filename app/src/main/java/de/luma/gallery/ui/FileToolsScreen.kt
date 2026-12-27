@@ -82,14 +82,23 @@ fun FileToolsScreen(onBack: () -> Unit, onChanged: () -> Unit,requestedFolder:St
             } finally { localBusy = false; progress = null }
         }
     }
+    // Cloud-Anbieter liefern oft erst eine Teilliste und laden nach
+    var incomplete by remember {mutableStateOf(false)}
     suspend fun reload() {
         stack.lastOrNull()?.let {uri->
             val loadedParent=tools.describe(uri)
-            val loadedEntries=tools.children(uri,partial=true)
-            if(stack.lastOrNull()==uri) {entries=loadedEntries;parent=loadedParent}
+            var more=false
+            val loadedEntries=tools.children(uri,partial=true) {more=true}
+            if(stack.lastOrNull()==uri) {entries=loadedEntries;parent=loadedParent;incomplete=more}
         }
     }
     LaunchedEffect(Unit) {if(stack.isNotEmpty()) run {reload()}}
+    // Bis zu 10 s von selbst vervollständigen, ohne die Bedienung zu sperren
+    LaunchedEffect(incomplete,stack.lastOrNull()) {
+        if(!incomplete) return@LaunchedEffect
+        repeat(20) {kotlinx.coroutines.delay(500);if(!localBusy) runCatching {reload()}}
+        incomplete=false
+    }
     var seenEvent by rememberSaveable {mutableLongStateOf(TransferController.state.value.event)}
     LaunchedEffect(transfer.event) {if(transfer.event!=seenEvent) {seenEvent=transfer.event;status=transfer.message;runCatching {reload()};onChanged()}}
     fun grant(uri: Uri) {
@@ -168,7 +177,8 @@ fun FileToolsScreen(onBack: () -> Unit, onChanged: () -> Unit,requestedFolder:St
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         status?.let { Text(it) }
         if(parent!=null && parent?.uri==stack.lastOrNull()) {
-            if(entries.isEmpty()) Box(Modifier.weight(1f)) {EmptyState(Icons.Rounded.FolderOff,strings.getString(R.string.file_tools_empty_title),strings.getString(R.string.file_tools_empty_hint))}
+            if(incomplete && !busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+            if(entries.isEmpty()) Box(Modifier.weight(1f)) {if(!incomplete) EmptyState(Icons.Rounded.FolderOff,strings.getString(R.string.file_tools_empty_title),strings.getString(R.string.file_tools_empty_hint))}
             else folderScrollStates.SaveableStateProvider(stack.last().toString()) {
             LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(entries, key = { it.uri.toString() }) { item ->
@@ -211,7 +221,7 @@ fun FileToolsScreen(onBack: () -> Unit, onChanged: () -> Unit,requestedFolder:St
         confirmButton = { TextButton(onClick = {
             val selected = renamed; val value = name; naming = false
             run {val current=requireNotNull(stack.lastOrNull());TransferController.startDocumentAction(context,if(selected==null) de.luma.gallery.data.DocumentAction.CREATE else de.luma.gallery.data.DocumentAction.RENAME,current,selected,value)}
-        }, enabled = runCatching { documentName(name) }.isSuccess) { Text(strings.getString(R.string.save)) } },
+        }, enabled = !busy && runCatching { documentName(name) }.isSuccess) { Text(strings.getString(R.string.save)) } },
         dismissButton = { TextButton(onClick = { naming = false }) { Text(strings.getString(R.string.cancel)) } })
     val selected = source; val target = destination
     // Abgebrochen: das eben erteilte Zielrecht wieder abgeben, außer es ist der gerade geöffnete Ordner
@@ -230,7 +240,7 @@ fun FileToolsScreen(onBack: () -> Unit, onChanged: () -> Unit,requestedFolder:St
             run {
                 TransferController.start(context, selected.uri, target.uri, move, stack.lastOrNull())
             }
-        }, enabled = target.directory && target.canCreate) { Text(strings.getString(R.string.confirm)) } },
+        }, enabled = !busy && target.directory && target.canCreate) { Text(strings.getString(R.string.confirm)) } },
         dismissButton = { TextButton(onClick = ::dropTarget) { Text(strings.getString(R.string.cancel)) } })
 }
 
