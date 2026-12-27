@@ -27,6 +27,7 @@ import de.luma.gallery.model.VirtualAlbum
 import de.luma.gallery.model.TrashMedia
 import de.luma.gallery.model.MediaAction
 import de.luma.gallery.model.PendingMediaAction
+import de.luma.gallery.model.SYSTEM_REQUEST_LIMIT
 import de.luma.gallery.model.checkedMediaAction
 import android.os.Build
 import de.luma.gallery.model.AppSettings
@@ -104,7 +105,6 @@ class GalleryViewModel @JvmOverloads constructor(application: Application,
     var albumDefaultColumns: Int? = null
     var handledReplaceEvent = de.luma.gallery.data.ExportController.state.value.event
     var handledTransferEvent = de.luma.gallery.data.TransferController.state.value.event
-    var trashPrompted = false
     internal var mediaRequest: de.luma.gallery.ui.MediaRequest? = null
     // Originale, die nach der Standort-Freigabe gelöscht werden: übersteht das Drehen während der Systemabfrage
     internal var vaultLocationPending: List<de.luma.gallery.data.VaultItem>? = null
@@ -593,11 +593,16 @@ class GalleryViewModel @JvmOverloads constructor(application: Application,
         }
         return null
     }
+    // Android nimmt höchstens SYSTEM_REQUEST_LIMIT Medien je Anfrage: mehr läuft in mehreren Schritten, actionDone zählt die bestätigten
+    private var actionDone = 0
+    // Was die letzte Aktion wirklich erledigt hat; weniger als angefragt, wenn ein späterer Schritt abgelehnt wurde
+    var lastActionItems: List<GalleryMedia> = emptyList(); private set
     fun prepareMediaAction(action: MediaAction, items: List<GalleryMedia>): android.content.IntentSender? {
         if (!mediaActionAllowed()) return null
+        actionDone = 0
         return try {
             val pending = checkedMediaAction(action, items)
-            val sender = trashRepository.request(action, pending.items)
+            val sender = trashRepository.request(action, pending.items.take(SYSTEM_REQUEST_LIMIT))
             if (pending.action == MediaAction.TRASH && state.value.settings.trashDays > 0) trashRetention.record(pending.items, state.value.settings.trashDays)
             mutableState.update { it.copy(pendingMediaAction = pending) }
             sender
@@ -607,21 +612,49 @@ class GalleryViewModel @JvmOverloads constructor(application: Application,
         }
     }
 
-    fun completeMediaAction(success: Boolean, launchFailed: Boolean = false) {
+    /** Antwort auf eine Android-Anfrage; liefert die nächste, solange noch Medien übrig sind. */
+    fun confirmMediaAction(confirmed: Boolean): android.content.IntentSender? {
         val pending = state.value.pendingMediaAction
-        lastMediaActionSucceeded = success && pending != null
-        mutableState.update { it.copy(pendingMediaAction = null) }
-        if(success && pending!=null) {
-            if(pending.action==MediaAction.TRASH && state.value.settings.trashDays>0) trashRetention.record(pending.items,state.value.settings.trashDays)
-            else trashRetention.forget(pending.items)
-        } else if(pending?.action==MediaAction.TRASH) trashRetention.forget(pending.items)
-        refresh()
-        if (launchFailed) mutableMessages.tryEmit(strings.getString(R.string.android_confirmation_failed))
-        // Erfolgreiches Verschieben in den Papierkorb meldet die Oberfläche selbst, mit „Rückgängig“
-        else if (pending != null && !(success && pending.action==MediaAction.TRASH)) mutableMessages.tryEmit(if (success) strings.getString(R.string.system_action_completed) else strings.getString(R.string.action_canceled))
+        if (!confirmed || pending == null || actionDone + SYSTEM_REQUEST_LIMIT >= pending.items.size) { completeMediaAction(confirmed); return null }
+        actionDone += SYSTEM_REQUEST_LIMIT
+        return try { trashRepository.request(pending.action, pending.items.drop(actionDone).take(SYSTEM_REQUEST_LIMIT)) }
+            catch (_: Exception) { completeMediaAction(success = false, launchFailed = true); null }
     }
 
-    fun dueTrash(): List<GalleryMedia> = trashRetention.due(state.value.trash)
+    fun completeMediaAction(success: Boolean, launchFailed: Boolean = false) {
+        val pending = state.value.pendingMediaAction
+        val done = if (success) pending?.items.orEmpty() else pending?.items.orEmpty().take(actionDone)
+        actionDone = 0; lastActionItems = done
+        lastMediaActionSucceeded = pending != null && (success || done.isNotEmpty())
+        mutableState.update { it.copy(pendingMediaAction = null) }
+        if(pending!=null) {
+            if(done.isNotEmpty()) {
+                if(pending.action==MediaAction.TRASH && state.value.settings.trashDays>0) trashRetention.record(done,state.value.settings.trashDays)
+                else trashRetention.forget(done)
+            }
+            if(pending.action==MediaAction.TRASH && done.size<pending.items.size) trashRetention.forget(pending.items.drop(done.size))
+        }
+        refresh()
+        if (launchFailed) mutableMessages.tryEmit(strings.getString(R.string.android_confirmation_failed))
+        // Was geklappt hat, meldet die Oberfläche selbst: mit Anzahl, Größe und „Rückgängig“
+        else if (pending != null && !lastMediaActionSucceeded) mutableMessages.tryEmit(strings.getString(R.string.action_canceled))
+    }
+
+    // „Dateien“: andere Dateien, die nach dem Papierkorb-Schritt endgültig gelöscht werden sollen (eigenes Häkchen in der Rückfrage)
+    internal var folderOthers: List<de.luma.gallery.data.DocumentEntry> = emptyList()
+    // Zählt hoch, wenn sich der Inhalt eines Ordners geändert hat, damit „Dateien“ neu liest
+    val filesChanged = MutableStateFlow(0L)
+    fun finishFolderDelete(success: Boolean) {
+        val others = folderOthers; folderOthers = emptyList()
+        if (!success || others.isEmpty()) { filesChanged.update { it + 1 }; return }
+        viewModelScope.launch {
+            try {
+                val removed = de.luma.gallery.data.DeletePlanner(getApplication()).deleteOthers(others); val kept = others.size - removed
+                mutableMessages.emit(listOfNotNull(if (removed > 0) strings.getQuantityString(R.plurals.folder_others_deleted, removed, removed) else null,
+                    if (kept > 0) strings.getQuantityString(R.plurals.folder_others_failed, kept, kept) else null).joinToString("\n"))
+            } finally { filesChanged.update { it + 1 } }
+        }
+    }
 
     fun reloadSettings() {
         settingsJob?.cancel()

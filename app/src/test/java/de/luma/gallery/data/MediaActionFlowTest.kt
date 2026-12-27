@@ -97,6 +97,29 @@ class MediaActionFlowTest {
         assertTrue(vm.lastMediaActionSucceeded)
     }
 
+    // Android nimmt höchstens 2000 Medien je Anfrage: mehr läuft in Schritten, und ein Abbruch meldet nur, was schon erledigt ist
+    @Test fun aHugeTrashIsHandledInSeveralSystemRequests() = runBlocking {
+        await { !vm.state.value.settingsLoading && !vm.state.value.loading }
+        val many = (1L..4500L).map { item.copy(id = "content://media/external/images/media/$it", uri = Uri.parse("content://media/external/images/media/$it")) }
+        val sizes = { provider.requests.map { r -> r.second.getParcelable<android.content.ClipData>("clip_data")!!.itemCount } }
+        assertNotNull(vm.prepareMediaAction(MediaAction.DELETE, many))
+        assertNotNull(vm.confirmMediaAction(true)); assertNotNull(vm.confirmMediaAction(true))
+        assertEquals(listOf(2000, 2000, 500), sizes())
+        assertNotNull(vm.state.value.pendingMediaAction)
+        assertNull(vm.confirmMediaAction(true))
+        assertTrue(vm.lastMediaActionSucceeded); assertEquals(4500, vm.lastActionItems.size); assertNull(vm.state.value.pendingMediaAction)
+
+        val retention = TrashRetention(RuntimeEnvironment.getApplication())
+        assertNotNull(vm.prepareMediaAction(MediaAction.TRASH, many))
+        assertNotNull(vm.confirmMediaAction(true)); assertNull(vm.confirmMediaAction(false))
+        assertTrue(vm.lastMediaActionSucceeded); assertEquals(many.take(2000), vm.lastActionItems)
+        assertNotNull(retention.deadline(many[1999])); assertNull(retention.deadline(many[2000]))
+
+        assertNotNull(vm.prepareMediaAction(MediaAction.RESTORE, many.take(3)))
+        assertNull(vm.confirmMediaAction(false))
+        assertFalse(vm.lastMediaActionSucceeded); assertTrue(vm.lastActionItems.isEmpty())
+    }
+
     // Android 10: das System fragt je Foto; Abbruch beim zweiten lässt das erste gelöscht, die Oberfläche muss es als erledigt kennen
     @Test @Config(sdk = [29]) fun aLegacyDeleteCancelledHalfwayReportsWhatWasAlreadyDeleted() = runBlocking {
         provider.rows += TrashRepositoryTest.Row(1, trashed = false)

@@ -189,7 +189,14 @@ fun GalleryApp(vm: GalleryViewModel) {
     var sorting by remember {mutableStateOf(false)}
     var query by rememberSaveable { mutableStateOf("") }
     var recentSearches by rememberSaveable { mutableStateOf(listOf<String>()) }
-    var undoTrash by remember { mutableStateOf<List<GalleryMedia>?>(null) }
+    // Zurückzuholende Medien und ob sie aus dem Aussortieren stammen (dann geht auch die Bilanz zurück)
+    var undoTrash by remember { mutableStateOf<Pair<List<GalleryMedia>, Boolean>?>(null) }
+    var trashItem by rememberSaveable { mutableStateOf<String?>(null) }
+    // „Frist ändern“ kommt aus dem Papierkorb: Zurück führt wieder dorthin
+    var trashAfterSettings by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(settingsOpen) { if (!settingsOpen) trashAfterSettings = false }
+    var folderTrash by rememberSaveable { mutableStateOf<String?>(null) }
+    var manageOffer by rememberSaveable { mutableStateOf(false) }
     val uiScope = rememberCoroutineScope()
     var archivedOpen by rememberSaveable { mutableStateOf(false) }
     // Kopfzeile wie Material „enterAlways“; sie verbraucht den Scrollweg selbst, darum springt das Raster nicht
@@ -221,7 +228,7 @@ fun GalleryApp(vm: GalleryViewModel) {
     var moveChecking by remember { mutableStateOf(false) }
     val moveFinishing by vm.moveFinishing.collectAsStateWithLifecycle()
     var runningOrigin by rememberSaveable { mutableStateOf(ActionOrigin.PLAIN) }
-    var runningIds by rememberSaveable { mutableStateOf(emptyList<String>()) }
+    var runningIds by rememberIdList(boundedTransferIds) { emptyList() }
     // Größe der laufenden Dateiaktion für die Aussortier-Bilanz; vorher erfassen, danach fehlen die Dateien in der Bibliothek
     var runningBytes by rememberSaveable { mutableLongStateOf(0L) }
     var selection by remember { mutableStateOf(vm.gallerySelection) }
@@ -362,22 +369,42 @@ fun GalleryApp(vm: GalleryViewModel) {
             else {reviewDraft.read()?.let {applyReviewMarks(vm,it)};reviewDraft.clear();savedReview=null}
             vm.recordReview(bytes,ids.size)
         }
+        if(success && restore && origin==ActionOrigin.UNDO_REVIEW) vm.recordReview(-bytes,-ids.size)
+        if(origin==ActionOrigin.FOLDER) vm.finishFolderDelete(success && !partial)
         // Im Android-Dialog abgelehnt (Android 10 fragt je Datei, auch mittendrin): fragen wie bei den anderen Abbrüchen, statt still eine Kopie daraus zu machen
         if(origin==ActionOrigin.MOVE) {if(success && !partial) vm.finishMove(ids) else moveKeep=true}
     }
+    // Was wirklich passiert ist, mit Anzahl und Größe; aus dem Papierkorb-Schritt heraus mit „Rückgängig“
+    fun reportMediaAction(action: MediaAction, done: List<GalleryMedia>, origin: ActionOrigin, partial: Boolean) {
+        if (done.isEmpty()) return
+        val message = if (origin == ActionOrigin.MOVE && !partial) strings.getString(R.string.move_originals_removed) else mediaActionMessage(context, strings, action, done.size, done.sumOf { it.size.coerceAtLeast(0) }, partial)
+        uiScope.launch {
+            if (action == MediaAction.TRASH) {
+                if (snackbar.showSnackbar(message, strings.getString(R.string.undo), duration = SnackbarDuration.Long) == SnackbarResult.ActionPerformed) undoTrash = done to (origin == ActionOrigin.REVIEW)
+            } else snackbar.showSnackbar(message)
+        }
+        if (action != MediaAction.RESTORE && PermissionSetup.manageOffer(context)) { PermissionSetup.manageOffered(context); manageOffer = true }
+    }
+    fun finishMediaAction(pending: PendingMediaAction?, confirmed: Boolean) {
+        val origin = runningOrigin
+        val done = vm.lastActionItems
+        val partial = pending != null && done.isNotEmpty() && done.size < pending.items.size
+        if (partial) { runningIds = done.map { it.id }; runningBytes = done.sumOf { it.size.coerceAtLeast(0) } }
+        val ok = partial || mediaActionSucceeded(confirmed, vm.lastMediaActionSucceeded, pending != null, runningIds.isNotEmpty())
+        afterMediaAction(ok, pending?.action == MediaAction.RESTORE, partial)
+        if (ok && pending != null) reportMediaAction(pending.action, done, origin, partial)
+    }
+    lateinit var continueMediaAction: (android.content.IntentSender) -> Unit
     val trashLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
         val pending = vm.state.value.pendingMediaAction
         val confirmed = result.resultCode == Activity.RESULT_OK
-        val origin = runningOrigin
-        vm.completeMediaAction(confirmed)
-        val ok = mediaActionSucceeded(confirmed, vm.lastMediaActionSucceeded, pending != null, runningIds.isNotEmpty())
-        afterMediaAction(ok, pending?.action == MediaAction.RESTORE)
-        if (ok && pending?.action == MediaAction.TRASH) uiScope.launch {
-            if (origin != ActionOrigin.PLAIN) snackbar.showSnackbar(strings.getString(R.string.system_action_completed))
-            else if (snackbar.showSnackbar(strings.getString(R.string.moved_to_trash), strings.getString(R.string.undo), duration = SnackbarDuration.Long) == SnackbarResult.ActionPerformed)
-                undoTrash = pending.items
-        }
+        val next = vm.confirmMediaAction(confirmed)
+        if (next != null) continueMediaAction(next)
+        else finishMediaAction(pending, confirmed)
     }
+    continueMediaAction = { sender -> try { trashLauncher.launch(IntentSenderRequest.Builder(sender).build()) } catch (_: Exception) {
+        val pending = vm.state.value.pendingMediaAction
+        vm.completeMediaAction(success = false, launchFailed = true); finishMediaAction(pending, false) } }
     val legacyLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result -> vm.continueLegacyDelete(result.resultCode==Activity.RESULT_OK) }
     val legacySender by vm.legacySender.collectAsStateWithLifecycle()
     LaunchedEffect(legacySender) {
@@ -388,9 +415,10 @@ fun GalleryApp(vm: GalleryViewModel) {
     val legacyEvent by vm.legacyEvent.collectAsStateWithLifecycle()
     LaunchedEffect(legacyEvent) { if(legacyEvent>vm.handledLegacyEvent) {vm.handledLegacyEvent=legacyEvent
         // Abbruch mittendrin: die schon gelöschten Originale gelten als erledigt, sonst verlören ihre Kopien Alben, Favorit und Archiv
-        val done=vm.legacyDeleted
+        val done=vm.legacyDeleted;val origin=runningOrigin
         if(!vm.lastMediaActionSucceeded && done.isNotEmpty()) {runningIds=runningIds.filter {it in done};runningBytes=done.values.sum();afterMediaAction(true,partial=true)}
-        else afterMediaAction(vm.lastMediaActionSucceeded)} }
+        else afterMediaAction(vm.lastMediaActionSucceeded)
+        reportMediaAction(MediaAction.DELETE,done.map {(id,size)->GalleryMedia(id,android.net.Uri.parse(id),"","",0,false,0,size)},origin,!vm.lastMediaActionSucceeded)} }
     val requestAccess: () -> Unit = { permissionLauncher.launch(PermissionSetup.mediaPermissions().toTypedArray()) }
     val hasFullAccess = remember(permissionsVersion) { PermissionSetup.media(context) }
     val owner = LocalLifecycleOwner.current
@@ -466,9 +494,9 @@ fun GalleryApp(vm: GalleryViewModel) {
         vm.closeEditor()
     }
     var mediaRequest by remember { mutableStateOf(vm.mediaRequest) }
-    // Rückgängig verdrängt keine offene Anfrage (z. B. fällige Papierkorb-Einträge)
+    // Rückgängig verdrängt keine offene Anfrage
     LaunchedEffect(undoTrash) { undoTrash?.let {
-        if (mediaRequest == null && vm.state.value.pendingMediaAction == null) mediaRequest = MediaRequest(PendingMediaAction(MediaAction.RESTORE, it), ActionOrigin.PLAIN)
+        if (mediaRequest == null && vm.state.value.pendingMediaAction == null) mediaRequest = MediaRequest(PendingMediaAction(MediaAction.RESTORE, it.first), if (it.second) ActionOrigin.UNDO_REVIEW else ActionOrigin.PLAIN)
         else snackbar.showSnackbar(strings.getString(R.string.system_confirmation_busy))
         undoTrash = null } }
     SideEffect {vm.mediaRequest=mediaRequest}
@@ -484,11 +512,8 @@ fun GalleryApp(vm: GalleryViewModel) {
             requestMediaAction(PendingMediaAction(MediaAction.DELETE,transfer.moveSources),ActionOrigin.MOVE)
     }
     LaunchedEffect(trashOpen) { if (trashOpen) vm.refreshTrash() }
-    LaunchedEffect(state.trash,state.trashLoading,mediaRequest==null,transfer.moveSources.isEmpty(),foreign) {
-        if(!state.trashLoading && !foreign && !vm.trashPrompted && mediaRequest==null && transfer.moveSources.isEmpty() && vm.dueTrash().isNotEmpty()) {
-            vm.trashPrompted=true; requestMediaAction(PendingMediaAction(MediaAction.DELETE,vm.dueTrash()))
-        }
-    }
+    // Beim nächsten Öffnen beginnt der Papierkorb wieder oben
+    LaunchedEffect(trashOpen) { if (!trashOpen) { trashItem = null; scrollStates.removeState("trash") } }
     fun navigate(index:Int) {
         if(index!=page || album!=null || virtualAlbumId!=null || importsOpen || archivedOpen || creativeIds!=null || filter==MediaFilter.FAVORITES || filter==MediaFilter.SCREENSHOTS) {
             val targetFilter=when(index) {0->MediaFilter.PHOTOS;1->MediaFilter.VIDEOS;else->MediaFilter.ALL}
@@ -524,6 +549,14 @@ fun GalleryApp(vm: GalleryViewModel) {
             return@LaunchedEffect
         }
         pauseReview()
+        // Erinnerung „Papierkorb prüfen“: direkt dorthin
+        if (request == de.luma.gallery.OPEN_TRASH) {
+            if (!editing) { vm.dropExternalItem(); openedId = null; if (projectsOpen) { projectsOpen = false; vm.closeEditor() } }
+            duplicatesOpen = false; duplicatePreviewIds = null; creativeOpen = false; settingsOpen = false
+            filesOpen = false; managedFolder = null; managedFolderAction = null
+            if (!editing) { trashItem = null; trashOpen = true }
+            return@LaunchedEffect
+        }
         if (!editing) { vm.dropExternalItem(); openedId = null }
         if (request == "MOODS") { duplicatesOpen = false; duplicatePreviewIds = null; creativeOpen = true } else duplicatesOpen = true
         if (editing || vaultOpen || collageIds != null) uiScope.launch { snackbar.showSnackbar(strings.getString(R.string.analysis_results_waiting)) }
@@ -539,9 +572,9 @@ fun GalleryApp(vm: GalleryViewModel) {
             duplicatesOpen -> {duplicatesOpen=false;duplicatePreviewIds=null}
             creativeOpen -> creativeOpen=false
             filesOpen -> {filesOpen = false;managedFolder=null;managedFolderAction=null}
-            trashOpen -> trashOpen = false
+            trashOpen -> if (trashItem != null) trashItem = null else trashOpen = false
             projectsOpen -> { projectsOpen = false; vm.closeEditor() }
-            settingsOpen -> settingsOpen = false
+            settingsOpen -> { settingsOpen = false; if (trashAfterSettings) trashOpen = true }
             selection.isNotEmpty() -> selection = emptySet()
             archivedOpen -> navigate(backPage)
             creativeIds!=null -> {navigate(backPage);creativeOpen=true}
@@ -646,18 +679,27 @@ fun GalleryApp(vm: GalleryViewModel) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { CompositionLocalProvider(LocalSnackbarClearance provides snackbarClearance) {
             // Ab 600 dp (Tablet, aufgeklapptes Falt-Handy) Seitenleiste statt unterer Leiste
             val wide=androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp>=600
+            // Diese Ansichten füllen den ganzen Bildschirm in Schwarz und halten selbst Abstand zu Kamera und Systemleisten
+            val fullScreen=opened!=null || trashOpen && trashItem!=null && !vaultOpen && !duplicatesOpen && !creativeOpen && collageIds==null && reviewIds==null
             val navShown=!vaultOpen && !duplicatesOpen && !creativeOpen && collageIds==null && reviewIds==null && !settingsOpen && !projectsOpen && !trashOpen && !filesOpen && opened == null
             Scaffold(
                 contentWindowInsets = WindowInsets(0, 0, 0, 0),
                 snackbarHost = {
                     // Über Systemleiste, Tastatur und den unteren Leisten der offenen Seite; der Scaffold hebt nur um die eigene untere Leiste an
                     val lift = maxOf(WindowInsets.navigationBars.union(WindowInsets.ime).getBottom(LocalDensity.current), snackbarClearance.lift) - bottomBarHeight
-                    SnackbarHost(snackbar, Modifier.padding(bottom = with(LocalDensity.current) { lift.coerceAtLeast(0).toDp() }))
+                    Column(Modifier.padding(bottom = with(LocalDensity.current) { lift.coerceAtLeast(0).toDp() }), horizontalAlignment = Alignment.CenterHorizontally) {
+                        // Erst nach dem Löschen anbieten, wenn klar ist, wovon die Rede ist; mit erteilter Freigabe verschwindet die Karte
+                        if (manageOffer && remember(permissionsVersion) { !PermissionSetup.manageMedia(context) } && mediaRequest == null) ManageMediaOffer({
+                            manageOffer = false
+                            if (Build.VERSION.SDK_INT >= 31) runCatching { context.startActivity(Intent(android.provider.Settings.ACTION_REQUEST_MANAGE_MEDIA, android.net.Uri.fromParts("package", context.packageName, null))) }
+                        }, { manageOffer = false })
+                        SnackbarHost(snackbar)
+                    }
                 },
                 bottomBar = {
                     // Ohne untere Navigation übernimmt die Leiste selbst den Abstand zu den Systemtasten
-                    Column((if(wide) Modifier.navigationBarsPadding() else Modifier).onSizeChanged { bottomBarHeight = it.height }) {
-                    if(!filesOpen && !vaultOpen && !duplicatesOpen && !creativeOpen && opened==null && reviewIds==null && collageIds==null) GalleryTasks(state,transfer,vm,
+                    Column((if(wide && !fullScreen) Modifier.navigationBarsPadding() else Modifier).onSizeChanged { bottomBarHeight = it.height }) {
+                    if(!filesOpen && !vaultOpen && !duplicatesOpen && !creativeOpen && !fullScreen && reviewIds==null && collageIds==null) GalleryTasks(state,transfer,vm,
                         onFiles={trashOpen=false;filesOpen=true},onDuplicates={duplicatesOpen=true},onMoods={creativeOpen=true},onVault={vaultSources=emptyList();vaultOpen=true},onCloud={trashOpen=false;if(projectsOpen) {projectsOpen=false;vm.closeEditor()};settingsOpen=true})
                     if (navShown) Column {
                         if(picking!=null) Surface(Modifier.fillMaxWidth().padding(horizontal=12.dp),shape=RoundedCornerShape(24.dp),color=MaterialTheme.colorScheme.primaryContainer) {
@@ -688,15 +730,16 @@ fun GalleryApp(vm: GalleryViewModel) {
                     reviewIds!=null || filesOpen->null
                     duplicatesOpen->"duplicates"
                     creativeOpen->"creative"
-                    trashOpen->"trash"
+                    trashOpen->if(trashItem==null) "trash" else null
                     settingsOpen->"settings"
                     projectsOpen->"projects"
                     page==3 && album==null && virtualAlbumId==null && !importsOpen->"albums"
                     else->collectionKey()
                 }
-                Row(Modifier.padding(padding).fillMaxSize()) {
-                if(wide && navShown) GalleryRail(if(filter==MediaFilter.FAVORITES) -1 else page,::navigate)
-                Box(Modifier.weight(1f).then(if (opened == null) Modifier.statusBarsPadding().windowInsetsPadding(WindowInsets.safeDrawing.only(if(wide && navShown) WindowInsetsSides.End else WindowInsetsSides.Horizontal)).then(if(settingsOpen || projectsOpen || filesOpen || trashOpen) Modifier.navigationBarsPadding() else Modifier) else Modifier).fillMaxSize()) {
+                // Die seitliche Leiste reicht bis an den unteren Rand, nur ihr Inhalt hält Abstand
+                Row(Modifier.fillMaxSize()) {
+                if(wide && navShown) GalleryRail(if(filter==MediaFilter.FAVORITES) -1 else page,padding.calculateBottomPadding(),::navigate)
+                Box(Modifier.weight(1f).padding(padding).then(if (!fullScreen) Modifier.statusBarsPadding().windowInsetsPadding(WindowInsets.safeDrawing.only(if(wide && navShown) WindowInsetsSides.End else WindowInsetsSides.Horizontal)).then(if(settingsOpen || projectsOpen || filesOpen || trashOpen) Modifier.navigationBarsPadding() else Modifier) else Modifier).fillMaxSize()) {
                     val screenContent: @Composable () -> Unit = {
                     when {
                         vaultOpen -> VaultScreen(remember(state.media) {state.media.filter {!it.isDemo}},vaultSources,{vaultOpen=false;discardInbox();vaultSources=emptyList()},autoPlay=state.settings.autoPlayVideos) {originals->
@@ -763,15 +806,22 @@ fun GalleryApp(vm: GalleryViewModel) {
                             trashOpen=false;settingsOpen=false;filesOpen=false;managedFolder=null;managedFolderAction=null;if(projectsOpen) {projectsOpen=false;vm.closeEditor()}
                             keepBackPage();creativeIds=media.map {it.id};creativeTitle=title;creativeOpen=false;selection=emptySet();page=0;filter=MediaFilter.ALL;album=null;virtualAlbumId=null;importsOpen=false;archivedOpen=false;headerOffset=0f
                         }
+                        trashOpen && trashItem != null -> TrashViewer(state.trash, trashItem.orEmpty(), state.settings.trashSort, state.settingsReady && state.settings.autoPlayVideos,
+                            state.pendingMediaAction != null, onBack = { trashItem = null }, onAction = { action, items -> requestMediaAction(PendingMediaAction(action, items)) })
                         trashOpen -> TrashScreen(state.trash, state.trashLoading, state.trashError,
                             state.trashAccessLimited || !hasFullAccess, Build.VERSION.SDK_INT >= 30,
                             state.pendingMediaAction != null, onBack = { trashOpen = false },
                             onRefresh = vm::refreshTrash, onAccess = requestAccess,
                             onAction = { action, items -> requestMediaAction(PendingMediaAction(action, items)) },
                             columns = state.settings.trashColumns, sort = state.settings.trashSort, pinch = state.settings.pinchColumns,
-                            onView = { c, s -> vm.settings(state.settings.copy(trashColumns = c, trashSort = s)) })
-                        filesOpen -> FileToolsScreen(onBack = { filesOpen = false;managedFolder=null;managedFolderAction=null }, onChanged = vm::refresh,requestedFolder=managedFolder,requestedAction=managedFolderAction)
-                        settingsOpen -> SettingsScreen(state, sortChoice = vm.sortChoice.collectAsStateWithLifecycle().value, onSort = vm::sortMedia, onPermissions = { permissionSetup = true }, onCancelBackup = vm::cancelBackup, onSaveArchive = { saveArchive() }, onReadArchive = { archiveReader.launch(arrayOf("application/zip", "application/octet-stream")) }, onBack = { settingsOpen = false }, onSettings = vm::settings,
+                            onView = { c, s -> vm.settings(state.settings.copy(trashColumns = c, trashSort = s)) },
+                            days = state.settings.trashDays, onPeriod = { settingsRequest.value = "trash"; settingsOpen = true; trashOpen = false; trashAfterSettings = true }, onOpen = { trashItem = it.id })
+                        filesOpen -> FileToolsScreen(onBack = { filesOpen = false;managedFolder=null;managedFolderAction=null }, onChanged = vm::refresh,requestedFolder=managedFolder,requestedAction=managedFolderAction,
+                            useTrash=removalAction()==MediaAction.TRASH,changed=vm.filesChanged.collectAsStateWithLifecycle().value) {items,others->
+                                if(mediaRequest!=null || state.pendingMediaAction!=null) uiScope.launch {snackbar.showSnackbar(strings.getString(R.string.system_confirmation_busy))}
+                                else {vm.folderOthers=others;requestMediaAction(PendingMediaAction(MediaAction.TRASH,items),ActionOrigin.FOLDER)}
+                            }
+                        settingsOpen -> SettingsScreen(state, sortChoice = vm.sortChoice.collectAsStateWithLifecycle().value, onSort = vm::sortMedia, onPermissions = { permissionSetup = true }, onCancelBackup = vm::cancelBackup, onSaveArchive = { saveArchive() }, onReadArchive = { archiveReader.launch(arrayOf("application/zip", "application/octet-stream")) }, onBack = { settingsOpen = false; if (trashAfterSettings) trashOpen = true }, onSettings = vm::settings,
                             onImport = { importLauncher.launch(arrayOf("image/*", "video/*")) },
                             onTrash = { trashOpen = true }, onRetrySettings = vm::reloadSettings, onFiles = { filesOpen = true },
                             onSaveBackup = { backupWriter.launch("Gimbo-Galerie-Projekte.json") }, onReadBackup = { backupReader.launch(arrayOf("application/json", "application/octet-stream")) })
@@ -868,7 +918,10 @@ fun GalleryApp(vm: GalleryViewModel) {
                                     revision=state.thumbnailRevision,pinch=state.settings.pinchColumns,dragSelect=state.settings.dragSelect,
                                     onDeleteAlbums=vm::deleteAlbums,onManageFolder={managedFolder=it;managedFolderAction=null;filesOpen=true},
                                     columns=sessionAlbumColumns,onColumns={sessionAlbumColumns=it;vm.albumColumns=it;if(state.settings.rememberGrid) vm.settings(state.settings.copy(albumColumns=it))},
-                                    onFolderAction={name,action->managedFolder=name;managedFolderAction=action;filesOpen=true},importedReferences=state.importedReferences,
+                                    onFolderAction={name,action->
+                                        // Löschen braucht keine Ordnerfreigabe mehr: die Fotos und Videos kommen über Android in den Papierkorb
+                                        if(action==FolderAction.DELETE && removalAction()==MediaAction.TRASH && albumLibrary.any {it.folder==name && canManageMedia(it)}) folderTrash=name
+                                        else {managedFolder=name;managedFolderAction=action;filesOpen=true}},importedReferences=state.importedReferences,
                                     onVault={vaultSources=emptyList();vaultOpen=true},onSecureMedia={items->vaultSources=items;vaultOpen=true},onScreenshots=::openScreenshots,onCreative={creativeOpen=true},onDuplicates={duplicatesOpen=true},
                                     onTrash={trashOpen=true},onArchive=::openArchive,
                                     onFavorites={keepBackPage();page=2;filter=MediaFilter.FAVORITES;creativeIds=null;archivedOpen=false;importsOpen=false;headerOffset=0f;album=null;virtualAlbumId=null;selection=emptySet()},
@@ -936,8 +989,15 @@ fun GalleryApp(vm: GalleryViewModel) {
                 TextButton(onClick={moveKeep=false}) {Text(strings.getString(R.string.back))}
                 Button(onClick={moveKeep=false;vm.finishMove()}) {Text(strings.getString(R.string.move_keep_originals))}
             }) {Text(strings.getString(R.string.move_keep_originals_hint))}
+            folderTrash?.let {folder->
+                val items=remember(folder,state.media,state.archived) {state.media.filter {it.folder==folder && it.id !in state.archived && canManageMedia(it)}}
+                if(items.isEmpty()) {if(!state.loading) LaunchedEffect(folder) {folderTrash=null}}
+                else FolderTrashSheet(items.first().album,items,{folderTrash=null},{folderTrash=null
+                    if(mediaRequest!=null || state.pendingMediaAction!=null) uiScope.launch {snackbar.showSnackbar(strings.getString(R.string.system_confirmation_busy))}
+                    else requestMediaAction(PendingMediaAction(MediaAction.TRASH,items))}) {folderTrash=null;managedFolder=folder;managedFolderAction=FolderAction.DELETE;filesOpen=true}
+            }
             mediaRequest?.let { request -> val pending=request.action; MediaActionDialog(pending, moving=request.origin==ActionOrigin.MOVE,
-                auto=request.origin==ActionOrigin.PLAIN && Build.VERSION.SDK_INT>=30 && (pending.action==MediaAction.TRASH || pending.action==MediaAction.RESTORE), onDismiss = {
+                auto=request.origin in setOf(ActionOrigin.PLAIN,ActionOrigin.FOLDER,ActionOrigin.UNDO_REVIEW) && Build.VERSION.SDK_INT>=30 && (pending.action==MediaAction.TRASH || pending.action==MediaAction.RESTORE), onDismiss = {
                 mediaRequest = null
                 if(request.origin==ActionOrigin.MOVE) moveKeep=true
             }, onConfirm = {confirmedItems->
@@ -1062,7 +1122,18 @@ internal fun applyReviewMarks(vm:GalleryViewModel,session:ReviewSession) {
     vm.addFavorites(session.selected(ReviewAction.FAVORITE))
 }
 
-internal enum class ActionOrigin { PLAIN, MOVE, VAULT, DUPLICATES, REVIEW }
+internal enum class ActionOrigin { PLAIN, MOVE, VAULT, DUPLICATES, REVIEW, FOLDER, UNDO_REVIEW }
+
+// Zahl und Einheit bleiben beim Umbruch zusammen
+internal fun shortSize(context: android.content.Context, bytes: Long): String = android.text.format.Formatter.formatShortFileSize(context, bytes).replace(' ', '\u00a0')
+
+/** „12 Medien in den Papierkorb verschoben · 48 MB“ */
+internal fun mediaActionMessage(context: android.content.Context, strings: android.content.res.Resources, action: MediaAction, count: Int, bytes: Long, partial: Boolean): String {
+    val text = strings.getQuantityString(when (action) { MediaAction.TRASH -> R.plurals.media_trashed; MediaAction.RESTORE -> R.plurals.media_restored; MediaAction.DELETE -> R.plurals.media_deleted }, count, count)
+    val size = bytes.takeIf { it > 0 && action != MediaAction.RESTORE }?.let { shortSize(context, it) }
+        ?.let { if (action == MediaAction.DELETE) strings.getString(R.string.size_freed, it) else it }
+    return listOfNotNull(text, size).joinToString(" · ") + if (partial) ". " + strings.getString(R.string.media_rest_unchanged) else ""
+}
 
 @Composable
 private fun AppHeader(title: String?, onTrash:()->Unit, onSettings: () -> Unit, onImport: () -> Unit, onProjects: () -> Unit, onArchive: () -> Unit, onSort: () -> Unit,onCreative:()->Unit,onScreenshots:()->Unit,onDuplicates:()->Unit,onVault:()->Unit,counts:Map<String,Int>,library:List<GalleryMedia>,titleBelow:Boolean=false,leading:@Composable RowScope.()->Unit={}) {

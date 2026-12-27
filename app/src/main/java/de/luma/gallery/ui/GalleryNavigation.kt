@@ -15,6 +15,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import de.luma.gallery.R
 
@@ -44,9 +45,9 @@ internal fun GalleryNavigation(page:Int,labels:Boolean=true,onNavigate:(Int)->Un
 }
 
 @Composable
-internal fun GalleryRail(page:Int,onNavigate:(Int)->Unit) {
+internal fun GalleryRail(page:Int,bottom:Dp,onNavigate:(Int)->Unit) {
     val strings=appStrings()
-    NavigationRail(Modifier.fillMaxHeight(),containerColor=MaterialTheme.colorScheme.surfaceContainer,windowInsets=WindowInsets.safeDrawing.only(WindowInsetsSides.Top+WindowInsetsSides.Start)) {
+    NavigationRail(Modifier.fillMaxHeight(),containerColor=MaterialTheme.colorScheme.surfaceContainer,windowInsets=WindowInsets.safeDrawing.only(WindowInsetsSides.Top+WindowInsetsSides.Start).add(WindowInsets(bottom=bottom))) {
         Spacer(Modifier.weight(1f))
         navDestinations.forEach {(index,resource,icon)->
             NavigationRailItem(selected=page==index || index==0 && page==1,onClick={onNavigate(index)},icon={Icon(icon,null)},label={Text(strings.getString(resource))},

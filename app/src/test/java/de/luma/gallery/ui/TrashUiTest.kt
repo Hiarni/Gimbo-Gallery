@@ -17,7 +17,7 @@ import org.robolectric.annotation.GraphicsMode
 import org.robolectric.annotation.LooperMode
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [29], qualifiers = "de")
+@Config(sdk = [29], qualifiers = "de-w411dp-h891dp")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @LooperMode(LooperMode.Mode.PAUSED)
 class TrashUiTest {
@@ -25,46 +25,110 @@ class TrashUiTest {
     private val photo = GalleryMedia("1", Uri.EMPTY, "Foto.jpg", "Urlaub", 0)
     private val video = GalleryMedia("2", Uri.EMPTY, "Video.mp4", "Urlaub", 0, true)
 
-    @Test fun selectionTargetsChosenMediaAndWithoutSelectionActsOnAll() {
-        var requested: PendingMediaAction? = null
+    private fun hold(name: String) = compose.onNodeWithContentDescription(name, substring = true).performTouchInput { longClick() }
+
+    @Test fun tapOpensAndHoldingSelectsTheChosenMedia() {
+        var requested: PendingMediaAction? = null; var opened: GalleryMedia? = null
         compose.setContent { MaterialTheme { TrashScreen(listOf(TrashMedia(video), TrashMedia(photo)), false, null,
-            false, true, false, {}, {}, {}, { action, items -> requested = PendingMediaAction(action, items) }) } }
-        compose.onNodeWithText("Alle wiederherstellen").assertIsEnabled()
+            false, true, false, {}, {}, {}, { action, items -> requested = PendingMediaAction(action, items) }, onOpen = { opened = it }) } }
+        // Ohne Auswahl gibt es unten keine Knöpfe
+        compose.onNodeWithText("Zurückholen").assertDoesNotExist()
         compose.onNodeWithContentDescription("Foto.jpg", substring = true).performClick()
-        compose.onNodeWithText("1 von 2 ausgewählt").assertExists()
-        compose.onNodeWithText("Wiederherstellen").performClick()
+        compose.runOnIdle { assertEquals(photo, opened); opened = null }
+        hold("Foto.jpg")
+        compose.onNodeWithText("1 ausgewählt").assertExists()
+        compose.onNodeWithText("Zurückholen").performClick()
         compose.runOnIdle { assertEquals(PendingMediaAction(MediaAction.RESTORE, listOf(photo)), requested) }
-        compose.onNodeWithText("Auswahl aufheben").performClick()
-        compose.onNodeWithText("Papierkorb leeren").performClick()
-        compose.runOnIdle { assertEquals(PendingMediaAction(MediaAction.DELETE, listOf(photo, video)), requested) }
+        // Mit Auswahl schaltet Antippen um, statt zu öffnen
+        compose.onNodeWithContentDescription("Video.mp4", substring = true).performClick()
+        compose.onNodeWithText("2 ausgewählt").assertExists()
+        compose.onNodeWithText("Löschen").performClick()
+        compose.runOnIdle { assertEquals(PendingMediaAction(MediaAction.DELETE, listOf(photo, video)), requested); assertNull(opened) }
+    }
+
+    @Test fun emptyingAndRestoringAllCoverMoreThanOneSelectionLimit() {
+        val many = (1..450).map { TrashMedia(photo.copy(id = "$it", name = "f$it.jpg")) }
+        var requested: PendingMediaAction? = null
+        compose.setContent { MaterialTheme { TrashScreen(many, false, null, false, true, false, {}, {}, {}, { action, items -> requested = PendingMediaAction(action, items) }) } }
+        compose.onNodeWithText("Leeren").performClick()
+        compose.runOnIdle { assertEquals(MediaAction.DELETE, requested?.action); assertEquals(450, requested?.items?.size) }
+        compose.onNodeWithContentDescription("Mehr").performClick()
+        compose.onNodeWithText("Alle wiederherstellen").performClick()
+        compose.runOnIdle { assertEquals(MediaAction.RESTORE, requested?.action); assertEquals(450, requested?.items?.size) }
+        compose.onNodeWithContentDescription("Mehr").performClick()
+        compose.onNodeWithText("Alle auswählen").performClick()
+        compose.onNodeWithText("450 ausgewählt").assertExists()
+    }
+
+    @Test fun mediaThatExpiresSoonFormsItsOwnGroup() {
+        val now = System.currentTimeMillis()
+        val items = listOf(TrashMedia(photo, now + 2 * 86_400_000L), TrashMedia(video, now + 20 * 86_400_000L))
+        var sort by mutableStateOf(TrashSort.EXPIRES)
+        compose.setContent { MaterialTheme { TrashScreen(items, false, null, false, true, false, {}, {}, {}, { _, _ -> }, sort = sort) } }
+        compose.onNodeWithText("Läuft bald ab").assertExists(); compose.onNodeWithText("Später").assertExists()
+        compose.runOnIdle { sort = TrashSort.LARGEST }
+        compose.onNodeWithText("Später").assertDoesNotExist()
+        assertTrue(expiresSoon(now + 3 * 86_400_000L, now)); assertFalse(expiresSoon(now + 3 * 86_400_000L + 1, now)); assertFalse(expiresSoon(null, now))
+    }
+
+    @Test fun overdueMediaIsOfferedInsideTheTrashInsteadOfAtStart() {
+        val item = GalleryMedia("content://media/external/images/media/7", Uri.parse("content://media/external/images/media/7"), "alt.jpg", "A", 0)
+        de.luma.gallery.data.TrashRetention(compose.activity).record(listOf(item), 1, System.currentTimeMillis() - 2 * 86_400_000L)
+        var requested: PendingMediaAction? = null; var period = 0
+        var days by mutableStateOf(7)
+        var items by mutableStateOf(listOf(TrashMedia(item), TrashMedia(photo)))
+        compose.setContent { MaterialTheme { TrashScreen(items, false, null, false, true, false, {}, {}, {}, { a, i -> requested = PendingMediaAction(a, i) }, days = days, onPeriod = { period++ }) } }
+        compose.onNodeWithText("1 Medium ist länger hier als deine Frist.").assertExists()
+        compose.onNodeWithText("Endgültig löschen").performClick()
+        compose.runOnIdle { assertEquals(PendingMediaAction(MediaAction.DELETE, listOf(item)), requested); items = listOf(TrashMedia(photo)) }
+        compose.onNodeWithText("Nach 7 Tagen erinnert", substring = true).assertExists()
+        compose.runOnIdle { days = 30 }
+        compose.onNodeWithText("Bleibt bis zu 30 Tage", substring = true).assertExists()
+        compose.onNodeWithText("Frist ändern").performClick()
+        compose.runOnIdle { assertEquals(1, period) }
+    }
+
+    @Test fun viewerActsOnTheShownMediumAndClosesAfterTheLastOne() {
+        var requested: PendingMediaAction? = null; var closed = 0
+        var items by mutableStateOf(listOf(TrashMedia(photo), TrashMedia(photo.copy(id = "3", name = "G.jpg"))))
+        compose.setContent { MaterialTheme { TrashViewer(items, "3", TrashSort.EXPIRES, false, false, { closed++ }) { a, i -> requested = PendingMediaAction(a, i) } } }
+        compose.onNodeWithText("G.jpg").assertExists(); compose.onNodeWithText("2 / 2").assertExists()
+        compose.onNodeWithTag("trash_pager").performTouchInput { swipeRight() }
+        compose.onNodeWithText("Foto.jpg").assertExists()
+        compose.onNodeWithText("Zurückholen").performClick()
+        compose.runOnIdle { assertEquals(PendingMediaAction(MediaAction.RESTORE, listOf(photo)), requested); items = items.drop(1) }
+        compose.onNodeWithText("G.jpg").assertExists(); compose.runOnIdle { assertEquals(0, closed); items = emptyList() }
+        compose.runOnIdle { assertEquals(1, closed) }
     }
 
     @Test fun backClearsTheSelectionAndAReloadKeepsIt() {
         var items by mutableStateOf(listOf(TrashMedia(video), TrashMedia(photo)))
         compose.setContent { MaterialTheme { TrashScreen(items, false, null, false, true, false, {}, {}, {}, { _, _ -> }) } }
-        compose.onNodeWithContentDescription("Foto.jpg", substring = true).performClick()
+        hold("Foto.jpg")
         // Nach Prozessende ist die Liste kurz leer, bevor sie neu lädt
         compose.runOnIdle { items = emptyList() }
         compose.runOnIdle { items = listOf(TrashMedia(video), TrashMedia(photo)) }
-        compose.onNodeWithText("1 von 2 ausgewählt").assertExists()
+        compose.onNodeWithText("1 ausgewählt").assertExists()
         compose.runOnIdle { compose.activity.onBackPressedDispatcher.onBackPressed() }
-        compose.onNodeWithText("Papierkorb leeren").assertExists()
+        compose.onNodeWithText("Leeren").assertExists()
         assertFalse(compose.activity.isFinishing)
     }
 
-    @Test fun leavingWithTheArrowClearsTheSelectionForTheNextVisit() {
+    @Test fun theCrossClearsTheSelection() {
         var shown by mutableStateOf(true)
         compose.setContent { MaterialTheme {
             // Wie in der App: der Papierkorb behält seinen Zustand, während er geschlossen ist
             val holder=androidx.compose.runtime.saveable.rememberSaveableStateHolder()
             if (shown) holder.SaveableStateProvider("trash") { TrashScreen(listOf(TrashMedia(video), TrashMedia(photo)), false, null, false, true, false, { shown = false }, {}, {}, { _, _ -> }) }
         } }
-        compose.onNodeWithContentDescription("Foto.jpg", substring = true).performClick()
-        compose.onNodeWithText("1 von 2 ausgewählt").assertExists()
+        hold("Foto.jpg")
+        compose.onNodeWithText("1 ausgewählt").assertExists()
+        compose.onNodeWithContentDescription("Auswahl aufheben").performClick()
+        compose.onNodeWithText("1 ausgewählt").assertDoesNotExist()
         compose.onNodeWithContentDescription("Zurück").performClick()
-        compose.runOnIdle { shown = true }
-        compose.onNodeWithText("1 von 2 ausgewählt").assertDoesNotExist()
-        compose.onNodeWithText("Papierkorb leeren").assertExists()
+        compose.runOnIdle { assertFalse(shown); shown = true }
+        compose.onNodeWithText("1 ausgewählt").assertDoesNotExist()
+        compose.onNodeWithText("Leeren").assertExists()
     }
 
     @Test fun changingTheSortShowsTheTopOfTheNewOrder() {
@@ -80,6 +144,7 @@ class TrashUiTest {
     @Test fun mediaStripFollowsTheSwipedImage() {
         val many = (1..20).map { photo.copy(id = "$it", name = "f$it.jpg") }
         compose.setContent { MaterialTheme { MediaActionDialog(PendingMediaAction(MediaAction.DELETE, many), {}, {}) } }
+        compose.onNodeWithText("Einzeln prüfen").performClick()
         repeat(12) { compose.onNodeWithTag("confirm_pager").performTouchInput { swipeLeft() }; compose.waitForIdle() }
         compose.onNodeWithText("13 / 20").assertExists()
         compose.onNodeWithContentDescription("f13.jpg").assertIsDisplayed()
@@ -91,7 +156,7 @@ class TrashUiTest {
         val many = (1..4).map { TrashMedia(photo.copy(id = "$it", name = "f$it.jpg")) }
         compose.setContent { MaterialTheme { TrashScreen(many, false, null, false, true, false, {}, {}, {}, { _, _ -> }) } }
         compose.onNodeWithContentDescription("Mehr").assertIsDisplayed()
-        compose.onNodeWithContentDescription("Sortieren", substring = true).assertIsDisplayed()
+        compose.onNodeWithContentDescription("Ansicht").assertIsDisplayed()
     }
 
     @Test fun viewMenuSwitchesToListAndSortOrder() {
@@ -101,7 +166,7 @@ class TrashUiTest {
         compose.onNodeWithContentDescription("Ansicht").performClick()
         compose.onNodeWithText("Liste").performClick()
         compose.runOnIdle { assertEquals(1 to TrashSort.EXPIRES, view) }
-        compose.onNodeWithContentDescription("Sortieren", substring = true).performClick()
+        compose.onNodeWithContentDescription("Ansicht").performClick()
         compose.onNodeWithText("Größte zuerst").performClick()
         compose.runOnIdle { assertEquals(3 to TrashSort.LARGEST, view) }
     }
@@ -135,6 +200,8 @@ class TrashUiTest {
     @Test fun deletionPreviewLetsUsersReconsiderAndOnlyConfirmsRemainingItems() {
         var result=emptyList<GalleryMedia>()
         compose.setContent {MaterialTheme {MediaActionDialog(PendingMediaAction(MediaAction.TRASH,listOf(photo,video)),{}, {result=it})}}
+        compose.onNodeWithText("2 Medien in den Papierkorb?").assertExists()
+        compose.onNodeWithText("Einzeln prüfen").performClick()
         compose.onNodeWithContentDescription("Medium 1 von 2",substring=true).performClick()
         compose.onNodeWithText("1 Medium").assertExists()
         compose.onNodeWithText("In den Papierkorb").performClick()
@@ -142,8 +209,11 @@ class TrashUiTest {
     }
     @Test fun aCompletelyDeselectedPreviewDisablesDestructiveConfirmation() {
         var confirmed=false
-        compose.setContent {MaterialTheme {MediaActionDialog(PendingMediaAction(MediaAction.DELETE,listOf(photo)),{}, {confirmed=true})}}
-        compose.onNodeWithContentDescription("Medium 1 von 1",substring=true).performClick()
+        compose.setContent {MaterialTheme {MediaActionDialog(PendingMediaAction(MediaAction.DELETE,listOf(photo,video)),{}, {confirmed=true})}}
+        compose.onNodeWithText("Einzeln prüfen").performClick()
+        compose.onNodeWithContentDescription("Medium 1 von 2",substring=true).performClick()
+        compose.onNodeWithTag("confirm_pager").performTouchInput { swipeLeft() }
+        compose.onNodeWithContentDescription("Medium 2 von 2",substring=true).performClick()
         compose.onNodeWithText("Endgültig löschen").assertIsNotEnabled()
         compose.runOnIdle {assertFalse(confirmed)}
     }
@@ -152,7 +222,7 @@ class TrashUiTest {
         var confirmed = 0; var dismissed = 0
         compose.setContent { MaterialTheme { MediaActionDialog(PendingMediaAction(MediaAction.DELETE, listOf(photo)),
             { dismissed++ }, { confirmed++ }) } }
-        compose.onNodeWithContentDescription("Medium 1 von 1",substring=true).assertExists()
+        compose.onNodeWithText("1 Medium endgültig löschen?").assertExists()
         compose.runOnIdle { assertEquals(0, confirmed) }
         compose.onNodeWithText("Abbrechen").performClick()
         compose.runOnIdle { assertEquals(1, dismissed); assertEquals(0, confirmed) }
@@ -168,21 +238,73 @@ class TrashUiTest {
         compose.onNodeWithText("Medienzugriff verwalten").performClick()
         compose.runOnIdle { assertEquals(1, access) }
         compose.onNodeWithText("Alle wiederherstellen").assertDoesNotExist()
-        compose.onNodeWithText("Papierkorb leeren").assertDoesNotExist()
+        compose.onNodeWithText("Leeren").assertDoesNotExist()
     }
 
     @Test fun android10DisplaysUnsupportedStateWithoutDeleteControls() {
         compose.setContent { MaterialTheme { TrashScreen(listOf(TrashMedia(photo)), false, null, false, false, false,
             {}, {}, {}, { _, _ -> fail("Unsupported action") }) } }
         compose.onNodeWithText("Ab Android 11 verfügbar").assertExists()
-        compose.onNodeWithText("Papierkorb leeren").assertDoesNotExist()
+        compose.onNodeWithText("Leeren").assertDoesNotExist()
     }
 
     @Test fun pendingSystemActionPreventsRepeatedRequests() {
         compose.setContent { MaterialTheme { TrashScreen(listOf(TrashMedia(photo)), false, null, false, true, true,
             {}, {}, {}, { _, _ -> fail("Repeated request") }) } }
+        compose.onNodeWithText("Leeren").assertIsNotEnabled()
+        compose.onNodeWithContentDescription("Mehr").performClick()
         compose.onNodeWithText("Alle auswählen").assertIsNotEnabled()
         compose.onNodeWithText("Alle wiederherstellen").assertIsNotEnabled()
-        compose.onNodeWithText("Papierkorb leeren").assertIsNotEnabled()
+    }
+
+    @Config(qualifiers = "de-w320dp-h640dp")
+    @Test fun narrowScreensKeepEmptyingInTheMenu() {
+        var requested: PendingMediaAction? = null
+        compose.setContent { MaterialTheme { TrashScreen(listOf(TrashMedia(photo)), false, null, false, true, false, {}, {}, {}, { a, i -> requested = PendingMediaAction(a, i) }) } }
+        compose.onNodeWithText("Leeren").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Mehr").performClick()
+        compose.onNodeWithText("Ansicht").performClick()
+        compose.onNodeWithText("Liste").assertExists()
+        compose.onNodeWithText("Liste").performClick()
+        compose.onNodeWithContentDescription("Mehr").performClick()
+        compose.onNodeWithText("Papierkorb leeren").performClick()
+        compose.runOnIdle { assertEquals(PendingMediaAction(MediaAction.DELETE, listOf(photo)), requested) }
+    }
+
+    @Test fun confirmationNamesCountAndFreedSpace() {
+        compose.setContent { MaterialTheme { MediaActionDialog(PendingMediaAction(MediaAction.DELETE, listOf(photo.copy(size = 2_000_000), video.copy(size = 3_000_000))), {}, {}) } }
+        compose.onNodeWithText("2 Medien endgültig löschen?").assertExists()
+        compose.onNodeWithText("werden frei", substring = true).assertExists()
+        compose.onNodeWithText("2 endgültig löschen").assertIsEnabled()
+        val strings = de.luma.gallery.localization.localizedResources(compose.activity)
+        assertEquals("2 Medien im Papierkorb · 5,0 MB", mediaActionMessage(compose.activity, strings, MediaAction.TRASH, 2, 5_000_000, false).replace('\u00a0', ' '))
+        assertEquals("1 Medium endgültig gelöscht · 5,0 MB frei. Der Rest ist unverändert.", mediaActionMessage(compose.activity, strings, MediaAction.DELETE, 1, 5_000_000, true).replace('\u00a0', ' '))
+        assertEquals("3 Medien wiederhergestellt", mediaActionMessage(compose.activity, strings, MediaAction.RESTORE, 3, 5_000_000, false))
+    }
+
+    private fun entry(name: String, mime: String = "application/pdf") = de.luma.gallery.data.DocumentEntry(Uri.parse("content://docs/$name"), name, mime, 0, 1)
+
+    @Test fun folderDeletionUsesTheTrashAndOtherFilesNeedTheirOwnTick() {
+        val plan = de.luma.gallery.data.DeletePlan(entry("Urlaub", android.provider.DocumentsContract.Document.MIME_TYPE_DIR), listOf(photo, video), listOf(entry("a.pdf"), entry("b.jpg")), 1, 0, true)
+        val trashed = mutableListOf<Boolean>(); var forever = 0
+        compose.setContent { MaterialTheme { DeleteEntrySheet("Urlaub", true, plan, true, {}, { trashed += it }, { forever++ }) } }
+        compose.onNodeWithText("2 Fotos und Videos kommen in den Papierkorb", substring = true).assertExists()
+        compose.onNodeWithText("Darunter 1 Foto oder Video", substring = true).assertExists()
+        compose.onNodeWithText("In den Papierkorb").performClick()
+        compose.onNodeWithText("Auch 2 andere Dateien endgültig löschen").performClick()
+        compose.onNodeWithText("In den Papierkorb").performClick()
+        compose.runOnIdle { assertEquals(listOf(false, true), trashed); assertEquals(0, forever) }
+        compose.onNodeWithText("Stattdessen endgültig löschen").performClick()
+        compose.onNodeWithText("Der Ordner und 4 Dateien darin werden gelöscht.", substring = true).assertExists()
+        compose.onNodeWithText("Endgültig löschen").performClick()
+        compose.runOnIdle { assertEquals(1, forever) }
+    }
+
+    @Test fun withoutTrashTheSheetSaysSoAndWarnsAboutTrashedFilesInside() {
+        val plan = de.luma.gallery.data.DeletePlan(entry("Stick", android.provider.DocumentsContract.Document.MIME_TYPE_DIR), others = listOf(entry("a.pdf")), trashed = 3)
+        compose.setContent { MaterialTheme { DeleteEntrySheet("Stick", true, plan, true, {}, { fail("no trash") }, {}) } }
+        compose.onNodeWithText("An diesem Speicherort gibt es keinen Papierkorb.", substring = true).assertExists()
+        compose.onNodeWithText("Auch 3 Dateien aus dem Papierkorb", substring = true).assertExists()
+        compose.onNodeWithText("In den Papierkorb").assertDoesNotExist()
     }
 }

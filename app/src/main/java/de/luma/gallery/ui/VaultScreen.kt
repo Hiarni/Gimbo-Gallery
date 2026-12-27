@@ -107,10 +107,10 @@ fun VaultScreen(library:List<GalleryMedia>,initialSources:List<GalleryMedia>,onB
         TextButton(onClick={resetting=false}) {Text(strings.getString(R.string.cancel))}
         Button(onClick={resetting=false;operation {VaultController.reset(context);invalidated=false;error=null}},colors=ButtonDefaults.buttonColors(containerColor=MaterialTheme.colorScheme.error,contentColor=MaterialTheme.colorScheme.onError)) {Text(strings.getString(R.string.vault_reset))}
     }) {Text(strings.getString(R.string.vault_reset_hint))}
-    if(removing && chosen.isNotEmpty() && state.unlocked) CompactDialog(strings.getString(R.string.delete_action_title),{removing=false},actions={
-        TextButton(onClick={removing=false}) {Text(strings.getString(R.string.cancel))}
-        Button(onClick={removing=false;selected=emptySet();operation {VaultController.remove(context,chosen)}},colors=ButtonDefaults.buttonColors(containerColor=MaterialTheme.colorScheme.error,contentColor=MaterialTheme.colorScheme.onError)) {Text(strings.getString(R.string.permanently_delete))}
-    }) {Text(strings.getQuantityString(R.plurals.media_count,chosen.size,chosen.size));Text(strings.getString(R.string.vault_delete_hint))}
+    if(removing && chosen.isNotEmpty() && state.unlocked) ConfirmSheet(strings.getQuantityString(R.plurals.confirm_delete_title,chosen.size,chosen.size),{removing=false},
+        strings.getQuantityString(R.plurals.confirm_delete_button,chosen.size,chosen.size),{removing=false;selected=emptySet();operation {VaultController.remove(context,chosen)}},true) {
+        SheetText(strings.getString(R.string.vault_delete_hint))
+    }
     Column(Modifier.fillMaxSize().safeDrawingPadding()) {
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
             IconButton(onClick=onBack) {Icon(LumaIcons.ArrowBack,strings.getString(R.string.back))}

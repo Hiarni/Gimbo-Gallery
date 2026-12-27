@@ -140,8 +140,10 @@ fun AlbumsScreen(albums: List<VirtualAlbum>, library: List<GalleryMedia>, loadin
                     TextButton(onClick={editingShortcuts=true}) {Icon(LumaIcons.Tune,null,Modifier.size(18.dp));Spacer(Modifier.width(6.dp));Text(strings.getString(R.string.shortcuts_edit))}
                 }
                 if(sectionOpen("shortcuts")) {
-                // Quer und auf Tablets mehr Kacheln je Reihe statt vier gedehnte
-                val perRow=(contentWidth/88.dp).toInt().coerceIn(4,8)
+                // Quer und auf Tablets mehr Kacheln je Reihe statt vier gedehnte; gleich volle Reihen statt einer einzelnen Kachel am Ende
+                val most=(contentWidth/84.dp).toInt().coerceIn(4,8)
+                val rows=((tiles.size+most-1)/most).coerceAtLeast(1)
+                val perRow=((tiles.size+rows-1)/rows).coerceAtLeast(4)
                 tiles.chunked(perRow).forEach {row-> Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
                     row.forEach {(id,open,tile)-> key(id) {
                         Box(Modifier.weight(1f).clip(RoundedCornerShape(18.dp)).clickable(enabled=selection.isEmpty(),role=Role.Button,onClick=open).padding(vertical=6.dp).testTag("shortcut:$id")) {tile()}

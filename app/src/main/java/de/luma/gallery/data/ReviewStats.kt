@@ -27,11 +27,14 @@ class ReviewStats(private val file:AtomicFile,private val zone:TimeZone=TimeZone
         }.getOrDefault(emptyMap())
     }
 
+    // Negative Werte nehmen einen Eintrag zurück (Rückgängig), nie unter null
     fun record(time:Long,bytes:Long,count:Int) {
-        if(count<=0) return
+        if(count==0) return
         synchronized(lock) {
             val months=months().toMutableMap();val key=monthKey(time,zone)
-            months[key]=(months[key] ?: ReviewTally())+ReviewTally(bytes.coerceAtLeast(0),count)
+            val old=months[key] ?: ReviewTally()
+            val next=ReviewTally((old.bytes+if(count>0) bytes.coerceAtLeast(0) else bytes).coerceAtLeast(0),(old.count+count).coerceAtLeast(0))
+            if(next.count>0) months[key]=next else months.remove(key)
             val json=JSONObject();months.forEach {(month,tally)->json.put(month,JSONObject().put("bytes",tally.bytes).put("count",tally.count))}
             file.writeJson(JSONObject().put("months",json))
         }

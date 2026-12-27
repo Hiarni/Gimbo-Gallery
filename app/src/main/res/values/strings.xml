@@ -68,8 +68,6 @@
     <string name="curves">Curves</string>
     <string name="curves_hint">Drag points up or down. Alternatively, select a tone and use the slider.</string>
     <string name="dark_theme">Dark</string>
-    <string name="delete_action_hint">These items will be permanently deleted.</string>
-    <string name="delete_action_title">Delete permanently?</string>
     <string name="details">Details</string>
     <string name="device_folders">Folders on this device</string>
     <string name="duplicate_media_selection">A file was selected more than once.</string>
@@ -261,8 +259,6 @@
     <string name="reset_details">Reset details</string>
     <string name="reset_light">Reset light</string>
     <string name="restore">Restore</string>
-    <string name="restore_action_hint">These items will return to your gallery.</string>
-    <string name="restore_action_title">Restore items?</string>
     <string name="restore_project_source">The source is in trash. Restore it first. The project is preserved.</string>
     <string name="rgb">RGB</string>
     <string name="rotate_90">Rotate 90°</string>
@@ -293,7 +289,6 @@
     <string name="size">Size</string>
     <string name="source_in_trash">This source is in system trash.</string>
     <string name="storage_unavailable">Storage location unavailable.</string>
-    <string name="system_action_completed">System action completed. Refreshing the view.</string>
     <string name="system_action_unavailable">System action unavailable. Check media access and try again.</string>
     <string name="system_confirmation_busy">Processing Android confirmation …</string>
     <string name="system_theme">System</string>
@@ -313,8 +308,6 @@
     <string name="tint">Tint (green / magenta)</string>
     <string name="too_many_texts">Too many text objects.</string>
     <string name="trash">Trash</string>
-    <string name="trash_action_hint">You can restore these items from Trash.</string>
-    <string name="trash_action_title">Move to trash?</string>
     <string name="trash_android_10_hint">Android 10 has no system trash. This app does not permanently delete your media here.</string>
     <string name="trash_empty_hint">Trash is empty, or its items have not been shared with this app.</string>
     <string name="trash_empty_title">No visible items</string>
@@ -323,7 +316,6 @@
     <string name="trash_platform_unavailable">System trash is available on Android 11 or later.</string>
     <string name="trash_read_failed">System trash could not be read.</string>
 
-    <string name="trash_selected_count" tools:ignore="PluralsCandidate">%1$d of %2$d selected</string>
     <string name="trash_settings_hint">Restore deleted photos and videos or remove them permanently. System trash requires Android 11 or later.</string>
     <string name="unnamed">Untitled</string>
     <string name="unsupported_recipe">This project version is not supported yet.</string>
@@ -339,7 +331,6 @@
     <string name="yellow">Yellow</string>
     <string name="your_projects_title">Your projects.</string>
     <string name="undo">Undo</string>
-    <string name="moved_to_trash">Moved to trash</string>
     <string name="redo">Redo</string>
     <string name="markup">Draw</string>
     <string name="markup_brush">Brush</string>
@@ -669,9 +660,9 @@
     <string name="privacy_cloud">Folder/cloud backup is optional and starts only after you choose a destination and start or enable it. The selected provider processes files under its own policy. Disable automatic backup to stop scheduled transfers. Copies already uploaded remain with the provider until removed.</string>
     <string name="privacy_rights">The developer receives no personal data, so there is no stored data to disclose, correct or delete. You remove local data by clearing the app data or uninstalling the app. The terms and privacy policy of the chosen provider apply to optional cloud backups. Full privacy policy: github.com/Hiarni/Gimbo-Gallery/blob/main/PRIVACY.en.md</string>
     <string name="retention_days">Days (0 = delete immediately)</string>
-    <string name="retention_hint">Applies to media moved to trash in Gimbo Galerie from now on. When due, Gimbo Galerie requests Android confirmation to permanently delete them.</string>
+    <string name="retention_hint">Applies to media you move to trash from now on. When the period is over, the trash shows a reminder. The app never deletes on its own.</string>
     <string name="delete_immediately_hint">Skip trash for new delete actions. Permanent deletion still requires confirmation.</string>
-    <string name="retention_system_limit">Choose 1–30 days, or 0 for immediate deletion. Android sets its own maximum trash expiry; Gimbo Galerie cannot promise a longer system retention or silently delete other apps\' media.</string>
+    <string name="retention_system_limit">1–30 days, or 0 to delete immediately. After 30 days Android empties the trash itself.</string>
     <string name="trash_retention">Trash retention</string>
     <string name="trash_due_title">Trash retention has expired</string>
     <plurals name="trash_due_hint">
@@ -689,7 +680,7 @@
     <string name="move_keep_originals_hint">The copies are already in the destination folder. If you keep the originals, the files exist twice.</string>
     <string name="move_keep_originals">Keep originals</string>
     <string name="preview_unavailable">Preview unavailable</string>
-    <string name="app_trash_deadline">Gimbo Galerie review due: %1$s (confirmation required)</string>
+    <string name="app_trash_deadline">Your period: %1$s</string>
     <string name="sort_media">Sort media</string>
     <string name="sort_date">Capture date</string>
     <string name="sort_name">File name</string>
@@ -713,8 +704,6 @@
     <string name="overwrite_keeps_original">Overwriting keeps the full resolution and the photo data (date, location, camera). Size and metadata choices only apply to copies.</string>
     <string name="overwrite_permission_hint">Write or metadata access was not granted. Your original is unchanged; grant access or save a copy.</string>
     <string name="copy_verify_failed">File verification failed. Recovery data has been retained.</string>
-    <string name="delete_folder_review">Permanently delete folder “%1$s” and ALL its contents? This folder operation bypasses the gallery trash.</string>
-    <string name="delete_file_review">Permanently delete “%1$s”? This file operation bypasses the gallery trash.</string>
     <string name="category_gallery">Gallery &amp; sorting</string>
     <string name="category_editor">Editor &amp; tool order</string>
     <string name="category_export">Saving &amp; notifications</string>
@@ -1259,4 +1248,99 @@
     <string name="frame_save">Save still image</string>
     <string name="frame_saved">Still image saved in the Gimbo Galerie folder.</string>
     <string name="frame_failed">The still image couldn\'t be saved.</string>
+    <string name="trash_empty_short">Empty</string>
+    <string name="trash_info">Items stay for up to 30 days, then Android deletes them.</string>
+    <plurals name="trash_info_days">
+        <item quantity="one">After %1$d day the trash reminds you; after 30 days Android deletes.</item>
+        <item quantity="other">After %1$d days the trash reminds you; after 30 days Android deletes.</item>
+    </plurals>
+    <string name="trash_change_period">Change period</string>
+    <string name="trash_later">Later</string>
+    <plurals name="trash_overdue">
+        <item quantity="one">%1$d item has been here longer than your period.</item>
+        <item quantity="other">%1$d items have been here longer than your period.</item>
+    </plurals>
+    <string name="trash_open_item">View</string>
+    <string name="trash_select_item">Select</string>
+    <string name="trash_item_gone">This item can\'t be displayed.</string>
+    <plurals name="confirm_delete_title">
+        <item quantity="one">Permanently delete %1$d item?</item>
+        <item quantity="other">Permanently delete %1$d items?</item>
+    </plurals>
+    <plurals name="confirm_trash_title">
+        <item quantity="one">Move %1$d item to trash?</item>
+        <item quantity="other">Move %1$d items to trash?</item>
+    </plurals>
+    <plurals name="confirm_restore_title">
+        <item quantity="one">Restore %1$d item?</item>
+        <item quantity="other">Restore %1$d items?</item>
+    </plurals>
+    <string name="confirm_delete_hint">This can\'t be undone.</string>
+    <string name="confirm_delete_hint_size">This can\'t be undone. Frees %1$s.</string>
+    <string name="confirm_trash_hint">They stay there for up to 30 days and can be restored.</string>
+    <plurals name="confirm_delete_button">
+        <item quantity="one">Delete permanently</item>
+        <item quantity="other">Delete %1$d permanently</item>
+    </plurals>
+    <string name="confirm_one_by_one">Check one by one</string>
+    <plurals name="media_trashed">
+        <item quantity="one">%1$d item in trash</item>
+        <item quantity="other">%1$d items in trash</item>
+    </plurals>
+    <plurals name="media_restored">
+        <item quantity="one">%1$d item restored</item>
+        <item quantity="other">%1$d items restored</item>
+    </plurals>
+    <plurals name="media_deleted">
+        <item quantity="one">%1$d item permanently deleted</item>
+        <item quantity="other">%1$d items permanently deleted</item>
+    </plurals>
+    <string name="size_freed">%1$s freed</string>
+    <string name="media_rest_unchanged">The rest is unchanged.</string>
+    <string name="move_originals_removed">Moved. The originals have been removed.</string>
+    <string name="manage_offer_title">Android asks every time?</string>
+    <string name="manage_offer_hint">Allow media management and you delete without this second question. Undo still works.</string>
+    <string name="not_now">Not now</string>
+    <string name="folder_delete_title">Delete folder “%1$s”?</string>
+    <string name="file_delete_title">Delete “%1$s”?</string>
+    <plurals name="folder_delete_media">
+        <item quantity="one">%1$d photo or video goes to the trash and stays there for up to 30 days.</item>
+        <item quantity="other">%1$d photos and videos go to the trash and stay there for up to 30 days.</item>
+    </plurals>
+    <string name="folder_delete_stays">The folder itself stays until the trash is emptied, because Android keeps the files there.</string>
+    <string name="folder_delete_album_rest">Other files in the folder are not touched.</string>
+    <string name="folder_delete_manage">Delete the whole folder instead …</string>
+    <string name="file_delete_media">It goes to the trash and stays there for up to 30 days.</string>
+    <plurals name="folder_delete_others">
+        <item quantity="one">Also permanently delete %1$d other file</item>
+        <item quantity="other">Also permanently delete %1$d other files</item>
+    </plurals>
+    <string name="folder_delete_others_hint">Otherwise they stay in the folder.</string>
+    <plurals name="folder_delete_unindexed">
+        <item quantity="one">Includes %1$d photo or video the trash can\'t take.</item>
+        <item quantity="other">Includes %1$d photos or videos the trash can\'t take.</item>
+    </plurals>
+    <string name="delete_forever_instead">Delete permanently instead</string>
+    <string name="folder_delete_forever_title">Permanently delete folder “%1$s”?</string>
+    <string name="file_delete_forever_title">Permanently delete “%1$s”?</string>
+    <plurals name="folder_delete_forever_hint">
+        <item quantity="one">The folder and %1$d file in it will be deleted.</item>
+        <item quantity="other">The folder and %1$d files in it will be deleted.</item>
+    </plurals>
+    <string name="folder_delete_empty">The folder is empty.</string>
+    <plurals name="folder_delete_in_trash">
+        <item quantity="one">%1$d file from the trash is still stored in this folder and will be lost too.</item>
+        <item quantity="other">%1$d files from the trash are still stored in this folder and will be lost too.</item>
+    </plurals>
+    <string name="no_trash_here">There is no trash at this location.</string>
+    <string name="folder_delete_checking">Checking contents …</string>
+    <plurals name="folder_others_deleted">
+        <item quantity="one">%1$d other file permanently deleted</item>
+        <item quantity="other">%1$d other files permanently deleted</item>
+    </plurals>
+    <plurals name="folder_others_failed">
+        <item quantity="one">%1$d other file couldn\'t be deleted and is still there.</item>
+        <item quantity="other">%1$d other files couldn\'t be deleted and are still there.</item>
+    </plurals>
+    <string name="trash_bring_back">Restore</string>
 </resources>

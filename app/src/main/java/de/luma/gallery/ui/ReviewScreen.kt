@@ -191,7 +191,7 @@ fun ReviewScreen(ids:List<String>,media:List<GalleryMedia>,settings:AppSettings,
                     Icon(action.icon,null,Modifier.size(14.dp),tint=reviewTint(action));Text(ids.size.toString(),style=MaterialTheme.typography.labelMedium)}}
                 val removed=tally.firstOrNull {it.first==ReviewAction.REMOVE}?.second.orEmpty()
                 val freed=remember(removed,byId) {removed.sumOf {byId[it]?.size?.coerceAtLeast(0) ?: 0L}}
-                if(freed>0) Text(strings.getString(R.string.review_freed,android.text.format.Formatter.formatShortFileSize(androidx.compose.ui.platform.LocalContext.current,freed)),
+                if(freed>0) Text(strings.getString(R.string.review_freed,shortSize(androidx.compose.ui.platform.LocalContext.current,freed)),
                     style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.onSurfaceVariant,maxLines=1,overflow=TextOverflow.Ellipsis)
             }
         }
@@ -376,7 +376,7 @@ private fun ReviewPhotoDeck(item:GalleryMedia?,next:GalleryMedia?,settings:AppSe
                     Column(Modifier.clearAndSetSemantics {}) {
                         Text(dateFormat.format(java.util.Date(item.timestamp)),color=Color.White,style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.SemiBold,maxLines=1,overflow=TextOverflow.Ellipsis)
                         Text(if(series!=null) strings.getQuantityString(R.plurals.review_series_photos,series.photos.size,series.photos.size)+" · "+strings.getString(if(series.checking) R.string.review_series_checking else R.string.review_series_hint)
-                            else listOfNotNull(item.album.takeIf {it.isNotBlank()},item.size.takeIf {it>0}?.let {android.text.format.Formatter.formatShortFileSize(context,it)}).joinToString(" · "),
+                            else listOfNotNull(item.album.takeIf {it.isNotBlank()},item.size.takeIf {it>0}?.let {shortSize(context,it)}).joinToString(" · "),
                             color=Color.White.copy(alpha=.8f),style=MaterialTheme.typography.bodySmall,maxLines=2,overflow=TextOverflow.Ellipsis)
                     }
                     if(series!=null) SeriesStrip(series)

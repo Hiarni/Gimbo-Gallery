@@ -37,6 +37,13 @@ class ReviewStatsTest {
         // Neuer Monat ohne Aussortieren: Monat leer, Gesamtsumme bleibt
         assertEquals(ReviewStatsSummary(ReviewTally(),ReviewTally(2_000,7)),reopened.summary(firstOfDecember+40L*86_400_000))
     }
+    @Test fun undoTakesTheRoundBackAndNeverGoesBelowZero() {
+        stats().record(firstOfDecember,300,1);stats().record(firstOfDecember,700,4)
+        stats().record(firstOfDecember,-700,-4)
+        assertEquals(ReviewTally(300,1),stats().months()["2026-12"])
+        stats().record(firstOfDecember,-900,-9)
+        assertNull(stats().summary(firstOfDecember))
+    }
     @Test fun aDamagedFileCountsAsEmptyAndIsReplacedOnTheNextRound() {
         val file=File(folder.root,"broken.json").apply {writeText("{nope")}
         assertTrue(stats(file).months().isEmpty())

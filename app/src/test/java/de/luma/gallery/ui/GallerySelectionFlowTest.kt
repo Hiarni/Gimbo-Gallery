@@ -301,7 +301,7 @@ class GallerySelectionFlowTest {
         compose.onNodeWithContentDescription("Auswahlaktionen").performScrollToNode(hasText("Collage erstellen"))
         compose.onNodeWithText("Collage erstellen").performClick()
         compose.waitUntil(10_000) { compose.onAllNodesWithContentDescription("Collagevorschau").fetchSemanticsNodes().isNotEmpty() }
-        for (request in listOf("MOODS", de.luma.gallery.Notices.OPEN_SETTINGS, de.luma.gallery.OPEN_REVIEW)) {
+        for (request in listOf("MOODS", de.luma.gallery.Notices.OPEN_SETTINGS, de.luma.gallery.OPEN_REVIEW, de.luma.gallery.OPEN_TRASH)) {
             compose.runOnIdle { vm.launchRequest.value = request }
             compose.waitForIdle()
             compose.onNodeWithContentDescription("Collagevorschau").assertExists()
@@ -345,7 +345,7 @@ class GallerySelectionFlowTest {
     @Test fun aLaunchRequestOverAnExternalImageDoesNotCloseTheApp() {
         compose.setContent { GalleryApp(vm) }
         loaded()
-        for (request in listOf("DUPLICATES", de.luma.gallery.Notices.OPEN_SETTINGS, de.luma.gallery.OPEN_REVIEW)) {
+        for (request in listOf("DUPLICATES", de.luma.gallery.Notices.OPEN_SETTINGS, de.luma.gallery.OPEN_REVIEW, de.luma.gallery.OPEN_TRASH)) {
             compose.runOnIdle { vm.external.value = ExternalRequest(ExternalKind.VIEW, vm.state.value.media.first { !it.isVideo }) }
             compose.waitForIdle()
             compose.onNodeWithContentDescription("Diashow").assertExists()

@@ -69,9 +69,9 @@ class EnglishUiTest {
         val item = GalleryMedia("a", android.net.Uri.parse("content://media/external/images/media/1"), "Grüße.jpg", "Familie", 0)
         var confirmed = false; var canceled = false
         compose.setContent { MaterialTheme { MediaActionDialog(PendingMediaAction(MediaAction.DELETE, listOf(item)), { canceled = true }, { confirmed = true }) } }
-        compose.onNodeWithText("Delete permanently?").assertExists()
-        compose.onNodeWithText("1 item").assertExists()
-        compose.onNodeWithContentDescription("Item 1 of 1",substring=true).assertExists()
+        compose.onNodeWithText("Permanently delete 1 item?").assertExists()
+        compose.onNodeWithText("Delete permanently").assertIsEnabled()
+        compose.onNodeWithText("Check one by one").assertDoesNotExist()
         compose.onNodeWithText("Cancel").performClick()
         compose.runOnIdle { assertTrue(canceled); assertFalse(confirmed) }
     }

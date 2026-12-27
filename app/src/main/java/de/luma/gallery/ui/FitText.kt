@@ -13,7 +13,7 @@ import androidx.compose.ui.unit.sp
 /** Kurze Beschriftung in einer Zeile: bei großer Schrift kleiner statt mitten im Wort umbrechen oder abschneiden. */
 @Composable
 internal fun FitText(text: String, style: TextStyle, modifier: Modifier = Modifier, textAlign: TextAlign = TextAlign.Start) {
-    val sized = style.copy(color = style.color.takeOrElse { LocalContentColor.current }, textAlign = textAlign)
+    val sized = style.copy(color = style.color.takeOrElse { LocalContentColor.current }, textAlign = textAlign, letterSpacing = if (style.letterSpacing.value > 0) 0.sp else style.letterSpacing)
     BasicText(text, modifier, sized, maxLines = 1,
-        autoSize = TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = style.fontSize, stepSize = .5.sp))
+        autoSize = TextAutoSize.StepBased(minFontSize = 7.sp, maxFontSize = style.fontSize, stepSize = .5.sp))
 }

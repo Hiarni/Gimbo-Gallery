@@ -125,7 +125,7 @@ class TrashRepositoryTest {
         for (uri in invalid) assertThrows(IllegalArgumentException::class.java) {
             repository.request(MediaAction.DELETE, listOf(source.copy(uri = Uri.parse(uri))))
         }
-        for (items in listOf(emptyList(), listOf(source, source), (1..201).map { media(it.toLong()) },
+        for (items in listOf(emptyList(), listOf(source, source), (1..SYSTEM_REQUEST_LIMIT + 1).map { media(it.toLong()) },
             listOf(source.copy(isDemo = true)), listOf(source.copy(isVideo = true)))) {
             assertThrows(IllegalArgumentException::class.java) { repository.request(MediaAction.TRASH, items) }
         }

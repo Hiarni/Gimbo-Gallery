@@ -134,13 +134,13 @@ fun ReviewHome(media:List<GalleryMedia>,settings:AppSettings,resume:ReviewSessio
                     blurProgress?.let {(done,total)->strings.getString(R.string.review_progress,done,total)} ?: strings.getString(if(blurNone) R.string.review_blurry_none else R.string.review_blurry_hint),
                     cell.testTag("review_source_blurry"),blurProgress) {if(blurProgress==null && pools!=null) findBlurry()}
                 HomeCell.Series->SourceTile(LumaIcons.Burst,strings.getString(R.string.review_source_series),
-                    strings.getQuantityString(R.plurals.review_series_count,series.size,series.size)+" · "+android.text.format.Formatter.formatShortFileSize(context,pools?.seriesBytes ?: 0L),
+                    strings.getQuantityString(R.plurals.review_series_count,series.size,series.size)+" · "+shortSize(context,pools?.seriesBytes ?: 0L),
                     cell.testTag("review_source_series")) {onStartSeries(series)}
                 HomeCell.Months->SourceTile(LumaIcons.CalendarMonth,strings.getString(R.string.review_source_months),
                     strings.getQuantityString(R.plurals.review_months_count,months.size,months.size),cell.testTag("review_source_months")) {monthsOpen=true}
                 is HomeCell.Source->{val source=kind.source
                     SourceTile(source.icon,strings.getString(source.title),
-                        strings.getQuantityString(R.plurals.media_count,source.items.size,source.items.size)+(if(source.bytes>0) " · "+android.text.format.Formatter.formatShortFileSize(context,source.bytes) else ""),
+                        strings.getQuantityString(R.plurals.media_count,source.items.size,source.items.size)+(if(source.bytes>0) " · "+shortSize(context,source.bytes) else ""),
                         cell.testTag("review_source")) {onStart(source.items)}}
             }
         }}
@@ -217,7 +217,7 @@ private fun SourceTile(icon:ImageVector,title:String,subtitle:String,modifier:Mo
 private fun ReviewStatsCard(stats:de.luma.gallery.data.ReviewStatsSummary) {
     val strings=appStrings()
     val context=androidx.compose.ui.platform.LocalContext.current
-    fun size(bytes:Long)=android.text.format.Formatter.formatShortFileSize(context,bytes)
+    fun size(bytes:Long)=shortSize(context,bytes)
     Surface(shape=RoundedCornerShape(24.dp),color=MaterialTheme.colorScheme.surfaceContainerLow,modifier=Modifier.fillMaxWidth().testTag("review_stats")) {
         Row(Modifier.padding(horizontal=16.dp,vertical=12.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
             Icon(LumaIcons.CleanUp,null,Modifier.size(22.dp),tint=MaterialTheme.colorScheme.primary)

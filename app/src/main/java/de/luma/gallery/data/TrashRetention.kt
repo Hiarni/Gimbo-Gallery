@@ -21,7 +21,7 @@ class TrashRetention(context: Context) {
     fun due(items:List<TrashMedia>,now:Long=System.currentTimeMillis()):List<GalleryMedia> = items.filter {
         val due=prefs.getLong(key(it.media),Long.MAX_VALUE)
         due<=now
-    }.map { it.media }.take(MEDIA_ACTION_LIMIT)
+    }.map { it.media }
     private fun key(media:GalleryMedia)=media(media.uri.toString())
     private fun migrate() {
         val old=prefs.all.keys.filter { !it.startsWith(RECORDED) && media(it)!=it }

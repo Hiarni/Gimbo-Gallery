@@ -107,7 +107,7 @@ class TrashReminderWorker(context:Context,params:WorkerParameters):CoroutineWork
             if(due.isNotEmpty()) {
                 val strings=localizedResources(context);val manager=context.getSystemService(NotificationManager::class.java)
                 manager.createNotificationChannel(NotificationChannel("luma-trash",strings.getString(R.string.trash),NotificationManager.IMPORTANCE_DEFAULT))
-                val pending=PendingIntent.getActivity(context,23,Intent(context,MainActivity::class.java),PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+                val pending=PendingIntent.getActivity(context,23,Intent(context,MainActivity::class.java).setAction("de.luma.gallery.OPEN_TRASH").putExtra(de.luma.gallery.EXTRA_OPEN,de.luma.gallery.OPEN_TRASH),PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
                 try {manager.notify(2004,NotificationCompat.Builder(context,"luma-trash").setSmallIcon(R.drawable.ic_notification).setColor(de.luma.gallery.Notices.accent(context)).setContentTitle(strings.getString(R.string.trash_due_title))
                     .setContentText(strings.getQuantityString(R.plurals.trash_due_hint,due.size,due.size)).setContentIntent(pending).setAutoCancel(true).build())}catch(_:SecurityException) { }
             };Result.success()

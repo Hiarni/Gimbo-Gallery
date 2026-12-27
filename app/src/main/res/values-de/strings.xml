@@ -66,8 +66,6 @@
     <string name="curves">Kurven</string>
     <string name="curves_hint">Punkte nach oben oder unten ziehen. Alternativ einen Tonwert wählen und den Regler nutzen.</string>
     <string name="dark_theme">Dunkel</string>
-    <string name="delete_action_hint">Diese Medien werden endgültig gelöscht.</string>
-    <string name="delete_action_title">Endgültig löschen?</string>
     <string name="details">Details</string>
     <string name="device_folders">Ordner auf dem Gerät</string>
     <string name="duplicate_media_selection">Eine Datei wurde mehrfach ausgewählt.</string>
@@ -255,8 +253,6 @@
     <string name="reset_details">Details zurücksetzen</string>
     <string name="reset_light">Licht zurücksetzen</string>
     <string name="restore">Wiederherstellen</string>
-    <string name="restore_action_hint">Diese Medien werden wieder in der Galerie angezeigt.</string>
-    <string name="restore_action_title">Medien wiederherstellen?</string>
     <string name="restore_project_source">Die Quelle liegt im Papierkorb. Bitte zuerst wiederherstellen. Das Projekt bleibt erhalten.</string>
     <string name="rgb">RGB</string>
     <string name="rotate_90">90° drehen</string>
@@ -286,7 +282,6 @@
     <string name="size">Größe</string>
     <string name="source_in_trash">Diese Quelle befindet sich im Systempapierkorb.</string>
     <string name="storage_unavailable">Speicherort nicht verfügbar.</string>
-    <string name="system_action_completed">Systemaktion abgeschlossen. Die Ansicht wird aktualisiert.</string>
     <string name="system_action_unavailable">Systemaktion nicht verfügbar. Medienzugriff prüfen und erneut versuchen.</string>
     <string name="system_confirmation_busy">Android-Bestätigung wird bearbeitet …</string>
     <string name="system_theme">System</string>
@@ -305,8 +300,6 @@
     <string name="tint">Farbton (grün / magenta)</string>
     <string name="too_many_texts">Zu viele Textobjekte.</string>
     <string name="trash">Papierkorb</string>
-    <string name="trash_action_hint">Im Papierkorb kannst du diese Medien wiederherstellen.</string>
-    <string name="trash_action_title">In den Papierkorb?</string>
     <string name="trash_android_10_hint">Android 10 bietet keinen Systempapierkorb. Diese App löscht deine Medien hier nicht dauerhaft.</string>
     <string name="trash_empty_hint">Der Papierkorb ist leer oder die vorhandenen Medien sind für diese App nicht freigegeben.</string>
     <string name="trash_empty_title">Keine Einträge sichtbar</string>
@@ -314,7 +307,6 @@
     <string name="trash_min_android">Ab Android 11 verfügbar</string>
     <string name="trash_platform_unavailable">Der Systempapierkorb ist ab Android 11 verfügbar.</string>
     <string name="trash_read_failed">Der Systempapierkorb konnte nicht gelesen werden.</string>
-    <string name="trash_selected_count">%1$d von %2$d ausgewählt</string>
     <string name="trash_settings_hint">Gelöschte Fotos und Videos wiederherstellen oder endgültig entfernen. Systempapierkorb ab Android 11.</string>
     <string name="unnamed">Unbenannt</string>
     <string name="unsupported_recipe">Diese Projektversion wird noch nicht unterstützt.</string>
@@ -330,7 +322,6 @@
     <string name="yellow">Gelb</string>
     <string name="your_projects_title">Deine Projekte.</string>
     <string name="undo">Rückgängig</string>
-    <string name="moved_to_trash">In den Papierkorb verschoben</string>
     <string name="redo">Wiederholen</string>
     <string name="markup">Zeichnen</string>
     <string name="markup_brush">Freihand</string>
@@ -660,9 +651,9 @@
     <string name="privacy_cloud">Ordner-/Cloudsicherung ist optional und beginnt erst nach Zielwahl und Start oder Aktivierung. Der gewählte Anbieter verarbeitet Dateien nach eigenen Regeln. Automatische Sicherung ausschalten stoppt geplante Übertragungen. Bereits hochgeladene Kopien bleiben beim Anbieter, bis sie gelöscht werden.</string>
     <string name="privacy_rights">Der Entwickler erhält keine personenbezogenen Daten, daher gibt es keine gespeicherten Daten, die beauskunftet, berichtigt oder gelöscht werden müssten. Lokale Daten entfernst du über das Löschen der App-Daten oder die Deinstallation. Für optionale Cloudsicherungen gelten die Bedingungen und die Datenschutzerklärung des gewählten Anbieters. Vollständige Datenschutzerklärung: github.com/Hiarni/Gimbo-Gallery/blob/main/PRIVACY.md</string>
     <string name="retention_days">Tage (0 = sofort löschen)</string>
-    <string name="retention_hint">Gilt für ab jetzt in Gimbo Galerie in den Papierkorb verschobene Medien. Nach Ablauf fordert Gimbo Galerie die Android-Bestätigung zum endgültigen Löschen an.</string>
+    <string name="retention_hint">Gilt für Medien, die du ab jetzt in den Papierkorb legst. Nach Ablauf zeigt der Papierkorb einen Hinweis. Von selbst löscht die App nichts.</string>
     <string name="delete_immediately_hint">Bei neuen Löschaktionen den Papierkorb überspringen. Endgültiges Löschen benötigt weiterhin eine Bestätigung.</string>
-    <string name="retention_system_limit">Wähle 1–30 Tage oder 0 für sofortiges Löschen. Android legt die maximale Papierkorbfrist selbst fest; Gimbo Galerie kann weder eine längere Systemaufbewahrung versprechen noch fremde Medien still löschen.</string>
+    <string name="retention_system_limit">1–30 Tage oder 0 für sofortiges Löschen. Nach 30 Tagen räumt Android selbst auf.</string>
     <string name="trash_retention">Papierkorb-Aufbewahrung</string>
     <string name="trash_due_title">Papierkorbfrist abgelaufen</string>
     <plurals name="trash_due_hint">
@@ -680,7 +671,7 @@
     <string name="move_keep_originals_hint">Die Kopien liegen bereits im Zielordner. Behältst du die Originale, gibt es die Dateien doppelt.</string>
     <string name="move_keep_originals">Originale behalten</string>
     <string name="preview_unavailable">Vorschaubild nicht verfügbar</string>
-    <string name="app_trash_deadline">Gimbo Galerie-Frist: %1$s (Bestätigung erforderlich)</string>
+    <string name="app_trash_deadline">Deine Frist: %1$s</string>
     <string name="sort_media">Medien sortieren</string>
     <string name="sort_date">Aufnahmedatum</string>
     <string name="sort_name">Dateiname</string>
@@ -704,8 +695,6 @@
     <string name="overwrite_keeps_original">Beim Überschreiben bleiben die volle Auflösung und die Fotodaten (Datum, Ort, Kamera) erhalten. Größe und Metadaten gelten nur für Kopien.</string>
     <string name="overwrite_permission_hint">Schreib- oder Metadatenzugriff wurde nicht gewährt. Dein Original ist unverändert; erlaube den Zugriff oder speichere eine Kopie.</string>
     <string name="copy_verify_failed">Dateiprüfung fehlgeschlagen. Die Wiederherstellungsdaten bleiben erhalten.</string>
-    <string name="delete_folder_review">Ordner „%1$s“ und seinen GESAMTEN Inhalt endgültig löschen? Dieser Ordnervorgang umgeht den Galerie-Papierkorb.</string>
-    <string name="delete_file_review">„%1$s“ endgültig löschen? Dieser Dateivorgang umgeht den Galerie-Papierkorb.</string>
     <string name="category_gallery">Galerie &amp; Sortierung</string>
     <string name="category_editor">Editor &amp; Werkzeugreihenfolge</string>
     <string name="category_export">Speichern &amp; Benachrichtigungen</string>
@@ -1250,4 +1239,99 @@
     <string name="frame_save">Standbild speichern</string>
     <string name="frame_saved">Standbild im Ordner „Gimbo Galerie“ gespeichert.</string>
     <string name="frame_failed">Das Standbild ließ sich nicht speichern.</string>
+    <string name="trash_empty_short">Leeren</string>
+    <string name="trash_info">Bleibt bis zu 30 Tage, dann löscht Android es.</string>
+    <plurals name="trash_info_days">
+        <item quantity="one">Nach %1$d Tag erinnert dich der Papierkorb, nach 30 Tagen löscht Android.</item>
+        <item quantity="other">Nach %1$d Tagen erinnert dich der Papierkorb, nach 30 Tagen löscht Android.</item>
+    </plurals>
+    <string name="trash_change_period">Frist ändern</string>
+    <string name="trash_later">Später</string>
+    <plurals name="trash_overdue">
+        <item quantity="one">%1$d Medium ist länger hier als deine Frist.</item>
+        <item quantity="other">%1$d Medien sind länger hier als deine Frist.</item>
+    </plurals>
+    <string name="trash_open_item">Ansehen</string>
+    <string name="trash_select_item">Auswählen</string>
+    <string name="trash_item_gone">Dieses Medium lässt sich nicht anzeigen.</string>
+    <plurals name="confirm_delete_title">
+        <item quantity="one">%1$d Medium endgültig löschen?</item>
+        <item quantity="other">%1$d Medien endgültig löschen?</item>
+    </plurals>
+    <plurals name="confirm_trash_title">
+        <item quantity="one">%1$d Medium in den Papierkorb?</item>
+        <item quantity="other">%1$d Medien in den Papierkorb?</item>
+    </plurals>
+    <plurals name="confirm_restore_title">
+        <item quantity="one">%1$d Medium wiederherstellen?</item>
+        <item quantity="other">%1$d Medien wiederherstellen?</item>
+    </plurals>
+    <string name="confirm_delete_hint">Das lässt sich nicht rückgängig machen.</string>
+    <string name="confirm_delete_hint_size">Das lässt sich nicht rückgängig machen. %1$s werden frei.</string>
+    <string name="confirm_trash_hint">Dort bleiben sie bis zu 30 Tage und lassen sich wiederherstellen.</string>
+    <plurals name="confirm_delete_button">
+        <item quantity="one">Endgültig löschen</item>
+        <item quantity="other">%1$d endgültig löschen</item>
+    </plurals>
+    <string name="confirm_one_by_one">Einzeln prüfen</string>
+    <plurals name="media_trashed">
+        <item quantity="one">%1$d Medium im Papierkorb</item>
+        <item quantity="other">%1$d Medien im Papierkorb</item>
+    </plurals>
+    <plurals name="media_restored">
+        <item quantity="one">%1$d Medium wiederhergestellt</item>
+        <item quantity="other">%1$d Medien wiederhergestellt</item>
+    </plurals>
+    <plurals name="media_deleted">
+        <item quantity="one">%1$d Medium endgültig gelöscht</item>
+        <item quantity="other">%1$d Medien endgültig gelöscht</item>
+    </plurals>
+    <string name="size_freed">%1$s frei</string>
+    <string name="media_rest_unchanged">Der Rest ist unverändert.</string>
+    <string name="move_originals_removed">Verschoben. Die Originale sind entfernt.</string>
+    <string name="manage_offer_title">Android fragt jedes Mal nach?</string>
+    <string name="manage_offer_hint">Mit der Freigabe „Medien verwalten“ löschst du ohne diese zweite Abfrage. Rückgängig bleibt.</string>
+    <string name="not_now">Nicht jetzt</string>
+    <string name="folder_delete_title">Ordner „%1$s“ löschen?</string>
+    <string name="file_delete_title">„%1$s“ löschen?</string>
+    <plurals name="folder_delete_media">
+        <item quantity="one">%1$d Foto oder Video kommt in den Papierkorb und bleibt dort bis zu 30 Tage.</item>
+        <item quantity="other">%1$d Fotos und Videos kommen in den Papierkorb und bleiben dort bis zu 30 Tage.</item>
+    </plurals>
+    <string name="folder_delete_stays">Der Ordner selbst bleibt, bis der Papierkorb geleert ist, denn Android bewahrt die Dateien dort auf.</string>
+    <string name="folder_delete_album_rest">Andere Dateien im Ordner bleiben unberührt.</string>
+    <string name="folder_delete_manage">Stattdessen den ganzen Ordner löschen …</string>
+    <string name="file_delete_media">Kommt in den Papierkorb und bleibt dort bis zu 30 Tage.</string>
+    <plurals name="folder_delete_others">
+        <item quantity="one">Auch %1$d andere Datei endgültig löschen</item>
+        <item quantity="other">Auch %1$d andere Dateien endgültig löschen</item>
+    </plurals>
+    <string name="folder_delete_others_hint">Sonst bleiben sie im Ordner.</string>
+    <plurals name="folder_delete_unindexed">
+        <item quantity="one">Darunter %1$d Foto oder Video, das der Papierkorb nicht aufnehmen kann.</item>
+        <item quantity="other">Darunter %1$d Fotos oder Videos, die der Papierkorb nicht aufnehmen kann.</item>
+    </plurals>
+    <string name="delete_forever_instead">Stattdessen endgültig löschen</string>
+    <string name="folder_delete_forever_title">Ordner „%1$s“ endgültig löschen?</string>
+    <string name="file_delete_forever_title">„%1$s“ endgültig löschen?</string>
+    <plurals name="folder_delete_forever_hint">
+        <item quantity="one">Der Ordner und %1$d Datei darin werden gelöscht.</item>
+        <item quantity="other">Der Ordner und %1$d Dateien darin werden gelöscht.</item>
+    </plurals>
+    <string name="folder_delete_empty">Der Ordner ist leer.</string>
+    <plurals name="folder_delete_in_trash">
+        <item quantity="one">Auch %1$d Datei aus dem Papierkorb liegt noch in diesem Ordner und geht mit verloren.</item>
+        <item quantity="other">Auch %1$d Dateien aus dem Papierkorb liegen noch in diesem Ordner und gehen mit verloren.</item>
+    </plurals>
+    <string name="no_trash_here">An diesem Speicherort gibt es keinen Papierkorb.</string>
+    <string name="folder_delete_checking">Inhalt wird geprüft …</string>
+    <plurals name="folder_others_deleted">
+        <item quantity="one">%1$d andere Datei endgültig gelöscht</item>
+        <item quantity="other">%1$d andere Dateien endgültig gelöscht</item>
+    </plurals>
+    <plurals name="folder_others_failed">
+        <item quantity="one">%1$d andere Datei ließ sich nicht löschen und ist noch da.</item>
+        <item quantity="other">%1$d andere Dateien ließen sich nicht löschen und sind noch da.</item>
+    </plurals>
+    <string name="trash_bring_back">Zurückholen</string>
 </resources>

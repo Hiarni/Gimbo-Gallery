@@ -76,7 +76,7 @@ class MainActivity : AppCompatActivity() {
     private fun launchRequest(intent: Intent?, inApp: Boolean = false) {
         model.requestHandled=true
         intent?.getStringExtra("gimbo.analysis")?.takeIf {it=="DUPLICATES" || it=="MOODS"}?.let {model.launchRequest.value=it}
-        intent?.getStringExtra(EXTRA_OPEN)?.takeIf {it==OPEN_REVIEW}?.let {model.launchRequest.value=it}
+        intent?.getStringExtra(EXTRA_OPEN)?.takeIf {it==OPEN_REVIEW || it==OPEN_TRASH}?.let {model.launchRequest.value=it}
         if(intent?.getStringExtra(EXTRA_OPEN)==Notices.OPEN_SETTINGS) {de.luma.gallery.ui.settingsRequest.value=intent.getStringExtra(Notices.EXTRA_SECTION);model.launchRequest.value=Notices.OPEN_SETTINGS}
         // Teilen-Ziel "In den Tresor": eigener Eintrag (activity-alias), damit Teilen an die Galerie weiter den Editor öffnet
         if(intent?.component?.className?.endsWith(".VaultShare")==true && intent.action in listOf(Intent.ACTION_SEND,Intent.ACTION_SEND_MULTIPLE)) {

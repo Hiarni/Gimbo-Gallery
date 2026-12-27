@@ -39,7 +39,8 @@ private val documentEntrySaver = androidx.compose.runtime.saveable.listSaver<Doc
     restore = { DocumentEntry(it[0] as Uri, it[1] as String, it[2] as String, it[3] as Int, it[4] as Long) })
 
 @Composable
-fun FileToolsScreen(onBack: () -> Unit, onChanged: () -> Unit,requestedFolder:String?=null,requestedAction:FolderAction?=null) {
+fun FileToolsScreen(onBack: () -> Unit, onChanged: () -> Unit,requestedFolder:String?=null,requestedAction:FolderAction?=null,
+    useTrash:Boolean=false,changed:Long=0,onTrash:(List<de.luma.gallery.model.GalleryMedia>,List<DocumentEntry>)->Unit={_,_->}) {
     val context = LocalContext.current
     val strings = appStrings()
     val tools = remember { DocumentTools(context) }
@@ -88,11 +89,14 @@ fun FileToolsScreen(onBack: () -> Unit, onChanged: () -> Unit,requestedFolder:St
         stack.lastOrNull()?.let {uri->
             val loadedParent=tools.describe(uri)
             var more=false
-            val loadedEntries=tools.children(uri,partial=true) {more=true}
+            // Was im Papierkorb liegt, bewahrt Android unter eigenem Namen im selben Ordner auf: hier nicht als Datei zeigen
+            val loadedEntries=tools.children(uri,partial=true) {more=true}.filterNot {it.name.startsWith(".trashed-")}
             if(stack.lastOrNull()==uri) {entries=loadedEntries;parent=loadedParent;incomplete=more}
         }
     }
     LaunchedEffect(Unit) {if(stack.isNotEmpty()) run {reload()}}
+    val firstChange=remember {changed}
+    LaunchedEffect(changed) {if(changed!=firstChange && !localBusy) runCatching {reload()}}
     // Bis zu 10 s von selbst vervollständigen, ohne die Bedienung zu sperren
     LaunchedEffect(incomplete,stack.lastOrNull()) {
         if(!incomplete) return@LaunchedEffect
@@ -212,10 +216,16 @@ fun FileToolsScreen(onBack: () -> Unit, onChanged: () -> Unit,requestedFolder:St
         } else Spacer(Modifier.weight(1f))
         }
     }
-    deleting?.let {selected->AlertDialog(onDismissRequest={deleting=null},title={Text(strings.getString(R.string.delete))},
-        text={Column {Text(strings.getString(if(selected.directory) R.string.delete_folder_review else R.string.delete_file_review,selected.name));Text(selected.name,maxLines=2,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)}},
-        confirmButton={TextButton(onClick={deleting=null;run {TransferController.startDocumentAction(context,de.luma.gallery.data.DocumentAction.DELETE,requireNotNull(stack.lastOrNull()),selected)}},enabled=!busy,colors=ButtonDefaults.textButtonColors(contentColor=MaterialTheme.colorScheme.error)) {Text(strings.getString(R.string.delete))}},
-        dismissButton={TextButton(onClick={deleting=null}) {Text(strings.getString(R.string.cancel))}})}
+    deleting?.let {selected->
+        var plan by remember(selected) {mutableStateOf<de.luma.gallery.data.DeletePlan?>(null)}
+        LaunchedEffect(selected) {
+            try {plan=de.luma.gallery.data.DeletePlanner(context).plan(selected)}
+            catch(e:Exception) {if(e is CancellationException) throw e;deleting=null;error=e.userMessage(strings,R.string.file_action_failed)}
+        }
+        DeleteEntrySheet(selected.name,selected.directory,plan,useTrash,onDismiss={deleting=null},
+            onTrash={others->deleting=null;plan?.let {onTrash(it.media,if(others) it.others else emptyList())}},
+            onForever={deleting=null;run {TransferController.startDocumentAction(context,de.luma.gallery.data.DocumentAction.DELETE,requireNotNull(stack.lastOrNull()),selected)}})
+    }
     if (naming) AlertDialog(onDismissRequest = { naming = false }, title = { Text(strings.getString(if (renamed == null) R.string.create_folder else R.string.rename)) },
         text = { Column {OutlinedTextField(name, { name = it }, singleLine = true, label = { Text(strings.getString(R.string.file_name)) })} },
         confirmButton = { TextButton(onClick = {

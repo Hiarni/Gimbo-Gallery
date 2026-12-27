@@ -43,6 +43,9 @@ object PermissionSetup {
     fun location(ctx: Context) = granted(ctx, Manifest.permission.ACCESS_MEDIA_LOCATION)
     fun notifications(ctx: Context) = Build.VERSION.SDK_INT < 33 || granted(ctx, Manifest.permission.POST_NOTIFICATIONS)
     // Ab Android 12: Löschen, Papierkorb und Überschreiben ohne Systemdialog bei jedem Mal
+    // Das Angebot „Medien verwalten“ nach dem Löschen kommt genau einmal
+    fun manageOffer(ctx: Context) = Build.VERSION.SDK_INT >= 31 && !manageMedia(ctx) && !prefs(ctx).getBoolean("manage_offered", false)
+    fun manageOffered(ctx: Context) = prefs(ctx).edit().putBoolean("manage_offered", true).apply()
     fun manageMedia(ctx: Context) = Build.VERSION.SDK_INT < 31 || MediaStore.canManageMedia(ctx)
     fun installs(ctx: Context) = ctx.packageManager.canRequestPackageInstalls()
 

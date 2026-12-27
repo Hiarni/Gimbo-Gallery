@@ -9,6 +9,7 @@ import android.service.quicksettings.TileService
 
 internal const val EXTRA_OPEN = "gimbo.open"
 internal const val OPEN_REVIEW = "REVIEW"
+internal const val OPEN_TRASH = "TRASH"
 
 // Schnelleinstellung: öffnet die Galerie direkt auf dem Reiter „Aussortieren“
 class ReviewTileService : TileService() {

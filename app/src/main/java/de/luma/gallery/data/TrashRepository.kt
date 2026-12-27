@@ -61,6 +61,7 @@ class TrashRepository(private val context: Context) {
     fun request(action: MediaAction, items: List<GalleryMedia>): IntentSender {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) throw MessageStateException(R.string.trash_platform_unavailable)
         val checked = checkedMediaAction(action, items)
+        require(items.size <= SYSTEM_REQUEST_LIMIT)
         val uris = checked.items.map { it.uri }
         return when (action) {
             MediaAction.TRASH -> MediaStore.createTrashRequest(resolver, uris, true)

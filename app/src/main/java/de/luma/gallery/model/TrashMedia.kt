@@ -19,11 +19,13 @@ fun canManageMedia(item: GalleryMedia): Boolean {
         (path[3].toLongOrNull() ?: 0) > 0
 }
 
+// Obergrenze für Auswahlen in der Galerie; der Papierkorb selbst kennt keine und arbeitet in Schritten von SYSTEM_REQUEST_LIMIT
 const val MEDIA_ACTION_LIMIT = 200
+// Mehr nimmt Android in einer Anfrage nicht an
+const val SYSTEM_REQUEST_LIMIT = 2000
 
 fun checkedMediaAction(action: MediaAction, items: List<GalleryMedia>): PendingMediaAction {
     requireMessage(items.isNotEmpty(), R.string.select_media_first)
-    requireMessage(items.size <= MEDIA_ACTION_LIMIT, R.string.invalid_media_limit, MEDIA_ACTION_LIMIT)
     requireMessage(items.all(::canManageMedia), R.string.local_media_only)
     requireMessage(items.map { it.uri }.distinct().size == items.size, R.string.duplicate_media_selection)
     return PendingMediaAction(action, items.toList())
