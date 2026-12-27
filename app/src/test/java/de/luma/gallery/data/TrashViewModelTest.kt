@@ -129,6 +129,56 @@ class TrashViewModelTest {
         assertEquals(mapOf("album" to "new-1", "other" to "keep"), vm.state.value.settings.albumCovers)
     }
 
+    // Verschoben, während ein Projekt offen ist: der Editor arbeitet mit der neuen Adresse weiter und speichert ins Projekt
+    @Test fun anOpenProjectFollowsItsMovedPhoto() = runBlocking {
+        await { vm.state.value.settingsReady }
+        val source = GalleryMedia("content://media/external/images/media/7", Uri.parse("content://media/external/images/media/7"), "A.jpg", "Test", 0)
+        val to = "content://media/external/images/media/8"
+        val id = ProjectRepository(database).save(source, "Projekt", photo = PhotoRecipe())
+        vm.beginEditor(source); vm.saveProject("Projekt", false, photo = PhotoRecipe(quarterTurns = 1))
+        await { vm.state.value.editor?.projectId != null && !vm.state.value.savingProject }
+        val project = vm.state.value.editor!!.projectId!!; val before = vm.state.value.editor!!
+        vm.photoDraft(before, PhotoRecipe(quarterTurns = 2))
+        vm.remapMoved(mapOf(source.id to to))
+        val session = vm.state.value.editor!!
+        assertEquals(to, session.source.id); assertEquals(Uri.parse(to), session.source.uri); assertEquals(2, session.photo!!.quarterTurns); assertNotEquals(before.token, session.token)
+        vm.photoDraft(session, PhotoRecipe(quarterTurns = 3))
+        withTimeout(10_000) { while (ProjectRepository(database).find(project)?.photo?.quarterTurns != 3) delay(10) }
+        assertEquals(to, ProjectRepository(database).find(id)!!.source.id)
+        // Ein noch wartender Schreibvorgang der alten Sitzung (Editor inzwischen zu) landet unter der neuen Adresse, statt zu scheitern
+        vm.closeEditor(); vm.photoDraft(before, PhotoRecipe(quarterTurns = 1))
+        withTimeout(10_000) { while (ProjectRepository(database).find(project)?.photo?.quarterTurns != 1) delay(10) }
+        assertEquals(to, ProjectRepository(database).find(project)!!.source.id)
+    }
+    // Ein Original wird gerade lange gesichert: der Umzug wartet, Projekte lassen sich trotzdem öffnen
+    @Test fun projectsStayUsableWhileARemapWaits() = runBlocking {
+        await { vm.state.value.settingsReady }
+        val protection = ProjectSourceProtection(RuntimeEnvironment.getApplication(), database)
+        val held = CompletableDeferred<Unit>(); val release = CompletableDeferred<Unit>()
+        val busy = launch(Dispatchers.IO) { protection.remap(emptyMap()) { held.complete(Unit); release.await() } }
+        held.await()
+        val source = GalleryMedia("content://media/external/images/media/7", Uri.parse("content://media/external/images/media/7"), "A.jpg", "Test", 0)
+        val moving = launch(Dispatchers.Default) { vm.remapMoved(mapOf(source.id to "content://media/external/images/media/8")) }
+        delay(200)
+        vm.beginEditor(source); vm.saveProject("Projekt", false, photo = PhotoRecipe())
+        await { vm.state.value.editor?.projectId != null }
+        release.complete(Unit); busy.join(); moving.join()
+        assertEquals("content://media/external/images/media/8", ProjectRepository(database).find(vm.state.value.editor!!.projectId!!)!!.source.id)
+    }
+    @Test fun anOpenVideoProjectFollowsItsMovedExtraClip() = runBlocking {
+        await { vm.state.value.settingsReady }
+        fun video(n: Int) = "content://media/external/video/media/$n".let { GalleryMedia(it, Uri.parse(it), "$n.mp4", "Test", 0, true, 4000) }
+        val recipe = VideoRecipe(0, 4000, extraClips = listOf(VideoClip("clip", video(2), 0, 4000)))
+        vm.beginEditor(video(1)); vm.saveProject("Film", false, video = recipe)
+        await { vm.state.value.editor?.projectId != null && !vm.state.value.savingProject }
+        vm.videoDraft(vm.state.value.editor!!, recipe)
+        vm.remapMoved(mapOf(video(2).id to video(3).id))
+        val session = vm.state.value.editor!!; assertEquals(video(3).id, session.video!!.extraClips.single().source.id)
+        vm.videoDraft(session, session.video!!.copy(fadeInMs = 500))
+        withTimeout(10_000) { while (ProjectRepository(database).find(session.projectId!!)?.video?.fadeInMs != 500L) delay(10) }
+        assertEquals(video(3).uri, ProjectRepository(database).find(session.projectId!!)!!.video!!.extraClips.single().source.uri)
+    }
+
     // Über „Dateien“ verschoben, der Dienst meldet das Ende: die Markierungen ziehen ohne weiteres Zutun mit
     @Test fun marksFollowMediaMovedThroughFiles() = runBlocking {
         val app = RuntimeEnvironment.getApplication(); val prefs = markPreferences(app)

@@ -76,8 +76,21 @@ internal class ProjectSourceProtection(private val context:Context,private val d
             true
         }
     }}
+    // Der gerade offene Editor zieht mit: neue Sitzung mit den neuen Adressen, null wenn ihn der Umzug nicht betrifft
+    internal fun moved(session:de.luma.gallery.model.EditorSession,moved:Map<String,String>):de.luma.gallery.model.EditorSession? {
+        val recipe=(session.photo?.let(RecipeJson::photo) ?: session.video?.let(RecipeJson::video))?.let(::JSONObject)
+        val embedded=recipe!=null && redirect(recipe,moved.mapValues {it.value to it.value});val source=moved[session.source.id]
+        if(!embedded && source==null) return null
+        return session.copy(token=java.util.UUID.randomUUID().toString(),source=source?.let {session.source.copy(id=it,uri=Uri.parse(it))} ?: session.source,
+            photo=session.photo?.let {if(embedded) RecipeJson.readPhoto(recipe.toString()) else it},video=session.video?.let {if(embedded) RecipeJson.readVideo(recipe.toString()) else it})
+    }
     // Verschobene Medien (alte → neue Bibliotheks-ID, zugleich Adresse): Projekte und begonnene Bearbeitungen ziehen mit um
-    suspend fun remap(moved:Map<String,String>)=withContext(Dispatchers.IO) {files.withLock {
+    // guard: umschließt das Schreiben, z. B. mit der Sperre der Projekte; erst nach der eigenen, die eine Sicherung lange halten kann
+    suspend fun remap(moved:Map<String,String>,guard:(suspend (suspend ()->Unit)->Unit)?=null)=withContext(Dispatchers.IO) {files.withLock {
+        val write:suspend ()->Unit={rewrite(moved)}
+        if(guard==null) write() else guard(write)
+    }}
+    private suspend fun rewrite(moved:Map<String,String>) {
         val targets=moved.mapValues {it.value to it.value}
         database.withTransaction {
             database.projects().all().forEach {row->
@@ -98,7 +111,7 @@ internal class ProjectSourceProtection(private val context:Context,private val d
             if(renamed==null || renamed !in stored) editor.putString(renamed ?: key,json.toString())
         }
         if(changed) check(editor.commit())
-    }}
+    }
     suspend fun cleanupUnused()=withContext(Dispatchers.IO) {files.withLock {
         database.withTransaction {
             val rows=database.projects().all()

@@ -59,10 +59,14 @@ object TransferController {
     suspend fun discard(context: Context) = mutex.withLock {
         check(!state.value.running)
         TaskRecovery.automatic(context,"transfer",false)
-        withContext(Dispatchers.IO) {
+        var moved = false
+        // Zurück oder Drehen darf nicht zwischen Merken und Löschen des Journals abbrechen
+        withContext(kotlinx.coroutines.NonCancellable + Dispatchers.IO) {
             val folder = runCatching { TransferJournal(context).read() }.getOrNull()
             folder?.let { task -> if (!task.verified) partialTargets(context, task).forEach { runCatching { DocumentsContract.deleteDocument(context.contentResolver, Uri.parse(it)) } } }
             val selection = runCatching { SelectionJournal(context).read() }.getOrNull()
+            // Schon gelöschte Originale: ihre Favoriten, Alben und Projekte gehören jetzt zur Kopie, das Journal kennt sie als Einziges
+            if (selection?.move == true) runCatching { SelectionTransfer(context).movedIds(emptySet()) }.getOrNull()?.takeIf { it.isNotEmpty() }?.let { MovedMedia(context).record(it); moved = true }
             selection?.let { runCatching { SelectionTransfer(context).dropPartials(it) } }
             val tree = selection?.tree
             TransferJournal(context).delete(); SelectionJournal(context).delete();DocumentActionJournal(context).delete()
@@ -70,7 +74,8 @@ object TransferController {
             // Auch verworfen gibt die Ordnerübertragung ihr Zielrecht zurück, sonst kostet jede einen Platz im Importbudget
             folder?.let { releaseTransferTarget(context, it) }
         }
-        update(state.value.copy(interrupted = false, progress = null, moveSources = emptyList()))
+        // Ein neues Ereignis lässt die offene App die gemerkten Umzüge gleich anwenden
+        update(state.value.let { it.copy(interrupted = false, progress = null, moveSources = emptyList(), message = if (moved) null else it.message, event = if (moved) it.event + 1 else it.event) })
     }
     // Auch Dateien, die nach dem Anlegen noch nicht im Journal standen: ihr vorgemerkter Name war beim Planen frei
     internal suspend fun partialTargets(context: Context, task: TransferTask): List<String> {

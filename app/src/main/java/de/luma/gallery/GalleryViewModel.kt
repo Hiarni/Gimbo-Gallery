@@ -139,6 +139,21 @@ class GalleryViewModel @JvmOverloads constructor(application: Application,
     private var trashJob: Job? = null
     private var trashVisited = false
     private val projectMutex = Mutex()
+    private val projectSources by lazy { de.luma.gallery.data.ProjectSourceProtection(getApplication(), projectRepository.database) }
+    // In dieser Sitzung umgezogene Medien (alte → neueste ID): noch wartende Schreibvorgänge eines Editors bekommen damit die neue Adresse
+    private var relocated = emptyMap<String, String>()
+    private var movedEditor: Pair<String, String>? = null
+    private fun relocate(session: EditorSession) = if (relocated.isEmpty()) session else projectSources.moved(session, relocated) ?: session
+    // Ein offener Editor schriebe sonst die alte Adresse zurück oder könnte sein Projekt nicht mehr speichern
+    private suspend fun moveEditor(moved: Map<String, String>) {
+        relocated = relocated.mapValues { moved[it.value] ?: it.value } + moved
+        val open = state.value.editor ?: return; val fresh = projectSources.moved(open, moved) ?: return
+        movedEditor = open.token to fresh.token
+        mutableState.update { it.copy(editor = fresh) }
+        if (fresh.projectId != null) projectRepository.update(fresh.projectId, fresh.source, fresh.photo, fresh.video)
+        else if (fresh.photo != null && fresh.photo != PhotoRecipe()) repository.saveRecipe(fresh.source.id, fresh.photo)
+        else if (fresh.video != null && fresh.video != VideoRecipe(0, fresh.source.durationMs)) repository.saveVideoRecipe(fresh.source.id, fresh.video)
+    }
     private val albumMutex = Mutex()
     private val mutableState = MutableStateFlow(GalleryState(settingsLoading = true, settingsReady = false))
     val state = mutableState.asStateFlow()
@@ -318,14 +333,14 @@ class GalleryViewModel @JvmOverloads constructor(application: Application,
     fun photoDraft(session: EditorSession, recipe: PhotoRecipe) {
         mutableState.update { if (it.editor?.token == session.token) it.copy(editor = it.editor.copy(photo = recipe)) else it }
         if (session.projectId == null) repository.saveRecipe(session.source.id, recipe)
-        else projectWrite { projectRepository.update(session.projectId, session.source, photo = recipe) }
+        else projectWrite { relocate(session.copy(photo = recipe)).let { projectRepository.update(session.projectId, it.source, photo = it.photo) } }
     }
 
     fun videoDraft(session: EditorSession, recipe: VideoRecipe) {
         if (!recipe.isValid(session.source.durationMs)) return
         mutableState.update { if (it.editor?.token == session.token) it.copy(editor = it.editor.copy(video = recipe)) else it }
         if (session.projectId == null) repository.saveVideoRecipe(session.source.id, recipe)
-        else projectWrite { projectRepository.update(session.projectId, session.source, video = recipe) }
+        else projectWrite { relocate(session.copy(video = recipe)).let { projectRepository.update(session.projectId, it.source, video = it.video) } }
     }
 
     fun saveProject(name: String, asCopy: Boolean, photo: PhotoRecipe? = null, video: VideoRecipe? = null) {
@@ -334,8 +349,9 @@ class GalleryViewModel @JvmOverloads constructor(application: Application,
         mutableState.update { it.copy(savingProject = true) }
         projectWrite {
             try {
-                val id = projectRepository.save(session.source, name, photo, video, if (asCopy) null else session.projectId)
-                mutableState.update { current -> if (current.editor?.token == session.token) current.copy(editor = current.editor.copy(projectId = id)) else current }
+                val now = relocate(session.copy(photo = photo, video = video))
+                val id = projectRepository.save(now.source, name, now.photo, now.video, if (asCopy) null else session.projectId)
+                mutableState.update { current -> if (current.editor != null && (current.editor.token == session.token || movedEditor == session.token to current.editor.token)) current.copy(editor = current.editor.copy(projectId = id)) else current }
                 mutableMessages.emit(strings.getString(R.string.project_saved))
             } finally { mutableState.update { it.copy(savingProject = false) } }
         }
@@ -655,17 +671,18 @@ class GalleryViewModel @JvmOverloads constructor(application: Application,
         val moved = de.luma.gallery.data.MovedMedia(getApplication<Application>())
         val pending = withContext(kotlinx.coroutines.Dispatchers.IO) { moved.pending() }
         if (pending.isEmpty()) return
-        state.first { !it.settingsLoading } // Titelbilder stehen in den Einstellungen
         remapMoved(pending); moved.done(pending)
     }
     // Favoriten, Archiv, Alben, Projekte und Entwürfe hängen an der ID: nach dem Verschieben auf die neue ID der Kopie umschreiben
     internal suspend fun remapMoved(moved: Map<String, String>) {
         if (moved.isEmpty()) return
+        state.first { !it.settingsLoading } // Titelbilder stehen in den Einstellungen
         val favorites = repository.favorites().map { moved[it] ?: it }.toSet(); val archived = repository.archived().map { moved[it] ?: it }.toSet()
         repository.saveFavorites(favorites); repository.saveArchived(archived)
         mutableState.update { it.copy(favorites = favorites, archived = archived) }
         albumRepository.replaceMedia(moved)
-        de.luma.gallery.data.ProjectSourceProtection(getApplication(), projectRepository.database).remap(moved)
+        // Sperre der Projekte erst im letzten Schritt: das Umschreiben wartet, solange ein Original gesichert wird, Projekte bleiben bedienbar
+        projectSources.remap(moved) { write -> projectMutex.withLock { write(); withContext(kotlinx.coroutines.Dispatchers.Main.immediate) { moveEditor(moved) } } }
         val settings = state.value.settings
         if (settings.albumCovers.values.any { it in moved }) settings(settings.copy(albumCovers = settings.albumCovers.mapValues { moved[it.value] ?: it.value }))
     }

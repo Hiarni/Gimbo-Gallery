@@ -206,6 +206,11 @@ open class GalleryOperationsTest {
         originals.files.remove(1L)!!.delete()
         assertEquals(mapOf(media(1).id to media(50).id),SelectionTransfer(app).movedIds(emptySet()))
         assertEquals(mapOf(media(1).id to media(50).id,media(2).id to media(51).id),SelectionTransfer(app).movedIds(setOf(media(2).id)))
+        // Verwerfen statt Fortsetzen: der Umzug des schon gelöschten Originals bleibt gemerkt
+        app.getSharedPreferences("gimbo-moved",0).edit().clear().commit();val before=TransferController.state.value
+        try {TransferController.update(TransferSnapshot(interrupted=true));TransferController.discard(app)
+            assertEquals(mapOf(media(1).id to media(50).id),MovedMedia(app).pending());assertEquals(1L,TransferController.state.value.event)
+        } finally {TransferController.update(before);app.getSharedPreferences("gimbo-moved",0).edit().clear().commit()}
     }
     @Test fun sourceChangesAndDestinationCorruptionStopResumptionWithoutDeletion()=runBlocking {
         org.robolectric.Shadows.shadowOf(app).grantPermissions(android.Manifest.permission.ACCESS_MEDIA_LOCATION)
@@ -246,6 +251,7 @@ open class GalleryOperationsTest {
     @Test fun cloudBackupWithoutMediaAccessFails()=runBlocking {
         val cloud=cloud()
         shadowOf(app).denyPermissions(android.Manifest.permission.READ_EXTERNAL_STORAGE,android.Manifest.permission.READ_MEDIA_IMAGES,android.Manifest.permission.READ_MEDIA_VIDEO)
+        originals.files.clear()
         val failure=runCatching {cloud.synchronize()}.exceptionOrNull() as? de.luma.gallery.localization.ResourceFailure
         assertEquals(de.luma.gallery.R.string.cloud_access_missing,failure?.messageRes);assertEquals(0L,cloud.status().lastSync)
     }
