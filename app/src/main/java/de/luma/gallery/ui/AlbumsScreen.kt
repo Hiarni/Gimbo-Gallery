@@ -43,7 +43,7 @@ fun AlbumsScreen(albums: List<VirtualAlbum>, library: List<GalleryMedia>, loadin
     order:List<String> = emptyList(),onOrder:(List<String>)->Unit={},onDeleteAlbums:(Set<String>)->Unit={ids->ids.forEach(onDelete)},
     onManageFolder:(String)->Unit={},columns:Int=2,onColumns:(Int)->Unit={},
     onFolderAction:(String,FolderAction)->Unit={name,_->onManageFolder(name)},importedReferences:Set<String> = emptySet(),onOpenImports:()->Unit={},onRemoveImports:(Set<String>)->Unit={},onScreenshots:(()->Unit)?=null,onCreative:(()->Unit)?=null,onDuplicates:(()->Unit)?=null,onTrash:(()->Unit)?=null,onArchive:(()->Unit)?=null,onVault:(()->Unit)?=null,onSecureMedia:((List<GalleryMedia>)->Unit)?=null,
-    onFavorites:(()->Unit)?=null,favoriteCount:Int=0,onReview:(()->Unit)?=null,reviewResume:Boolean=false,
+    onFavorites:(()->Unit)?=null,counts:Map<String,Int> = emptyMap(),onReview:(()->Unit)?=null,reviewResume:Boolean=false,
     shortcutKeys:List<String> = DEFAULT_SHORTCUTS,onShortcuts:(List<String>)->Unit={},
     duplicateProgress:Float?=null,hiddenSections:Set<String> = emptySet(),collapsedSections:Set<String> = emptySet(),onCollapsed:(Set<String>)->Unit={},
     albumSort:AlbumSort=AlbumSort.NEWEST,onAlbumSort:(AlbumSort)->Unit={},
@@ -129,7 +129,7 @@ fun AlbumsScreen(albums: List<VirtualAlbum>, library: List<GalleryMedia>, loadin
             if(key.startsWith("album:")) cardsByKey["virtual:${key.removePrefix("album:")}"]?.let {card->
                 Triple(key,{if(selection.isEmpty()) onOpen(card.id)},@Composable {ShortcutTile(card.name,null,null,remember(card.items,covers[card.key]) {albumCover(card.items,covers[card.key])},card.items.size,Modifier.fillMaxWidth(),revision=revision)})
             } else shortcutInfo[key]?.let {(label,icon,hue)->actions[key]?.let {open->
-                val count=when(key) {"screenshots"->screenshotCount;"favorites"->favoriteCount;else->null}
+                val count=if(key=="screenshots") screenshotCount else counts[key]
                 val text=strings.getString(if(key=="review" && reviewResume) R.string.review_resume else label)
                 Triple(key,{if(selection.isEmpty()) open()},@Composable {ShortcutTile(text,icon,hue,null,count,Modifier.fillMaxWidth(),if(key=="duplicates") duplicateProgress else null)})
             }}

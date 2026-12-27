@@ -36,6 +36,18 @@ class AlbumsUiTest {
         compose.onNode(hasText("Album entfernen") and hasAnyAncestor(isDialog())).performClick()
         compose.runOnIdle {assertEquals(setOf("album-id"),removed)}
     }
+    @Test fun shortcutsShowHowMuchIsInTrashArchiveAndDuplicates() {
+        val media=(1..5).map {photo.copy(id="$it",name="$it.jpg")}
+        val report=DuplicateReport(listOf(DuplicateGroup("g",DuplicateKind.EXACT,(media.take(3)+photo.copy(id="weg")).map {DuplicateFile(it,"h",1)})),4,0)
+        val counts=shortcutCounts(media,setOf("4","5"),setOf("1","5"),7,report)
+        assertEquals(mapOf("favorites" to 1,"archive" to 2,"trash" to 7,"duplicates" to 2),counts)
+        compose.setContent {MaterialTheme {AlbumsScreen(emptyList(),media,false,null,false,{},{},{},{_,_->},{},counts=counts+("archive" to 0),
+            shortcutKeys=listOf("trash","archive","duplicates","vault"),onTrash={},onArchive={},onDuplicates={},onVault={})}}
+        compose.onNode(hasTestTag("shortcut:trash") and hasText("7")).assertExists()
+        compose.onNode(hasTestTag("shortcut:duplicates") and hasText("2")).assertExists()
+        // Leer bleibt ohne Abzeichen
+        compose.onNode(hasTestTag("shortcut:archive") and hasText("0")).assertDoesNotExist()
+    }
     @Test fun selectedAlbumsSurviveRotation() {
         val restore=androidx.compose.ui.test.junit4.StateRestorationTester(compose)
         restore.setContent {MaterialTheme {AlbumsScreen(listOf(album),listOf(photo),false,null,false,{},{},{},{_,_->},{})}}

@@ -174,6 +174,7 @@ fun GalleryApp(vm: GalleryViewModel) {
     var savedReview by remember {mutableStateOf(reviewDraft.read())}
     var reviewIds by rememberSaveable {mutableStateOf<List<String>?>(null)}
     val extrasLibrary=remember(state.media,state.archived) {state.media.filter {it.id !in state.archived}}
+    val shortcutCounts=remember(state.media,state.archived,state.favorites,state.trash,state.duplicateReport) {shortcutCounts(state.media,state.archived,state.favorites,state.trash.size,state.duplicateReport)}
     val scanMoods=rememberWithNotifications {if(extrasLibrary.isNotEmpty()) vm.scanMoods(extrasLibrary)}
     var album by rememberSaveable { mutableStateOf<String?>(null) }
     var importsOpen by rememberSaveable {mutableStateOf(false)}
@@ -760,7 +761,7 @@ fun GalleryApp(vm: GalleryViewModel) {
                                 AppHeader(if(picking!=null) strings.getString(R.string.pick_title) else if(creativeIds!=null) creativeTitle else if(archivedOpen) strings.getString(R.string.library_archive) else if(filter==MediaFilter.FAVORITES) strings.getString(R.string.favorites) else if(filter==MediaFilter.SCREENSHOTS) strings.getString(R.string.screenshots) else if(importsOpen) strings.getString(R.string.imported_media_collection) else if (page == 3 && album == null && virtualAlbumId == null) null else if (page == 4) null else virtualAlbum?.name ?: album?.let {key->state.media.firstOrNull {it.folder==key}?.album ?: key},
                                     onTrash = { trashOpen = true }, onSettings = { settingsOpen = true }, onImport = { importLauncher.launch(arrayOf("image/*", "video/*")) },
                                     onVault={vaultSources=emptyList();vaultOpen=true},onDuplicates={duplicatesOpen=true},onCreative={creativeOpen=true},onScreenshots=::openScreenshots,
-                                    onSort = { sorting = true }, onProjects = { projectsOpen = true }, onArchive = ::openArchive) {
+                                    onSort = { sorting = true }, onProjects = { projectsOpen = true }, onArchive = ::openArchive, counts = shortcutCounts, library = extrasLibrary) {
                                     // Fotos/Videos sitzen in der Kopfzeile statt in einer eigenen Zeile
                                     if(page<=1 && album==null && virtualAlbumId==null && !importsOpen && !archivedOpen && creativeIds==null && (filter==MediaFilter.PHOTOS || filter==MediaFilter.VIDEOS))
                                         Row(Modifier.padding(start=4.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
@@ -841,7 +842,7 @@ fun GalleryApp(vm: GalleryViewModel) {
                                     onVault={vaultSources=emptyList();vaultOpen=true},onSecureMedia={items->vaultSources=items;vaultOpen=true},onScreenshots=::openScreenshots,onCreative={creativeOpen=true},onDuplicates={duplicatesOpen=true},
                                     onTrash={trashOpen=true},onArchive=::openArchive,
                                     onFavorites={keepBackPage();page=2;filter=MediaFilter.FAVORITES;creativeIds=null;archivedOpen=false;importsOpen=false;headerOffset=0f;album=null;virtualAlbumId=null;selection=emptySet()},
-                                    favoriteCount=remember(albumLibrary,state.favorites) {albumLibrary.count {it.id in state.favorites}},onReview=::openReview,reviewResume=savedReview!=null,
+                                    counts=shortcutCounts,onReview=::openReview,reviewResume=savedReview!=null,
                                     shortcutKeys=state.settings.shortcuts,onShortcuts={vm.settings(state.settings.copy(shortcuts=it))},
                                     duplicateProgress=state.duplicateTask?.takeIf {it.active}?.let {if(it.total==0) 0f else it.done.toFloat()/it.total},
                                     hiddenSections=state.settings.hiddenSections,collapsedSections=state.settings.collapsedSections,onCollapsed={vm.settings(state.settings.copy(collapsedSections=it))},
@@ -1033,9 +1034,11 @@ internal fun applyReviewMarks(vm:GalleryViewModel,session:ReviewSession) {
 internal enum class ActionOrigin { PLAIN, MOVE, VAULT, DUPLICATES, REVIEW }
 
 @Composable
-private fun AppHeader(title: String?, onTrash:()->Unit, onSettings: () -> Unit, onImport: () -> Unit, onProjects: () -> Unit, onArchive: () -> Unit, onSort: () -> Unit,onCreative:()->Unit,onScreenshots:()->Unit,onDuplicates:()->Unit,onVault:()->Unit,leading:@Composable RowScope.()->Unit={}) {
+private fun AppHeader(title: String?, onTrash:()->Unit, onSettings: () -> Unit, onImport: () -> Unit, onProjects: () -> Unit, onArchive: () -> Unit, onSort: () -> Unit,onCreative:()->Unit,onScreenshots:()->Unit,onDuplicates:()->Unit,onVault:()->Unit,counts:Map<String,Int>,library:List<GalleryMedia>,leading:@Composable RowScope.()->Unit={}) {
     val strings = appStrings()
     var more by remember {mutableStateOf(false)}
+    // Die Erkennung prüft Namen per Regex: erst beim Öffnen des Menüs und im Hintergrund
+    val screenshots by produceState(0,library,more) {if(more) value=kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {library.count {it.isScreenshot}}}
     BoxWithConstraints(Modifier.fillMaxWidth()) {
     val compact=maxWidth<400.dp || androidx.compose.ui.platform.LocalDensity.current.fontScale>1.35f
     Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -1059,7 +1062,11 @@ private fun AppHeader(title: String?, onTrash:()->Unit, onSettings: () -> Unit, 
                     listOf(Triple(R.string.library_archive,LumaIcons.Archive,onArchive),Triple(R.string.trash,LumaIcons.DeleteOutline,onTrash),Triple(R.string.screenshots,LumaIcons.Screenshot,onScreenshots),Triple(R.string.add_media,LumaIcons.Add,onImport))
                 ).forEachIndexed {index,group->
                     if(index>0) HorizontalDivider(Modifier.padding(vertical=4.dp))
-                    group.forEach {(label,icon,action)->DropdownMenuItem(text={Text(strings.getString(label))},leadingIcon={Icon(icon,null)},onClick={more=false;action()})}
+                    group.forEach {(label,icon,action)->
+                        val count=when(label) {R.string.duplicates_title->counts["duplicates"];R.string.library_archive->counts["archive"];R.string.trash->counts["trash"];R.string.screenshots->screenshots;else->null} ?: 0
+                        DropdownMenuItem(text={Text(strings.getString(label))},leadingIcon={Icon(icon,null)},onClick={more=false;action()},
+                            trailingIcon=if(count>0) {{CountBadge(count)}} else null)
+                    }
                 }
             }
         }

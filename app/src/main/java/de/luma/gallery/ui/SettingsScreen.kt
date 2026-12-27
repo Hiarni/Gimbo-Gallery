@@ -249,7 +249,7 @@ private fun buildSections(state: GalleryState, onSettings: (AppSettings) -> Unit
                 Text(strings.getString(R.string.retention_system_limit), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             },
             item(R.string.open_trash, R.string.trash_settings_hint) {
-                OutlinedButton(onClick = onTrash, modifier = Modifier.fillMaxWidth()) { Icon(LumaIcons.DeleteOutline, null); Spacer(Modifier.width(8.dp)); Text(strings.getString(R.string.open_trash)) }
+                OutlinedButton(onClick = onTrash, modifier = Modifier.fillMaxWidth()) { Icon(LumaIcons.DeleteOutline, null); Spacer(Modifier.width(8.dp)); Text(strings.getString(R.string.open_trash)); if (state.trash.isNotEmpty()) { Spacer(Modifier.width(8.dp)); CountBadge(state.trash.size) } }
                 Text(strings.getString(R.string.trash_settings_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             },
         )),

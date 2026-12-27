@@ -31,10 +31,21 @@ internal val shortcutInfo:Map<String,Triple<Int,ImageVector,Long>> get()=mapOf(
     "duplicates" to Triple(R.string.duplicates_short,LumaIcons.Duplicates,0xFFE0853A),
 )
 
+// Der Tresor zeigt bewusst keine Anzahl: gesperrt soll er nicht verraten, ob und wie viel darin liegt
+internal fun shortcutCounts(media:List<GalleryMedia>,archived:Set<String>,favorites:Set<String>,trashed:Int,duplicates:DuplicateReport?):Map<String,Int> {
+    val present=if(duplicates==null) emptySet() else media.mapTo(HashSet()) {it.id}
+    return mapOf("favorites" to media.count {it.id in favorites && it.id !in archived},"archive" to media.count {it.id in archived},"trash" to trashed,
+        // Überzählige Dateien: je Gruppe bleibt eine, inzwischen Gelöschtes zählt nicht mit
+        "duplicates" to (duplicates?.groups?.sumOf {group->(group.files.count {it.media.id in present}-1).coerceAtLeast(0)} ?: 0))
+}
+
+@Composable
+internal fun CountBadge(count:Int) = Badge(containerColor=MaterialTheme.colorScheme.surfaceContainerHighest,contentColor=MaterialTheme.colorScheme.onSurface) {Text(if(count>999) "999+" else count.toString())}
+
 @Composable
 internal fun ShortcutTile(label:String,icon:ImageVector?,hue:Long?,cover:GalleryMedia?,count:Int?,modifier:Modifier=Modifier,progress:Float?=null,revision:Long=0) {
     Column(modifier,horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(6.dp)) {
-        BadgedBox(badge={if(count!=null && count>0) Badge(containerColor=MaterialTheme.colorScheme.surfaceContainerHighest,contentColor=MaterialTheme.colorScheme.onSurface) {Text(if(count>999) "999+" else count.toString())}}) {
+        BadgedBox(badge={if(count!=null && count>0) CountBadge(count)}) {
             val tint=hue?.let {Color(readableAccent(it.toInt(),MaterialTheme.colorScheme.surface.toArgb()))} ?: MaterialTheme.colorScheme.primary
             // Laufende Hintergrundaufgabe (z. B. Duplikatsuche) als Ring um die Kachel
             Box(contentAlignment=Alignment.Center) {
