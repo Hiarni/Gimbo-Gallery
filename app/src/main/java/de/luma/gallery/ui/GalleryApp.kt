@@ -781,7 +781,7 @@ fun GalleryApp(vm: GalleryViewModel) {
                                 AppHeader(if(picking!=null) strings.getString(R.string.pick_title) else if(creativeIds!=null) creativeTitle else if(archivedOpen) strings.getString(R.string.library_archive) else if(filter==MediaFilter.FAVORITES) strings.getString(R.string.favorites) else if(filter==MediaFilter.SCREENSHOTS) strings.getString(R.string.screenshots) else if(importsOpen) strings.getString(R.string.imported_media_collection) else if (page == 3 && album == null && virtualAlbumId == null) null else if (page == 4) null else virtualAlbum?.name ?: album?.let {key->state.media.firstOrNull {it.folder==key}?.album ?: key},
                                     onTrash = { trashOpen = true }, onSettings = { settingsOpen = true }, onImport = { importLauncher.launch(arrayOf("image/*", "video/*")) },
                                     onVault={vaultSources=emptyList();vaultOpen=true},onDuplicates={duplicatesOpen=true},onCreative={creativeOpen=true},onScreenshots=::openScreenshots,
-                                    onSort = { sorting = true }, onProjects = { projectsOpen = true }, onArchive = ::openArchive, counts = shortcutCounts, library = extrasLibrary) {
+                                    onSort = { sorting = true }, onProjects = { projectsOpen = true }, onArchive = ::openArchive, counts = shortcutCounts, library = extrasLibrary, titleBelow = picking!=null) {
                                     // Fotos/Videos sitzen in der Kopfzeile statt in einer eigenen Zeile
                                     if(page<=1 && album==null && virtualAlbumId==null && !importsOpen && !archivedOpen && creativeIds==null && (filter==MediaFilter.PHOTOS || filter==MediaFilter.VIDEOS))
                                         Row(Modifier.padding(start=4.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
@@ -1055,7 +1055,7 @@ internal fun applyReviewMarks(vm:GalleryViewModel,session:ReviewSession) {
 internal enum class ActionOrigin { PLAIN, MOVE, VAULT, DUPLICATES, REVIEW }
 
 @Composable
-private fun AppHeader(title: String?, onTrash:()->Unit, onSettings: () -> Unit, onImport: () -> Unit, onProjects: () -> Unit, onArchive: () -> Unit, onSort: () -> Unit,onCreative:()->Unit,onScreenshots:()->Unit,onDuplicates:()->Unit,onVault:()->Unit,counts:Map<String,Int>,library:List<GalleryMedia>,leading:@Composable RowScope.()->Unit={}) {
+private fun AppHeader(title: String?, onTrash:()->Unit, onSettings: () -> Unit, onImport: () -> Unit, onProjects: () -> Unit, onArchive: () -> Unit, onSort: () -> Unit,onCreative:()->Unit,onScreenshots:()->Unit,onDuplicates:()->Unit,onVault:()->Unit,counts:Map<String,Int>,library:List<GalleryMedia>,titleBelow:Boolean=false,leading:@Composable RowScope.()->Unit={}) {
     val strings = appStrings()
     var more by remember {mutableStateOf(false)}
     // Die Erkennung prüft Namen per Regex: erst beim Öffnen des Menüs und im Hintergrund
@@ -1064,7 +1064,7 @@ private fun AppHeader(title: String?, onTrash:()->Unit, onSettings: () -> Unit, 
     val compact=maxWidth<400.dp || androidx.compose.ui.platform.LocalDensity.current.fontScale>1.35f
     Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
         leading()
-        if(title!=null) Text(title, Modifier.weight(1f).padding(start=4.dp), style = MaterialTheme.typography.headlineSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        if(title!=null && !below) Text(title, Modifier.weight(1f).padding(start=4.dp), style = MaterialTheme.typography.headlineSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
         else Spacer(Modifier.weight(1f))
         if(de.luma.gallery.Updater.infoOf(de.luma.gallery.Updater.state)!=null) Surface(onClick=onSettings,shape=RoundedCornerShape(50),color=MaterialTheme.colorScheme.primary,modifier=Modifier.padding(end=4.dp)) {
             Text(strings.getString(R.string.update_badge),Modifier.padding(horizontal=12.dp,vertical=6.dp),style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.onPrimary)
@@ -1072,6 +1072,9 @@ private fun AppHeader(title: String?, onTrash:()->Unit, onSettings: () -> Unit, 
         if(!compact) LabeledIconButton(LumaIcons.Sort,strings.getString(R.string.sort_media),onSort)
         Box {
             LabeledIconButton(LumaIcons.More,strings.getString(R.string.more_actions),{more=true})
+    // Neben Fotos/Videos und den Knöpfen blieben dem Titel nur wenige Buchstaben
+    val below=titleBelow && title!=null && maxWidth<600.dp
+    Column {
             DropdownMenu(more,{more=false}) {
                 if(compact) {
                     DropdownMenuItem(text={Text(strings.getString(R.string.sort_media))},leadingIcon={Icon(LumaIcons.Sort,null)},onClick={more=false;onSort()})
@@ -1106,6 +1109,8 @@ internal fun mediaActionSucceeded(confirmed: Boolean, lastSucceeded: Boolean, pe
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
+    if(below) Text(title.orEmpty(),Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=4.dp),style=MaterialTheme.typography.headlineSmall,maxLines=2,overflow=TextOverflow.Ellipsis)
+    }
 internal fun MediaGrid(media: List<GalleryMedia>, columns: Int, favorites: Set<String>, selection: Set<String>,
     onOpen: (GalleryMedia) -> Unit, onSelect: (GalleryMedia) -> Unit, onColumns: (Int) -> Unit, onSelection: (Set<String>) -> Unit, animate: Boolean = true, revision: Long = 0, groupByDay: Boolean = true, monthOverview: Boolean = true, gridState:androidx.compose.foundation.lazy.grid.LazyGridState?=null, tiles: TileStyle = TileStyle.STANDARD, videoLength: Boolean = true, pinch: Boolean = true, dragSelect: Boolean = true, scrubberAlways: Boolean = false) {
     val strings = appStrings()
