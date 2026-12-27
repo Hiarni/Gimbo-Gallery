@@ -146,6 +146,7 @@ class BackupTransferRulesTest {
     }
 
     @Test fun unreadableSourceIsSkippedAndTheOthersAreStillBackedUp()=runBlocking {
+        org.robolectric.Shadows.shadowOf(RuntimeEnvironment.getApplication()).grantPermissions(android.Manifest.permission.READ_EXTERNAL_STORAGE,android.Manifest.permission.READ_MEDIA_IMAGES,android.Manifest.permission.READ_MEDIA_VIDEO)
         // Veralteter MediaStore-Eintrag: die Zeile existiert, die Datei lässt sich nicht öffnen
         originals.broken+=1L
         val cloud=cloud();cloud.synchronize()

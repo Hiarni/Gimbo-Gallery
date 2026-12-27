@@ -131,13 +131,13 @@ class CloudBackup(private val context:Context) {
     private fun partialAccess()=Build.VERSION.SDK_INT>=34 && ContextCompat.checkSelfPermission(context,Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED)==PackageManager.PERMISSION_GRANTED
     suspend fun synchronize(progress:suspend(Int,Int,String)->Unit={_,_,_->})=mutex.withLock {
         val config=status();requireMessage(config.tree!=null,R.string.cloud_choose_folder)
-        // Ohne Freigabe liefert MediaStore einfach nichts: das wäre sonst eine „erfolgreiche“ Sicherung ohne neue Dateien
         val kinds=listOf(false,true).filter {if(it) config.videos else config.photos};val limited=kinds.any {!fullAccess(it)}
-        requireMessage(!limited || partialAccess() || kinds.any(::fullAccess),R.string.cloud_access_missing)
-        val tools=DocumentTools(context);val folder=root();var records=records()
-        val located=ContextCompat.checkSelfPermission(context,Manifest.permission.ACCESS_MEDIA_LOCATION)==PackageManager.PERMISSION_GRANTED
         val own=ownFolder();val (copies,library)=GalleryRepository(context).loadLibrary().partition {inside(it.folder,own)}
         val media=library.filter {if(it.isVideo) config.videos else config.photos}
+        // Ohne Freigabe liefert MediaStore einfach nichts: das wäre sonst eine „erfolgreiche“ Sicherung ohne Dateien. Einzeln hinzugefügte Dateien gehen auch so
+        requireMessage(media.isNotEmpty() || !limited || partialAccess() || kinds.any(::fullAccess),R.string.cloud_access_missing)
+        val tools=DocumentTools(context);val folder=root();var records=records()
+        val located=ContextCompat.checkSelfPermission(context,Manifest.permission.ACCESS_MEDIA_LOCATION)==PackageManager.PERMISSION_GRANTED
         val listing=tools.children(folder,MAX_LEDGER+LIMIT)
         val currentTargets=listing.associateBy {it.uri.toString()}
         val names=listing.mapTo(mutableSetOf()) {it.name.lowercase(java.util.Locale.ROOT)}
