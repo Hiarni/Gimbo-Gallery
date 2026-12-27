@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
+import de.luma.gallery.localization.appLocale
 import de.luma.gallery.data.GalleryRepository
 import de.luma.gallery.data.VideoExporter
 import de.luma.gallery.data.ProjectDatabase
@@ -129,6 +130,11 @@ class GalleryViewModel @JvmOverloads constructor(application: Application,
     // Hinweis aus einer Prüfung, die beim Drehen abbrach: der Abbruch kommt oft erst an, wenn die neue Oberfläche schon steht
     val interruptedNotice = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
     // Suchtexte zur Bibliothek und Sprache, aus der sie gebaut wurden: übersteht Seitenwechsel und Drehen
+    val sortedLibrary = de.luma.gallery.model.SortedLibrary()
+    // Große Bibliotheken im Hintergrund sortieren, bevor die Oberfläche die neue Reihenfolge verlangt
+    suspend fun prepareSort(settings: AppSettings, media: List<GalleryMedia> = state.value.media) {
+        if (media.size > 5000) withContext(kotlinx.coroutines.Dispatchers.Default) { sortedLibrary.of(media, settings.sort, settings.newestFirst, de.luma.gallery.localization.localizedResources(getApplication()).appLocale) }
+    }
     var searchTable: Triple<List<GalleryMedia>, java.util.Locale, Map<String, String>>? = null
     // Pro ViewModel nur einmal: nach Prozessende neu, beim Drehen nicht noch einmal
     var requestHandled = false
@@ -477,9 +483,10 @@ class GalleryViewModel @JvmOverloads constructor(application: Application,
                     // Der Vergleich von 100.000 Einträgen läuft im Hintergrund, nicht im Hauptthread
                     val previous = state.value.media
                     val unchanged = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { library == previous }
+                    if (!unchanged) prepareSort(state.value.settings, library)
                     mutableState.update { val same = unchanged && it.media === previous; it.copy(media = if(same) it.media else library, importedReferences=repository.importedReferences(), favorites = repository.favorites(), archived = repository.archived(),loading = false, libraryRevision = it.libraryRevision + if(same) 0 else 1) }
                     // Neue Liste: die Suchtabelle der alten hielte sonst die ganze vorige Bibliothek im Speicher
-                    if (state.value.media !== previous) searchTable = null
+                    if (state.value.media !== previous) { searchTable = null; sortedLibrary.keepOnly(state.value.media) }
                     forgetMissingAssignments(library)
                 } catch (error: Exception) {
                     if (error is CancellationException) throw error

@@ -24,6 +24,17 @@ class MediaSortingTest {
         assertEquals(listOf("a"),selectMedia(media,MediaFilter.FAVORITES,setOf("a"),sort=MediaSort.SIZE).map {it.id})
         assertEquals(listOf("b"),selectMedia(media,MediaFilter.PHOTOS,emptySet(),album="Camera",sort=MediaSort.NAME).map {it.id})
     }
+    // Die einmal sortierte Bibliothek ersetzt das Sortieren bei jedem Filter: gleiche Reihenfolge, gleiche Liste beim zweiten Mal
+    @Test fun filteringTheSortedLibraryGivesTheSameOrder() {
+        val cache=SortedLibrary()
+        for(sort in MediaSort.entries) for(newest in listOf(true,false)) {
+            val sorted=cache.of(media,sort,newest,Locale.GERMAN);assertSame(sorted,cache.of(media,sort,newest,Locale.GERMAN))
+            for(filter in listOf(MediaFilter.ALL,MediaFilter.PHOTOS,MediaFilter.VIDEOS)) assertEquals("$sort $newest $filter",
+                selectMedia(media,filter,emptySet(),newestFirst=newest,locale=Locale.GERMAN,sort=sort),selectMedia(sorted,filter,emptySet(),newestFirst=newest,locale=Locale.GERMAN,sort=sort,sorted=true))
+        }
+        val before=cache.of(media,MediaSort.NAME,true,Locale.GERMAN);cache.keepOnly(media.toList())
+        assertNotSame(before,cache.of(media,MediaSort.NAME,true,Locale.GERMAN))
+    }
     @Test fun precomputedSearchKeysFindTheSameMedia() {
         val keys=mediaSearchKeys(media,Locale.GERMAN)
         listOf("camera","a family","video","janner 1970","nothing").forEach {query->

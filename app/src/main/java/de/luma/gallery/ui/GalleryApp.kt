@@ -244,9 +244,10 @@ fun GalleryApp(vm: GalleryViewModel) {
     fun openArchive() {keepBackPage();creativeIds=null;archivedOpen=true;page=0;filter=MediaFilter.ALL;album=null;virtualAlbumId=null;importsOpen=false;selection=emptySet();headerOffset=0f}
     val virtualAlbum = state.albums.find { it.id == virtualAlbumId }
     val locale = strings.appLocale
-    val albumLibrary = remember(state.media, state.archived, virtualAlbum, virtualAlbumId, archivedOpen,importsOpen,state.importedReferences,creativeIds,duplicatesOpen,duplicatePreviewIds) {
-        val library=state.media.filter { (it.id in state.archived) == archivedOpen }
-        if(duplicatesOpen && duplicatePreviewIds!=null) duplicatePreviewIds.orEmpty().toHashSet().let {ids->state.media.filter {it.id in ids}} else if(creativeIds!=null) creativeIds.orEmpty().toHashSet().let {ids->library.filter {it.id in ids}} else if(importsOpen) library.filter {it.id in state.importedReferences} else virtualAlbum?.let {albumMedia(it,library)} ?: if(virtualAlbumId==null) library else emptyList()
+    val sortedMedia = remember(state.media, state.settings.sort, state.settings.newestFirst, locale) { vm.sortedLibrary.of(state.media, state.settings.sort, state.settings.newestFirst, locale) }
+    val albumLibrary = remember(sortedMedia, state.archived, virtualAlbum, virtualAlbumId, archivedOpen,importsOpen,state.importedReferences,creativeIds,duplicatesOpen,duplicatePreviewIds) {
+        val library=sortedMedia.filter { (it.id in state.archived) == archivedOpen }
+        if(duplicatesOpen && duplicatePreviewIds!=null) duplicatePreviewIds.orEmpty().toHashSet().let {ids->sortedMedia.filter {it.id in ids}} else if(creativeIds!=null) creativeIds.orEmpty().toHashSet().let {ids->library.filter {it.id in ids}} else if(importsOpen) library.filter {it.id in state.importedReferences} else virtualAlbum?.let {albumMedia(it,library)} ?: if(virtualAlbumId==null) library else emptyList()
     }
     // Suchtexte nur auf der Suchseite und nur einmal je Bibliothek; Favoriten zählen nur für den Favoriten-Filter
     // Im Hintergrund, sobald die Suchseite offen ist: Tippen wartet dann nicht auf 100.000 Datumsformate
@@ -263,7 +264,7 @@ fun GalleryApp(vm: GalleryViewModel) {
     val selectFilter = if(archivedOpen || duplicatesOpen) MediaFilter.ALL else filter
     val visibleMedia = remember(albumLibrary, selectFilter, archivedOpen, state.favorites.takeIf { selectFilter == MediaFilter.FAVORITES }, page, query, album, state.settings.newestFirst, state.settings.sort, locale,duplicatesOpen,searchKeys) {
         // Bis die Suchtexte fertig sind ungefiltert: sonst baute der erste Tastendruck alle Suchtexte im Hauptthread selbst
-        selectMedia(albumLibrary,selectFilter,state.favorites,if(page==4 && !duplicatesOpen && searchKeys!=null) query else "",if(duplicatesOpen) null else album,state.settings.newestFirst,locale,state.settings.sort,searchKeys)
+        selectMedia(albumLibrary,selectFilter,state.favorites,if(page==4 && !duplicatesOpen && searchKeys!=null) query else "",if(duplicatesOpen) null else album,state.settings.newestFirst,locale,state.settings.sort,searchKeys,sorted=true)
     }
     val scrollStates=rememberSaveableStateHolder()
     LaunchedEffect(collageIds==null) {if(collageIds==null) scrollStates.removeState("collage")}
@@ -602,7 +603,7 @@ fun GalleryApp(vm: GalleryViewModel) {
             TextButton(onClick={importsToRemove=null}) {Text(strings.getString(R.string.cancel))}
             TextButton(onClick={importsToRemove=null;openedId=null;selection=emptySet();importsOpen=false;vm.forgetImportedReferences(ids)},enabled=!state.removingImports) {Text(strings.getString(R.string.remove_import_references))}
         }) {Text(strings.getString(R.string.remove_import_references_hint));Text(strings.getQuantityString(R.plurals.media_count,ids.size,ids.size))}}
-        if(sorting) MediaSortDialog(state.settings,{sorting=false}) {vm.settings(it)}
+        if(sorting) MediaSortDialog(state.settings,{sorting=false}) {uiScope.launch {vm.prepareSort(it);vm.settings(it)}}
         backupReplace?.let {(archive,uri)->CompactDialog(strings.getString(R.string.backup_replace_title),{backupReplace=null},actions={
             TextButton(onClick={backupReplace=null}) {Text(strings.getString(R.string.cancel))}
             Button(onClick={backupReplace=null;if(archive) vm.saveMediaArchive(uri) else vm.saveBackup(uri)}) {Text(strings.getString(R.string.backup_replace))}
@@ -1102,14 +1103,15 @@ internal fun MediaGrid(media: List<GalleryMedia>, columns: Int, favorites: Set<S
     val resize: (Int) -> Unit = { onColumns((it - extra).coerceIn(2, 8)) }
     val locale = strings.appLocale
     val timeZone=java.util.TimeZone.getDefault()
-    val groups = remember(media, groupByDay,timeZone.id) {
+    // Über das Schließen der Vollansicht hinweg: sonst gruppierte jedes Zurück die ganze Bibliothek neu
+    val groups = rememberMemo("grid.groups", media, groupByDay,timeZone.id) {
         if(groupByDay) dayGroups(media,timeZone) else mapOf("all" to media)
     }
     val fallbackGrid=androidx.compose.foundation.lazy.grid.rememberLazyGridState()
     val grid=gridState ?: fallbackGrid
     val scope = rememberCoroutineScope()
     // Zeitstempel je Listeneintrag (Überschriften und Kacheln) für die Scrollleiste mit Datum
-    val stamps = remember(groups) { groups.values.flatMap { group -> (if(groupByDay) listOf(group.first().timestamp) else emptyList()) + group.map { it.timestamp } } }
+    val stamps = rememberMemo("grid.stamps", groups, groupByDay) { groups.values.flatMap { group -> (if(groupByDay) listOf(group.first().timestamp) else emptyList()) + group.map { it.timestamp } } }
     // Monatsübersicht nur für diese Sitzung; Einstieg merkt sich den Monat der obersten sichtbaren Zeile
     var monthEntry by rememberSaveable { mutableStateOf<String?>(null) }
     val months = pinch && monthOverview && monthEntry != null
