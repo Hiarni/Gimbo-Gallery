@@ -170,6 +170,7 @@ fun GalleryApp(vm: GalleryViewModel) {
     var creativeOpen by rememberSaveable {mutableStateOf(false)}
     var creativeIds by rememberIdList<List<String>?>(boundedIds) {null}
     var creativeTitle by rememberSaveable {mutableStateOf("")}
+    var creativeShown by rememberSaveable {mutableStateOf(false)}
     var collageIds by rememberSaveable {mutableStateOf<List<String>?>(null)}
     var collageBackground by rememberSaveable {mutableLongStateOf(0xFFF8F7FA)}
     val reviewDraft=remember {de.luma.gallery.data.ReviewDraft(context)}
@@ -491,6 +492,9 @@ fun GalleryApp(vm: GalleryViewModel) {
         page=index;creativeIds=null;archivedOpen=false;importsOpen=false;headerOffset=0f;album=null;virtualAlbumId=null;selection=emptySet()
         filter=when(index) {0->MediaFilter.PHOTOS;1->MediaFilter.VIDEOS;else->MediaFilter.ALL}
     }
+    // Sehr große Sammlungen werden nicht gespeichert: nach einem Prozessende zurück zur Übersicht statt auf eine Seite ohne Titel. Reihenfolge der beiden Effekte zählt
+    LaunchedEffect(Unit) {if(creativeShown && creativeIds==null) {navigate(backPage);creativeOpen=true}}
+    LaunchedEffect(creativeIds!=null) {creativeShown=creativeIds!=null}
     val launchRequest by vm.launchRequest.collectAsStateWithLifecycle()
     LaunchedEffect(launchRequest) {
         val request = launchRequest ?: return@LaunchedEffect
