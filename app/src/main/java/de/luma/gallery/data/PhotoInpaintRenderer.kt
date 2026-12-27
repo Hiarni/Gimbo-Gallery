@@ -29,22 +29,42 @@ object PhotoInpaintRenderer {
              budget: Long = (Runtime.getRuntime().maxMemory() * .3 / 40).toLong()) {
         val all = pieces(mark, frameWidth, frameHeight, budget)
         if (all.size == 1 || mark.opacity >= 1f) return all.forEach { drawPiece(bitmap, it, check, frameWidth, frameHeight, originX, originY) }
-        // Unter 100 % Deckkraft erst alle Stücke voll reparieren, dann einmal mit dem Original mischen: an den Stoßstellen wirkte der Strich sonst doppelt
-        val saved = ArrayList<Saved>(); val seen = java.util.BitSet()
-        all.forEach { drawPiece(bitmap, it.copy(opacity = 1f), check, frameWidth, frameHeight, originX, originY) { left, top, width, height, changed, original ->
-            val fresh = changed.filter { i -> ((top + i / width) * bitmap.width + left + i % width).let { at -> !seen.get(at).also { _ -> seen.set(at) } } }.toIntArray()
-            saved += Saved(left, top, width, height, fresh, IntArray(fresh.size) { original[fresh[it]] })
-        } }
-        for (piece in saved) {
-            check()
-            val pixels = IntArray(piece.width * piece.height); bitmap.getPixels(pixels, 0, piece.width, piece.left, piece.top, piece.width, piece.height)
-            piece.indices.forEachIndexed { k, i -> pixels[i] = androidx.core.graphics.ColorUtils.blendARGB(piece.colors[k], pixels[i], mark.opacity) }
-            bitmap.setPixels(pixels, 0, piece.width, piece.left, piece.top, piece.width, piece.height)
+        val even = EvenBlend(bitmap.width, mark.opacity) { left, top, width, height, edit ->
+            check(); val pixels = IntArray(width * height); bitmap.getPixels(pixels, 0, width, left, top, width, height)
+            edit(pixels); bitmap.setPixels(pixels, 0, width, left, top, width, height)
+        }
+        all.forEach { drawPiece(bitmap, it.copy(opacity = 1f), check, frameWidth, frameHeight, originX, originY, even::add) }
+        even.finish()
+    }
+    /**
+     * Strich in Stücken unter 100 % Deckkraft: jedes Stück wird voll repariert und erst mit dem Original gemischt, wenn das nächste gezeichnet ist.
+     * Sonst wirkte der Strich an den Stoßstellen doppelt. Gemerkt werden nur die Pixel der letzten zwei Stücke, auch im größten Export
+     */
+    internal class EvenBlend(private val width: Int, private val opacity: Float, private val edit: (left: Int, top: Int, width: Int, height: Int, (IntArray) -> Unit) -> Unit) {
+        private class Piece(val left: Int, val top: Int, val width: Int, val height: Int, val indices: IntArray, val colors: IntArray)
+        private var last: Piece? = null
+        private val open = java.util.BitSet(); private val done = java.util.BitSet()
+        private fun at(left: Int, top: Int, pieceWidth: Int, i: Int) = (top + i / pieceWidth) * width + left + i % pieceWidth
+        /** Nach dem Zeichnen eines Stücks: changed sind die geänderten Stellen in seinem Rechteck, original dessen Farben davor. */
+        fun add(left: Int, top: Int, width: Int, height: Int, changed: IntArray, original: IntArray) {
+            var n = 0; val fresh = IntArray(changed.size)
+            for (i in changed) { val at = at(left, top, width, i); if (!open.get(at)) { open.set(at); fresh[n++] = i } }
+            val indices = fresh.copyOf(n); val before = last
+            last = Piece(left, top, width, height, indices, IntArray(n) { original[indices[it]] })
+            before?.let(::mix)
+        }
+        fun finish() { last?.let(::mix); last = null }
+        private fun mix(piece: Piece) = edit(piece.left, piece.top, piece.width, piece.height) { pixels ->
+            piece.indices.forEachIndexed { k, i ->
+                val at = at(piece.left, piece.top, piece.width, i)
+                // Kreuzt der Strich ein fertiges Stück, bleibt dort dessen Ergebnis
+                pixels[i] = if (done.get(at)) piece.colors[k] else androidx.core.graphics.ColorUtils.blendARGB(piece.colors[k], pixels[i], opacity)
+                done.set(at); open.clear(at)
+            }
         }
     }
-    private class Saved(val left: Int, val top: Int, val width: Int, val height: Int, val indices: IntArray, val colors: IntArray)
-    private fun drawPiece(bitmap: Bitmap, mark: PhotoMarkup, check: () -> Unit, frameWidth: Int, frameHeight: Int, originX: Int, originY: Int,
-                          onOriginal: ((left: Int, top: Int, width: Int, height: Int, changed: IntArray, original: IntArray) -> Unit)? = null) {
+    internal fun drawPiece(bitmap: Bitmap, mark: PhotoMarkup, check: () -> Unit, frameWidth: Int, frameHeight: Int, originX: Int, originY: Int,
+                          onDrawn: ((left: Int, top: Int, width: Int, height: Int, changed: IntArray, original: IntArray) -> Unit)? = null) {
         val radius = maxOf(1f, minOf(frameWidth, frameHeight) * mark.width / 2)
         val left = floor(mark.left * frameWidth - originX - radius - 4).toInt().coerceAtLeast(0)
         val top = floor(mark.top * frameHeight - originY - radius - 4).toInt().coerceAtLeast(0)
@@ -83,9 +103,11 @@ object PhotoInpaintRenderer {
                 if(x>0) enqueue(i-1); if(x+1<width) enqueue(i+1); if(y>0) enqueue(i-width); if(y+1<height) enqueue(i+width)
             }
 
-            onOriginal?.invoke(left, top, width, height, pixels.indices.filter { mask[it] && !pending[it] }.toIntArray(), original)
             for(i in pixels.indices) if(mask[i] && !pending[i]) pixels[i]=androidx.core.graphics.ColorUtils.blendARGB(original[i], pixels[i], weights[i])
             bitmap.setPixels(pixels, 0, width, left, top, width, height)
+            onDrawn?.let { drawn -> val changed = IntArray(mask.indices.count { mask[it] && !pending[it] }); var n = 0
+                for (i in mask.indices) if (mask[i] && !pending[i]) changed[n++] = i
+                drawn(left, top, width, height, changed, original) }
         } finally { selection.recycle() }
     }
 }

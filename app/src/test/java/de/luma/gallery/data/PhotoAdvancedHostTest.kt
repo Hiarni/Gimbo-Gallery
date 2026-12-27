@@ -66,6 +66,21 @@ class PhotoAdvancedHostTest {
         PhotoInpaintRenderer.draw(bitmap, mark, {}, budget = 3300)
         val reds = (20 until 380).map { Color.red(bitmap.getPixel(it, 20)) }
         assertTrue("${reds.min()}..${reds.max()}", reds.max() - reds.min() < 12)
+        // Großer Export: derselbe Strich über das Zwischenbild auf der Platte
+        val file = File.createTempFile("repair", ".argb", RuntimeEnvironment.getApplication().cacheDir)
+        val fresh = Bitmap.createBitmap(400, 40, Bitmap.Config.ARGB_8888); fresh.eraseColor(Color.rgb(30, 160, 70))
+        Canvas(fresh).drawRect(0f, 19f, 400f, 22f, Paint().apply { color = Color.RED })
+        try { DiskRaster(file, 400, 40).use { raster -> raster.write(fresh, 0, 0); DiskPhotoLayers.inpaint(raster, mark, {}, budget = 3300)
+            assertEquals((0 until 400).map { bitmap.getPixel(it, 20) }, raster.row(20).toList()) } } finally { file.delete() }
+    }
+    // Strich, der sich selbst kreuzt: auch an der Kreuzung nur einmal mischen
+    @Test fun aHalfTransparentRepairCrossingItselfIsNotAppliedTwice() {
+        val bitmap = Bitmap.createBitmap(200, 200, Bitmap.Config.ARGB_8888); bitmap.eraseColor(Color.rgb(30, 160, 70))
+        Canvas(bitmap).drawRect(96f, 96f, 104f, 104f, Paint().apply { color = Color.RED })
+        val mark = PhotoMarkup("cross", MarkupKind.INPAINT, listOf(MarkupPoint(.1f, .5f), MarkupPoint(.9f, .5f), MarkupPoint(.9f, .1f), MarkupPoint(.5f, .1f), MarkupPoint(.5f, .9f)), width = .08f, opacity = .5f)
+        assertTrue(PhotoInpaintRenderer.pieces(mark, 200, 200, 6000).size > 3)
+        PhotoInpaintRenderer.draw(bitmap, mark, {}, budget = 6000)
+        val red = Color.red(bitmap.getPixel(100, 100)); assertTrue("$red", red in 130..155)
     }
     @Test fun repairUsesTheSurroundingsWithoutSamplePointAndKeepsOtherPixels(){
         val source=Bitmap.createBitmap(160,120,Bitmap.Config.ARGB_8888);source.eraseColor(Color.rgb(30,160,70))
