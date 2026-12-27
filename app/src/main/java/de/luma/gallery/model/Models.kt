@@ -152,7 +152,7 @@ data class PhotoRecipe(
         requireMessage(brightness.isFinite() && brightness in -1f..1f && contrast.isFinite() && contrast in 0f..3f &&
             saturation.isFinite() && saturation in 0f..3f && exposure.isFinite() && exposure in -4f..4f &&
             temperature.isFinite() && temperature in -1f..1f && tint.isFinite() && tint in -1f..1f &&
-            (cropRatio == null || cropRatio.isFinite() && cropRatio > 0f), R.string.invalid_photo_details)
+            (cropRatio == null || cropRatio in .01f..100f), R.string.invalid_photo_details)
         requireMessage(highlights.isFinite() && highlights in -1f..1f && shadows.isFinite() && shadows in -1f..1f &&
             sharpness.isFinite() && sharpness in 0f..1f, R.string.invalid_photo_details)
         requireMessage(markups.size <= PHOTO_MARKUP_LIMIT && markups.map { it.id }.distinct().size == markups.size, R.string.invalid_markup)

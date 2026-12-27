@@ -136,6 +136,18 @@ class PhotoGeometryTest {
         assertEquals(.7f, ratio.markups.single { it.id == "cover" }.left, .0001f); assertEquals(listOf("cover"), ratio.markups.map { it.id })
     }
 
+    // Ein dicker Strich ragt über seine Mittellinie hinaus: solange davon etwas zu sehen ist, bleibt er erhalten
+    @Test fun aThickStrokeStaysWhileItsEdgeIsStillVisible() {
+        val before = PhotoRecipe(markups = listOf(PhotoMarkup("line", MarkupKind.INPAINT, listOf(MarkupPoint(.3f, .2f), MarkupPoint(.3f, .8f)), width = .1f)))
+        fun cropped(left: Float) = before.copy(cropBounds = CropBounds(left, 0f, 1f, 1f)).recroppedFrom(before, 1f).markups.size
+        assertEquals(1, cropped(.32f)); assertEquals(0, cropped(.36f))
+    }
+
+    @Test fun extremeCropRatiosAreRejectedInsteadOfCrashingTheEditor() {
+        for (ratio in listOf(1e-9f, 1e9f)) assertThrows(IllegalArgumentException::class.java) { PhotoRecipe(cropRatio = ratio) }
+        for (ratio in listOf(9f / 16, 16f / 9, .02f, 50f)) PhotoRecipe(cropRatio = ratio).boundsFor(1.5f)
+    }
+
     @Test fun fixedRatioSnapsToExactPixelsOnTheFullImage() {
         assertEquals(PixelCrop(0, 0, 2730, 2730), PixelCrop(0, 0, 2730, 2731).snapped(1f))
         assertEquals(PixelCrop(11, 20, 300, 300), PixelCrop(10, 20, 302, 300).snapped(1f))

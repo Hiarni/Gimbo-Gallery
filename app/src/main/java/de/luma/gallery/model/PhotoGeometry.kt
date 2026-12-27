@@ -112,7 +112,12 @@ fun PhotoRecipe.recroppedFrom(before: PhotoRecipe, imageAspect: Float): PhotoRec
     fun point(p: MarkupPoint) = MarkupPoint(reach(x(p.x)), reach(y(p.y)))
     val scale = minOf(old.width * imageAspect, old.height) / minOf(new.width * imageAspect, new.height)
     val oldAspect = old.width * imageAspect / old.height
-    return copy(markups = markups.filter { x(it.right) >= 0f && x(it.left) <= 1f && y(it.bottom) >= 0f && y(it.top) <= 1f }.map {
+    return copy(markups = markups.filter {
+            // Striche und Umrisse ragen um ihre halbe Breite über die Mittellinie hinaus: erst fort, wenn auch der Rand draußen liegt
+            val reach = if (it.stroke || it.kind == MarkupKind.ARROW || !it.filled && (it.kind == MarkupKind.RECTANGLE || it.kind == MarkupKind.ELLIPSE)) it.width * scale / 2 else 0f
+            val newAspect = new.width * imageAspect / new.height
+            val w = reach * minOf(1f, 1 / newAspect); val h = reach * minOf(1f, newAspect)
+            x(it.right) + w >= 0f && x(it.left) - w <= 1f && y(it.bottom) + h >= 0f && y(it.top) - h <= 1f }.map {
             it.copy(points = it.points.map(::point), sample = point(it.sample), width = (it.width * scale).coerceIn(MARKUP_WIDTH_MIN, MARKUP_WIDTH_MAX),
                 blockSize = (it.blockSize * scale).coerceIn(MARKUP_BLOCK_MIN, MARKUP_BLOCK_MAX)) },
         texts = texts.filter {
