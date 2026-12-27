@@ -55,27 +55,20 @@ internal object DiskPhotoLayers {
     // Liest und schreibt nur den Bereich um jedes Stück, wie die Vollbild-Fassung in einer Bitmap: braucht keine Kopie des ganzen Rasters
     fun inpaint(target: DiskRaster,whole: PhotoMarkup,check: ()->Unit,budget: Long=(Runtime.getRuntime().maxMemory()*.3/40).toLong()) { val source=target
         val pieces=PhotoInpaintRenderer.pieces(whole,source.width,source.height,budget)
-        val even=if(pieces.size>1 && whole.opacity<1f) PhotoInpaintRenderer.EvenBlend(source.width,whole.opacity) { left,top,width,height,edit ->
+        val spill=if(pieces.size>1) java.io.File.createTempFile("luma_tile_",".mix",target.file.parentFile) else null
+        val repair=if(spill!=null) PhotoInpaintRenderer.Repair(whole,source.width,spill) { left,top,width,height,edit ->
             check();val region=target.read(left,top,width,height)
             try {val pixels=IntArray(width*height);region.getPixels(pixels,0,width,0,0,width,height);edit(pixels);region.setPixels(pixels,0,width,0,0,width,height);target.write(region,left,top)} finally {region.recycle()}
         } else null
-        pieces.forEach { mark ->
-        val radius=minOf(source.width,source.height)*mark.width/2+5
-        val left=floor(mark.left*source.width-radius).toInt().coerceAtLeast(0);val top=floor(mark.top*source.height-radius).toInt().coerceAtLeast(0)
-        val right=ceil(mark.right*source.width+radius).toInt().coerceAtMost(source.width);val bottom=ceil(mark.bottom*source.height+radius).toInt().coerceAtMost(source.height)
-        requireMessage((right-left).toLong()*(bottom-top)*40 < Runtime.getRuntime().maxMemory()*.3,R.string.repair_region_too_large)
-        if(right<=left || bottom<=top)return@forEach
-        val region=target.read(left,top,right-left,bottom-top)
-        try {
-            if(even==null) {PhotoInpaintRenderer.drawPiece(region,mark,check,source.width,source.height,left,top);target.write(region,left,top)}
-            else {
-                // Erst zurückschreiben, dann mischen: gemischt wird im Ziel
-                var drawn: (()->Unit)?=null
-                PhotoInpaintRenderer.drawPiece(region,mark.copy(opacity=1f),check,source.width,source.height,left,top) {l,t,w,h,changed,original->drawn={even.add(left+l,top+t,w,h,changed,original)}}
-                target.write(region,left,top);drawn?.invoke()
-            }
-        } finally {region.recycle()}
+        fun draw(mark: PhotoMarkup): Int {
+            val radius=minOf(source.width,source.height)*mark.width/2+5
+            val left=floor(mark.left*source.width-radius).toInt().coerceAtLeast(0);val top=floor(mark.top*source.height-radius).toInt().coerceAtLeast(0)
+            val right=ceil(mark.right*source.width+radius).toInt().coerceAtMost(source.width);val bottom=ceil(mark.bottom*source.height+radius).toInt().coerceAtMost(source.height)
+            requireMessage((right-left).toLong()*(bottom-top)*40 < Runtime.getRuntime().maxMemory()*.3,R.string.repair_region_too_large)
+            if(right<=left || bottom<=top) return 0
+            val region=target.read(left,top,right-left,bottom-top)
+            try {return PhotoInpaintRenderer.drawPiece(region,mark,check,source.width,source.height,left,top,repair,left,top).also {target.write(region,left,top)}} finally {region.recycle()}
         }
-        even?.finish()
+        try {if(repair==null) pieces.forEach {draw(it)} else repair.run(pieces,::draw)} finally {repair?.close();spill?.delete()}
     }
 }

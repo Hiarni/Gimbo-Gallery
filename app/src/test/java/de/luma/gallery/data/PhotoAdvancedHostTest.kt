@@ -82,6 +82,22 @@ class PhotoAdvancedHostTest {
         PhotoInpaintRenderer.draw(bitmap, mark, {}, budget = 6000)
         val red = Color.red(bitmap.getPixel(100, 100)); assertTrue("$red", red in 130..155)
     }
+    // Objekt breiter als der Pinsel, erst umfahren, dann ausgefüllt: spätere Stücke dürfen nicht aus halb gemischten Nachbarn füllen
+    @Test fun aHalfTransparentRepairInSeveralPassesFillsFromCleanSurroundings() {
+        fun picture() = Bitmap.createBitmap(200, 200, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.rgb(30, 160, 70))
+            Canvas(this).drawRect(80f, 80f, 120f, 120f, Paint().apply { color = Color.RED }) }
+        val mark = PhotoMarkup("passes", MarkupKind.INPAINT, listOf(MarkupPoint(.1f, .45f), MarkupPoint(.9f, .45f), MarkupPoint(.9f, .85f), MarkupPoint(.1f, .85f),
+            MarkupPoint(.1f, .55f), MarkupPoint(.9f, .55f)), width = .1f, opacity = .5f)
+        assertTrue(PhotoInpaintRenderer.pieces(mark, 200, 200, 6000).size > 3)
+        val bitmap = picture(); PhotoInpaintRenderer.draw(bitmap, mark, {}, budget = 6000)
+        val file = File.createTempFile("repair", ".argb", RuntimeEnvironment.getApplication().cacheDir)
+        val disk = try { DiskRaster(file, 200, 200).use { raster -> raster.write(picture(), 0, 0); DiskPhotoLayers.inpaint(raster, mark, {}, budget = 6000); raster.read(0, 0, 200, 200) } } finally { file.delete() }
+        for (result in listOf(bitmap, disk)) for (y in 104..116) { val red = Color.red(result.getPixel(100, y)); assertTrue("$y: $red", red in 125..160) }
+        // Volle Deckkraft: vom Objekt bleibt nichts
+        val full = picture(); PhotoInpaintRenderer.draw(full, mark.copy(opacity = 1f), {}, budget = 6000)
+        for (y in 82..118) { val color = full.getPixel(100, y); assertTrue("$y: ${Color.red(color)}", Color.red(color) < 45) }
+        assertTrue(file.parentFile!!.listFiles()!!.none { it.extension == "mix" })
+    }
     @Test fun repairUsesTheSurroundingsWithoutSamplePointAndKeepsOtherPixels(){
         val source=Bitmap.createBitmap(160,120,Bitmap.Config.ARGB_8888);source.eraseColor(Color.rgb(30,160,70))
         val canvas=Canvas(source);canvas.drawCircle(80f,60f,3f,Paint().apply{color=Color.RED})
