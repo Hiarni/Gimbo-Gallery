@@ -30,33 +30,31 @@ fun EditorPanes(modifier: Modifier, preview: @Composable (Modifier) -> Unit, con
         val windowHeight = maxHeight
         val wide = maxWidth >= 840.dp || maxWidth > maxHeight * 1.5f
         // Querformat: Vorschau links, Bedienfeld rechts auf der Daumenseite
-        if (wide) Row(Modifier.fillMaxSize().padding(start=4.dp,end=8.dp,bottom=8.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-            preview(Modifier.weight(1f).fillMaxHeight())
-            Surface(Modifier.width((windowWidth*.4f).coerceIn(minOf(300.dp,windowWidth*.5f),420.dp)).fillMaxHeight().testTag("editor_controls"),
-                shape=RoundedCornerShape(20.dp),color=MaterialTheme.colorScheme.surfaceContainer) {
-                controls(Modifier.fillMaxSize())
-            }
-        } else Column(Modifier.fillMaxSize()) {
-            val heightPx = with(density) { windowHeight.toPx() }.coerceAtLeast(1f)
-            val minimum = minOf(150.dp, (windowHeight-80.dp).coerceAtLeast(0.dp))
-            val panelHeight = (windowHeight*fraction).coerceIn(minimum,windowHeight)
-            preview(Modifier.weight(1f).fillMaxWidth())
-            Surface(Modifier.fillMaxWidth().padding(horizontal=8.dp).padding(bottom=8.dp).height(panelHeight).testTag("editor_controls"),
-                shape=RoundedCornerShape(20.dp),color=MaterialTheme.colorScheme.surfaceContainer) {
-                Column {
-                    Box(Modifier.fillMaxWidth().height(20.dp)
-                        .semantics {
-                            contentDescription=strings.getString(R.string.editor_panel)
-                            customActions=listOf(
-                                CustomAccessibilityAction(strings.getString(R.string.expand_tools)) {fraction=.78f;true},
-                                CustomAccessibilityAction(strings.getString(R.string.collapse_tools)) {fraction=.3f;true})
-                        }
-                        .draggable(rememberDraggableState {delta->fraction=(fraction-delta/heightPx).coerceIn(.26f,.8f)},Orientation.Vertical)
-                        .clickable {fraction=if(fraction<.6f) .78f else .44f},contentAlignment=Alignment.Center) {
-                        Box(Modifier.width(36.dp).height(4.dp).background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha=.4f),RoundedCornerShape(50)))
+        val panelWidth = (windowWidth*.4f).coerceIn(minOf(300.dp,windowWidth*.5f),420.dp)
+        val heightPx = with(density) { windowHeight.toPx() }.coerceAtLeast(1f)
+        val minimum = minOf(150.dp, (windowHeight-80.dp).coerceAtLeast(0.dp))
+        val panelHeight = (windowHeight*fraction).coerceIn(minimum,windowHeight)
+        // Vorschau und Bedienfeld haben für beide Lagen nur eine Aufrufstelle: gespeicherter Zustand und Dateiauswahl hängen an ihr
+        // und gingen beim Drehen sonst verloren (offener Dialog, getippter Text, gewählte Datei)
+        Box(if (wide) Modifier.fillMaxSize().padding(start=4.dp,end=panelWidth+16.dp,bottom=8.dp) else Modifier.fillMaxSize().padding(bottom=(panelHeight+8.dp).coerceAtMost(windowHeight))) {
+            preview(Modifier.fillMaxSize())
+        }
+        Surface((if (wide) Modifier.align(Alignment.TopEnd).padding(end=8.dp,bottom=8.dp).width(panelWidth).fillMaxHeight()
+            else Modifier.align(Alignment.BottomCenter).padding(horizontal=8.dp).padding(bottom=8.dp).fillMaxWidth().height(panelHeight)).testTag("editor_controls"),
+            shape=RoundedCornerShape(20.dp),color=MaterialTheme.colorScheme.surfaceContainer) {
+            Column {
+                if (!wide) Box(Modifier.fillMaxWidth().height(20.dp)
+                    .semantics {
+                        contentDescription=strings.getString(R.string.editor_panel)
+                        customActions=listOf(
+                            CustomAccessibilityAction(strings.getString(R.string.expand_tools)) {fraction=.78f;true},
+                            CustomAccessibilityAction(strings.getString(R.string.collapse_tools)) {fraction=.3f;true})
                     }
-                    controls(Modifier.weight(1f).fillMaxWidth())
+                    .draggable(rememberDraggableState {delta->fraction=(fraction-delta/heightPx).coerceIn(.26f,.8f)},Orientation.Vertical)
+                    .clickable {fraction=if(fraction<.6f) .78f else .44f},contentAlignment=Alignment.Center) {
+                    Box(Modifier.width(36.dp).height(4.dp).background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha=.4f),RoundedCornerShape(50)))
                 }
+                controls(Modifier.weight(1f).fillMaxWidth())
             }
         }
     }

@@ -2,7 +2,7 @@ package de.luma.gallery.ui
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.*
@@ -24,6 +24,18 @@ class EditorPanesTest {
         val controls = compose.onNodeWithText("Controls").fetchSemanticsNode().boundsInRoot
         assertEquals(preview.top, controls.top, 1f)
         assertTrue(controls.left >= preview.right - 1)
+    }
+
+    // Drehen wechselt die Anordnung: ein offener Dialog samt getipptem Text bleibt
+    @Test fun rotatingKeepsAnOpenTextDialogInTheControls() {
+        var size by mutableStateOf(androidx.compose.ui.unit.DpSize(360.dp, 580.dp))
+        val restore = androidx.compose.ui.test.junit4.StateRestorationTester(compose)
+        restore.setContent { EditorPanes(Modifier.requiredSize(size), { Text("Preview", it) }, { Column(it) { PhotoTextControls(emptyList(), null, {}, {}, {}, {}) } }) }
+        compose.onNodeWithText("Add text").performClick()
+        compose.onNode(hasSetTextAction()).performTextInput("Hallo")
+        compose.runOnIdle { size = androidx.compose.ui.unit.DpSize(740.dp, 360.dp) }
+        restore.emulateSavedInstanceStateRestore()
+        compose.onNodeWithText("Hallo").assertExists()
     }
 
     @Test fun portraitPanelKeepsHandleAndControlsInsideOneInsetSurface() {
