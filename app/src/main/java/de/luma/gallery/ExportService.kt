@@ -119,7 +119,11 @@ class ExportService : Service() {
                             ExportController.write(this@ExportService,finished);request=finished;success=true
                             message=strings.getQuantityString(R.plurals.saved_files,task.outputCount,task.outputCount)
                         } catch(e:Exception) {message=e.userMessage(strings,R.string.export_failed)}
-                    } else {canceled=cancelRequested;message=strings.getString(if(canceled) R.string.export_canceled else R.string.export_interrupted)}
+                    } else {
+                        // Ein Prozessende traf das Original halb geschrieben, und der Abbruch kommt vor dem Zurückspielen: erst wiederherstellen,
+                        // die Sicherung ist die einzige ganze Fassung. Ohne gelesenen Auftrag oder bei einem Fehler bleibt er fortsetzbar
+                        val safe=task!=null && (!task.overwrite || try {restoredAsCopy=SafeReplacement(this@ExportService).recover(task.id)!=null;true} catch(e:Exception) {false})
+                        canceled=(cancelRequested || restoredAsCopy) && safe;message=strings.getString(if(restoredAsCopy) R.string.overwrite_restored_as_copy else if(canceled) R.string.export_canceled else R.string.export_interrupted)}
                 }
                 if(!success) throw error
             }

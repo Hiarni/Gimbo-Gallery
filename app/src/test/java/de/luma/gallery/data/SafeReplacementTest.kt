@@ -207,6 +207,21 @@ class SafeReplacementTest {
         assertArrayEquals(before,provider.file.readBytes())
         assertFalse(File(app.filesDir,"luma-replacement-${task.id}").exists())
     }
+    // Fortgesetzt und sofort abgebrochen: die Sicherung des halb geschriebenen Originals geht nie ungenutzt verloren
+    @Test fun cancellingRightAfterResumingNeverDropsTheOnlyIntactOriginal() {
+        val before=provider.file.readBytes();provider.failWrites=2
+        assertTrue(runCatching {runBlocking {SafeReplacement(app).replace(task)}}.isFailure)
+        provider.file.writeBytes(byteArrayOf(1));runBlocking {ExportController.write(app,task)};ExportController.update(ExportSnapshot(interrupted=true))
+        val service=org.robolectric.Robolectric.buildService(de.luma.gallery.ExportService::class.java).create()
+        try {
+            service.get().onStartCommand(android.content.Intent().setAction(de.luma.gallery.ExportService.START),0,1)
+            service.get().onStartCommand(android.content.Intent().setAction(de.luma.gallery.ExportService.CANCEL),0,2)
+            val end=System.currentTimeMillis()+20_000
+            while(ExportController.state.value.let {it.running || it.event==0L} && System.currentTimeMillis()<end) {org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();Thread.sleep(20)}
+            val restored=provider.file.readBytes().contentEquals(before)
+            assertTrue(restored || runBlocking {SafeReplacement(app).phase(task.id)}=="WRITING" && runBlocking {ExportController.read(app)}!=null)
+        } finally {service.destroy();ExportController.remove(app);ExportController.update(ExportSnapshot())}
+    }
     // Sicherung beschädigt (Prüfsumme passt nicht): Wiederherstellen scheitert, die Sicherung bleibt für einen weiteren Versuch liegen
     @Test fun aFailedRecoveryOfAnUnreadableExportKeepsTheBackup()=runBlocking {
         provider.failWrites=2
