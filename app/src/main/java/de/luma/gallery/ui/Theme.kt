@@ -32,9 +32,13 @@ val Inter = androidx.compose.ui.text.font.FontFamily(
 )
 
 // Offene Ansichten auf schwarzem Grund (Vollansicht): Uhr und Akku bleiben darüber auch im hellen Design hell
-private val darkScreens = androidx.compose.runtime.mutableIntStateOf(0)
+// Zähler je Fenster: eine zweite Galerie (Auswahl für andere Apps) behält ihre eigenen Symbole
+private val LocalDarkScreens = androidx.compose.runtime.staticCompositionLocalOf { androidx.compose.runtime.mutableIntStateOf(0) }
 @Composable
-internal fun LightSystemIcons() = androidx.compose.runtime.DisposableEffect(Unit) {darkScreens.intValue++;onDispose {darkScreens.intValue--}}
+internal fun LightSystemIcons() {
+    val open = LocalDarkScreens.current
+    androidx.compose.runtime.DisposableEffect(open) {open.intValue++;onDispose {open.intValue--}}
+}
 
 @Composable
 fun LumaTheme(settings: AppSettings, content: @Composable () -> Unit) {
@@ -52,6 +56,7 @@ fun LumaTheme(settings: AppSettings, content: @Composable () -> Unit) {
     LaunchedEffect(settings.systemColors, settings.accent) {
         de.luma.gallery.Notices.rememberAccent(context, if (settings.systemColors && android.os.Build.VERSION.SDK_INT >= 31) context.getColor(android.R.color.system_accent1_400) else settings.accent.toInt())
     }
+    val darkScreens = remember { androidx.compose.runtime.mutableIntStateOf(0) }
     val darkIcons = scheme.background.luminance() > .5f && darkScreens.intValue == 0
     SideEffect {
         activity?.let {
@@ -65,7 +70,7 @@ fun LumaTheme(settings: AppSettings, content: @Composable () -> Unit) {
         headlineSmall=type.headlineSmall.copy(fontFamily=Inter,fontWeight=FontWeight.SemiBold,letterSpacing=(-.4).sp),titleLarge=type.titleLarge.copy(fontFamily=Inter,fontWeight=FontWeight.SemiBold,letterSpacing=(-.3).sp),
         titleMedium=type.titleMedium.copy(fontFamily=Inter,letterSpacing=(-.2).sp),titleSmall=type.titleSmall.copy(fontFamily=Inter),labelLarge=type.labelLarge.copy(letterSpacing=.1.sp))}}
     // Die eigene Schriftgröße setzt MainActivity als Systemfaktor (TextScale), damit sie auch in Dialogen und Menüs gilt
-    MaterialTheme(colorScheme=scheme,shapes=LumaShapes,typography=typography,content=content)
+    androidx.compose.runtime.CompositionLocalProvider(LocalDarkScreens provides darkScreens) {MaterialTheme(colorScheme=scheme,shapes=LumaShapes,typography=typography,content=content)}
 }
 
 private val LumaShapes=Shapes(extraSmall=RoundedCornerShape(8.dp),small=RoundedCornerShape(14.dp),medium=RoundedCornerShape(22.dp),large=RoundedCornerShape(28.dp),extraLarge=RoundedCornerShape(32.dp))

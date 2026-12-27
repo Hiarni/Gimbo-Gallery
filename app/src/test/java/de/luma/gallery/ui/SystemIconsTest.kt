@@ -1,5 +1,6 @@
 package de.luma.gallery.ui
 
+import androidx.activity.compose.setContent
 import androidx.compose.runtime.mutableStateOf
 import androidx.core.view.WindowCompat
 import de.luma.gallery.model.AppSettings
@@ -25,5 +26,14 @@ class SystemIconsTest {
         compose.runOnIdle { settings.value = settings.value.copy(newestFirst = false) }; assertEquals(false to false, dark())
         compose.runOnIdle { viewer.value = false }; assertEquals(true to true, dark())
         compose.runOnIdle { settings.value = settings.value.copy(theme = ThemeMode.DARK) }; assertEquals(false to false, dark())
+    }
+    // Zweites Fenster (Auswahl für eine andere App), während im ersten noch ein Foto offen ist
+    @Test fun anotherWindowKeepsItsOwnIcons() {
+        compose.setContent { LumaTheme(AppSettings(theme = ThemeMode.LIGHT)) { LightSystemIcons() } }; compose.waitForIdle()
+        val other = org.robolectric.Robolectric.buildActivity(androidx.activity.ComponentActivity::class.java).setup().get()
+        compose.runOnIdle { other.setContent { LumaTheme(AppSettings(theme = ThemeMode.LIGHT)) {} } }
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(200))
+        assertEquals(true, WindowCompat.getInsetsController(other.window, other.window.decorView).isAppearanceLightStatusBars)
+        other.finish()
     }
 }
