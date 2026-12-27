@@ -173,6 +173,13 @@ class MediaArchiveTest {
         assertEquals(before,provider.records.keys.toSet());assertTrue(GalleryRepository(context).importedReferences().isEmpty())
     }
 
+    // Ein USB-Stick kommt vom selben Anbieter wie der Gerätespeicher, steht aber nicht in MediaStore: dort gilt die Importgrenze
+    @Test fun onlyVolumesKnownToTheLibraryCountAsDeviceStorage() {
+        val known=setOf("external_primary","1a2b-3c4d")
+        listOf("primary:Pictures","home:","1A2B-3C4D:DCIM").forEach {assertTrue(it,MediaArchive.indexedVolume(it,known))}
+        assertFalse(MediaArchive.indexedVolume("9F8E-7D6C:Restore",known))
+        assertTrue(MediaArchive.indexedVolume("9F8E-7D6C:Restore",emptySet()))
+    }
     @Test fun missingLibraryItemsAreSkippedAndProjectsWithMissingSourcesAreLeftOut():Unit=runBlocking {
         val gone=GalleryMedia("gone",uri("gone"),"Gone.jpg","",0)
         ProjectRepository(database).save(source,"Kept",photo=PhotoRecipe());ProjectRepository(database).save(GalleryMedia("lost",uri("lost"),"Lost.jpg","",0),"Lost",photo=PhotoRecipe())

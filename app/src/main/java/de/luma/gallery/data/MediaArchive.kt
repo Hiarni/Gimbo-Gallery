@@ -157,7 +157,7 @@ class MediaArchive(private val context: Context, private val backups: ProjectBac
     private suspend fun restoreChecked(checked:ArchiveReview,tree:Uri,journal:ArchiveRestoreJournal,progress:(Int,Int)->Unit):List<Uri> = withContext(Dispatchers.IO) {
         backups.checkRoom(checked.backup, journal.id, checked.media.flatMapTo(HashSet()) { listOf(it.source.id, it.source.uri.toString()) })
         // Außerhalb des Gerätespeichers kennt MediaStore die Dateien nicht: jede würde ein Import, und dafür gilt dieselbe Grenze wie beim Importieren
-        if (tree.authority != EXTERNAL_STORAGE) {
+        if (!indexed(tree)) {
             val gallery = GalleryRepository(context)
             // Beim Fortsetzen schon eingetragene eigene Kopien belegen keinen weiteren Platz
             val registered = gallery.importedReferences()
@@ -228,6 +228,11 @@ class MediaArchive(private val context: Context, private val backups: ProjectBac
         uris
     }
     // Nur Speicher auf dem Gerät: bei Cloud-Anbietern ist der Dateideskriptor oft eine Pipe ohne aussagekräftigen Platz
+    // Derselbe Anbieter liefert auch USB-Sticks, die MediaStore nicht einliest. Kennt Android seine Speicher gerade nicht, gilt der Ordner als eingelesen
+    private fun indexed(tree: Uri): Boolean {
+        if (tree.authority != EXTERNAL_STORAGE) return false
+        return indexedVolume(DocumentsContract.getTreeDocumentId(tree), runCatching { android.provider.MediaStore.getExternalVolumeNames(context) }.getOrDefault(emptySet()))
+    }
     private fun targetFree(uri: Uri): Long? = if (uri.authority != EXTERNAL_STORAGE && uri.authority != "com.android.providers.downloads.documents") null else try {
         resolver.openFileDescriptor(uri, "r")?.use { val stat = android.system.Os.fstatvfs(it.fileDescriptor); stat.f_bavail * stat.f_frsize }?.takeIf { it > 0 }
     } catch (_: Exception) { null }
@@ -250,6 +255,10 @@ class MediaArchive(private val context: Context, private val backups: ProjectBac
         // Je Eintrag die Quelle plus Reserve für Eintragsname, MIME-Typ, Größe und Prüfsumme (zusammen gut 150 Byte)
         internal fun manifestEstimate(projects: String, sources: List<GalleryMedia>): Long =
             projects.toByteArray(Charsets.UTF_8).size + 64L + sources.sumOf { RecipeJson.media(it).toString().toByteArray(Charsets.UTF_8).size + 200L }
+        internal fun indexedVolume(treeId: String, known: Set<String>): Boolean {
+            val volume = treeId.substringBefore(':')
+            return volume == "primary" || volume == "home" || known.isEmpty() || volume.lowercase(java.util.Locale.ROOT) in known
+        }
         private const val EXTERNAL_STORAGE = "com.android.externalstorage.documents"
         // Schreiben: so viele Einträge passen mit üblichen Namen sicher ins 32-MB-Verzeichnis; Lesen nimmt auch ältere, größere Archive an
         // Vor dem Dateiwähler prüfbar: sonst legt der Nutzer erst eine Datei an, und die Sicherung scheitert danach
