@@ -652,11 +652,17 @@ fun GalleryApp(vm: GalleryViewModel) {
                         onFiles={trashOpen=false;filesOpen=true},onDuplicates={duplicatesOpen=true},onMoods={creativeOpen=true},onVault={vaultSources=emptyList();vaultOpen=true},onCloud={trashOpen=false;if(projectsOpen) {projectsOpen=false;vm.closeEditor()};settingsOpen=true})
                     if (navShown) Column {
                         if(picking!=null) Surface(Modifier.fillMaxWidth().padding(horizontal=12.dp),shape=RoundedCornerShape(24.dp),color=MaterialTheme.colorScheme.primaryContainer) {
-                            Row(Modifier.padding(start=20.dp,end=8.dp,top=6.dp,bottom=6.dp),verticalAlignment=Alignment.CenterVertically) {
-                                Text(strings.getString(if(picking.multiple) R.string.pick_hint_multiple else R.string.pick_hint),Modifier.weight(1f),style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onPrimaryContainer)
+                            // Schmaler Bildschirm oder große Schrift: Text über den Knöpfen, daneben blieben ihm nur wenige Buchstaben je Zeile
+                            val stacked=LocalDensity.current.fontScale>1.3f || androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp<360
+                            val hint:@Composable (Modifier)->Unit={modifier->Text(strings.getString(if(picking.multiple) R.string.pick_hint_multiple else R.string.pick_hint),modifier,style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onPrimaryContainer)}
+                            val buttons:@Composable RowScope.()->Unit={
                                 TextButton(onClick={activity?.setResult(Activity.RESULT_CANCELED);activity?.finish()}) {Text(strings.getString(R.string.cancel))}
                                 if(picking.multiple) Button(onClick={deliver(chosenMedia.filterNot {it.isDemo})},enabled=chosenMedia.any {!it.isDemo} && chosenMedia.size<=PICK_LIMIT) {Text(strings.getString(R.string.pick_done,chosenMedia.size))}
                             }
+                            if(stacked) Column(Modifier.padding(start=20.dp,end=8.dp,top=10.dp,bottom=4.dp)) {
+                                hint(Modifier.fillMaxWidth().padding(end=12.dp))
+                                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.End,verticalAlignment=Alignment.CenterVertically,content=buttons)
+                            } else Row(Modifier.padding(start=20.dp,end=8.dp,top=6.dp,bottom=6.dp),verticalAlignment=Alignment.CenterVertically) {hint(Modifier.weight(1f));buttons()}
                         } else {
                         if(selection.isNotEmpty()) selectionSummary()
                         selectionActions()
@@ -963,13 +969,13 @@ fun GalleryApp(vm: GalleryViewModel) {
                         if(e is kotlinx.coroutines.CancellationException) {
                             // Drehen oder Verlassen bricht die Tresor-Prüfung ab: sagen, dass die Originale noch da sind
                             if(origin==ActionOrigin.VAULT) vm.interruptedNotice.value=strings.getString(R.string.vault_check_interrupted)
+                            if(origin==ActionOrigin.DUPLICATES) vm.interruptedNotice.value=strings.getString(R.string.duplicate_check_interrupted)
                             finishMove=false;throw e
                         }
                         snackbar.showSnackbar(e.userMessage(strings,if(origin==ActionOrigin.VAULT) R.string.file_action_failed else R.string.copy_source_changed))
                     } finally {
                         when(origin) {ActionOrigin.MOVE->moveChecking=false;ActionOrigin.DUPLICATES->duplicateChecking=false;ActionOrigin.VAULT->vaultVerifying=null;else->{}}
                         if(finishMove) vm.finishMove()
-                            if(origin==ActionOrigin.DUPLICATES) vm.interruptedNotice.value=strings.getString(R.string.duplicate_check_interrupted)
                     }
                 }
             }) }
