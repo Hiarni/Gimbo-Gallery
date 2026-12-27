@@ -279,6 +279,11 @@ fun GalleryApp(vm: GalleryViewModel) {
     LaunchedEffect(virtualAlbumId, state.albumsLoading, state.albumsError, virtualAlbum?.id) {
         if (virtualAlbumId != null && !state.albumsLoading && state.albumsError == null && virtualAlbum == null) virtualAlbumId = null
     }
+    // Ordner leer geräumt: zurück zu den Alben, statt den internen Pfadschlüssel über einer leeren Seite zu zeigen
+    LaunchedEffect(album, state.loading, state.error, state.media) {
+        val key = album ?: return@LaunchedEffect
+        if (!state.loading && state.error == null && state.media.none { it.folder == key }) album = null
+    }
     var permissionsVersion by remember { mutableIntStateOf(0) }
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         permissionsVersion++
@@ -1130,7 +1135,7 @@ internal fun MediaGrid(media: List<GalleryMedia>, columns: Int, favorites: Set<S
         })
         return
     }
-    val gestures = selectableGridGestures(grid, remember(media) { media.map { it.id } }, shown, selection, resize, onSelection, scope, maximumColumns = 8 + extra, pinch = pinch, dragSelect = dragSelect,
+    val gestures = selectableGridGestures(grid, remember(media) { media.map { it.id } }, shown, selection, resize, onSelection, scope, maximumColumns = 8 + extra, pinch = pinch, dragSelect = dragSelect, startPadding = tiles.gap.dp,
         onPinchBeyond = if (!monthOverview) null else { { monthEntry = stamps.getOrNull(grid.firstVisibleItemIndex)?.let { monthKey(java.util.Calendar.getInstance(timeZone), it) } ?: UNKNOWN_MONTH } }).semantics {contentDescription=strings.getString(R.string.media_grid)}
     val scrubberShown = stamps.size>shown*12
     // Dauerhaft eingeblendeter Ziehgriff liegt rechts über den Überschriften: Anzahl und Auswahlkreis davon freihalten

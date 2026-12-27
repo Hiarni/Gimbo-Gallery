@@ -48,6 +48,13 @@ class AlbumsUiTest {
         // Leer bleibt ohne Abzeichen
         compose.onNode(hasTestTag("shortcut:archive") and hasText("0")).assertDoesNotExist()
     }
+    // Am Kachelrand gedrückt: der Innenabstand des Rasters darf die Treffer nicht verschieben. Die Auswahl steht am bedienbaren Bild
+    @Test fun longPressAtTheTileEdgeSelectsThatAlbum() {
+        compose.setContent {MaterialTheme {AlbumsScreen(listOf(album,album.copy(id="second",name="Zwei")),listOf(photo),false,null,false,{},{},{},{_,_->},{})}}
+        compose.onNodeWithContentDescription("Albumvorschau Zwei").performTouchInput {longClick(androidx.compose.ui.geometry.Offset(width-3f,height/2f))}
+        compose.onNodeWithText("1 ausgewählt").assertExists()
+        compose.onNode(isSelected() and hasAnyDescendant(hasContentDescription("Albumvorschau Zwei")) or isSelected() and hasContentDescription("Albumvorschau Zwei")).assertExists()
+    }
     @Test fun selectedAlbumsSurviveRotation() {
         val restore=androidx.compose.ui.test.junit4.StateRestorationTester(compose)
         restore.setContent {MaterialTheme {AlbumsScreen(listOf(album),listOf(photo),false,null,false,{},{},{},{_,_->},{})}}

@@ -41,7 +41,7 @@ fun rangeSelection(base: Set<String>, ids: List<String>, anchor: String, end: St
 @Composable
 fun selectableGridGestures(grid: LazyGridState, ids: List<String>, columns: Int, selection: Set<String>,
     onColumns: (Int) -> Unit, onSelection: (Set<String>) -> Unit, scope: CoroutineScope, maximumColumns: Int = 8,
-    pinch: Boolean = true, dragSelect: Boolean = true, onPinchBeyond: (() -> Unit)? = null): Modifier {
+    pinch: Boolean = true, dragSelect: Boolean = true, startPadding: androidx.compose.ui.unit.Dp = androidx.compose.ui.unit.Dp(0f), onPinchBeyond: (() -> Unit)? = null): Modifier {
     val pinchEnabled by rememberUpdatedState(pinch)
     val beyond by rememberUpdatedState(onPinchBeyond)
     val dragEnabled by rememberUpdatedState(dragSelect)
@@ -51,10 +51,12 @@ fun selectableGridGestures(grid: LazyGridState, ids: List<String>, columns: Int,
     val setSelection by rememberUpdatedState(onSelection)
     val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
     val idIndex = remember(ids) {HashMap<String, Int>(ids.size * 2).also {map -> ids.forEachIndexed {i, id -> map[id] = i}}}
-    fun at(point: Offset): String? = grid.layoutInfo.visibleItemsInfo.firstOrNull {
+    val inset by rememberUpdatedState(with(androidx.compose.ui.platform.LocalDensity.current) { startPadding.toPx() })
+    // Kacheln zählen ab dem Innenabstand des Rasters, der Finger ab dessen Rand
+    fun at(finger: Offset): String? = finger.copy(finger.x - inset, finger.y + grid.layoutInfo.viewportStartOffset).let { point -> grid.layoutInfo.visibleItemsInfo.firstOrNull {
         it.key is String && it.key in idIndex && point.x >= it.offset.x && point.x < it.offset.x + it.size.width &&
             point.y >= it.offset.y && point.y < it.offset.y + it.size.height
-    }?.key as? String
+    }?.key as? String }
     var scroll by remember { mutableStateOf<Job?>(null) }
     DisposableEffect(Unit) { onDispose { scroll?.cancel() } }
     return Modifier.pointerInput(ids, grid) {

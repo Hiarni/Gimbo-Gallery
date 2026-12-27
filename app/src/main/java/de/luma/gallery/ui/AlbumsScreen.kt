@@ -120,7 +120,7 @@ fun AlbumsScreen(albums: List<VirtualAlbum>, library: List<GalleryMedia>, loadin
     Column(Modifier.fillMaxSize()) {
     LazyVerticalGrid(GridCells.Fixed(shown), state=grid,
         modifier=Modifier.weight(1f).semantics {contentDescription=strings.getString(R.string.album_grid)}
-            .then(selectableGridGestures(grid,keys,chosen,selection,onColumns,{selection=it},scope,4,pinch,dragSelect)),
+            .then(selectableGridGestures(grid,keys,chosen,selection,onColumns,{selection=it},scope,4,pinch,dragSelect,startPadding=side)),
         contentPadding = PaddingValues(start=side,end=side,top=4.dp,bottom=12.dp+if(selection.isEmpty()) navigationOverlap else 0.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         // Schnellzugriff aus den Einstellungen: Reihenfolge, ausgeblendete Kacheln und angeheftete eigene Alben
@@ -264,8 +264,8 @@ private fun AlbumCardTile(key:String,title:String,subtitle:String,cover:GalleryM
     onOpen:()->Unit,onToggle:()->Unit,menu:(@Composable ColumnScope.(close:()->Unit)->Unit)?,enabled:Boolean=true) {
     val strings=appStrings()
     Column(Modifier.testTag("album:$key")) {
-        Box(Modifier.then(if(selected) Modifier.border(2.dp,MaterialTheme.colorScheme.primary,RoundedCornerShape(16.dp)) else Modifier).semantics {this.selected=selected}) {
-            AlbumThumbnail(cover,title,revision,onSelect=onToggle) {if(selecting) onToggle() else onOpen()}
+        Box(Modifier.then(if(selected) Modifier.border(2.dp,MaterialTheme.colorScheme.primary,RoundedCornerShape(16.dp)) else Modifier)) {
+            AlbumThumbnail(cover,title,revision,selected,onSelect=onToggle) {if(selecting) onToggle() else onOpen()}
             if(selecting) SelectionIndicator(if(selected) ToggleableState.On else ToggleableState.Off,Modifier.align(Alignment.TopStart).padding(8.dp),overMedia=true)
         }
         Row(Modifier.padding(top=2.dp),verticalAlignment=Alignment.CenterVertically) {
@@ -286,9 +286,9 @@ private fun AlbumCardTile(key:String,title:String,subtitle:String,cover:GalleryM
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun AlbumThumbnail(media: GalleryMedia?, name: String, revision: Long, onSelect:()->Unit={}, onOpen: () -> Unit) {
+private fun AlbumThumbnail(media: GalleryMedia?, name: String, revision: Long, selected: Boolean = false, onSelect:()->Unit={}, onOpen: () -> Unit) {
     val strings = appStrings()
-    Surface(Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(16.dp)).testTag("album_cover:${media?.id}").clickable(onClick = onOpen).semantics {onLongClick {onSelect();true}},
+    Surface(Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(16.dp)).testTag("album_cover:${media?.id}").clickable(onClick = onOpen).semantics {this.selected=selected;onLongClick {onSelect();true}},
         color = MaterialTheme.colorScheme.surfaceVariant) {
         Box(contentAlignment = Alignment.Center) {
             if (media == null) Icon(LumaIcons.FolderOpen, strings.getString(R.string.album_preview, name), Modifier.size(36.dp))
