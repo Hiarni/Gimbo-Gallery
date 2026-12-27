@@ -349,7 +349,8 @@ fun GalleryApp(vm: GalleryViewModel) {
             else {reviewDraft.read()?.let {applyReviewMarks(vm,it)};reviewDraft.clear();savedReview=null}
             vm.recordReview(bytes,ids.size)
         }
-        if(origin==ActionOrigin.MOVE) vm.finishMove(if(success) ids else emptySet())
+        // Im Android-Dialog abgelehnt: fragen wie bei den anderen Abbrüchen, statt still eine Kopie daraus zu machen
+        if(origin==ActionOrigin.MOVE) {if(success) vm.finishMove(ids) else moveKeep=true}
     }
     val trashLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
         val pending = vm.state.value.pendingMediaAction
