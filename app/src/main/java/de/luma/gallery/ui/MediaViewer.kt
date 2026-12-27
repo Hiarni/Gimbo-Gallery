@@ -57,6 +57,8 @@ internal fun MediaViewer(item: GalleryMedia, state: GalleryState, onBack: () -> 
     var more by remember(item.id) {mutableStateOf(false)}
     var videoError by remember(item.id) { mutableStateOf<String?>(null) }
     var videoPlayer by remember {mutableStateOf<androidx.media3.common.Player?>(null)}
+    // Standbild vom Öffnen des Menüs: bis zum Antippen läuft das Video weiter
+    var frameAt by remember {mutableLongStateOf(0)}
     var zoom by remember(item.id) { mutableFloatStateOf(1f) }
     var offset by remember(item.id) { mutableStateOf(Offset.Zero) }
     // Gezoomt kommt eine schärfere Fassung über das bildschirmgroße Foto; zurück auf 1x wird sie wieder freigegeben
@@ -289,7 +291,7 @@ internal fun MediaViewer(item: GalleryMedia, state: GalleryState, onBack: () -> 
                         ViewerAction(LumaIcons.Tune,strings.getString(R.string.edit),Modifier.weight(1f),onEdit,horizontal=horizontal)
                         ViewerAction(LumaIcons.Share,strings.getString(R.string.share),Modifier.weight(1f),{share(context,listOf(item))},horizontal=horizontal)
                         Box(Modifier.weight(1f)) {
-                            ViewerAction(LumaIcons.More,strings.getString(R.string.more_actions),Modifier.fillMaxWidth(),{more=true},horizontal=horizontal)
+                            ViewerAction(LumaIcons.More,strings.getString(R.string.more_actions),Modifier.fillMaxWidth(),{frameAt=videoPlayer?.currentPosition ?: 0;more=true},horizontal=horizontal)
                             DropdownMenu(more,{more=false},shape=RoundedCornerShape(20.dp),containerColor=MaterialTheme.colorScheme.surfaceContainerHigh) {
                                 DropdownMenuItem(text={Text(strings.getString(R.string.album))},leadingIcon={Icon(LumaIcons.FolderOpen,null)},
                                     enabled=!state.savingAlbum && inLibrary,onClick={more=false;onAlbum()})
@@ -301,7 +303,7 @@ internal fun MediaViewer(item: GalleryMedia, state: GalleryState, onBack: () -> 
                                     runCatching {context.startActivity(android.content.Intent.createChooser(intent,strings.getString(R.string.use_as)))}
                                 })
                                 if(item.isVideo) DropdownMenuItem(text={Text(strings.getString(R.string.frame_save))},leadingIcon={Icon(LumaIcons.Frame,null)},enabled=videoPlayer!=null && videoError==null,onClick={
-                                    more=false;videoPlayer?.let {it.pause();onSaveFrame(it.currentPosition)}
+                                    more=false;videoPlayer?.let {it.pause();it.seekTo(frameAt)};onSaveFrame(frameAt)
                                 })
                                 DropdownMenuItem(text={Text(strings.getString(R.string.capture_date_change))},leadingIcon={Icon(LumaIcons.CalendarMonth,null)},
                                     enabled=inLibrary && !state.exporting && de.luma.gallery.data.CaptureDates.supported(item),onClick={more=false;videoPlayer?.pause();onCaptureDate()})
