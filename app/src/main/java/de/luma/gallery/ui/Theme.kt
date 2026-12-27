@@ -83,7 +83,7 @@ private fun shifted(color: Int, degrees: Float, saturation: Float): Int {
 }
 
 fun lumaColorScheme(settings: AppSettings, dark: Boolean): androidx.compose.material3.ColorScheme {
-    val background = if (dark) 0xFF121216.toInt() else 0xFFF8F7FA.toInt()
+    val background = if (dark) 0xFF121216.toInt() else 0xFFF1F0F5.toInt()
     val accentInt = readableAccent(settings.accent.toInt(), background)
     // Flächen ganz leicht in Richtung Akzent getönt, damit die App aus einem Guss wirkt
     fun tone(base: Long, amount: Float = if (dark) .035f else .03f) = Color(androidx.core.graphics.ColorUtils.blendARGB(base.toInt(), accentInt, amount) or 0xFF000000.toInt())
@@ -100,20 +100,21 @@ fun lumaColorScheme(settings: AppSettings, dark: Boolean): androidx.compose.mate
         primary = primary, onPrimary = onPrimary, primaryContainer = primaryBox.first, onPrimaryContainer = primaryBox.second,
         secondary = secondary, onSecondary = onSecondary, secondaryContainer = secondaryBox.first, onSecondaryContainer = secondaryBox.second,
         tertiary = tertiary, onTertiary = onTertiary, tertiaryContainer = tertiaryBox.first, onTertiaryContainer = tertiaryBox.second,
-        background = Color(background), onBackground = if (dark) Color(0xFFF4F4FA) else Color(0xFF20202A),
-        surface = Color(background), onSurface = if (dark) Color(0xFFF4F4FA) else Color(0xFF20202A),
-        surfaceVariant = tone(if (dark) 0xFF30303A else 0xFFE2E1EB),
-        onSurfaceVariant = if (dark) Color(0xFFBBBAC7) else Color(0xFF5C5C6C),
+        background = Color(background), onBackground = if (dark) Color(0xFFF4F4FA) else Color(0xFF1B1B24),
+        surface = Color(background), onSurface = if (dark) Color(0xFFF4F4FA) else Color(0xFF1B1B24),
+        surfaceVariant = tone(if (dark) 0xFF30303A else 0xFFE6E4EE),
+        onSurfaceVariant = if (dark) Color(0xFFBBBAC7) else Color(0xFF4E4E5C),
         surfaceDim = tone(if (dark) 0xFF0D0D11 else 0xFFE0DFE8),
         surfaceBright = tone(if (dark) 0xFF36363E else 0xFFFCFCFF),
+        // Hell: weiße Karten, Leisten, Menüs und Dialoge auf hellgrauem Grund; die höchste Stufe ist für Felder innerhalb einer Karte
         surfaceContainerLowest = if (dark) Color(0xFF0D0D11) else Color.White,
-        surfaceContainerLow = tone(if (dark) 0xFF18181E else 0xFFF3F2F8),
-        surfaceContainer = tone(if (dark) 0xFF1E1E25 else 0xFFEEEDF4),
-        surfaceContainerHigh = tone(if (dark) 0xFF26262E else 0xFFE8E7EF),
-        surfaceContainerHighest = tone(if (dark) 0xFF31313B else 0xFFE2E1EB),
+        surfaceContainerLow = if (dark) tone(0xFF18181E) else Color.White,
+        surfaceContainer = if (dark) tone(0xFF1E1E25) else Color.White,
+        surfaceContainerHigh = if (dark) tone(0xFF26262E) else Color.White,
+        surfaceContainerHighest = tone(if (dark) 0xFF31313B else 0xFFE9E7F0),
         surfaceTint = primary,
-        outline = if (dark) Color(0xFF8D8C9B) else Color(0xFF787887),
-        outlineVariant = tone(if (dark) 0xFF3B3B46 else 0xFFD3D2DE),
+        outline = if (dark) Color(0xFF8D8C9B) else Color(0xFF6B6B7A),
+        outlineVariant = tone(if (dark) 0xFF3B3B46 else 0xFFD6D4E0),
         inverseSurface = if (dark) Color(0xFFE8E7EF) else Color(0xFF25252D),
         inverseOnSurface = if (dark) Color(0xFF20202A) else Color(0xFFF4F4FA),
         inversePrimary = Color(readableAccent(accentInt, if (dark) 0xFFE8E7EF.toInt() else 0xFF25252D.toInt())),

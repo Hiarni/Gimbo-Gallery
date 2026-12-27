@@ -1,4 +1,4 @@
 <resources>
     <!-- Hintergrund des Startfensters, gleich wie in der App (Theme.kt) -->
-    <color name="app_background">#F8F7FA</color>
+    <color name="app_background">#F1F0F5</color>
 </resources>
