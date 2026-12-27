@@ -665,13 +665,13 @@ class GalleryViewModel @JvmOverloads constructor(application: Application,
         repository.saveFavorites(favorites); repository.saveArchived(archived)
         mutableState.update { it.copy(favorites = favorites, archived = archived) }
         albumRepository.replaceMedia(moved)
+        de.luma.gallery.data.ProjectSourceProtection(getApplication(), projectRepository.database).remap(moved)
         val settings = state.value.settings
         if (settings.albumCovers.values.any { it in moved }) settings(settings.copy(albumCovers = settings.albumCovers.mapValues { moved[it.value] ?: it.value }))
     }
 
     fun forgetImportedReferences(ids:Set<String>) {
         if(state.value.removingImports) return
-        de.luma.gallery.data.ProjectSourceProtection(getApplication(), projectRepository.database).remap(moved)
         mutableState.update {it.copy(removingImports=true)}
         viewModelScope.launch {
             try {
@@ -699,14 +699,14 @@ class GalleryViewModel @JvmOverloads constructor(application: Application,
             interruptedNotice.value = error.userMessage(strings, R.string.image_open_failed)
         }
     }
+    // Die App führt selbst woanders hin: „Zurück in die aufrufende App“ gilt nicht mehr
+    fun dropExternalItem() { if (external.value?.item != null) external.value = null }
 
     fun import(uris: List<Uri>) = viewModelScope.launch {
         try {
             val failures = repository.import(uris)
             refresh()
             if (failures.isEmpty()) mutableMessages.emit(strings.getString(R.string.media_added))
-    // Die App führt selbst woanders hin: „Zurück in die aufrufende App“ gilt nicht mehr
-    fun dropExternalItem() { if (external.value?.item != null) external.value = null }
             else if (failures.size == uris.size) mutableMessages.emit(failures.first().userMessage(strings, R.string.import_failed))
             else mutableMessages.emit(strings.getQuantityString(R.plurals.import_partial, failures.size, failures.size))
         } catch (error: Exception) {
