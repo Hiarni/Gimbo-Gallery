@@ -104,6 +104,18 @@ class TrashViewModelTest {
         } finally { BackupController.update(BackupSnapshot()); java.io.File(app.filesDir, "gimbo-backup-task.json").delete() }
     }
 
+    // Große Bibliothek: das Sortieren dauert, inzwischen Geändertes darf weder verloren gehen noch zurückspringen
+    @Test fun changesMadeWhileALargeLibraryIsSortedAllStay() = runBlocking {
+        repeat(5001) { provider.rows += TrashRepositoryTest.Row(100L + it, trashed = false) }
+        vm.refresh(); await { vm.state.value.media.size > 5000 && !vm.state.value.loading && vm.state.value.settingsReady }
+        val before = vm.state.value.settings
+        vm.sortMedia(before.copy(newestFirst = !before.newestFirst))
+        vm.sortMedia((vm.sortChoice.value ?: vm.state.value.settings).copy(groupByDay = !before.groupByDay))
+        vm.settings(vm.state.value.settings.copy(trashDays = 7))
+        await { vm.sortChoice.value == null }
+        assertEquals(before.copy(newestFirst = !before.newestFirst, groupByDay = !before.groupByDay, trashDays = 7), vm.state.value.settings)
+    }
+
     // Andere Apps dürfen die Galerie nur content:// öffnen lassen: ein file://-Pfad läse mit den Rechten der Galerie, auch ihre privaten Dateien
     @Test fun otherAppsCannotOpenFilePathsThroughTheGallery() = runBlocking {
         val private = java.io.File(RuntimeEnvironment.getApplication().filesDir, "secret.jpg").apply { writeBytes(byteArrayOf(1)) }

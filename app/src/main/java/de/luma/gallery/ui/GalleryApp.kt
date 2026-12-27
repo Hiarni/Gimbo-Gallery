@@ -607,7 +607,7 @@ fun GalleryApp(vm: GalleryViewModel) {
             TextButton(onClick={importsToRemove=null}) {Text(strings.getString(R.string.cancel))}
             TextButton(onClick={importsToRemove=null;openedId=null;selection=emptySet();importsOpen=false;vm.forgetImportedReferences(ids)},enabled=!state.removingImports) {Text(strings.getString(R.string.remove_import_references))}
         }) {Text(strings.getString(R.string.remove_import_references_hint));Text(strings.getQuantityString(R.plurals.media_count,ids.size,ids.size))}}
-        if(sorting) MediaSortDialog(state.settings,{sorting=false}) {uiScope.launch {vm.prepareSort(it);vm.settings(it)}}
+        if(sorting) {val choice by vm.sortChoice.collectAsStateWithLifecycle();MediaSortDialog(choice ?: state.settings,{sorting=false},vm::sortMedia)}
         backupReplace?.let {(archive,uri)->CompactDialog(strings.getString(R.string.backup_replace_title),{backupReplace=null},actions={
             TextButton(onClick={backupReplace=null}) {Text(strings.getString(R.string.cancel))}
             Button(onClick={backupReplace=null;if(archive) vm.saveMediaArchive(uri) else vm.saveBackup(uri)}) {Text(strings.getString(R.string.backup_replace))}

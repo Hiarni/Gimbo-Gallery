@@ -135,6 +135,17 @@ class GalleryViewModel @JvmOverloads constructor(application: Application,
     suspend fun prepareSort(settings: AppSettings, media: List<GalleryMedia> = state.value.media) {
         if (media.size > 5000) withContext(kotlinx.coroutines.Dispatchers.Default) { sortedLibrary.of(media, settings.sort, settings.newestFirst, de.luma.gallery.localization.localizedResources(getApplication()).appLocale) }
     }
+    // Gewählte Sortierung, solange die Bibliothek dafür noch sortiert wird; der Dialog zeigt sie schon
+    val sortChoice = MutableStateFlow<AppSettings?>(null)
+    private var sortJob: Job? = null
+    fun sortMedia(choice: AppSettings) {
+        sortChoice.value = choice; sortJob?.cancel()
+        sortJob = viewModelScope.launch {
+            prepareSort(choice)
+            // Nur die Felder des Dialogs: andere Einstellungen können sich inzwischen geändert haben
+            settings(state.value.settings.copy(sort = choice.sort, newestFirst = choice.newestFirst, groupByDay = choice.groupByDay)); sortChoice.value = null
+        }
+    }
     var searchTable: Triple<List<GalleryMedia>, java.util.Locale, Map<String, String>>? = null
     // Pro ViewModel nur einmal: nach Prozessende neu, beim Drehen nicht noch einmal
     var requestHandled = false
