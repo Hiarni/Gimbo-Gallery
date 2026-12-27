@@ -275,10 +275,11 @@ open class GalleryOperationsTest {
         val root=DocumentsContract.buildTreeDocumentUri("luma.test.docs","root");fun uri(id:String)=DocumentsContract.buildDocumentUriUsingTree(root,id).toString()
         app.getSharedPreferences("gimbo-moved",0).edit().clear().commit()
         docs.addFolder("from","root","From");docs.add("a","from","A.jpg",byteArrayOf(1));docs.add("b","from","B.jpg",byteArrayOf(2))
-        originals.documents["b"]=31;originals.newDocuments=41;docs.blockedDeletes.add("a")
+        originals.add(31,byteArrayOf(2));originals.names[31]="B.jpg";originals.documents["b"]=31;originals.newDocuments=41;docs.blockedDeletes.add("a")
         val task=TransferTask(uri("from"),uri("target"),true,sourceParent=uri("root"))
         assertTrue(runCatching {ResumableTransfer(app) {TransferJournal(app).write(it)}.run(task) {}}.isFailure)
         assertEquals(mapOf(media(31).id to media(41).id),MovedMedia(app).pending())
+        assertEquals(1_000_000L,MovedDates(app).all().getValue(media(41).id).first)
         docs.blockedDeletes.clear();originals.documents["a"]=30;originals.newDocuments=40
         ResumableTransfer(app) {}.run(TransferJournal(app).read()!!) {};TransferJournal(app).delete()
         assertEquals(media(40).id,MovedMedia(app).pending()[media(30).id])
@@ -485,7 +486,7 @@ open class GalleryOperationsTest {
             if(uri.pathSegments.contains("video")) return cursor
             val id=uri.lastPathSegment?.toLongOrNull()
             files.filterKeys {id==null || it==id}.forEach { (key,file)->cursor.addRow(columns.map {column->when(column) {
-                "_id"->key;"_display_name"->(names[key] ?: "Photo-$key.jpg");"_size"->file.length();"date_added"->1000L;"datetaken"->1000000L;
+                "_id"->key;"_display_name"->(names[key] ?: "Photo-$key.jpg");"_size"->file.length();"date_added"->1000L;"datetaken"->(if(key in untaken) 0L else 1000000L);
                 "relative_path"->(paths[key] ?: "Pictures/Camera/");"bucket_display_name"->"Camera";"date_modified"->(modified[key] ?: 0L);"volume_name"->"external_primary";else->0L
             }}) }
             return cursor
@@ -496,3 +497,4 @@ open class GalleryOperationsTest {
         companion object {fun uri(id:Long)=Uri.parse("content://media/external/images/media/$id")}
     }
 }
+        val untaken=mutableSetOf<Long>() // ohne Aufnahmezeit

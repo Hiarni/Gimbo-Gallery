@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import android.util.AtomicFile
 import androidx.core.content.edit
+import de.luma.gallery.model.GalleryMedia
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -14,6 +15,8 @@ internal data class TransferNode(val source: String, val parent: Int, val name: 
     var size: Long = -1, var hash: String? = null, var deleting: Boolean = false, var removed: Boolean = false,
     // Bibliotheks-ID der Quelle, vor dem Löschen gemerkt: Favoriten, Archiv und Alben hängen daran
     var media: String? = null,
+    // Ihr Datum in der Galerie, für die Kopie
+    var date: Long = 0,
     // Beim Kopieren: Quelle war schon fort, bevor sie an der Reihe war
     var skipped: Boolean = false) {
     val directory get() = mime == android.provider.DocumentsContract.Document.MIME_TYPE_DIR
@@ -28,7 +31,7 @@ internal data class TransferTask(val source: String, val destination: String, va
         .put("move", move).put("sourceParent", sourceParent).put("verified", verified).put("nodes", JSONArray(nodes.map { n ->
             JSONObject().put("source", n.source).put("parent", n.parent).put("name", n.name).put("mime", n.mime)
                 .put("flags", n.flags).put("target", n.target).put("targetName", n.targetName).put("size", n.size)
-                .put("hash", n.hash).put("deleting", n.deleting).put("removed", n.removed).put("media", n.media).put("skipped", n.skipped)
+                .put("hash", n.hash).put("deleting", n.deleting).put("removed", n.removed).put("media", n.media).put("date", n.date).put("skipped", n.skipped)
         })).toString()
     companion object {
         fun read(value: String): TransferTask {
@@ -42,7 +45,7 @@ internal data class TransferTask(val source: String, val destination: String, va
                 val node = TransferNode(uri(n.getString("source")), parent, storedName(n.getString("name")), n.getString("mime"), n.getInt("flags"),
                     if (n.isNull("target")) null else uri(n.getString("target")), if (n.isNull("targetName")) null else storedName(n.getString("targetName")),
                     n.getLong("size"), if (n.isNull("hash")) null else n.getString("hash"), n.getBoolean("deleting"), n.getBoolean("removed"),
-                    if (n.isNull("media")) null else n.getString("media"), n.optBoolean("skipped"))
+                    if (n.isNull("media")) null else n.getString("media"), n.optLong("date"), n.optBoolean("skipped"))
                 require(node.mime.length in 1..256 && node.size >= -1 && (node.hash == null || node.hash!!.matches(Regex("[a-f0-9]{64}"))))
                 require(!node.skipped || !task.move); require(!node.removed || node.deleting); require(!node.deleting || task.verified && task.move)
                 if (parent >= 0) require(task.nodes[parent].directory)
@@ -57,6 +60,10 @@ internal data class TransferTask(val source: String, val destination: String, va
 internal fun libraryId(context: Context, document: Uri, video: Boolean): String? =
     runCatching { android.provider.MediaStore.getMediaUri(context, document) }.getOrNull()?.takeIf { it.authority == "media" }?.lastPathSegment?.toLongOrNull()
         ?.let { android.content.ContentUris.withAppendedId(mediaCollection(video), it).toString() }
+// Datum wie in der Galerie: Aufnahmezeit, sonst seit wann Android die Datei kennt
+internal fun libraryDate(context: Context, media: Uri): Long? = runCatching {
+    context.contentResolver.query(media, arrayOf(android.provider.MediaStore.MediaColumns.DATE_TAKEN, android.provider.MediaStore.MediaColumns.DATE_ADDED), null, null, null)?.use { c ->
+        if (!c.moveToFirst()) null else c.getLong(0).takeIf { it > 0 } ?: (c.getLong(1) * 1000).takeIf { it > 0 } } }.getOrNull()
 // Alte → neue ID über „Dateien“ verschobener Medien, bis das ViewModel die Markierungen umgeschrieben hat (die Übertragung läuft auch ohne offene App)
 internal class MovedMedia(context: Context) {
     private val prefs = context.getSharedPreferences("gimbo-moved", Context.MODE_PRIVATE)
@@ -67,6 +74,16 @@ internal class MovedMedia(context: Context) {
         prefs.edit(commit = true) { pending().forEach { (old, new) -> moved[new]?.let { putString(old, it) } }; moved.forEach { (old, new) -> putString(old, new) } }
     }
     fun done(applied: Map<String, String>) { val now = pending(); prefs.edit { applied.forEach { (old, new) -> if (now[old] == new) remove(old) } } }
+}
+// Aufnahmezeit verschobener Medien: ohne Datum in der Datei bekäme die Kopie von Android das heutige und spränge an den Anfang der Galerie.
+// Der Dateiname sichert ab, falls Android die IDs neu vergibt
+internal class MovedDates(context: Context) {
+    private val prefs = context.getSharedPreferences("gimbo-moved-dates", Context.MODE_PRIVATE)
+    fun record(dates: Map<String, Pair<Long, String>>) { if (dates.isNotEmpty()) prefs.edit(commit = true) { dates.forEach { (id, value) -> if (value.first > 0) putString(id, "${value.first}|${value.second}") } } }
+    fun all(): Map<String, Pair<Long, String>> = prefs.all.mapNotNull { (id, value) -> (value as? String)?.split('|', limit = 2)?.let { parts -> parts[0].toLongOrNull()?.let { id to (it to parts.getOrElse(1) { "" }) } } }.toMap()
+    // Nur ohne eigene Aufnahmezeit: steht eine in der Datei (auch später geändert), gilt sie
+    companion object { fun apply(media: GalleryMedia, dates: Map<String, Pair<Long, String>>): GalleryMedia =
+        dates[media.id]?.takeIf { !media.takenKnown && it.second == media.name && it.first < media.timestamp }?.let { media.copy(timestamp = it.first) } ?: media }
 }
 internal class TransferJournal(context: Context) {
     private val file = AtomicFile(File(context.filesDir, "luma-transfer.json"))

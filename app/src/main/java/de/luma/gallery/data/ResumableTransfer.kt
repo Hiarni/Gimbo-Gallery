@@ -24,16 +24,18 @@ internal class ResumableTransfer(private val context: Context, private val check
     }
     private suspend fun childIds(parent: String) = listings.getOrPut(parent) { tools.children(Uri.parse(parent)).mapTo(HashSet()) { DocumentsContract.getDocumentId(it.uri) } }
     suspend fun run(task: TransferTask, progress: suspend (DocumentTransferProgress) -> Unit) {
-        listings.clear(); moved.clear()
+        listings.clear(); moved.clear(); dates.clear()
         try { transfer(task, progress) } catch (e: Throwable) { if (pending) withContext(NonCancellable) { runCatching { checkpoint(task) } }; throw e }
         // Auch nach Pause oder Fehler: was schon gelöscht ist, liegt nur noch unter der neuen ID
-        finally { if (task.move) withContext(NonCancellable + Dispatchers.IO) { runCatching { MovedMedia(context).record(movedIds(task)) } } }
+        finally { if (task.move) withContext(NonCancellable + Dispatchers.IO) { runCatching { val ids = movedIds(task); MovedDates(context).record(dates); MovedMedia(context).record(ids) } } }
         if (pending) save(task, true)
     }
     private val moved = HashMap<String, String>()
+    private val dates = HashMap<String, Pair<Long, String>>()
     private fun resolve(node: TransferNode): Boolean {
         val old = node.media ?: return true
         moved[old] = libraryId(context, (node.target ?: return true).toUri(), node.mime.startsWith("video/")) ?: return false
+        if (node.date > 0) dates[moved.getValue(old)] = node.date to (node.targetName ?: node.name)
         return true
     }
     // Das meiste ist schon beim Löschen zugeordnet. Eben geschriebene Kopien liest Android kurz verzögert ein; Ziele außerhalb der Bibliothek
@@ -177,10 +179,14 @@ internal class ResumableTransfer(private val context: Context, private val check
         task.verified = true
         // Löschabsicht für alle auf einmal sichern statt vor jeder Datei: fehlt eine Quelle nach einem Abbruch, gilt sie nur
         // als gelöscht, weil ihre Kopie oben schon geprüft wurde
+        val known = MovedDates(context).all()
         if (task.move) task.nodes.forEach { if (!it.removed) {
             ensureActive()
             it.deleting = true
-            if (it.mime.startsWith("image/") || it.mime.startsWith("video/")) it.media = libraryId(context, it.source.toUri(), it.mime.startsWith("video/"))
+            if (it.mime.startsWith("image/") || it.mime.startsWith("video/")) {
+                it.media = libraryId(context, it.source.toUri(), it.mime.startsWith("video/"))
+                it.media?.let { id -> it.date = listOfNotNull(libraryDate(context, id.toUri()), known[id]?.takeIf { old -> old.second == it.name }?.first).minOrNull() ?: 0 }
+            }
         } }
         save(task, true)
         if (task.move) for ((index, node) in task.nodes.withIndex().toList().asReversed()) {

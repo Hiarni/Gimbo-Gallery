@@ -65,7 +65,7 @@ class GalleryRepository internal constructor(private val context: Context, priva
     fun saveFavorites(value: Set<String>) { marks.edit { putStringSet("favorites", value) } }
 
     suspend fun loadLibrary(): List<GalleryMedia> = withContext(Dispatchers.IO) {
-        val items = mutableListOf<GalleryMedia>()
+        val items = mutableListOf<GalleryMedia>(); val dates = MovedDates(context).all()
         for (video in listOf(false, true)) {
             val collection = mediaCollection(video)
             val projection = mutableListOf(
@@ -111,10 +111,10 @@ class GalleryRepository internal constructor(private val context: Context, priva
                             added++
                             val takenKnown = cursor.getLong(5) > 0
                             val taken = if (takenKnown) cursor.getLong(5) else cursor.getLong(2) * 1000
-                            items += GalleryMedia(uri.toString(), uri, cursor.getString(1) ?: strings.getString(R.string.unnamed),
+                            items += MovedDates.apply(GalleryMedia(uri.toString(), uri, cursor.getString(1) ?: strings.getString(R.string.unnamed),
                                 cursor.getString(6) ?: strings.getString(R.string.pictures), taken, video,
                                 if (video) cursor.getLong(7) else 0, cursor.getLong(3), dateModified = cursor.getLong(modifiedColumn),
-                                folder = "${cursor.getString(volumeColumn).orEmpty()}/${cursor.getString(4).orEmpty()}", takenKnown = takenKnown)
+                                folder = "${cursor.getString(volumeColumn).orEmpty()}/${cursor.getString(4).orEmpty()}", takenKnown = takenKnown), dates)
                         }
                     }
 
