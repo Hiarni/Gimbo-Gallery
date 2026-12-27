@@ -57,6 +57,16 @@ class PhotoAdvancedHostTest {
         val reddest = (0 until 400).flatMap { x -> (15 until 26).map { y -> bitmap.getPixel(x, y) } }.maxOf { Color.red(it) - Color.green(it) }
         assertTrue("$reddest", reddest < -125)
     }
+    // Halbe Deckkraft: an den Stoßstellen darf der Strich nicht doppelt wirken
+    @Test fun aHalfTransparentRepairInPiecesIsEvenAtTheJoins() {
+        val bitmap = Bitmap.createBitmap(400, 40, Bitmap.Config.ARGB_8888); bitmap.eraseColor(Color.rgb(30, 160, 70))
+        Canvas(bitmap).drawRect(0f, 19f, 400f, 22f, Paint().apply { color = Color.RED })
+        val mark = PhotoMarkup("wire", MarkupKind.INPAINT, listOf(MarkupPoint(10 / 400f, .5f), MarkupPoint(390 / 400f, .5f)), width = .15f, opacity = .5f)
+        assertTrue(PhotoInpaintRenderer.pieces(mark, 400, 40, 3300).size > 3)
+        PhotoInpaintRenderer.draw(bitmap, mark, {}, budget = 3300)
+        val reds = (20 until 380).map { Color.red(bitmap.getPixel(it, 20)) }
+        assertTrue("${reds.min()}..${reds.max()}", reds.max() - reds.min() < 12)
+    }
     @Test fun repairUsesTheSurroundingsWithoutSamplePointAndKeepsOtherPixels(){
         val source=Bitmap.createBitmap(160,120,Bitmap.Config.ARGB_8888);source.eraseColor(Color.rgb(30,160,70))
         val canvas=Canvas(source);canvas.drawCircle(80f,60f,3f,Paint().apply{color=Color.RED})

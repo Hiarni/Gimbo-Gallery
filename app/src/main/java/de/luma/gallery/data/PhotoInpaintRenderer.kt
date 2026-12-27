@@ -26,9 +26,25 @@ object PhotoInpaintRenderer {
         return result
     }
     fun draw(bitmap: Bitmap, mark: PhotoMarkup, check: () -> Unit, frameWidth: Int = bitmap.width, frameHeight: Int = bitmap.height, originX: Int = 0, originY: Int = 0,
-             budget: Long = (Runtime.getRuntime().maxMemory() * .3 / 40).toLong()) =
-        pieces(mark, frameWidth, frameHeight, budget).forEach { drawPiece(bitmap, it, check, frameWidth, frameHeight, originX, originY) }
-    private fun drawPiece(bitmap: Bitmap, mark: PhotoMarkup, check: () -> Unit, frameWidth: Int, frameHeight: Int, originX: Int, originY: Int) {
+             budget: Long = (Runtime.getRuntime().maxMemory() * .3 / 40).toLong()) {
+        val all = pieces(mark, frameWidth, frameHeight, budget)
+        if (all.size == 1 || mark.opacity >= 1f) return all.forEach { drawPiece(bitmap, it, check, frameWidth, frameHeight, originX, originY) }
+        // Unter 100 % Deckkraft erst alle Stücke voll reparieren, dann einmal mit dem Original mischen: an den Stoßstellen wirkte der Strich sonst doppelt
+        val saved = ArrayList<Saved>(); val seen = java.util.BitSet()
+        all.forEach { drawPiece(bitmap, it.copy(opacity = 1f), check, frameWidth, frameHeight, originX, originY) { left, top, width, height, changed, original ->
+            val fresh = changed.filter { i -> ((top + i / width) * bitmap.width + left + i % width).let { at -> !seen.get(at).also { _ -> seen.set(at) } } }.toIntArray()
+            saved += Saved(left, top, width, height, fresh, IntArray(fresh.size) { original[fresh[it]] })
+        } }
+        for (piece in saved) {
+            check()
+            val pixels = IntArray(piece.width * piece.height); bitmap.getPixels(pixels, 0, piece.width, piece.left, piece.top, piece.width, piece.height)
+            piece.indices.forEachIndexed { k, i -> pixels[i] = androidx.core.graphics.ColorUtils.blendARGB(piece.colors[k], pixels[i], mark.opacity) }
+            bitmap.setPixels(pixels, 0, piece.width, piece.left, piece.top, piece.width, piece.height)
+        }
+    }
+    private class Saved(val left: Int, val top: Int, val width: Int, val height: Int, val indices: IntArray, val colors: IntArray)
+    private fun drawPiece(bitmap: Bitmap, mark: PhotoMarkup, check: () -> Unit, frameWidth: Int, frameHeight: Int, originX: Int, originY: Int,
+                          onOriginal: ((left: Int, top: Int, width: Int, height: Int, changed: IntArray, original: IntArray) -> Unit)? = null) {
         val radius = maxOf(1f, minOf(frameWidth, frameHeight) * mark.width / 2)
         val left = floor(mark.left * frameWidth - originX - radius - 4).toInt().coerceAtLeast(0)
         val top = floor(mark.top * frameHeight - originY - radius - 4).toInt().coerceAtLeast(0)
@@ -67,6 +83,7 @@ object PhotoInpaintRenderer {
                 if(x>0) enqueue(i-1); if(x+1<width) enqueue(i+1); if(y>0) enqueue(i-width); if(y+1<height) enqueue(i+width)
             }
 
+            onOriginal?.invoke(left, top, width, height, pixels.indices.filter { mask[it] && !pending[it] }.toIntArray(), original)
             for(i in pixels.indices) if(mask[i] && !pending[i]) pixels[i]=androidx.core.graphics.ColorUtils.blendARGB(original[i], pixels[i], weights[i])
             bitmap.setPixels(pixels, 0, width, left, top, width, height)
         } finally { selection.recycle() }
