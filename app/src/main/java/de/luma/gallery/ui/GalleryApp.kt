@@ -1031,7 +1031,7 @@ internal fun <T> rememberMemo(name: String, vararg inputs: Any?, compute: () -> 
 
 internal fun applyReviewMarks(vm:GalleryViewModel,session:ReviewSession) {
     val archive=session.selected(ReviewAction.ARCHIVE);if(archive.isNotEmpty()) vm.archive(archive,true)
-    val favorites=session.selected(ReviewAction.FAVORITE)-vm.state.value.favorites;if(favorites.isNotEmpty()) vm.favoriteAll(favorites)
+    vm.addFavorites(session.selected(ReviewAction.FAVORITE))
 }
 
 internal enum class ActionOrigin { PLAIN, MOVE, VAULT, DUPLICATES, REVIEW }

@@ -624,6 +624,12 @@ class GalleryViewModel @JvmOverloads constructor(application: Application,
             runCatching { de.luma.gallery.data.ReviewStats(getApplication<Application>()).record(System.currentTimeMillis(), bytes, count) }
         }
     }
+    // Nur hinzufügen, gegen den gespeicherten Stand: nach einem Prozessende ist der geladene noch leer, und favoriteAll schaltet um
+    fun addFavorites(ids: Set<String>) {
+        if (ids.isEmpty()) return
+        val value = repository.favorites() + ids
+        repository.saveFavorites(value); mutableState.update { it.copy(favorites = value) }
+    }
     val moveFinishing = MutableStateFlow(false)
     // deleted: Originale, die wirklich weg sind; nur deren Markierungen ziehen auf die Kopie um
     fun finishMove(deleted: Set<String> = emptySet()) {

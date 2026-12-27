@@ -119,7 +119,9 @@ class TrashViewModelTest {
         await { vm.state.value.settingsReady }
         vm.settings(vm.state.value.settings.copy(albumCovers = mapOf("album" to "old-1", "other" to "keep")))
         val first = albums.create("Urlaub", setOf("old-1", "old-2", "keep")); val second = albums.create("Strand", setOf("old-1", "new-1"))
+        vm.repository.saveRecipe("old-1", de.luma.gallery.model.PhotoRecipe(quarterTurns = 1))
         vm.remapMoved(mapOf("old-1" to "new-1", "old-2" to "new-2"))
+        assertEquals(1, vm.repository.loadRecipe("new-1").quarterTurns)
         assertEquals(setOf("new-1", "keep"), prefs.getStringSet("favorites", null))
         assertEquals(setOf("new-2"), prefs.getStringSet("archived", null))
         assertEquals(setOf("new-1", "new-2", "keep"), albums.find(first)!!.mediaIds)
