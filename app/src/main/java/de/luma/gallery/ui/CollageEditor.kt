@@ -39,9 +39,9 @@ fun CollageEditor(initial:List<GalleryMedia>,library:List<GalleryMedia>,backgrou
     val available=remember(library,initial) {(library+initial).associateBy {it.id}}
     val photos=ids.mapNotNull {available[it]}
     var active by rememberSaveable {mutableIntStateOf(0)}
-    var replace by remember {mutableStateOf(false)}
-    var colors by remember {mutableStateOf(false)}
-    var exporting by remember {mutableStateOf(false)}
+    var replace by rememberSaveable {mutableStateOf(false)}
+    var colors by rememberSaveable {mutableStateOf(false)}
+    var exporting by rememberSaveable {mutableStateOf(false)}
     var error by remember {mutableStateOf<String?>(null)}
     var discarding by rememberSaveable {mutableStateOf(false)}
     val dirty=ids!=initial.map {it.id} || recipe!=start

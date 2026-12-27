@@ -57,14 +57,14 @@ internal fun EditorSlider(label: String, value: Float, limits: ClosedFloatingPoi
     val reach = remember(limits) { arrayOf(limits) }
     if (value.isFinite() && value !in reach[0]) reach[0] = minOf(reach[0].start, value)..maxOf(reach[0].endInclusive, value)
     val range = reach[0]
-    var editing by remember { mutableStateOf(false) }
-    var number by remember(value) { mutableStateOf("%.3f".format(java.util.Locale.ROOT,value)) }
+    var editing by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    var number by androidx.compose.runtime.saveable.rememberSaveable(value) { mutableStateOf("%.3f".format(java.util.Locale.ROOT,value)) }
     val parsed=number.replace(',', '.').toFloatOrNull()?.takeIf {it.isFinite() && it in range}
     Surface(shape=RoundedCornerShape(16.dp),color=androidx.compose.ui.graphics.Color.Transparent,modifier=Modifier.fillMaxWidth().padding(vertical=4.dp)) {
         Column(Modifier.padding(horizontal=12.dp,vertical=4.dp)) {
             Row(Modifier.fillMaxWidth(),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
                 Text(label,Modifier.weight(1f),style=MaterialTheme.typography.labelLarge)
-                Surface(onClick={editing=true},shape=RoundedCornerShape(50),color=MaterialTheme.colorScheme.surfaceContainerHigh,
+                Surface(onClick={number="%.3f".format(java.util.Locale.ROOT,value);editing=true},shape=RoundedCornerShape(50),color=MaterialTheme.colorScheme.surfaceContainerHigh,
                     modifier=Modifier.heightIn(min=48.dp).semantics {contentDescription=strings.getString(R.string.slider_precision,label)}) {
                     Box(Modifier.padding(horizontal=12.dp,vertical=8.dp),contentAlignment=androidx.compose.ui.Alignment.Center) {Text("%.2f".format(strings.appLocale,value),style=MaterialTheme.typography.labelLarge)}
                 }

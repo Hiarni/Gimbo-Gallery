@@ -67,6 +67,14 @@ class CreativeFlowTest {
         compose.onNodeWithText("Kühle Töne").assertDoesNotExist()
         compose.onNodeWithContentDescription("Gone.png").assertDoesNotExist()
     }
+    @Test fun theCollageSaveDialogSurvivesRotation() {
+        val restore=androidx.compose.ui.test.junit4.StateRestorationTester(compose)
+        restore.setContent {LumaTheme(AppSettings()) {CollageEditor(photos,photos,0xFFF8F7FA,false,{}, {_,_,_->})}}
+        compose.waitUntil(15_000) {compose.onAllNodesWithContentDescription("Collagevorschau").fetchSemanticsNodes().isNotEmpty()}
+        compose.onNodeWithText("Speichern").performClick()
+        restore.emulateSavedInstanceStateRestore()
+        compose.onNodeWithText("PNG · 2560px").assertExists()
+    }
     @Test fun collagePreviewControlsAndExportUseTheCurrentLayoutAndTransforms() {
         var exported:CollageSpec?=null;var exportSources:List<GalleryMedia>?=null
         compose.setContent {LumaTheme(AppSettings()) {Surface(color=MaterialTheme.colorScheme.background) {CollageEditor(photos,photos,0xFFF8F7FA,false,{}, {items,spec,_->exportSources=items;exported=spec})}}}

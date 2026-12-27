@@ -41,6 +41,16 @@ class PhotoToolsUiTest {
         compose.onNode(SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsActions.SetProgress)).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.SetProgress) { it(0f) }
         compose.runOnIdle { assertEquals(de.luma.gallery.model.PhotoRecipe(), state.value) }
     }
+    // Drehen bei offener Zahleneingabe eines Reglers: Dialog und getippter Wert bleiben
+    @Test fun theNumberDialogOfASliderSurvivesRotation() {
+        val restore = androidx.compose.ui.test.junit4.StateRestorationTester(compose); var value = 0f
+        restore.setContent { MaterialTheme { EditorSlider("Helligkeit", 0f, -1f..1f, { value = it }, {}) } }
+        compose.onNodeWithText("0,00").performClick()
+        compose.onNode(hasSetTextAction()).performTextReplacement("0.5")
+        restore.emulateSavedInstanceStateRestore()
+        compose.onNode(hasSetTextAction()).assertTextContains("0.5")
+        compose.onNodeWithText("Übernehmen").performClick(); compose.runOnIdle { assertEquals(.5f, value, 0f) }
+    }
     @Test fun turningAMirroredVideoStillTurnsClockwise() {
         fun turns(horizontal: Boolean, vertical: Boolean) = rotated(de.luma.gallery.model.VideoRecipe(0, 4000, flipHorizontal = horizontal, flipVertical = vertical)).quarterTurns
         assertEquals(1, rotated(de.luma.gallery.model.VideoRecipe(0, 4000)).quarterTurns); assertEquals(3, turns(true, false)); assertEquals(3, turns(false, true)); assertEquals(1, turns(true, true))
