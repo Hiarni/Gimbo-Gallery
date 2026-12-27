@@ -354,8 +354,8 @@ fun GalleryApp(vm: GalleryViewModel) {
             else {reviewDraft.read()?.let {applyReviewMarks(vm,it)};reviewDraft.clear();savedReview=null}
             vm.recordReview(bytes,ids.size)
         }
-        // Im Android-Dialog abgelehnt: fragen wie bei den anderen Abbrüchen, statt still eine Kopie daraus zu machen
-        if(origin==ActionOrigin.MOVE) {if(success) vm.finishMove(ids) else moveKeep=true}
+        // Im Android-Dialog abgelehnt (Android 10 fragt je Datei, auch mittendrin): fragen wie bei den anderen Abbrüchen, statt still eine Kopie daraus zu machen
+        if(origin==ActionOrigin.MOVE) {if(success && !partial) vm.finishMove(ids) else moveKeep=true}
     }
     val trashLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
         val pending = vm.state.value.pendingMediaAction
