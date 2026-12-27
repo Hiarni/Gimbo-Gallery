@@ -27,6 +27,16 @@ class UpdaterReceiverTest {
         assertEquals(UpdateState.Failed(R.string.update_install_failed, null), Updater.state)
     }
 
+    // „Installieren“ noch einmal: der Abbruch der verworfenen alten Sitzung trifft die neue Installation nicht
+    @Test fun anAbandonedSessionDoesNotCancelTheNewOne() {
+        fun aborted(session: Int) = Updater.UpdateReceiver().onReceive(app, Intent().putExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE_ABORTED).putExtra(PackageInstaller.EXTRA_SESSION_ID, session))
+        try {
+            Updater.session = 2; Updater.confirmRequested = true
+            aborted(1); assertTrue(Updater.confirmRequested)
+            aborted(2); assertFalse(Updater.confirmRequested)
+        } finally { Updater.session = null }
+    }
+
     @Test fun installerAnswerClearsConfirmationRequest() {
         Updater.UpdateReceiver().onReceive(app, Intent().putExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_PENDING_USER_ACTION)
             .putExtra(Intent.EXTRA_INTENT, Intent("android.content.pm.action.CONFIRM_INSTALL")))

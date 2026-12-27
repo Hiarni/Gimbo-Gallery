@@ -64,6 +64,8 @@ object Updater {
 
     // Bestätigung des Installers, falls Android den Start aus dem Hintergrund blockiert hat; MainActivity holt sie nach
     @Volatile internal var pendingConfirm: Intent? = null
+    // Laufende Installation; beim Verwerfen einer alten meldet Android deren Abbruch, der gilt nicht für die neue (null: nach Prozessende unbekannt)
+    @Volatile internal var session: Int? = null
     // Der Installer hat nach Bestätigung gefragt und noch nicht geantwortet; onPause löscht das anders als pendingConfirm nicht
     @Volatile internal var confirmRequested = false
     // Die App war seit der Rückfrage gestoppt (Home); nach „Aktualisieren“ im durchsichtigen Dialog pausiert sie nur und installiert weiter
@@ -296,6 +298,7 @@ object Updater {
 
     private fun commit(ctx: Context, file: File) {
         val installer = ctx.packageManager.packageInstaller
+        session = -1
         installer.mySessions.forEach { runCatching { installer.abandonSession(it.sessionId) } }
         val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
             setAppPackageName(ctx.packageName)
@@ -303,6 +306,7 @@ object Updater {
             if (Build.VERSION.SDK_INT >= 31) setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
         }
         val id = installer.createSession(params)
+        session = id
         try {
             installer.openSession(id).use { session ->
                 session.openWrite("base.apk", 0, file.length()).use { out ->
@@ -322,6 +326,7 @@ object Updater {
     /** Rückmeldung des Installers: Bestätigung öffnen oder Fehler zeigen. Erfolg beendet die App ohnehin. */
     class UpdateReceiver : BroadcastReceiver() {
         override fun onReceive(ctx: Context, intent: Intent) {
+            session?.let { if (intent.getIntExtra(PackageInstaller.EXTRA_SESSION_ID, it) != it) return }
             when (intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)) {
                 PackageInstaller.STATUS_PENDING_USER_ACTION -> {
                     @Suppress("DEPRECATION")

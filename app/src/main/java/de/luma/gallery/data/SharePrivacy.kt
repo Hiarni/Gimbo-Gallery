@@ -110,10 +110,12 @@ object SharePrivacy {
         if(edge<=0 || width<=0 || height<=0 || maxOf(width,height)<=edge) null else fitWithin(width,height,edge)
 
     /** Kopie ohne Standort: JPEG, PNG und WebP unverändert bis auf die Metadaten, andere Formate neu als JPEG kodiert. */
+    // Mit Zeitstempel davor höchstens 255 Zeichen, sonst lehnt das Dateisystem den Namen ab
+    private fun shareName(item:GalleryMedia)=item.name.substringBeforeLast('.').ifBlank {"photo"}.replace(Regex("[^A-Za-z0-9._ -]"),"_").take(150)
     internal fun strippedCopy(context:Context,item:GalleryMedia,folder:File,mime:String,edge:Int):File {
-        val base=item.name.substringBeforeLast('.').ifBlank {"photo"}.replace(Regex("[^A-Za-z0-9._ -]"),"_")
+        val base=shareName(item)
         if(mime in WRITABLE) {
-            val file=File(folder,"${System.nanoTime()}-$base.${item.name.substringAfterLast('.',"jpg")}")
+            val file=File(folder,"${System.nanoTime()}-$base.${item.name.substringAfterLast('.',"jpg").take(10)}")
             try {OriginalStreams.open(context,item.uri).use {input->file.outputStream().use {input.copyTo(it)}}} catch(e:Exception) {file.delete();throw e}
             // Der Typ stammt aus der Dateiendung: ist es in Wahrheit HEIC oder GIF, unten weiter wie bei diesen
             if(runCatching {strip(file)}.isSuccess) return file
@@ -157,7 +159,7 @@ object SharePrivacy {
         if(bounds.outWidth>0 && scaledSize(bounds.outWidth,bounds.outHeight,edge)==null) return null
         // ImageDecoder dreht die Pixel nach der EXIF-Ausrichtung, die Kopie braucht daher keine Ausrichtungsangabe
         val image=PhotoEngine.decode(context,item.uri,edge)
-        val base=item.name.substringBeforeLast('.').ifBlank {"photo"}.replace(Regex("[^A-Za-z0-9._ -]"),"_")
+        val base=shareName(item)
         val file=File(folder,"${System.nanoTime()}-$base.jpg")
         writeJpeg(image,90,file)
         copyKept(context,item,file,stripLocation)

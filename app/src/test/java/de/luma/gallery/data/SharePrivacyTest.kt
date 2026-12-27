@@ -94,6 +94,14 @@ class SharePrivacyTest {
         assertEquals(listOf(copy), output.listFiles()!!.toList())
     }
 
+    @Test fun aVeryLongNameIsShortenedInsteadOfFailing() {
+        val context = org.robolectric.RuntimeEnvironment.getApplication(); val output = folder.newFolder("share")
+        val source = folder.newFile("fun.gif").apply { writeBytes(animatedGif(withXmp = true).first) }
+        val item = de.luma.gallery.model.GalleryMedia("fun", android.net.Uri.fromFile(source), "a".repeat(250) + ".gif", "Download", 0, size = source.length())
+        val copy = SharePrivacy.strippedCopy(context, item, output, "image/gif", 0)
+        assertTrue(copy.isFile); assertTrue(copy.name.length < 200)
+    }
+
     // Voller Speicher oder Lesefehler ist keine falsche Endung: melden statt mit einer neu kodierten Fassung weiterzumachen
     @Test fun aFailedCopyIsReportedInsteadOfReencoded() {
         val context = org.robolectric.RuntimeEnvironment.getApplication(); val output = folder.newFolder("share")
