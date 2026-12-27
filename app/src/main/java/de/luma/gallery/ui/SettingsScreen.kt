@@ -62,7 +62,8 @@ internal fun searchSettings(query: String, sections: List<SearchableSection>): M
 fun SettingsScreen(state: GalleryState, onBack: () -> Unit, onSettings: (AppSettings) -> Unit,
     onImport: () -> Unit, onTrash: () -> Unit,
     language: AppLanguage = AppLanguage.current(), onLanguage: (AppLanguage) -> Unit = { it.select() }, onRetrySettings: () -> Unit = {}, onFiles: () -> Unit = {}, onSaveBackup: () -> Unit = {}, onReadBackup: () -> Unit = {},
-    onSaveArchive: () -> Unit = {}, onReadArchive: () -> Unit = {}, onCancelBackup: () -> Unit = {}, onPermissions: () -> Unit = {}) {
+    onSaveArchive: () -> Unit = {}, onReadArchive: () -> Unit = {}, onCancelBackup: () -> Unit = {}, onPermissions: () -> Unit = {},
+    sortChoice: AppSettings? = null, onSort: (AppSettings) -> Unit = onSettings) {
     val strings = appStrings()
     var sorting by remember { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
@@ -77,7 +78,7 @@ fun SettingsScreen(state: GalleryState, onBack: () -> Unit, onSettings: (AppSett
     val list = androidx.compose.foundation.lazy.rememberLazyListState()
     val requested by settingsRequest
     LaunchedEffect(requested) { requested?.let { opened = listOf(it); query = ""; first = listOf(it) + (first - it); settingsRequest.value = null; list.scrollToItem(0) } }
-    if (sorting) MediaSortDialog(state.settings, { sorting = false }, onSettings)
+    if (sorting) MediaSortDialog(sortChoice ?: state.settings, { sorting = false }, onSort)
 
     val sections = buildSections(state, onSettings, language, onLanguage, onImport, onTrash, onFiles, onSaveBackup, onReadBackup, onSaveArchive, onReadArchive, onCancelBackup, onPermissions) { sorting = true }
         .sortedBy { section -> first.indexOf(section.key).let { if (it < 0) Int.MAX_VALUE else it } }

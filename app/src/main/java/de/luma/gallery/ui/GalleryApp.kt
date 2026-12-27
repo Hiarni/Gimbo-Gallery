@@ -761,7 +761,7 @@ fun GalleryApp(vm: GalleryViewModel) {
                             columns = state.settings.trashColumns, sort = state.settings.trashSort, pinch = state.settings.pinchColumns,
                             onView = { c, s -> vm.settings(state.settings.copy(trashColumns = c, trashSort = s)) })
                         filesOpen -> FileToolsScreen(onBack = { filesOpen = false;managedFolder=null;managedFolderAction=null }, onChanged = vm::refresh,requestedFolder=managedFolder,requestedAction=managedFolderAction)
-                        settingsOpen -> SettingsScreen(state, onPermissions = { permissionSetup = true }, onCancelBackup = vm::cancelBackup, onSaveArchive = { saveArchive() }, onReadArchive = { archiveReader.launch(arrayOf("application/zip", "application/octet-stream")) }, onBack = { settingsOpen = false }, onSettings = vm::settings,
+                        settingsOpen -> SettingsScreen(state, sortChoice = vm.sortChoice.collectAsStateWithLifecycle().value, onSort = vm::sortMedia, onPermissions = { permissionSetup = true }, onCancelBackup = vm::cancelBackup, onSaveArchive = { saveArchive() }, onReadArchive = { archiveReader.launch(arrayOf("application/zip", "application/octet-stream")) }, onBack = { settingsOpen = false }, onSettings = vm::settings,
                             onImport = { importLauncher.launch(arrayOf("image/*", "video/*")) },
                             onTrash = { trashOpen = true }, onRetrySettings = vm::reloadSettings, onFiles = { filesOpen = true },
                             onSaveBackup = { backupWriter.launch("Gimbo-Galerie-Projekte.json") }, onReadBackup = { backupReader.launch(arrayOf("application/json", "application/octet-stream")) })
