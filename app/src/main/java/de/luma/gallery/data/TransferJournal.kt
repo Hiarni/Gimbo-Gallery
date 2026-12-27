@@ -91,7 +91,7 @@ internal class MovedDates(context: Context) {
         fun apply(media: GalleryMedia, dates: Map<String, Pair<Long, String>>): GalleryMedia =
             if (media.takenKnown || dates.isEmpty()) media else of(dates, media.id, media.name, media.timestamp).let { if (it == media.timestamp) media else media.copy(timestamp = it) }
         /** Datum eines Mediums ohne eigene Aufnahmezeit; added: seit wann Android die Datei kennt */
-        fun of(dates: Map<String, Pair<Long, String>>, id: String, name: String?, added: Long): Long = dates[id]?.takeIf { it.second == name && it.first < added }?.first ?: added
+        fun of(dates: Map<String, Pair<Long, String>>, id: String, name: String?, added: Long): Long = dates[id]?.takeIf { it.second == name }?.first ?: added
     }
 }
 internal class TransferJournal(context: Context) {

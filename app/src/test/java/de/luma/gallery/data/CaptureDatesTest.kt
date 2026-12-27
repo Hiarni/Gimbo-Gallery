@@ -111,6 +111,12 @@ class CaptureDatesTest {
         val items = listOf(photo("b.jpg", 3000).copy(id = "b"), photo("a.jpg", 2000).copy(id = "a"))
         assertEquals(mapOf("a" to 10_000L, "b" to 11_000L), CaptureDates.sameDate(items, 10_000).mapKeys { it.key.id })
         assertFalse(CaptureDates.supported(photo("a.heic"))); assertTrue(CaptureDates.supported(photo("a.JPG")))
+        // Gleich alte Dateien stehen danach in beiden Richtungen wie vorher
+        val equal = listOf("3", "1", "2").map { photo("$it.jpg", 5000).copy(id = it) }
+        for (newestFirst in listOf(true, false)) {
+            fun shown(list: List<GalleryMedia>) = de.luma.gallery.model.sortMedia(list, de.luma.gallery.model.MediaSort.DATE, newestFirst, java.util.Locale.GERMANY).map { it.id }
+            assertEquals(shown(equal), shown(CaptureDates.sameDate(equal, 10_000, newestFirst).map { (item, time) -> item.copy(timestamp = time) }))
+        }
         // Kurz vor Mitternacht bleiben alle auf dem gewählten Tag
         val late = CaptureDates.sameDate(List(100) { photo("$it.jpg", it.toLong()).copy(id = "$it") }, millis("2010-05-14T23:59:00"))
         assertEquals(setOf(java.time.LocalDate.of(2010, 5, 14)), late.values.map { java.time.Instant.ofEpochMilli(it).atZone(zone).toLocalDate() }.toSet())
@@ -155,14 +161,51 @@ class CaptureDatesTest {
             // Zuerst ohne, dann mit vorhandenem Block
             for (year in listOf(2001, 2002)) {
                 CaptureDates(app).set(photo(name), millis("$year-07-08T09:10:11"))
+                val bytes = ByteBuffer.wrap(provider.file.readBytes())
+                if (name == "a.webp") assertEquals(bytes.capacity() - 8, bytes.order(java.nio.ByteOrder.LITTLE_ENDIAN).getInt(4))
+                else { var at = 8; while (at < bytes.capacity()) { val size = bytes.getInt(at)
+                    assertEquals(java.util.zip.CRC32().apply { update(bytes.array(), at + 4, size + 4) }.value.toInt(), bytes.getInt(at + 8 + size)); at += size + 12 } }
                 assertEquals("$name $year", "$year:07:08 09:10:11", ExifInterface(provider.file).getAttribute(ExifInterface.TAG_DATETIME_ORIGINAL))
                 if (year == 2001) ExifInterface(provider.file).run { setAttribute(ExifInterface.TAG_MODEL, "Camera X"); setAttribute(ExifInterface.TAG_OFFSET_TIME_ORIGINAL, null); saveAttributes() }
             }
             assertEquals("Camera X", ExifInterface(provider.file).getAttribute(ExifInterface.TAG_MODEL))
             assertTrue(Color.blue(android.graphics.BitmapFactory.decodeFile(provider.file.path).getPixel(5, 5)) > 240)
         }
-        // Android 10 liest das Datum dort nicht: die Galerie merkt es sich
+        // Android 10 liest das Datum dort nicht: die Galerie merkt es sich, auch wenn es nach dem Hinzufügen liegt
+        assertEquals(9000L, MovedDates.of(mapOf("x" to (9000L to "a.png")), "x", "a.png", 1000))
         assertEquals("a.webp", MovedDates(app).all()["original"]?.second)
+    }
+    @Test fun aBlockWithoutCameraDetailsKeepsItsPreview() {
+        for (order in listOf(java.nio.ByteOrder.LITTLE_ENDIAN, java.nio.ByteOrder.BIG_ENDIAN)) {
+            fun ByteBuffer.entry(tag: Int, type: Int, count: Int, value: Int) { putShort(tag.toShort()); putShort(type.toShort()); putInt(count); putInt(value) }
+            val block = ByteBuffer.allocate(121).order(order).apply {
+                put((if (order == java.nio.ByteOrder.LITTLE_ENDIAN) "II" else "MM").toByteArray()); putShort(42); putInt(8)
+                putShort(1); entry(0x0110, 2, 9, 60); putInt(26); putShort(2); entry(0x0201, 4, 1, 80); entry(0x0202, 4, 1, 41); putInt(0)
+                position(60); put("Camera X\u0000".toByteArray()); position(80); repeat(41) { put((it + 50).toByte()) }
+            }.array()
+            val after = ExifDate.stamp(block, "2001:07:08 09:10:11", "+02:00"); val data = ByteBuffer.wrap(after).order(order)
+            assertArrayEquals(block.copyOfRange(8, 121), after.copyOfRange(8, 121))
+            val main = data.getInt(4); val count = data.getShort(main).toInt()
+            assertEquals(2, count); assertEquals(26, data.getInt(main + 2 + count * 12)); assertEquals(0, main % 2)
+            // XMP davor und Mehrbild-Verzeichnis dahinter bleiben, wie sie sind
+            val plain = provider.file.readBytes(); val xmp = byteArrayOf(-1, 0xe1.toByte(), 0, 12) + "http://xmp".toByteArray(); val mpf = byteArrayOf(-1, 0xe2.toByte(), 0, 8) + "MPF\u0000ab".toByteArray()
+            val exif = jpeg(block); val at = 2 + 10 + block.size
+            provider.file.writeBytes(exif.copyOf(2) + xmp + exif.copyOfRange(2, at) + mpf + exif.copyOfRange(at, exif.size)); val source = provider.file.readBytes()
+            runBlocking { CaptureDates(app).set(photo(), millis("2001-07-08T09:10:11")) }
+            val result = provider.file.readBytes(); val tail = source.size - (2 + xmp.size + 10 + block.size)
+            assertArrayEquals(source.copyOf(2 + xmp.size), result.copyOf(2 + xmp.size)); assertArrayEquals(source.takeLast(tail).toByteArray(), result.takeLast(tail).toByteArray())
+            assertEquals("Camera X", ExifInterface(provider.file).getAttribute(ExifInterface.TAG_MODEL)); assertArrayEquals(block.copyOfRange(80, 121), ExifInterface(provider.file).thumbnailBytes)
+            provider.file.writeBytes(plain)
+        }
+    }
+    @Test fun aStillFrameBecomesAPhotoWithTheTimeOfThatMoment() = runBlocking {
+        val uri = Uri.parse("content://media/external/video/media/7"); val frame = Bitmap.createBitmap(64, 36, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.RED) }
+        org.robolectric.shadows.ShadowMediaMetadataRetriever.addFrame(app, uri, 2_500_000, frame)
+        GalleryRepository(app).saveFrame(GalleryMedia("v", uri, "clip.mp4", "Camera", millis("2020-01-02T03:04:05"), isVideo = true), 2_500)
+        val saved = provider.created.values.single(); assertTrue(provider.inserted.single().getAsString("_display_name").startsWith("clip_2s_"))
+        assertEquals("2020:01:02 03:04:07", ExifInterface(saved).getAttribute(ExifInterface.TAG_DATETIME_ORIGINAL))
+        assertEquals(64, android.graphics.BitmapFactory.decodeFile(saved.path).width)
+        assertTrue(app.cacheDir.list().orEmpty().none { it.startsWith("luma_tile_") })
     }
     private fun interrupt(): ByteArray { val before = provider.file.readBytes(); provider.failWrites = 2
         assertThrows(java.io.IOException::class.java) { runBlocking { CaptureDates(app).set(photo(), millis("2001-07-08T09:10:11")) } }; return before }
@@ -212,10 +255,23 @@ class CaptureDatesTest {
             val before = provider.file.readBytes(); provider.failWrites = 2
             vm.setCaptureDates(mapOf(photo() to millis("2003-07-08T09:10:11"))); finished()
             assertEquals(0, provider.failWrites); assertArrayEquals(before, provider.file.readBytes())
+            // Android 10 fragt je Datei: abgelehnt zählt nur diese als nicht geändert
+            val ask = android.app.PendingIntent.getActivity(app, 0, android.content.Intent(), android.app.PendingIntent.FLAG_IMMUTABLE)
+            var allowed = false
+            provider.onProbe = { if (!allowed) throw android.app.RecoverableSecurityException(SecurityException(), "?", android.app.RemoteAction(android.graphics.drawable.Icon.createWithBitmap(Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)), "?", "?", ask)) }
+            suspend fun asked() = kotlinx.coroutines.withTimeout(10_000) { while (vm.dateTask.value?.sender == null) kotlinx.coroutines.delay(10) }
+            vm.setCaptureDates(linkedMapOf(photo("a.jpg") to millis("2004-07-08T09:10:11"), photo("b.jpg") to millis("2005-07-08T09:10:11")))
+            asked(); vm.captureDateAsked(); assertNull(vm.dateTask.value!!.sender); vm.continueCaptureDates(false)
+            asked(); assertEquals(1 to 1, vm.dateTask.value!!.run { done to failed }); allowed = true; vm.captureDateAsked(); vm.continueCaptureDates(true); finished(); provider.onProbe = null
+            assertEquals("2005:07:08 09:10:11", ExifInterface(provider.file).getAttribute(ExifInterface.TAG_DATETIME_ORIGINAL))
             // Mitten im Stapel beendet: die nächste Galerie sagt es
             File(app.filesDir, "gimbo-capture-dates-open").createNewFile(); TestPlatform.clearViewModels(store, vm); vm = create()
             kotlinx.coroutines.withTimeout(10_000) { while (vm.interruptedNotice.value == null) kotlinx.coroutines.delay(10) }
             assertEquals(app.getString(R.string.capture_date_interrupted), vm.interruptedNotice.value)
+            // Original noch nicht zurück: auch das sagt der Start
+            interrupt(); provider.onRead = { throw java.io.FileNotFoundException("Card removed") }; TestPlatform.clearViewModels(store, vm); vm = create()
+            kotlinx.coroutines.withTimeout(10_000) { while (vm.interruptedNotice.value == null) kotlinx.coroutines.delay(10) }
+            assertEquals(app.getString(R.string.capture_date_original_waiting), vm.interruptedNotice.value)
         } finally { TestPlatform.clearViewModels(store, vm); database.close(); kotlinx.coroutines.Dispatchers.resetMain() }
     }
 }

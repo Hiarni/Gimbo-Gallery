@@ -281,7 +281,7 @@ class SafeReplacementTest {
         assertEquals(1,provider.inserted.size)
     }
     class WritableProvider:ContentProvider() {
-        lateinit var file:File;var onRead:(()->Unit)?=null;var writes=0;var failNextWrite=false;var failWrites=0;var deleted=false;var deleteOnWrite=false;var denyWrites=false;var volume:String?="external_primary"
+        lateinit var file:File;var onRead:(()->Unit)?=null;var onProbe:(()->Unit)?=null;var writes=0;var failNextWrite=false;var failWrites=0;var deleted=false;var deleteOnWrite=false;var denyWrites=false;var volume:String?="external_primary"
         val inserted=mutableListOf<ContentValues>();val created=linkedMapOf<String,File>()
         override fun onCreate()=true
         var mime="image/jpeg"
@@ -291,6 +291,7 @@ class SafeReplacementTest {
             if(deleted) throw java.io.FileNotFoundException(uri.toString())
             if(denyWrites && mode.contains('w')) throw SecurityException("No write access")
             // Nur Probe auf Schreibrecht, schreibt nichts
+            if(mode=="rw") onProbe?.invoke()
             if(mode=="rw") return ParcelFileDescriptor.open(file,ParcelFileDescriptor.MODE_READ_WRITE)
             if(!mode.contains('w')) onRead?.invoke()
             if(mode.contains('w')) {

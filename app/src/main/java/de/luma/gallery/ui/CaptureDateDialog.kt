@@ -34,7 +34,7 @@ import java.time.format.FormatStyle
 /** Aufnahmedatum eines oder mehrerer Medien ändern; holt vor dem Übernehmen die Android-Freigaben ein. */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-internal fun CaptureDateDialog(items: List<GalleryMedia>, onDismiss: () -> Unit, onApply: (Map<GalleryMedia, Long>) -> Unit) {
+internal fun CaptureDateDialog(items: List<GalleryMedia>, newestFirst: Boolean, onDismiss: () -> Unit, onApply: (Map<GalleryMedia, Long>) -> Unit) {
     val strings = appStrings(); val context = LocalContext.current; val zone = ZoneId.systemDefault()
     val usable = remember(items) { items.filter(CaptureDates::supported) }
     val named = remember(usable) { usable.mapNotNull { item -> CaptureDates.fromName(item)?.let { item to it } }.toMap() }
@@ -48,7 +48,7 @@ internal fun CaptureDateDialog(items: List<GalleryMedia>, onDismiss: () -> Unit,
     var denied by rememberSaveable { mutableStateOf(false) }
     fun text(millis: Long) = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT).withLocale(strings.appLocale).format(Instant.ofEpochMilli(millis).atZone(zone))
     fun values(): Map<GalleryMedia, Long> = if (fromName) named
-        else CaptureDates.sameDate(usable, LocalDate.ofEpochDay(day).atTime(minute / 60, minute % 60).atZone(zone).toInstant().toEpochMilli())
+        else CaptureDates.sameDate(usable, LocalDate.ofEpochDay(day).atTime(minute / 60, minute % 60).atZone(zone).toInstant().toEpochMilli(), newestFirst)
     fun apply() { onApply(values()); onDismiss() }
     val write = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { if (it.resultCode == Activity.RESULT_OK) apply() }
     fun grant() {

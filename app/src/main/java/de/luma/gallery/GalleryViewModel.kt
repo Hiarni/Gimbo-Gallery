@@ -194,7 +194,8 @@ class GalleryViewModel @JvmOverloads constructor(application: Application,
         reloadSettings()
         viewModelScope.launch {
             val dates = de.luma.gallery.data.CaptureDates(application); val stopped = dates.interrupted()
-            (dates.recover().message ?: R.string.capture_date_interrupted.takeIf { stopped })?.let { interruptedNotice.value = strings.getString(it) }
+            val recovery = dates.recover()
+            (recovery.message ?: R.string.capture_date_original_waiting.takeIf { recovery.open } ?: R.string.capture_date_interrupted.takeIf { stopped })?.let { interruptedNotice.value = strings.getString(it) }
         }
         viewModelScope.launch {
             for (write in preferenceWrites) {

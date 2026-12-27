@@ -89,6 +89,7 @@ internal fun GalleryTasks(state:GalleryState,transfer:TransferSnapshot,vm:Galler
                 onPause=if(state.exporting) ({vm.cancelExport();Unit}) else null,onResume=if(state.exportSnapshot.interrupted) ({withWriteAccess("resume")}) else null,onDiscard=if(state.exportSnapshot.interrupted) ({withWriteAccess("discard")}) else null,pauseLabel=R.string.cancel)
             if(cloud!=null) TaskCard(strings.getString(R.string.cloud_title),cloud.progress.getInt("done",0),cloud.progress.getInt("total",0),true,onOpen={expanded=false;onCloud()})
             if(vault.running) TaskCard(strings.getString(when(vault.operation) {"DELETE"->R.string.vault_deleting;"EXPORT"->R.string.vault_restoring;else->R.string.vault_importing}),vault.done,vault.total,true,onOpen={expanded=false;onVault()})
+            dates?.let {TaskCard(strings.getString(R.string.capture_date_change),it.done,it.total,true)}
         }
     }
 }

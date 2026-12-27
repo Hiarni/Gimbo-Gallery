@@ -624,7 +624,7 @@ fun GalleryApp(vm: GalleryViewModel) {
             TextButton(onClick={reviewReplace=null;resumeReview()}) {Text(strings.getString(R.string.review_resume))}
             Button(onClick={reviewReplace=null;beginReview(fresh.retain(state.media.filter(::canManageMedia).mapTo(HashSet()) {it.id}),replace=true)}) {Text(strings.getString(R.string.review_replace))}
         }) {Text(strings.getString(R.string.review_replace_hint))}}
-        dateIds?.mapNotNull { mediaIndex[it]?.value }?.takeIf { it.isNotEmpty() }?.let { items -> CaptureDateDialog(items, { dateIds = null }) { vm.setCaptureDates(it); selection = emptySet() } }
+        dateIds?.mapNotNull { mediaIndex[it]?.value }?.takeIf { it.isNotEmpty() }?.let { items -> CaptureDateDialog(items, state.settings.newestFirst, { dateIds = null }) { vm.setCaptureDates(it); selection = emptySet() } }
         batchIds?.mapNotNull { mediaIndex[it]?.value }?.takeIf { it.isNotEmpty() }?.let { items -> BatchPhotoDialog(items, state.projects, state.exportOptions, { batchIds = null },
             { recipe, options -> vm.exportPhotos(items, recipe, options); batchIds = null; selection = emptySet() }) }
 

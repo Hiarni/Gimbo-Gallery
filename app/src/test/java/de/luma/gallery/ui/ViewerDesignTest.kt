@@ -44,7 +44,7 @@ class ViewerDesignTest {
     // Kamera mit falscher Uhr: der Kalender kennt nur Jahre bis heute und darf daran nicht scheitern
     @Test fun aCaptureDateInTheFutureStillOpensTheCalendar() {
         val future=media.copy(uri=Uri.parse("content://media/external/images/media/1"),timestamp=System.currentTimeMillis()+10*365*86_400_000L)
-        compose.setContent {LumaTheme(AppSettings()) {CaptureDateDialog(listOf(future),{},{})}}
+        compose.setContent {LumaTheme(AppSettings()) {CaptureDateDialog(listOf(future),true,{},{})}}
         compose.onAllNodes(isSelectable())[1].performClick()
         compose.onAllNodes(hasText(java.time.LocalDate.now().year.toString(),substring=true) and hasClickAction()).onFirst().performClick()
         compose.onNodeWithText("Apply").assertExists()

@@ -67,6 +67,8 @@ internal class CaptureDates(private val context: Context,
             val before = sha256Hex(original)
             val edited = File(dir, EDITED)
             if (!ExifDate.copy(original, edited, local(millis), offset(millis))) { original.copyTo(edited, overwrite = true); ExifInterface(edited).run { stamp(this, millis); saveAttributes() } }
+            // Nach einem Stromausfall wird die halb geschriebene Datei am Vergleich mit dieser Fassung erkannt
+            java.io.RandomAccessFile(edited, "rw").use { it.fd.sync() }
             requireMessage(bounds(edited) == bounds(original) && ExifInterface(edited).getAttribute(ExifInterface.TAG_DATETIME_ORIGINAL) == local(millis), R.string.copy_verify_failed)
             val after = sha256Hex(edited)
             currentCoroutineContext().ensureActive()
@@ -130,7 +132,7 @@ internal class CaptureDates(private val context: Context,
 
     private val unfinished get() = File(context.filesDir, "gimbo-capture-dates-open")
     /** Merkt sich einen begonnenen Stapel, damit der nächste Start sagen kann, dass er nicht fertig wurde. */
-    suspend fun begin() = withContext(Dispatchers.IO) { active = true; unfinished.createNewFile() }
+    suspend fun begin() = withContext(Dispatchers.IO) { active = true; runCatching { unfinished.createNewFile() }; Unit }
     suspend fun end() = withContext(NonCancellable + Dispatchers.IO) { unfinished.delete(); active = false }
     suspend fun interrupted() = withContext(Dispatchers.IO) { !active && unfinished.delete() }
 
@@ -210,10 +212,12 @@ internal class CaptureDates(private val context: Context,
             return found?.takeIf { it > 0 && it <= now + 24 * 3_600_000L }
         }
         /** Ein gemeinsames Datum für mehrere: je eine Sekunde später, damit ihre Reihenfolge bleibt; kurz vor Mitternacht entsprechend früher, damit alle auf diesen Tag fallen. */
-        fun sameDate(items: List<GalleryMedia>, millis: Long, zone: ZoneId = ZoneId.systemDefault()): Map<GalleryMedia, Long> {
+        fun sameDate(items: List<GalleryMedia>, millis: Long, newestFirst: Boolean = true, zone: ZoneId = ZoneId.systemDefault()): Map<GalleryMedia, Long> {
             val midnight = Instant.ofEpochMilli(millis).atZone(zone).toLocalDate().plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
             val first = minOf(millis, midnight - items.size * 1000L)
-            return items.sortedBy { it.timestamp }.withIndex().associate { (index, item) -> item to first + index * 1000L }
+            // Gleich alte wie in der Anzeige: dort steht die kleinere ID immer vorn
+            val ties = compareBy<GalleryMedia> { it.id }
+            return items.sortedWith(compareBy<GalleryMedia> { it.timestamp }.then(if (newestFirst) ties.reversed() else ties)).withIndex().associate { (index, item) -> item to first + index * 1000L }
         }
     }
 }
