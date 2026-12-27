@@ -13,7 +13,9 @@ internal data class TransferNode(val source: String, val parent: Int, val name: 
     val flags: Int, var target: String? = null, var targetName: String? = null,
     var size: Long = -1, var hash: String? = null, var deleting: Boolean = false, var removed: Boolean = false,
     // Bibliotheks-ID der Quelle, vor dem Löschen gemerkt: Favoriten, Archiv und Alben hängen daran
-    var media: String? = null) {
+    var media: String? = null,
+    // Beim Kopieren: Quelle war schon fort, bevor sie an der Reihe war
+    var skipped: Boolean = false) {
     val directory get() = mime == android.provider.DocumentsContract.Document.MIME_TYPE_DIR
 }
 // Nach dem Erfolg braucht nur die Dateiansicht noch den Quellordner; das Recht auf den Zielordner zählte sonst dauerhaft gegen das Import-Budget
@@ -26,7 +28,7 @@ internal data class TransferTask(val source: String, val destination: String, va
         .put("move", move).put("sourceParent", sourceParent).put("verified", verified).put("nodes", JSONArray(nodes.map { n ->
             JSONObject().put("source", n.source).put("parent", n.parent).put("name", n.name).put("mime", n.mime)
                 .put("flags", n.flags).put("target", n.target).put("targetName", n.targetName).put("size", n.size)
-                .put("hash", n.hash).put("deleting", n.deleting).put("removed", n.removed).put("media", n.media)
+                .put("hash", n.hash).put("deleting", n.deleting).put("removed", n.removed).put("media", n.media).put("skipped", n.skipped)
         })).toString()
     companion object {
         fun read(value: String): TransferTask {
@@ -40,9 +42,9 @@ internal data class TransferTask(val source: String, val destination: String, va
                 val node = TransferNode(uri(n.getString("source")), parent, storedName(n.getString("name")), n.getString("mime"), n.getInt("flags"),
                     if (n.isNull("target")) null else uri(n.getString("target")), if (n.isNull("targetName")) null else storedName(n.getString("targetName")),
                     n.getLong("size"), if (n.isNull("hash")) null else n.getString("hash"), n.getBoolean("deleting"), n.getBoolean("removed"),
-                    if (n.isNull("media")) null else n.getString("media"))
+                    if (n.isNull("media")) null else n.getString("media"), n.optBoolean("skipped"))
                 require(node.mime.length in 1..256 && node.size >= -1 && (node.hash == null || node.hash!!.matches(Regex("[a-f0-9]{64}"))))
-                require(!node.removed || node.deleting); require(!node.deleting || task.verified && task.move)
+                require(!node.skipped || !task.move); require(!node.removed || node.deleting); require(!node.deleting || task.verified && task.move)
                 if (parent >= 0) require(task.nodes[parent].directory)
                 task.nodes += node
             }

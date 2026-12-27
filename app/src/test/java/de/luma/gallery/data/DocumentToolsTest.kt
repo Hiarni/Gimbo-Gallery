@@ -143,9 +143,10 @@ class DocumentToolsTest {
             if (corruptNewReads && mode == "r" && documentId.startsWith("new-")) file.writeBytes(byteArrayOf(9))
             return ParcelFileDescriptor.open(file, ParcelFileDescriptor.parseMode(mode))
         }
+        var targetMime: String? = null
         override fun createDocument(parentDocumentId: String, mimeType: String, displayName: String): String {
             val id = "new-${UUID.randomUUID()}"
-            records[id] = Record(storedAs(displayName), mimeType, parentDocumentId,
+            records[id] = Record(storedAs(displayName), targetMime?.takeIf { mimeType != DocumentsContract.Document.MIME_TYPE_DIR } ?: mimeType, parentDocumentId,
                 if (mimeType == DocumentsContract.Document.MIME_TYPE_DIR) null else File(folder, id).apply { createNewFile() })
             return id
         }

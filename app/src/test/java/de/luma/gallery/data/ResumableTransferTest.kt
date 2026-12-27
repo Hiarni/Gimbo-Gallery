@@ -45,6 +45,11 @@ class ResumableTransferTest {
         assertTrue(runCatching {engine().run(task(move=true)){} }.isFailure)
         assertTrue("source" in provider.records)
     }
+    // Zielanbieter nennt für dieselbe Datei einen anderen Typ (DNG, HEIC): der Inhalt zählt
+    @Test fun aTargetReportingAnotherTypeStillCopies()=runBlocking {
+        provider.targetMime="image/x-other"
+        engine().run(task()){};assertNotNull(TransferJournal(context).read()!!.nodes.single().hash)
+    }
     @Test fun aFreshCopyReadsSourceAndTargetOnlyOnce()=runBlocking {
         engine().run(task()){}
         // Quelle beim Kopieren gehasht, Ziel einmal geprüft: große Ordner von langsamen Speichern nicht mehrfach lesen
@@ -85,6 +90,20 @@ class ResumableTransferTest {
         engine().run(task("folder")){p->if(p.phase==DocumentTransferPhase.VERIFYING && !changed){changed=true;provider.add("late","folder","Late.jpg",byteArrayOf(3));provider.records.remove("b")}}
         assertTrue(TransferJournal(context).read()!!.verified)
         assertTrue(provider.records.containsKey("a"));assertTrue(provider.records.containsKey("late"))
+    }
+    // Beim Kopieren gelöscht: der Rest wird fertig, statt dass jede Wiederaufnahme an der fehlenden Datei scheitert
+    @Test fun aCopyResumesWithoutFilesDeletedMeanwhile()=runBlocking {
+        provider.addFolder("folder","root","Folder");provider.add("a","folder","A.jpg",byteArrayOf(1));provider.add("b","folder","B.jpg",byteArrayOf(2));provider.add("c","folder","C.jpg",byteArrayOf(3))
+        provider.addFolder("sub","folder","Sub");provider.add("d","sub","D.jpg",byteArrayOf(4))
+        assertTrue(runCatching{engine().run(task("folder")){p->if(p.phase==DocumentTransferPhase.COPYING && p.name=="Sub") throw CancellationException()} }.isFailure)
+        listOf("b","d","sub").forEach{provider.records.remove(it)}
+        val resumed=TransferJournal(context).read()!!;engine().run(resumed){}
+        assertEquals(setOf("B.jpg","Sub","D.jpg"),resumed.nodes.filter{it.skipped}.map{it.name}.toSet())
+        val copied=DocumentTools(context).children(uri("target")).single();assertEquals(setOf("A.jpg","C.jpg"),DocumentTools(context).children(copied.uri).map{it.name}.toSet())
+        assertEquals(resumed.nodes.map{it.skipped},TransferTask.read(resumed.json()).nodes.map{it.skipped})
+        // Fehlt der ganze Quellordner, ist das kein Erfolg
+        provider.records.keys.removeAll(setOf("folder","a","c"))
+        assertTrue(runCatching{engine().run(task("folder")){} }.isFailure)
     }
     @Test fun aSourceThatGrowsWhileCopyingIsNotAcceptedAsVerified()=runBlocking {
         var opened=0

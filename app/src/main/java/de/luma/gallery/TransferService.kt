@@ -59,6 +59,7 @@ class TransferService : Service() {
                     val journal = TransferJournal(this@TransferService)
                     val task = withContext(Dispatchers.IO) { requireNotNull(journal.read()) }
                     ResumableTransfer(this@TransferService) { checkpoint -> withContext(Dispatchers.IO) { journal.write(checkpoint) } }.run(task, progress)
+                    skipped = task.nodes.count { it.skipped && !it.directory }
                     withContext(Dispatchers.IO) { journal.delete(); releaseTransferTarget(this@TransferService, task) }
                 }
                 success = true; message = if (skipped > 0) strings.getQuantityString(R.plurals.transfer_skipped, skipped, skipped) else strings.getString(R.string.file_action_done)

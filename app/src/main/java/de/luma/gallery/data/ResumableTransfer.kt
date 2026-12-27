@@ -95,6 +95,14 @@ internal class ResumableTransfer(private val context: Context, private val check
         for ((index, node) in task.nodes.withIndex()) {
             ensureActive()
             progress(DocumentTransferProgress(DocumentTransferPhase.COPYING, index, task.nodes.size, node.name))
+            // Kopieren: was inzwischen gelöscht wurde, auslassen und am Ende melden, sonst scheiterte jede Wiederaufnahme daran
+            if (!task.move && node.parent >= 0 && node.hash == null && (node.skipped || task.nodes[node.parent].skipped || (node.target == null || !node.directory) && !exists(task, index) && tools.find(Uri.parse(node.source)) == null)) {
+                if (!node.skipped) withContext(NonCancellable) {
+                    node.target?.let { partial -> runCatching { DocumentsContract.deleteDocument(resolver, Uri.parse(partial)) } }
+                    node.target = null; node.skipped = true; save(task, false)
+                }
+                continue
+            }
             val destination = if (node.parent < 0) Uri.parse(task.destination) else Uri.parse(requireNotNull(task.nodes[node.parent].target))
             if (node.target == null) {
                 requireMessage(!task.verified, R.string.copy_verification_failed)
@@ -122,7 +130,8 @@ internal class ResumableTransfer(private val context: Context, private val check
             }
             val target = Uri.parse(node.target)
             val current = tools.describe(target)
-            requireMessage(current.mime == node.mime && current.name == node.targetName && targets.getOrPut(destination) { tools.children(destination) }.any { it.uri == target }, R.string.copy_verification_failed)
+            // Den Typ leitet jeder Anbieter selbst aus der Endung ab: er darf abweichen, den Inhalt sichert die Prüfsumme
+            requireMessage(current.directory == node.directory && current.name == node.targetName && targets.getOrPut(destination) { tools.children(destination) }.any { it.uri == target }, R.string.copy_verification_failed)
             if (!node.directory && node.hash == null) {
                 requireMessage(!task.verified && !node.deleting, R.string.copy_verification_failed)
                 val reported = checkSource(task, node)
@@ -145,6 +154,7 @@ internal class ResumableTransfer(private val context: Context, private val check
         }
         for ((index, node) in task.nodes.withIndex()) {
             progress(DocumentTransferProgress(DocumentTransferPhase.VERIFYING, index, task.nodes.size, node.name))
+            if (node.skipped) continue
             verifyTarget(node, index !in fresh)
             // Kopieren: geprüft ist die Kopie; was danach mit der Quelle geschieht, ändert an ihr nichts
             if (!task.move) continue
@@ -199,7 +209,7 @@ internal class ResumableTransfer(private val context: Context, private val check
     }
     private suspend fun verifyTarget(node: TransferNode, content: Boolean = true) {
         val target = tools.describe(Uri.parse(requireNotNull(node.target)))
-        requireMessage(target.name == node.targetName && target.mime == node.mime, R.string.copy_verification_failed)
+        requireMessage(target.name == node.targetName && target.directory == node.directory, R.string.copy_verification_failed)
         if (!node.directory && content) requireMessage(tools.fingerprint(target.uri) == DocumentTools.Fingerprint(node.size, requireNotNull(node.hash)), R.string.copy_verification_failed)
     }
     private suspend fun verifySource(node: TransferNode) {
