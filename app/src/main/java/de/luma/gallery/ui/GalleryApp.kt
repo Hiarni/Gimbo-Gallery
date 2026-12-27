@@ -148,7 +148,7 @@ fun GalleryApp(vm: GalleryViewModel) {
             catch(e:Exception) {if(e is kotlinx.coroutines.CancellationException) throw e;vm.vaultIncoming.compareAndSet(uris,emptyList());snackbar.showSnackbar(strings.getString(R.string.vault_share_failed));return@collect}
         // Erst nach dem Kopieren leeren: bricht eine Drehung das Kopieren ab, versucht der neue Effekt es erneut
         vm.vaultIncoming.compareAndSet(uris,emptyList())
-        if(copies.isNotEmpty()) {openedId=null;editing=false;vaultSources=copies;vaultOpen=true}
+        if(copies.isNotEmpty()) {vm.dropExternalItem();openedId=null;editing=false;vaultSources=copies;vaultOpen=true}
         // Über 500 Dateien, ohne Bild- oder Videotyp oder unlesbar: sagen, wie viele fehlen, statt sie still wegzulassen
         val lost=uris.size-copies.size
         if(lost>0) snackbar.showSnackbar(strings.getQuantityString(R.plurals.vault_items_failed,lost,lost))
@@ -423,7 +423,7 @@ fun GalleryApp(vm: GalleryViewModel) {
     }
     // Von außen geöffnet: Zurück aus Ansicht oder Editor führt in die aufrufende App
     // Kam die Anfrage in die schon laufende Galerie (Widget, Benachrichtigung), führt Zurück in die Galerie, statt die App zu beenden
-    LaunchedEffect(openedId) { external?.takeIf { openedId == null && it.item != null }?.let { vm.external.value = null; if (!it.inApp) activity?.finish() } }
+    LaunchedEffect(openedId) { external?.takeIf { openedId == null && it.item != null && vm.external.value === it }?.let { vm.external.value = null; if (!it.inApp) activity?.finish() } }
     // Für eine andere App geöffnet (Auswahl, „Öffnen mit“): keine eigenen Rückfragen zu Papierkorb oder Verschieben in deren Ablauf
     val foreign = external?.inApp == false
     // Fragt die andere App nur nach Fotos oder nur nach Videos, darf über die Reiter nichts anderes zurückgehen
@@ -493,21 +493,21 @@ fun GalleryApp(vm: GalleryViewModel) {
         fun pauseReview() { if (reviewIds != null) { reviewIds = null; savedReview = reviewDraft.read() } }
         if (request == de.luma.gallery.Notices.OPEN_SETTINGS) {
             pauseReview()
-            if (!editing) { openedId = null; if (projectsOpen) { projectsOpen = false; vm.closeEditor() } }
+            if (!editing) { vm.dropExternalItem(); openedId = null; if (projectsOpen) { projectsOpen = false; vm.closeEditor() } }
             duplicatesOpen = false; duplicatePreviewIds = null; creativeOpen = false; trashOpen = false
             filesOpen = false; managedFolder = null; managedFolderAction = null
             if (!editing) settingsOpen = true
             return@LaunchedEffect
         }
         if (request == de.luma.gallery.OPEN_REVIEW) {
-            if (!editing) { openedId = null; if (projectsOpen) { projectsOpen = false; vm.closeEditor() } }
+            if (!editing) { vm.dropExternalItem(); openedId = null; if (projectsOpen) { projectsOpen = false; vm.closeEditor() } }
             duplicatesOpen = false; duplicatePreviewIds = null; creativeOpen = false; settingsOpen = false; trashOpen = false
             filesOpen = false; managedFolder = null; managedFolderAction = null
             navigate(5)
             return@LaunchedEffect
         }
         pauseReview()
-        if (!editing) openedId = null
+        if (!editing) { vm.dropExternalItem(); openedId = null }
         if (request == "MOODS") { duplicatesOpen = false; duplicatePreviewIds = null; creativeOpen = true } else duplicatesOpen = true
         if (editing || vaultOpen || collageIds != null) uiScope.launch { snackbar.showSnackbar(strings.getString(R.string.analysis_results_waiting)) }
     }

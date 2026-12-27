@@ -341,6 +341,43 @@ class GallerySelectionFlowTest {
         compose.onNodeWithContentDescription("Diashow").assertExists()
     }
 
+    // Bild von außen offen (Widget, „Öffnen mit“), dann Kachel oder Mitteilung: die Seite öffnet sich, die App endet nicht
+    @Test fun aLaunchRequestOverAnExternalImageDoesNotCloseTheApp() {
+        compose.setContent { GalleryApp(vm) }
+        loaded()
+        for (request in listOf("DUPLICATES", de.luma.gallery.Notices.OPEN_SETTINGS, de.luma.gallery.OPEN_REVIEW)) {
+            compose.runOnIdle { vm.external.value = ExternalRequest(ExternalKind.VIEW, vm.state.value.media.first { !it.isVideo }) }
+            compose.waitForIdle()
+            compose.onNodeWithContentDescription("Diashow").assertExists()
+            compose.runOnIdle { vm.launchRequest.value = request }
+            compose.waitForIdle()
+            assertFalse(request, compose.activity.isFinishing)
+            compose.onNodeWithContentDescription("Diashow").assertDoesNotExist()
+        }
+    }
+
+    // „Öffnen mit“ scheitert, bevor die Oberfläche steht: die Meldung wartet
+    @Test fun aFailedOpenBeforeTheFirstFrameIsStillReported() {
+        vm.openExternal(ExternalKind.VIEW, android.net.Uri.parse("content://missing.provider/1"), null)
+        repeat(20) { shadowOf(android.os.Looper.getMainLooper()).idle(); Thread.sleep(20) }
+        assertNotNull(vm.interruptedNotice.value)
+        val text = vm.interruptedNotice.value!!
+        compose.setContent { GalleryApp(vm) }
+        compose.waitUntil(10_000) { compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    // Der Schutz vor Screenshots gilt nur, solange der Tresor offen ist, nicht danach in der ganzen App
+    @Test fun leavingTheVaultAllowsScreenshotsAgain() {
+        compose.setContent { GalleryApp(vm) }
+        loaded()
+        fun secure() = compose.activity.window.attributes.flags and android.view.WindowManager.LayoutParams.FLAG_SECURE != 0
+        compose.onAllNodesWithText("Alben").onFirst().performClick()
+        compose.onAllNodesWithText("Tresor").onFirst().performClick()
+        compose.waitForIdle(); assertTrue(secure())
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        compose.waitForIdle(); assertFalse(secure())
+    }
+
     // Eine App will ein Video: der Videos-Reiter ist gewählt, nicht „Fotos“ über einer Videoliste
     @Test fun aVideoRequestSelectsTheVideosTab() {
         vm.external.value = ExternalRequest(ExternalKind.PICK, mime = "video/*")

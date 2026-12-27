@@ -689,7 +689,8 @@ class GalleryViewModel @JvmOverloads constructor(application: Application,
             external.value = ExternalRequest(kind, item, inApp = inApp)
         } catch (error: Exception) {
             if (error is CancellationException) throw error
-            mutableMessages.emit(error.userMessage(strings, R.string.image_open_failed))
+            // Beim Kaltstart gibt es noch keine Oberfläche, die Meldung wartet auf sie
+            interruptedNotice.value = error.userMessage(strings, R.string.image_open_failed)
         }
     }
 
@@ -698,6 +699,8 @@ class GalleryViewModel @JvmOverloads constructor(application: Application,
             val failures = repository.import(uris)
             refresh()
             if (failures.isEmpty()) mutableMessages.emit(strings.getString(R.string.media_added))
+    // Die App führt selbst woanders hin: „Zurück in die aufrufende App“ gilt nicht mehr
+    fun dropExternalItem() { if (external.value?.item != null) external.value = null }
             else if (failures.size == uris.size) mutableMessages.emit(failures.first().userMessage(strings, R.string.import_failed))
             else mutableMessages.emit(strings.getQuantityString(R.plurals.import_partial, failures.size, failures.size))
         } catch (error: Exception) {
