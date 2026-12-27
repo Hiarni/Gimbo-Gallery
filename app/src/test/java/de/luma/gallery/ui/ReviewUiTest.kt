@@ -67,6 +67,42 @@ class ReviewUiTest {
         assertEquals(setOf("1","2"),applied!!.selected(ReviewAction.REMOVE));assertEquals(setOf("3","4"),applied!!.selected(ReviewAction.KEEP))
         draft.clear()
     }
+    // Die Schärfemessung wird mitten im Wisch fertig: der Wisch läuft weiter, und es bleibt das Foto, das zu sehen war
+    @Test fun aSharpnessSuggestionDuringASwipeNeitherStopsItNorSwapsThePhoto() {
+        val app=org.robolectric.RuntimeEnvironment.getApplication();val gate=java.util.concurrent.CountDownLatch(1)
+        val sharp=java.io.File.createTempFile("review-sharp-",".png",app.cacheDir)
+        val bitmap=android.graphics.Bitmap.createBitmap(200,200,android.graphics.Bitmap.Config.ARGB_8888)
+        for(y in 0 until 200) for(x in 0 until 200) bitmap.setPixel(x,y,if((x/2+y/2)%2==0) android.graphics.Color.WHITE else android.graphics.Color.BLACK)
+        sharp.outputStream().use {bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG,100,it)};bitmap.recycle()
+        val provider=object:android.content.ContentProvider() {
+            override fun onCreate()=true
+            override fun getType(uri:Uri)="image/png"
+            override fun openFile(uri:Uri,mode:String):android.os.ParcelFileDescriptor {gate.await(20,java.util.concurrent.TimeUnit.SECONDS);return android.os.ParcelFileDescriptor.open(sharp,android.os.ParcelFileDescriptor.MODE_READ_ONLY)}
+            override fun query(uri:Uri,p:Array<out String>?,s:String?,a:Array<out String>?,o:String?)=null
+            override fun insert(uri:Uri,v:android.content.ContentValues?)=null
+            override fun delete(uri:Uri,s:String?,a:Array<out String>?)=0
+            override fun update(uri:Uri,v:android.content.ContentValues?,s:String?,a:Array<out String>?)=0
+        }
+        provider.attachInfo(app,android.content.pm.ProviderInfo().apply {authority="slow.sharp"})
+        org.robolectric.shadows.ShadowContentResolver.registerProviderInternal("slow.sharp",provider)
+        val items=listOf(GalleryMedia("s1",Uri.fromFile(image),"1.jpg","Camera",0),GalleryMedia("s2",Uri.parse("content://slow.sharp/2"),"2.jpg","Camera",0),GalleryMedia("s3",Uri.fromFile(image),"3.jpg","Camera",0))
+        val draft=de.luma.gallery.data.ReviewDraft(compose.activity)
+        val start=seriesSession(listOf(listOf("s1","s2"),listOf("s3")));draft.save(start)
+        var applied:ReviewSession?=null
+        try {
+            compose.setContent {LumaTheme(AppSettings()) {CompositionLocalProvider(LocalReviewDraft provides draft) {ReviewScreen(start.ids,items,AppSettings(),{}, onApply={applied=it})}}}
+            compose.onNodeWithText("Suche das schärfste Foto",substring=true,useUnmergedTree=true).assertExists()
+            compose.onNodeWithTag("review_card").performTouchInput {down(center);moveTo(center+androidx.compose.ui.geometry.Offset(-width*.4f,0f),200)}
+            gate.countDown()
+            compose.waitUntil(20_000) {compose.onAllNodesWithText("Suche das schärfste Foto",substring=true,useUnmergedTree=true).fetchSemanticsNodes().isEmpty()}
+            compose.onNodeWithTag("review_card").performTouchInput {up()}
+            compose.onNodeWithText("1 von 2").assertExists()
+            compose.onNodeWithTag("review_card").performTouchInput {swipeRight()}
+            compose.onNodeWithText("Entscheidungen prüfen").performClick()
+            compose.onNodeWithText("Entscheidungen übernehmen").performClick()
+            assertEquals(setOf("s2"),applied!!.selected(ReviewAction.REMOVE));assertEquals(setOf("s1","s3"),applied!!.selected(ReviewAction.KEEP))
+        } finally {gate.countDown();draft.clear();sharp.delete()}
+    }
     @Test fun swipingUpMarksAFavoriteAndTheStarButtonDoesToo() {
         var applied:ReviewSession?=null
         compose.setContent {LumaTheme(AppSettings()) {ReviewScreen(photos.map {it.id},photos,AppSettings(),{}, onApply={applied=it})}}

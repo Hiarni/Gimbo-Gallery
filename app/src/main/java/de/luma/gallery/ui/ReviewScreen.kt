@@ -97,7 +97,9 @@ fun ReviewScreen(ids:List<String>,media:List<GalleryMedia>,settings:AppSettings,
         if(following.size>1) following.forEach {id->byId[id]?.let {de.luma.gallery.data.Sharpness.cachedScore(context,it)}}
     }
     val suggestedId=if(scores.done && scores.values.isNotEmpty()) series.maxByOrNull {scores.values[it.id] ?: -1.0}?.id else null
-    val chosenId=picked?.takeIf {it in card} ?: suggestedId ?: series.firstOrNull()?.id
+    // Trifft der Vorschlag während eines Wischs ein, bleibt das Foto unter dem Finger: gewählt wird, was beim Loslassen zu sehen ist
+    var held by remember(card) {mutableStateOf<String?>(null)}
+    val chosenId=picked?.takeIf {it in card} ?: held?.takeIf {it in card} ?: suggestedId ?: series.firstOrNull()?.id
     val item=if(isSeries) chosenId?.let {byId[it]} else session.currentId?.let {byId[it]}
     // Die Wischkarte hält ihren Rückruf fest; ohne das bliebe die Wahl von vor der Schärfemessung hängen
     val latestChosen by rememberUpdatedState(chosenId)
@@ -226,7 +228,7 @@ fun ReviewScreen(ids:List<String>,media:List<GalleryMedia>,settings:AppSettings,
                 } else key(session.currentId) {
                     Box(Modifier.widthIn(max=640.dp).fillMaxSize(),contentAlignment=Alignment.Center) {
                         ReviewPhotoDeck(item,next,settings,finish || leaving,busy,{busy=it},{action->busy=false;choose(action)},
-                            {feedbackVisible=false;undoFeedback=false},!sound,SeriesCard(series,chosenId,suggestedId,isSeries && !scores.done) {id->card.firstOrNull()?.let {picks=picks+(it to id)}}.takeIf {isSeries})
+                            {feedbackVisible=false;undoFeedback=false;held=latestChosen},{held=null},!sound,SeriesCard(series,chosenId,suggestedId,isSeries && !scores.done) {id->card.firstOrNull()?.let {picks=picks+(it to id)}}.takeIf {isSeries})
                     }
                 }
                 val visible=feedbackVisible && settings.reviewPlayful
@@ -261,7 +263,7 @@ fun ReviewScreen(ids:List<String>,media:List<GalleryMedia>,settings:AppSettings,
 }
 
 @Composable
-private fun ReviewPhotoDeck(item:GalleryMedia?,next:GalleryMedia?,settings:AppSettings,blocked:Boolean,busy:Boolean,onBusy:(Boolean)->Unit,onChoose:(ReviewAction)->Unit,onDragStart:()->Unit,videoMuted:Boolean,series:SeriesCard?=null) {
+private fun ReviewPhotoDeck(item:GalleryMedia?,next:GalleryMedia?,settings:AppSettings,blocked:Boolean,busy:Boolean,onBusy:(Boolean)->Unit,onChoose:(ReviewAction)->Unit,onDragStart:()->Unit,onDragStop:()->Unit,videoMuted:Boolean,series:SeriesCard?=null) {
     val strings=appStrings()
     val haptic=LocalHapticFeedback.current
     val scope=rememberCoroutineScope()
@@ -321,12 +323,13 @@ private fun ReviewPhotoDeck(item:GalleryMedia?,next:GalleryMedia?,settings:AppSe
             customActions=(if(item==null) listOf(ReviewAction.SKIP) else ReviewAction.entries).map {choice->
                 CustomAccessibilityAction(strings.getString(choice.cardLabelRes(series!=null))) {if(updatedBusy || exiting) false else {exiting=true;updatedChoose(choice);true}}
             }
-        }.pointerInput(settings.reviewGestures,settings.reviewLeft,settings.reviewRight,settings.reviewUp,width,height,item?.id) {
+        }.pointerInput(settings.reviewGestures,settings.reviewLeft,settings.reviewRight,settings.reviewUp,width,height,item==null) {
             if(settings.reviewGestures) detectDragGestures(onDragStart={
                 if(!updatedBusy && !exiting) {
                     // Greift man die zurückfedernde Karte, geht es von ihrer jetzigen Lage aus weiter
                     returning?.cancel();returning=null
                     if(flying) {drag=flight.value;flying=false}
+                    else drag=Offset.Zero
                     dragging=true;crossed=false;onDragStart()
                 }
             },onDragEnd={
@@ -340,14 +343,14 @@ private fun ReviewPhotoDeck(item:GalleryMedia?,next:GalleryMedia?,settings:AppSe
                     } else updatedChoose(choice)
                 } else if(!exiting) {
                     // Während die Karte hinausfliegt, darf ein neuer Wisch den Flug nicht abbrechen (sonst bliebe der Stapel gesperrt)
-                    val start=drag;dragging=false;drag=Offset.Zero;crossed=false
+                    val start=drag;dragging=false;drag=Offset.Zero;crossed=false;onDragStop()
                     if(animate && start!=Offset.Zero) returning=scope.launch {
                         flight.snapTo(start);flying=true
                         flight.animateTo(Offset.Zero,spring(dampingRatio=.7f,stiffness=Spring.StiffnessMediumLow))
                         flying=false;returning=null
                     }
                 }
-            },onDragCancel={if(!exiting) {dragging=false;drag=Offset.Zero;crossed=false}}) {change,amount->
+            },onDragCancel={if(!exiting) {dragging=false;drag=Offset.Zero;crossed=false;onDragStop()}}) {change,amount->
                 change.consume()
                 if(!updatedBusy && !exiting) {
                     drag=Offset((drag.x+amount.x).coerceIn(-width*1.2f,width*1.2f),(drag.y+amount.y).coerceIn(-height,height*.25f))
