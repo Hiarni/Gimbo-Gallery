@@ -2,10 +2,10 @@ package de.luma.gallery.ui
 
 import android.graphics.Bitmap
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -41,7 +41,11 @@ fun PhotoFilters(source:Bitmap?,draft:PhotoRecipe,onChange:(PhotoRecipe)->Unit,o
                 }
             }
 
-            Surface(Modifier.width(88.dp).clickable {base=draft;selected=preset.id;strength=1f;onCommit(base.withPreset(preset.recipe,1f))},
+            Surface(Modifier.width(88.dp).selectable(active?.id==preset.id,role=Role.RadioButton) {
+                // Von Filter zu Filter: die Stärke mischt mit dem Bild davor, nicht mit dem vorigen Filter
+                if(active==null) base=draft
+                selected=preset.id;strength=1f;onCommit(base.withPreset(preset.recipe,1f))
+            },
                 shape=RoundedCornerShape(16.dp),color=if(active?.id==preset.id) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer) {
                 Column(horizontalAlignment=Alignment.CenterHorizontally) {
                     Box(Modifier.fillMaxWidth().height(88.dp),contentAlignment=Alignment.Center) {

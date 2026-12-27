@@ -14,6 +14,7 @@ import androidx.compose.ui.unit.dp
 import de.luma.gallery.model.CropBounds
 import de.luma.gallery.model.PhotoExportOptions
 import de.luma.gallery.model.PhotoFormat
+import de.luma.gallery.model.rotatedClockwise
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
@@ -29,6 +30,22 @@ import org.robolectric.annotation.LooperMode
 @LooperMode(LooperMode.Mode.PAUSED)
 class PhotoToolsUiTest {
     @get:Rule val compose = composeRule()
+
+    // Von Filter zu Filter: Stärke 0 zeigt das Bild vor dem Ausprobieren, nicht den vorigen Filter
+    @Test fun filterStrengthBlendsWithTheUnfilteredPhotoAfterSwitchingFilters() {
+        val state = mutableStateOf(de.luma.gallery.model.PhotoRecipe())
+        compose.setContent { MaterialTheme { PhotoFilters(null, state.value, { state.value = it }, {}, { state.value = it }) } }
+        val names = de.luma.gallery.model.PHOTO_PRESETS.take(3).map { org.robolectric.RuntimeEnvironment.getApplication().getString(it.label) }
+        compose.onNodeWithText(names[1]).performClick(); compose.onNodeWithText(names[2]).performClick()
+        compose.onNode(isSelected()).assertExists()
+        compose.onNode(SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsActions.SetProgress)).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.SetProgress) { it(0f) }
+        compose.runOnIdle { assertEquals(de.luma.gallery.model.PhotoRecipe(), state.value) }
+    }
+    @Test fun turningAMirroredVideoStillTurnsClockwise() {
+        fun turns(horizontal: Boolean, vertical: Boolean) = rotated(de.luma.gallery.model.VideoRecipe(0, 4000, flipHorizontal = horizontal, flipVertical = vertical)).quarterTurns
+        assertEquals(1, rotated(de.luma.gallery.model.VideoRecipe(0, 4000)).quarterTurns); assertEquals(3, turns(true, false)); assertEquals(3, turns(false, true)); assertEquals(1, turns(true, true))
+    }
+    private fun rotated(recipe: de.luma.gallery.model.VideoRecipe) = recipe.rotatedClockwise()
 
     @Test fun draggingFrameMovesCropAndCommitsOnce() {
         val state = mutableStateOf(CropBounds(.2f, .2f, .8f, .8f))
