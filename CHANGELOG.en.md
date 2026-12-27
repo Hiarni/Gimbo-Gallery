@@ -12,6 +12,66 @@
 
 </div>
 
+## 2.51.0
+- Change the capture date, for one photo or video or for many at once, optionally from the file name; the date is stored in the file and applies in other apps too
+- Save a still image from a video as a photo, in full resolution
+- Trash, archive and duplicates show how many items they hold in the shortcuts, the menu and the settings
+- Moving takes projects, unfinished edits, favorites, albums and the date along, even after an interruption
+- Very large libraries stay smooth, and the cloud backup keeps track of up to 100,000 photos and videos
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Gallery@main/docs/badges/fix-en-43.svg" alt="43 bug fixes – Show list"></picture></summary>
+
+<br>
+
+| Area | What is better now |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Gallery-8B5CF6?style=flat-square" alt="Gallery"></picture> | Very large libraries sort in the background, filters and leaving the full view respond at once |
+| <picture><img src="https://img.shields.io/badge/Gallery-8B5CF6?style=flat-square" alt="Gallery"></picture> | Sorting from the settings no longer stalls very large libraries |
+| <picture><img src="https://img.shields.io/badge/Full_view-0EA5E9?style=flat-square" alt="Full view"></picture> | A tile or notification over an externally opened image no longer closes the app, open errors are always shown |
+| <picture><img src="https://img.shields.io/badge/Full_view-0EA5E9?style=flat-square" alt="Full view"></picture> | Motion photos pause while the app is in the background |
+| <picture><img src="https://img.shields.io/badge/Full_view-0EA5E9?style=flat-square" alt="Full view"></picture> | Clock and battery are readable over the full view in the light theme |
+| <picture><img src="https://img.shields.io/badge/Albums-10B981?style=flat-square" alt="Albums"></picture> | Long press works at tile edges, an emptied folder returns to albums, selection is announced |
+| <picture><img src="https://img.shields.io/badge/Duplicates-F97316?style=flat-square" alt="Duplicates"></picture> | Duplicates and color moods can be analysed at the same time |
+| <picture><img src="https://img.shields.io/badge/Duplicates-F97316?style=flat-square" alt="Duplicates"></picture> | A duplicate check interrupted by rotation is reported |
+| <picture><img src="https://img.shields.io/badge/Sorting_out-D946EF?style=flat-square" alt="Sorting out"></picture> | “Favorite” never removes an existing favorite |
+| <picture><img src="https://img.shields.io/badge/Sorting_out-D946EF?style=flat-square" alt="Sorting out"></picture> | A sharpness suggestion during a swipe no longer freezes the card or swaps the photo |
+| <picture><img src="https://img.shields.io/badge/Ideas-A855F7?style=flat-square" alt="Ideas"></picture> | Very large collections no longer reopen as an untitled page |
+| <picture><img src="https://img.shields.io/badge/Editor-F59E0B?style=flat-square" alt="Editor"></picture> | Overwriting: cancelling right after resuming always restores the original first |
+| <picture><img src="https://img.shields.io/badge/Editor-F59E0B?style=flat-square" alt="Editor"></picture> | Open dialogs, typed text and the file picker result survive rotation |
+| <picture><img src="https://img.shields.io/badge/Editor-F59E0B?style=flat-square" alt="Editor"></picture> | Thick strokes only disappear on crop once their edge is outside too |
+| <picture><img src="https://img.shields.io/badge/Editor-F59E0B?style=flat-square" alt="Editor"></picture> | Filter strength blends with the original look, not the previous filter |
+| <picture><img src="https://img.shields.io/badge/Editor-F59E0B?style=flat-square" alt="Editor"></picture> | The slider number input and collage dialogs stay open when rotating |
+| <picture><img src="https://img.shields.io/badge/Editor-F59E0B?style=flat-square" alt="Editor"></picture> | Repair at partial opacity is even along long strokes |
+| <picture><img src="https://img.shields.io/badge/Editor-F59E0B?style=flat-square" alt="Editor"></picture> | Repair in large exports no longer fills from the object being removed, even when outlining it first |
+| <picture><img src="https://img.shields.io/badge/Videos-EC4899?style=flat-square" alt="Videos"></picture> | Audio fades run evenly across cuts, mirrored videos rotate the right way, audio tracks keep their length while dragging, the last crossfade frame is no longer black |
+| <picture><img src="https://img.shields.io/badge/Videos-EC4899?style=flat-square" alt="Videos"></picture> | Imports continue when switching tools; tapping a keyframe again jumps back to it |
+| <picture><img src="https://img.shields.io/badge/Sharing-DB2777?style=flat-square" alt="Sharing"></picture> | Sharing without location also works with very long file names |
+| <picture><img src="https://img.shields.io/badge/Sharing-DB2777?style=flat-square" alt="Sharing"></picture> | The hint when picking photos for other apps stays readable with large text |
+| <picture><img src="https://img.shields.io/badge/Sharing-DB2777?style=flat-square" alt="Sharing"></picture> | The title is fully readable when picking photos for other apps |
+| <picture><img src="https://img.shields.io/badge/Files-14B8A6?style=flat-square" alt="Files"></picture> | Projects, unfinished edits, favorites and albums follow moved media, even after an interrupted move |
+| <picture><img src="https://img.shields.io/badge/Files-14B8A6?style=flat-square" alt="Files"></picture> | Copying a folder can resume even if files were deleted meanwhile or the target reports another file type |
+| <picture><img src="https://img.shields.io/badge/Files-14B8A6?style=flat-square" alt="Files"></picture> | Cloud folders that are still loading no longer look empty and complete by themselves |
+| <picture><img src="https://img.shields.io/badge/Files-14B8A6?style=flat-square" alt="Files"></picture> | Save and confirm are no longer silently lost while loading |
+| <picture><img src="https://img.shields.io/badge/Files-14B8A6?style=flat-square" alt="Files"></picture> | Declining Android's delete dialog now asks what to do with the copies |
+| <picture><img src="https://img.shields.io/badge/Files-14B8A6?style=flat-square" alt="Files"></picture> | Declining midway through deletion on Android 10 now asks about the remaining originals |
+| <picture><img src="https://img.shields.io/badge/Files-14B8A6?style=flat-square" alt="Files"></picture> | A project that is open while its media move follows along and stays editable |
+| <picture><img src="https://img.shields.io/badge/Files-14B8A6?style=flat-square" alt="Files"></picture> | Pictures without a capture date keep their date when moved instead of jumping to today, in the widgets too |
+| <picture><img src="https://img.shields.io/badge/Vault-EF4444?style=flat-square" alt="Vault"></picture> | Screenshots work again after closing the vault, running tasks no longer report false errors |
+| <picture><img src="https://img.shields.io/badge/Vault-EF4444?style=flat-square" alt="Vault"></picture> | The list is complete even if a task ends right while unlocking |
+| <picture><img src="https://img.shields.io/badge/Vault-EF4444?style=flat-square" alt="Vault"></picture> | Other apps can no longer point the gallery at its internal files |
+| <picture><img src="https://img.shields.io/badge/Cloud_backup-0284C7?style=flat-square" alt="Cloud backup"></picture> | Cloud backup no longer treats moved files as deleted |
+| <picture><img src="https://img.shields.io/badge/Cloud_backup-0284C7?style=flat-square" alt="Cloud backup"></picture> | Copies in a backup folder on the device or SD card are no longer backed up again each time |
+| <picture><img src="https://img.shields.io/badge/Cloud_backup-0284C7?style=flat-square" alt="Cloud backup"></picture> | Backup without photo access reports an error instead of success |
+| <picture><img src="https://img.shields.io/badge/Cloud_backup-0284C7?style=flat-square" alt="Cloud backup"></picture> | The deletion review stays open when rotating |
+| <picture><img src="https://img.shields.io/badge/Cloud_backup-0284C7?style=flat-square" alt="Cloud backup"></picture> | Backup keeps track of up to 100,000 photos and videos instead of 30,000 |
+| <picture><img src="https://img.shields.io/badge/Cloud_backup-0284C7?style=flat-square" alt="Cloud backup"></picture> | Copies renamed or changed outside the app are kept and no longer block the deletion review |
+| <picture><img src="https://img.shields.io/badge/Cloud_backup-0284C7?style=flat-square" alt="Cloud backup"></picture> | After switching the backup folder, old copies on the device are not backed up again |
+| <picture><img src="https://img.shields.io/badge/Backup-6366F1?style=flat-square" alt="Backup"></picture> | The import limit also applies when restoring to a USB stick |
+| <picture><img src="https://img.shields.io/badge/Updates-2563EB?style=flat-square" alt="Updates"></picture> | A cancelled old installation no longer disturbs the new one |
+
+</details>
+
 ## 2.50.2
 - “Share without location” now fully removes the location from PNG and WebP images too
 - Moving through “Files” keeps favourites, archive, albums, album covers and the cloud copy
