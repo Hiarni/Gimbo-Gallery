@@ -40,7 +40,8 @@ internal fun CaptureDateDialog(items: List<GalleryMedia>, onDismiss: () -> Unit,
     val named = remember(usable) { usable.mapNotNull { item -> CaptureDates.fromName(item)?.let { item to it } }.toMap() }
     val start = remember { Instant.ofEpochMilli((usable.minOfOrNull { it.timestamp } ?: 0).takeIf { it > 0 } ?: System.currentTimeMillis()).atZone(zone).toLocalDateTime() }
     var fromName by rememberSaveable { mutableStateOf(named.isNotEmpty()) }
-    var day by rememberSaveable { mutableLongStateOf(start.toLocalDate().toEpochDay()) }
+    // Kameras mit falscher Uhr melden auch künftige Jahre, die kennt der Kalender nicht
+    var day by rememberSaveable { mutableLongStateOf(start.toLocalDate().toEpochDay().coerceIn(0, LocalDate.now(zone).toEpochDay())) }
     var minute by rememberSaveable { mutableIntStateOf(start.hour * 60 + start.minute) }
     var pickDay by rememberSaveable { mutableStateOf(false) }
     var pickTime by rememberSaveable { mutableStateOf(false) }
