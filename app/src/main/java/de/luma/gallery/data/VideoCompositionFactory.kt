@@ -52,7 +52,7 @@ object VideoCompositionFactory {
             val media = MediaItem.Builder().setUri(clip.source.uri).setClippingConfiguration(
                 MediaItem.ClippingConfiguration.Builder().setStartPositionMs(clip.startMs).setEndPositionMs(clip.endMs).build()).build()
             val builder = EditedMediaItem.Builder(media).setDurationUs(clip.source.durationMs * 1000)
-                .setRemoveAudio(clip.mute).setEffects(VideoEffects.effects(clip, recipe, width, height, timed.startMs, timed.fadeInMs, timed.fadeOutMs, index == 0, index == timeline.lastIndex, if (preview) null else offsets[index], includeCaption = false))
+                .setRemoveAudio(clip.mute).setEffects(VideoEffects.effects(clip, recipe, width, height, timed.startMs, timed.fadeInMs, timed.fadeOutMs, recipe.outputDuration(source), if (preview) null else offsets[index], includeCaption = false))
             if (clip.speed != 1f && preview) builder.setSpeed(VideoEffects.constantSpeed(clip.speed))
             builder.build()
         }

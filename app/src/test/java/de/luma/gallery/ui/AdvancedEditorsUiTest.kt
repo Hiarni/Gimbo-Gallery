@@ -65,6 +65,19 @@ class AdvancedEditorsUiTest {
         compose.onNodeWithText("Keyframe speichern").performScrollTo().performClick()
         compose.runOnIdle{assertEquals(listOf(3f to 0f),recipe.value.keyframes.map{it.zoom to it.brightness})}
     }
+    // Regler kurz überzogen und in derselben Bewegung zurück: die Spurlänge ist wieder die alte
+    @Test fun draggingTheAudioEndThereAndBackKeepsTheTrackLength(){
+        val source=GalleryMedia("id",Uri.parse("content://media/video/1"),"A.mp4","",0,true,60_000)
+        val recipe=mutableStateOf(VideoRecipe(0,60_000,audioTracks=listOf(VideoAudioTrack("t",VideoMusic("content://test/song","Lied",60_000),lengthMs=60_000))))
+        compose.setContent{MaterialTheme{Column(Modifier.height(700.dp).verticalScroll(rememberScrollState())){VideoAdvancedControls(source,recipe.value,{recipe.value=it},{},{recipe.value=it},{})}}}
+        compose.onNodeWithText("Zusätzliche Tonspuren").performScrollTo().performClick()
+        compose.onNodeWithText("Lied").performScrollTo().performClick()
+        val slider=compose.onNode(hasContentDescription("Ende in der Tonquelle (s)") and SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsActions.SetProgress)).performScrollTo()
+        slider.performTouchInput{down(androidx.compose.ui.geometry.Offset(width-12f,height/2f));for(step in 8 downTo 2) moveTo(androidx.compose.ui.geometry.Offset(width*step/10f,height/2f),50)}
+        compose.runOnIdle{assertTrue(recipe.value.audioTracks.single().lengthMs<30_000)}
+        slider.performTouchInput{moveTo(androidx.compose.ui.geometry.Offset(width+20f,height/2f),200);up()}
+        compose.runOnIdle{assertEquals(60_000L,recipe.value.audioTracks.single().lengthMs)}
+    }
     @Test fun editingAnOverlayTextSurvivesRotation(){
         val source=GalleryMedia("id",Uri.parse("content://media/video/1"),"A.mp4","",0,true,4000)
         val recipe=mutableStateOf(VideoRecipe(0,4000,overlays=listOf(VideoOverlay("o",text=PhotoText("t","Hallo"),endMs=4000))))

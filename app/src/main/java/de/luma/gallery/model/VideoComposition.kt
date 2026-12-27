@@ -16,4 +16,6 @@ fun VideoRecipe.orderedClips(source: GalleryMedia): List<VideoClip> {
     val clips = (if (includeSource) listOf(VideoClip("primary", source, startMs, endMs, mute, speed, volume)) else emptyList()) + extraClips
     return clipOrder.mapNotNull { key -> clips.find { it.id == key } } + clips.filter { it.id !in clipOrder }
 }
+// Gespiegelt wird nach dem Drehen: bei genau einer Spiegelung kehrt sich die sichtbare Drehrichtung um
+fun VideoRecipe.rotatedClockwise() = copy(quarterTurns = (quarterTurns + if (flipHorizontal != flipVertical) 3 else 1) % 4)
 fun VideoRecipe.outputDuration(source: GalleryMedia) = timeline(source).lastOrNull()?.endMs ?: 0L

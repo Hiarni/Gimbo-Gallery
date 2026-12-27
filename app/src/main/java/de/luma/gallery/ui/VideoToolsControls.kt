@@ -14,7 +14,7 @@ import de.luma.gallery.model.*
 fun VideoGeometryControls(recipe:VideoRecipe,onChange:(VideoRecipe)->Unit,onFinish:()->Unit,onCommit:(VideoRecipe)->Unit) {
     val strings=appStrings()
     LazyRow(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-        item {OutlinedButton(onClick={onCommit(recipe.copy(quarterTurns=(recipe.quarterTurns+1)%4))}) {Icon(LumaIcons.Rotate90DegreesCw,null);Text(strings.getString(R.string.rotate_90))}}
+        item {OutlinedButton(onClick={onCommit(recipe.rotatedClockwise())}) {Icon(LumaIcons.Rotate90DegreesCw,null);Text(strings.getString(R.string.rotate_90))}}
         item {FilterChip(recipe.flipHorizontal,{onCommit(recipe.copy(flipHorizontal=!recipe.flipHorizontal))},{Text(strings.getString(R.string.video_flip_horizontal))},leadingIcon={Icon(LumaIcons.Flip,null)})}
         item {FilterChip(recipe.flipVertical,{onCommit(recipe.copy(flipVertical=!recipe.flipVertical))},{Text(strings.getString(R.string.video_flip_vertical))})}
     }

@@ -29,6 +29,8 @@ class VideoTimelineTest {
         assertEquals(.5f,compositor.getOverlaySettings(0,4_500_000).alphaScale,.001f)
         assertEquals(0f,compositor.getOverlaySettings(1,1_000_000).alphaScale,0f)
         assertEquals(1f,compositor.getOverlaySettings(0,7_000_000).alphaScale,0f)
+        // Letztes Bild knapp hinter der auf Millisekunden gerundeten Länge
+        assertEquals(1f,compositor.getOverlaySettings(0,8_000_400).alphaScale,0f);assertEquals(0f,compositor.getOverlaySettings(1,8_000_400).alphaScale,0f)
     }
     @Test fun graphAlternatesTwoVideoSequencesAndAddsCorrectGaps(){
         val graph=VideoCompositionFactory.create(source,recipe(),SourceInfo(1920,1080))

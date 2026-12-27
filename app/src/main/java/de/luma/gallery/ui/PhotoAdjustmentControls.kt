@@ -50,7 +50,7 @@ fun PhotoAdjustmentControls(page: PhotoToolPage, recipe: PhotoRecipe, onChange: 
 
 @Composable
 @OptIn(ExperimentalMaterial3Api::class)
-internal fun EditorSlider(label: String, value: Float, limits: ClosedFloatingPointRange<Float>, onChange: (Float) -> Unit, onFinish: () -> Unit) {
+internal fun EditorSlider(label: String, value: Float, limits: ClosedFloatingPointRange<Float>, onChange: (Float) -> Unit, onFinish: () -> Unit, neutral: Float = sliderNeutral(limits)) {
     val strings = appStrings()
     // Nach einem Zuschnitt dürfen Ebenen über den üblichen Bereich hinausgehen: der Regler wächst mit, statt den Wert beim ersten Antippen abzuschneiden.
     // Nur wachsen, nie schrumpfen, damit der Daumen beim Ziehen nicht springt
@@ -69,7 +69,6 @@ internal fun EditorSlider(label: String, value: Float, limits: ClosedFloatingPoi
                     Box(Modifier.padding(horizontal=12.dp,vertical=8.dp),contentAlignment=androidx.compose.ui.Alignment.Center) {Text("%.2f".format(strings.appLocale,value),style=MaterialTheme.typography.labelLarge)}
                 }
             }
-            val neutral=sliderNeutral(range)
             val active=MaterialTheme.colorScheme.primary
             val inactive=MaterialTheme.colorScheme.surfaceContainerHighest
             val mark=MaterialTheme.colorScheme.onSurfaceVariant

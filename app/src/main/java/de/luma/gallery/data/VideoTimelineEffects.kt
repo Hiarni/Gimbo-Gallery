@@ -15,7 +15,8 @@ internal class CrossfadeCompositor(private val timeline: List<TimedVideoClip>, p
     override fun getOutputSize(inputSizes: List<Size>) = Size(width,height)
     override fun getOverlaySettings(inputId: Int, presentationTimeUs: Long): OverlaySettings {
         val time = presentationTimeUs/1000.0
-        val active = timeline.withIndex().filter { time >= it.value.startMs && time < it.value.endMs }
+        // Die Zeitleiste rundet auf ganze Millisekunden ab, das letzte Bild kann knapp dahinter liegen: der letzte Clip bleibt bis zum Schluss
+        val active = timeline.withIndex().filter { time >= it.value.startMs && (time < it.value.endMs || it.index == timeline.lastIndex) }
         val clip = active.find { it.index % 2 == inputId }?.value
         val alpha = if (clip == null) 0f else if (inputId != 0 || active.size < 2) 1f else {
             if (clip.fadeInMs > 0 && time < clip.startMs+clip.fadeInMs) ((time-clip.startMs)/clip.fadeInMs).toFloat()

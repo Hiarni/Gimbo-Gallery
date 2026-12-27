@@ -94,17 +94,21 @@ fun VideoAdvancedControls(source: GalleryMedia, recipe: VideoRecipe, onChange: (
     OutlinedButton(onClick={audioPicker.launch(arrayOf("audio/*"))},enabled=recipe.audioTracks.size<8 && !importing) {Text(strings.getString(R.string.audio_track_add))}
     LazyRow(horizontalArrangement=Arrangement.spacedBy(6.dp)) { items(recipe.audioTracks,key={it.id}) { t -> FilterChip(t.id==trackId,{trackId=t.id},{Text(t.music.name)}) } }
     recipe.audioTracks.find{it.id==trackId}?.let { t ->
+        // Stand beim Beginn des Ziehens: sonst kürzte ein kurzes Überziehen die Länge dauerhaft
+        var held by remember(t.id) {mutableStateOf<VideoAudioTrack?>(null)}
+        fun origin()=held ?: t.also {held=it}
+        val release={held=null;onFinish()}
         fun update(v: VideoAudioTrack)=recipe.copy(audioTracks=recipe.audioTracks.map{if(it.id==t.id) v else it})
         EditorSlider(strings.getString(R.string.timeline_position),t.timelineStartMs/1000f,0f..duration/1000f,{onChange(update(t.copy(timelineStartMs=(it*1000).toLong())))},onFinish)
         val sourceDuration=t.music.durationMs
         EditorSlider(strings.getString(R.string.audio_source_start),t.sourceStartMs/1000f,0f..(sourceDuration-1)/1000f,{
-            val start=(it*1000).toLong().coerceAtMost(sourceDuration-1);val end=maxOf(start+1,t.sourceEndMs)
-            onChange(update(t.copy(sourceStartMs=start,sourceEndMs=end,lengthMs=minOf(t.lengthMs,(end-start)*if(t.loop)2048 else 1))))
-        },onFinish)
+            val from=origin();val start=(it*1000).toLong().coerceAtMost(sourceDuration-1);val end=maxOf(start+1,from.sourceEndMs)
+            onChange(update(t.copy(sourceStartMs=start,sourceEndMs=end,lengthMs=minOf(from.lengthMs,(end-start)*if(t.loop)2048 else 1))))
+        },release)
         EditorSlider(strings.getString(R.string.audio_source_end),t.sourceEndMs/1000f,0f..sourceDuration/1000f,{
             val end=(it*1000).toLong().coerceIn(t.sourceStartMs+1,sourceDuration)
-            onChange(update(t.copy(sourceEndMs=end,lengthMs=minOf(t.lengthMs,(end-t.sourceStartMs)*if(t.loop)2048 else 1))))
-        },onFinish)
+            onChange(update(t.copy(sourceEndMs=end,lengthMs=minOf(origin().lengthMs,(end-t.sourceStartMs)*if(t.loop)2048 else 1))))
+        },release)
         EditorSlider(strings.getString(R.string.audio_track_length),t.lengthMs/1000f,0f..duration/1000f,{
             val length=(it*1000).toLong().coerceAtLeast(1)
             onChange(update(t.copy(lengthMs=minOf(length,(t.sourceEndMs-t.sourceStartMs)*if(t.loop)2048 else 1))))
@@ -123,10 +127,11 @@ fun VideoAdvancedControls(source: GalleryMedia, recipe: VideoRecipe, onChange: (
     }
     LazyRow(horizontalArrangement=Arrangement.spacedBy(6.dp)) { items(recipe.overlays,key={it.id}) { o -> FilterChip(o.id==overlayId,{overlayId=o.id;onSeek(o.startMs)},{Text(o.text?.text?.take(20) ?: strings.getString(R.string.photo))}) } }
     recipe.overlays.find{it.id==overlayId}?.let { o ->
+        var heldEnd by remember(o.id) {mutableStateOf<Long?>(null)}
         fun update(v: VideoOverlay)=recipe.copy(overlays=recipe.overlays.map{if(it.id==o.id)v else it})
         EditorSlider(strings.getString(R.string.overlay_start),o.startMs/1000f,0f..duration/1000f,{
-            val start=(it*1000).toLong().coerceAtMost(86_399_999);onChange(update(o.copy(startMs=start,endMs=maxOf(start+1,o.endMs))))
-        },onFinish)
+            val start=(it*1000).toLong().coerceAtMost(86_399_999);onChange(update(o.copy(startMs=start,endMs=maxOf(start+1,heldEnd ?: o.endMs.also {heldEnd=it}))))
+        },{heldEnd=null;onFinish()})
         EditorSlider(strings.getString(R.string.overlay_end),o.endMs.coerceAtMost(duration)/1000f,0f..duration/1000f,{onChange(update(o.copy(endMs=(it*1000).toLong().coerceIn(o.startMs+1,86_400_000))))},onFinish)
         EditorSlider(strings.getString(R.string.horizontal_position),o.x,0f..1f,{onChange(update(o.copy(x=it)))},onFinish)
         EditorSlider(strings.getString(R.string.vertical_position),o.y,0f..1f,{onChange(update(o.copy(y=it)))},onFinish)

@@ -44,7 +44,7 @@ object VideoEffects {
             .setBackgroundFrameAnchor(text.x * 2 - 1, 1 - text.y * 2).build()
         OverlayEffect(listOf(TextOverlay.createStaticTextOverlay(caption, settings)))
     }
-    fun effects(clip: VideoClip, recipe: VideoRecipe, width: Int, height: Int, startMs: Long = 0, overlapIn: Long = 0, overlapOut: Long = 0, first: Boolean = true, last: Boolean = true, speedOffsetUs: Long? = null, includeCaption: Boolean = true): Effects {
+    fun effects(clip: VideoClip, recipe: VideoRecipe, width: Int, height: Int, startMs: Long = 0, overlapIn: Long = 0, overlapOut: Long = 0, totalMs: Long = startMs + clip.outputDurationMs, speedOffsetUs: Long? = null, includeCaption: Boolean = true): Effects {
         val audio = mutableListOf<AudioProcessor>()
         val video = visual(recipe, width, height, includeCaption).toMutableList()
         if (speedOffsetUs != null && clip.speed != 1f) {
@@ -52,9 +52,11 @@ object VideoEffects {
             audio += SpeedChangingAudioProcessor(speed)
             video.add(0, TimestampAdjustment({ inputUs, output -> output.onTimestamp(speedAdjustedUs(inputUs, speedOffsetUs, clip.speed)) }, speed))
         }
-        val fadeIn = maxOf(if (first) recipe.fadeInMs else 0L, overlapIn); val fadeOut = maxOf(if (last) recipe.fadeOutMs else 0L, overlapOut)
-        if (clip.volume != 1f || fadeIn > 0 || fadeOut > 0)
-            audio += VolumeAudioProcessor(clip.volume, clip.outputDurationMs, fadeIn, fadeOut, startMs * 1000, clip.speed)
+        if (clip.volume != 1f || overlapIn > 0 || overlapOut > 0)
+            audio += VolumeAudioProcessor(clip.volume, clip.outputDurationMs, overlapIn, overlapOut, startMs * 1000, clip.speed)
+        // Ein- und Ausblenden gelten fürs ganze Video: über Schnitte hinweg, auch wenn der erste oder letzte Clip kürzer ist als die Blende
+        if (recipe.fadeInMs > startMs || recipe.fadeOutMs > totalMs - startMs - clip.outputDurationMs)
+            audio += VolumeAudioProcessor(1f, totalMs, recipe.fadeInMs, recipe.fadeOutMs, startMs * 1000, clip.speed, leadMs = startMs)
         if (recipe.transitionMs > 0) video += VideoFade(clip.outputDurationMs, recipe.transitionMs, startMs)
         return Effects(audio, video)
     }
@@ -69,7 +71,8 @@ object VideoEffects {
 // Eigene Schnittstelle statt (Long) -> Float: die Funktionstypen packten je Sample Zeit und Faktor in Objekte
 fun interface GainEnvelope { fun gain(ms: Long): Float }
 @androidx.annotation.OptIn(UnstableApi::class)
-class VolumeAudioProcessor(private val volume: Float, private val durationMs: Long, private val fadeInMs: Long = 0, private val fadeOutMs: Long = 0, private val originUs: Long = 0, private val speed: Float = 1f, private val envelope: GainEnvelope = GainEnvelope { 1f }) : BaseAudioProcessor() {
+class VolumeAudioProcessor(private val volume: Float, private val durationMs: Long, private val fadeInMs: Long = 0, private val fadeOutMs: Long = 0, private val originUs: Long = 0, private val speed: Float = 1f, private val envelope: GainEnvelope = GainEnvelope { 1f },
+    /** Beginn des Clips auf der Zeitachse, wenn die Blenden fürs ganze Video gelten */ private val leadMs: Long = 0) : BaseAudioProcessor() {
     private var samples = 0L
     override fun onConfigure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {
         if (inputAudioFormat.encoding != C.ENCODING_PCM_16BIT && inputAudioFormat.encoding != C.ENCODING_PCM_FLOAT)
@@ -84,7 +87,7 @@ class VolumeAudioProcessor(private val volume: Float, private val durationMs: Lo
         val output = replaceOutputBuffer(inputBuffer.remaining())
         val channels = inputAudioFormat.channelCount
         while (inputBuffer.hasRemaining()) {
-            val time = samples / channels * 1000.0 / inputAudioFormat.sampleRate
+            val time = leadMs + samples / channels * 1000.0 / inputAudioFormat.sampleRate
             val gain = volume * envelope.gain(time.toLong()) * minOf(1.0, if (fadeInMs > 0) time / fadeInMs else 1.0,
                 if (fadeOutMs > 0) (durationMs - time).coerceAtLeast(0.0) / fadeOutMs else 1.0).toFloat()
             if (inputAudioFormat.encoding == C.ENCODING_PCM_16BIT) output.putShort((inputBuffer.short * gain).toInt().coerceIn(-32768, 32767).toShort())

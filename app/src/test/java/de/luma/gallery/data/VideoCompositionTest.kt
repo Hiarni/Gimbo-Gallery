@@ -156,6 +156,23 @@ class VideoCompositionTest {
         val processor = composition.sequences.last().editedMediaItems.first { it.effects.audioProcessors.isNotEmpty() }.effects.audioProcessors.single() as VolumeAudioProcessor
         assertEquals(5000, gain(processor, 2_500_000))
     }
+    // Geteilter Clip: die Blende ist länger als der letzte Teil und läuft ohne Sprung über den Schnitt
+    @Test fun masterFadesRunAcrossClipBoundaries() {
+        fun gain(clip: Int, recipe: VideoRecipe, atMs: Int): Int {
+            var bytes = ByteBuffer.allocateDirect(atMs * 2 + 2).order(ByteOrder.nativeOrder()).apply { while (hasRemaining()) putShort(10_000); flip() }
+            VideoCompositionFactory.create(source, recipe, SourceInfo(1920, 1080)).sequences.single().editedMediaItems[clip].effects.audioProcessors.forEach {
+                it.configure(AudioProcessor.AudioFormat(1000, 1, C.ENCODING_PCM_16BIT)); it.flush(AudioProcessor.StreamMetadata(0)); it.queueInput(bytes)
+                bytes = it.output.order(ByteOrder.nativeOrder())
+            }
+            return bytes.getShort(atMs * 2).toInt()
+        }
+        val parts = listOf(VideoClip("a", source, 0, 4000), VideoClip("b", source, 0, 4000))
+        val fadeOut = VideoRecipe(0, 4000, includeSource = false, extraClips = parts, fadeOutMs = 6000)
+        assertEquals(10_000, gain(0, fadeOut, 1000)); assertEquals(6668, gain(0, fadeOut, 3999), 5); assertEquals(6666, gain(1, fadeOut, 0), 5)
+        val fadeIn = VideoRecipe(0, 4000, includeSource = false, extraClips = parts, fadeInMs = 6000)
+        assertEquals(6665, gain(0, fadeIn, 3999), 5); assertEquals(6666, gain(1, fadeIn, 0), 5); assertEquals(10_000, gain(1, fadeIn, 3000))
+    }
+    private fun assertEquals(expected: Int, actual: Int, delta: Int) = assertEquals(expected.toFloat(), actual.toFloat(), delta.toFloat())
     @Test fun captionIsDrawnOnceForTheWholeTimeline() {
         val extra = VideoClip("second", source.copy(uri = Uri.parse("content://test/second")), 0, 4000)
         val recipe = VideoRecipe(0, 4000, caption = PhotoText("caption", "Hi", background = true), extraClips = listOf(extra), crossfadeMs = 1000)

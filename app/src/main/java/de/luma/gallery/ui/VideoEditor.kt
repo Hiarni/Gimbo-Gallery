@@ -159,7 +159,8 @@ fun VideoEditor(item: GalleryMedia, vm: GalleryViewModel, session: EditorSession
             catch (error: Exception) { if (error is CancellationException) throw error; null }
         }
     }
-    fun commit(value: VideoRecipe) { history = history.commit(value); if (value.isValid(item.durationMs)) vm.videoDraft(session, value) }
+    // Der nächste gelungene Schritt räumt eine alte Fehlermeldung weg
+    fun commit(value: VideoRecipe) { error = null; history = history.commit(value); if (value.isValid(item.durationMs)) vm.videoDraft(session, value) }
     fun accept(value: History<VideoRecipe>) { history = value; if (value.present.isValid(item.durationMs)) vm.videoDraft(session, value.present) }
     fun updateClip(clip: VideoClip) {
         draft = if (clip.id == "primary") draft.copy(startMs = clip.startMs, endMs = clip.endMs, mute = clip.mute, speed = clip.speed, volume = clip.volume)
@@ -260,7 +261,7 @@ fun VideoEditor(item: GalleryMedia, vm: GalleryViewModel, session: EditorSession
                         colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) { Text(strings.getString(R.string.remove_clip)) }
                 }
             }
-            EditorSlider(strings.getString(R.string.video_transition), draft.transitionMs / 1000f, 0f..2f, { draft = draft.copy(transitionMs = (it * 1000).toLong()) }, { commit(draft) })
+            EditorSlider(strings.getString(R.string.video_transition), draft.transitionMs / 1000f, 0f..2f, { draft = draft.copy(transitionMs = (it * 1000).toLong()) }, { commit(draft) }, neutral = 0f)
             }
             VideoToolPage.FRAME -> VideoGeometryControls(draft,{draft=it},{commit(draft)},::commit)
             VideoToolPage.FILTERS -> VideoFilterControls(draft,{draft=it},{commit(draft)},::commit)
