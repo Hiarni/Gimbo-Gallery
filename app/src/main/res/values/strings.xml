@@ -1241,6 +1241,9 @@
     <string name="capture_date_hint">The date is written into the file, so other apps use it too. Picture and sound stay the same.</string>
     <string name="capture_date_unsupported">This file format can\'t store a capture date. It works for JPEG, PNG, WebP and MP4.</string>
     <string name="capture_date_denied">The date can\'t be changed without this permission.</string>
+    <string name="capture_date_interrupted">Changing the capture date was interrupted. Some files still have their old date.</string>
+    <string name="capture_date_original_copied">Changing the capture date was interrupted and the file has been edited elsewhere since. The earlier original is now a new file in the Gimbo Galerie folder.</string>
+    <string name="capture_date_original_waiting">One file is incomplete. Its original is safe and comes back once the storage is reachable again, at the next start at the latest.</string>
     <plurals name="capture_date_skipped">
         <item quantity="one">%1$d file has a format that can\'t store a capture date.</item>
         <item quantity="other">%1$d files have a format that can\'t store a capture date.</item>

@@ -192,7 +192,10 @@ class GalleryViewModel @JvmOverloads constructor(application: Application,
         // Widgets auch bei verdeckter Galerie: gelöscht, in den Papierkorb oder den Tresor verschoben soll nicht auf dem Startbildschirm bleiben
         libraryObserver = de.luma.gallery.data.LibraryObserver(application) { de.luma.gallery.widget.refreshWidgets(application); if (libraryVisible) refreshIfChanged(de.luma.gallery.ui.PermissionSetup.media(application)) }
         reloadSettings()
-        viewModelScope.launch { if (de.luma.gallery.data.CaptureDates(application).recover()) interruptedNotice.value = strings.getString(R.string.overwrite_restored_without_access) }
+        viewModelScope.launch {
+            val dates = de.luma.gallery.data.CaptureDates(application); val stopped = dates.interrupted()
+            (dates.recover().message ?: R.string.capture_date_interrupted.takeIf { stopped })?.let { interruptedNotice.value = strings.getString(it) }
+        }
         viewModelScope.launch {
             for (write in preferenceWrites) {
                 try {
@@ -696,7 +699,9 @@ class GalleryViewModel @JvmOverloads constructor(application: Application,
     val dateTask = MutableStateFlow<DateTask?>(null)
     private var dateQueue: List<Pair<GalleryMedia, Long>> = emptyList()
     fun setCaptureDates(values: Map<GalleryMedia, Long>) {
-        if (dateTask.value != null || values.isEmpty()) return
+        if (values.isEmpty()) return
+        // Läuft schon ein Stapel: hinten anhängen
+        dateTask.value?.let { dateQueue += values.toList(); dateTask.value = it.copy(total = it.total + values.size); return }
         dateQueue = values.toList(); dateTask.value = DateTask(0, values.size); runCaptureDates()
     }
     // Beim Drehen nicht noch einmal fragen
@@ -708,7 +713,7 @@ class GalleryViewModel @JvmOverloads constructor(application: Application,
         dateTask.value = task.copy(done = task.done + if (granted) 0 else 1, failed = task.failed + if (granted) 0 else 1, sender = null); runCaptureDates()
     }
     private fun runCaptureDates() = viewModelScope.launch {
-        val dates = de.luma.gallery.data.CaptureDates(getApplication())
+        val dates = de.luma.gallery.data.CaptureDates(getApplication()); dates.begin()
         while (dateQueue.isNotEmpty()) {
             val (item, millis) = dateQueue.first(); var failed = 0
             try { dates.set(item, millis) }
@@ -720,10 +725,15 @@ class GalleryViewModel @JvmOverloads constructor(application: Application,
             dateQueue = dateQueue.drop(1); dateTask.update { it?.copy(done = it.done + 1, failed = it.failed + failed) }
         }
         val task = dateTask.value ?: return@launch
-        dateTask.value = null; refresh()
+        dateTask.value = null
+        // Ließ sich eine Datei nicht einmal zurückschreiben, gleich noch einmal versuchen statt erst beim nächsten Start
+        val recovery = if (task.failed > 0) dates.recover() else de.luma.gallery.data.CaptureDates.Recovery()
+        if (dateTask.value == null) dates.end()
+        refresh()
         val changed = task.total - task.failed
         mutableMessages.emit(listOfNotNull(if (changed > 0 || task.failed == 0) strings.getQuantityString(R.plurals.capture_date_changed, changed, changed) else null,
-            if (task.failed > 0) strings.getQuantityString(R.plurals.capture_date_failed, task.failed, task.failed) else null).joinToString(" "))
+            if (task.failed > 0) strings.getQuantityString(R.plurals.capture_date_failed, task.failed, task.failed) else null,
+            (recovery.message ?: R.string.capture_date_original_waiting.takeIf { recovery.open })?.let(strings::getString)).joinToString(" "))
     }
 
     private var savingFrame = false
@@ -853,7 +863,7 @@ class GalleryViewModel @JvmOverloads constructor(application: Application,
         }
     }
 
-    override fun onCleared() { libraryObserver?.close(); super.onCleared() }
+    override fun onCleared() { if (dateTask.value != null) de.luma.gallery.data.CaptureDates.active = false; libraryObserver?.close(); super.onCleared() }
 
     fun cancelExport() { de.luma.gallery.data.ExportController.cancel(getApplication()) }
 }

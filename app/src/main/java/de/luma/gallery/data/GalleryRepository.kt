@@ -384,7 +384,9 @@ class GalleryRepository internal constructor(private val context: Context, priva
     // Fester Name: ein zweiter Versuch nach einem Abbruch findet die fertige Kopie wieder, statt eine weitere anzulegen
     internal suspend fun saveCopy(file: java.io.File, video: Boolean, mime: String, extension: String, outputName: String): Uri = withContext(Dispatchers.IO) {
         exportExists(video, "$outputName.$extension") ?: writeMedia(video, mime, extension, outputName) { uri ->
-            resolver.openOutputStream(uri)?.use { output -> file.inputStream().use { it.copyTo(output) } }
+            resolver.openOutputStream(uri)?.use { output -> file.inputStream().use { it.copyTo(output) }; output.flush()
+                // Auf den Datenträger, bevor der Aufrufer seine Vorlage löscht; Pipes können kein sync
+                try { (output as? java.io.FileOutputStream)?.fd?.sync() } catch (_: java.io.SyncFailedException) {} }
                 ?: messageError(R.string.storage_unavailable)
         }
     }

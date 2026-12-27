@@ -26,7 +26,8 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 /** Schreibt das Aufnahmedatum in die Dateien selbst, damit es in jeder App gilt und jeden Umzug übersteht. */
-internal class CaptureDates(private val context: Context) {
+internal class CaptureDates(private val context: Context,
+    private val mountedVolumes: () -> Set<String>? = { runCatching { MediaStore.getExternalVolumeNames(context) }.getOrNull() }) {
     private val resolver = context.contentResolver
     private val root get() = File(context.filesDir, "gimbo-capture-dates")
 
@@ -64,8 +65,8 @@ internal class CaptureDates(private val context: Context) {
             (resolver.openInputStream(MediaStore.setRequireOriginal(item.uri)) ?: throw java.io.IOException()).use { input ->
                 java.io.FileOutputStream(original).use { input.copyTo(it); it.fd.sync() } }
             val before = sha256Hex(original)
-            val edited = original.copyTo(File(dir, "edited"))
-            ExifInterface(edited).run { stamp(this, millis); saveAttributes() }
+            val edited = File(dir, EDITED)
+            if (!ExifDate.copy(original, edited, local(millis), offset(millis))) { original.copyTo(edited, overwrite = true); ExifInterface(edited).run { stamp(this, millis); saveAttributes() } }
             requireMessage(bounds(edited) == bounds(original) && ExifInterface(edited).getAttribute(ExifInterface.TAG_DATETIME_ORIGINAL) == local(millis), R.string.copy_verify_failed)
             val after = sha256Hex(edited)
             currentCoroutineContext().ensureActive()
@@ -76,38 +77,62 @@ internal class CaptureDates(private val context: Context) {
                 try { write(edited, item.uri); requireMessage(hash(item.uri) == after, R.string.copy_verify_failed); settled = true }
                 catch (error: Exception) { write(original, item.uri); settled = hash(item.uri) == before; throw error }
             }
-        } finally { if (settled) dir.deleteRecursively() }
+            // Android 10 liest das Datum nur aus JPEG
+            if (android.os.Build.VERSION.SDK_INT < 30) MovedDates(context).record(mapOf(item.id to (millis to item.name)))
+        } finally { if (settled) discard(dir) }
     }
 
-    /** Nach einem Abbruch mitten im Schreiben das Original zurückbringen. true: nur als neue Datei möglich, die unvollständige liegt noch da. */
-    suspend fun recover(): Boolean = withContext(Dispatchers.IO) { if (!root.exists()) return@withContext false; running.withLock {
-        var copied = false
+    /** message: das Original kam nur als neue Datei zurück. open: ein Original liegt noch gesichert und wartet, etwa auf die Speicherkarte. */
+    data class Recovery(@androidx.annotation.StringRes val message: Int? = null, val open: Boolean = false)
+    /** Nach einem Abbruch mitten im Schreiben das Original zurückbringen. Gelöscht wird die Sicherung nur, wenn ihr Inhalt nachweislich wieder an seinem Platz liegt. */
+    suspend fun recover(): Recovery = withContext(Dispatchers.IO) { if (!root.exists()) return@withContext Recovery(); running.withLock {
+        var message: Int? = null; var open = false
         root.listFiles().orEmpty().forEach { dir ->
             val journal = AtomicFile(File(dir, JOURNAL)); val original = File(dir, ORIGINAL)
             // Ohne Eintrag wurde noch nichts geschrieben
-            val saved = if (journal.baseFile.exists() || File(journal.baseFile.path + ".bak").exists()) runCatching { journal.readJson() }.getOrNull() else null
-            if (saved == null) { dir.deleteRecursively(); return@forEach }
-            val uri = Uri.parse(saved.getString("uri"))
+            if (!original.exists() || !journal.baseFile.exists() && !File(journal.baseFile.path + ".bak").exists()) { discard(dir); return@forEach }
             try {
-                if (sha256Hex(original) != saved.getString("before")) return@forEach
+                val saved = journal.readJson(); val before = saved.getString("before"); val uri = Uri.parse(saved.getString("uri"))
+                check(sha256Hex(original) == before)
+                suspend fun asCopy(reason: Int) {
+                    val name = saved.getString("name"); val extension = name.substringAfterLast('.', "jpg").lowercase(Locale.ROOT)
+                    val mime = when (extension) { "png" -> "image/png"; "webp" -> "image/webp"; else -> "image/jpeg" }
+                    val copy = GalleryRepository(context).saveCopy(original, false, mime, extension, "${name.substringBeforeLast('.').take(80)}-${dir.name.take(8)}")
+                    check(hash(copy) == before); message = reason
+                }
                 val now = try { hash(uri) } catch (error: java.io.FileNotFoundException) {
-                    // Gelöscht: nichts zurückzubringen. Karte nicht eingesteckt: warten
-                    if (runCatching { MediaStore.getExternalVolumeNames(context) }.getOrNull()?.contains(saved.optString("volume")) == true) dir.deleteRecursively()
-                    return@forEach
+                    // Auch eine kurz nicht lesbare Datei meldet sich so: nur eine wirklich fehlende auf eingesteckter Karte gilt als gelöscht
+                    if (listed(uri) != false || mountedVolumes()?.contains(saved.optString("volume")) != true) throw error
+                    null
                 }
-                if (now != saved.getString("before") && now != saved.getString("after")) {
-                    try { write(original, uri); check(hash(uri) == saved.getString("before")) } catch (_: SecurityException) {
-                        // Nach einem Neustart fehlt die Freigabe
-                        val name = saved.getString("name"); val extension = name.substringAfterLast('.', "jpg").lowercase(Locale.ROOT)
-                        val mime = when (extension) { "png" -> "image/png"; "webp" -> "image/webp"; else -> "image/jpeg" }
-                        GalleryRepository(context).saveCopy(original, false, mime, extension, "${name.substringBeforeLast('.').take(80)}-${dir.name.take(8)}"); copied = true
-                    }
+                when {
+                    now == null -> asCopy(R.string.overwrite_restored_as_copy)
+                    now == before || now == saved.getString("after") -> Unit
+                    // Inzwischen anderswo bearbeitet: die neue Fassung bleibt
+                    !damaged(uri, original, File(dir, EDITED)) -> asCopy(R.string.capture_date_original_copied)
+                    else -> try { write(original, uri); check(hash(uri) == before) } catch (_: SecurityException) { asCopy(R.string.overwrite_restored_without_access) } // Nach einem Neustart fehlt die Freigabe
                 }
-                dir.deleteRecursively()
-            } catch (error: Exception) { if (error is CancellationException) throw error }
+                discard(dir)
+            } catch (error: Exception) { if (error is CancellationException) throw error; open = true }
         }
-        copied
+        Recovery(message, open)
     } }
+    /** Abgebrochen geschrieben: ein Anfangsstück einer der beiden Fassungen oder gar kein Bild mehr. */
+    private fun damaged(uri: Uri, vararg versions: File): Boolean {
+        fun open() = resolver.openInputStream(MediaStore.setRequireOriginal(uri)) ?: throw java.io.IOException()
+        if (open().use { input -> android.graphics.BitmapFactory.Options().run { inJustDecodeBounds = true; android.graphics.BitmapFactory.decodeStream(input, null, this); outWidth <= 0 } }) return true
+        return versions.any { version -> version.exists() && open().buffered().use { input -> version.inputStream().buffered().use { other ->
+            var same = true; while (same) { val byte = input.read(); if (byte < 0) break; same = byte == other.read() }; same } } }
+    }
+    private fun listed(uri: Uri): Boolean? = resolver.query(uri, arrayOf(MediaStore.MediaColumns._ID), null, null, null)?.use { it.count > 0 }
+    // Eintrag zuerst: bricht das Löschen ab, gilt der Rest als unbenutzt
+    private fun discard(dir: File) { AtomicFile(File(dir, JOURNAL)).delete(); dir.deleteRecursively() }
+
+    private val unfinished get() = File(context.filesDir, "gimbo-capture-dates-open")
+    /** Merkt sich einen begonnenen Stapel, damit der nächste Start sagen kann, dass er nicht fertig wurde. */
+    suspend fun begin() = withContext(Dispatchers.IO) { active = true; unfinished.createNewFile() }
+    suspend fun end() = withContext(NonCancellable + Dispatchers.IO) { unfinished.delete(); active = false }
+    suspend fun interrupted() = withContext(Dispatchers.IO) { !active && unfinished.delete() }
 
     private fun hash(uri: Uri) = (resolver.openInputStream(MediaStore.setRequireOriginal(uri)) ?: throw java.io.IOException()).use(::sha256Hex)
     private fun write(file: File, uri: Uri) = (resolver.openOutputStream(uri, "wt") ?: throw java.io.IOException()).use { output ->
@@ -122,6 +147,9 @@ internal class CaptureDates(private val context: Context) {
         private val running = Mutex()
         private const val JOURNAL = "journal.json"
         private const val ORIGINAL = "original"
+        private const val EDITED = "edited"
+        /** Ein Stapel läuft in diesem Prozess; endet seine Ansicht vorher, gilt er als unterbrochen. */
+        @Volatile internal var active = false
         // MP4 zählt Sekunden seit 1904
         internal const val EPOCH_1904 = 2_082_844_800L
         private val formats = setOf("jpg", "jpeg", "png", "webp", "mp4", "m4v", "mov", "3gp")
@@ -129,10 +157,11 @@ internal class CaptureDates(private val context: Context) {
         fun supported(item: GalleryMedia) = canManageMedia(item) && item.name.substringAfterLast('.', "").lowercase(Locale.ROOT) in formats
 
         private fun local(millis: Long) = DateTimeFormatter.ofPattern("yyyy:MM:dd HH:mm:ss", Locale.ROOT).format(Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()))
+        private fun offset(millis: Long) = DateTimeFormatter.ofPattern("xxx", Locale.ROOT).format(Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()))
         /** Mit Zeitzone: ohne sie verwirft Android das Datum, wenn es weit von der Änderungszeit der Datei abweicht. */
         fun stamp(exif: ExifInterface, millis: Long) {
             exif.setAttribute(ExifInterface.TAG_DATETIME_ORIGINAL, local(millis))
-            exif.setAttribute(ExifInterface.TAG_OFFSET_TIME_ORIGINAL, DateTimeFormatter.ofPattern("xxx", Locale.ROOT).format(Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault())))
+            exif.setAttribute(ExifInterface.TAG_OFFSET_TIME_ORIGINAL, offset(millis))
             exif.setAttribute(ExifInterface.TAG_SUBSEC_TIME_ORIGINAL, null)
         }
 
@@ -161,7 +190,7 @@ internal class CaptureDates(private val context: Context) {
         }
 
         // Kamera, Bildschirmfoto, WhatsApp, Signal …: Jahr-Monat-Tag, oft mit Uhrzeit dahinter
-        private val dated = Regex("""(?<!\d)((?:19|20)\d\d)([-_.]?)(0[1-9]|1[0-2])\2(0[1-9]|[12]\d|3[01])(?:(?:[-_ T.]| at | um )?([01]\d|2[0-3])([-_.:]?)([0-5]\d)\6([0-5]\d)|(?!\d))""")
+        private val dated = Regex("""(?<!\d)((?:19|20)\d\d)([-_.]?)(0[1-9]|1[0-2])\2(0[1-9]|[12]\d|3[01])(?:(?:[-_ T.]| at | um )?([01]\d|2[0-3]|\d(?=[.:]))([-_.:]?)([0-5]\d)\6([0-5]\d)(?:[ \u00A0\u202F]?([AaPp])[Mm](?![A-Za-z]))?|(?!\d))""")
         private val epoch = Regex("""(?<!\d)(1\d{12})(?!\d)""")
         private val whatsApp = Regex("""-WA(\d{1,4})""")
         /**
@@ -170,9 +199,9 @@ internal class CaptureDates(private val context: Context) {
          */
         fun fromName(item: GalleryMedia, now: Long = System.currentTimeMillis(), zone: ZoneId = ZoneId.systemDefault()): Long? {
             val found = dated.find(item.name)?.let { match ->
-                val (year, _, month, day, hour, _, minute, second) = match.destructured
+                val (year, _, month, day, hour, _, minute, second, half) = match.destructured
                 val date = runCatching { LocalDate.of(year.toInt(), month.toInt(), day.toInt()) }.getOrNull() ?: return@let null
-                if (hour.isNotEmpty()) LocalDateTime.of(date, LocalTime.of(hour.toInt(), minute.toInt(), second.toInt()))
+                if (hour.isNotEmpty()) LocalDateTime.of(date, LocalTime.of(if (half.isEmpty()) hour.toInt() else hour.toInt() % 12 + if (half.equals("p", true)) 12 else 0, minute.toInt(), second.toInt()))
                     // Pixel-Kameras benennen nach Weltzeit
                     .atZone(if (item.name.startsWith("PXL_")) ZoneOffset.UTC else zone).toInstant().toEpochMilli()
                 else if (item.timestamp > 0 && Instant.ofEpochMilli(item.timestamp).atZone(zone).toLocalDate() == date) item.timestamp
@@ -180,8 +209,11 @@ internal class CaptureDates(private val context: Context) {
             } ?: epoch.find(item.name)?.groupValues?.get(1)?.toLong()
             return found?.takeIf { it > 0 && it <= now + 24 * 3_600_000L }
         }
-        /** Ein gemeinsames Datum für mehrere: je eine Sekunde später, damit ihre Reihenfolge bleibt. */
-        fun sameDate(items: List<GalleryMedia>, millis: Long): Map<GalleryMedia, Long> =
-            items.sortedBy { it.timestamp }.withIndex().associate { (index, item) -> item to millis + index * 1000L }
+        /** Ein gemeinsames Datum für mehrere: je eine Sekunde später, damit ihre Reihenfolge bleibt; kurz vor Mitternacht entsprechend früher, damit alle auf diesen Tag fallen. */
+        fun sameDate(items: List<GalleryMedia>, millis: Long, zone: ZoneId = ZoneId.systemDefault()): Map<GalleryMedia, Long> {
+            val midnight = Instant.ofEpochMilli(millis).atZone(zone).toLocalDate().plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
+            val first = minOf(millis, midnight - items.size * 1000L)
+            return items.sortedBy { it.timestamp }.withIndex().associate { (index, item) -> item to first + index * 1000L }
+        }
     }
 }

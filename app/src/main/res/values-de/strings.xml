@@ -1232,6 +1232,9 @@
     <string name="capture_date_hint">Das Datum wird in die Datei geschrieben und gilt damit auch in anderen Apps. Bild und Ton ändern sich nicht.</string>
     <string name="capture_date_unsupported">Dieses Dateiformat kann kein Aufnahmedatum aufnehmen. Möglich ist es bei JPEG, PNG, WebP und MP4.</string>
     <string name="capture_date_denied">Ohne diese Freigabe lässt sich das Datum nicht ändern.</string>
+    <string name="capture_date_interrupted">Das Ändern des Aufnahmedatums wurde unterbrochen. Einige Dateien haben noch ihr altes Datum.</string>
+    <string name="capture_date_original_copied">Das Ändern des Aufnahmedatums war unterbrochen, die Datei wurde danach anderswo bearbeitet. Das frühere Original liegt als neue Datei im Ordner „Gimbo Galerie“.</string>
+    <string name="capture_date_original_waiting">Eine Datei ist unvollständig. Ihr Original ist gesichert und kommt zurück, sobald der Speicher wieder erreichbar ist, spätestens beim nächsten Start.</string>
     <plurals name="capture_date_skipped">
         <item quantity="one">%1$d Datei hat ein Format, das kein Aufnahmedatum aufnehmen kann.</item>
         <item quantity="other">%1$d Dateien haben ein Format, das kein Aufnahmedatum aufnehmen kann.</item>
