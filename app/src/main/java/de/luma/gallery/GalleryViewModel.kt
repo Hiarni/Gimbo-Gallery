@@ -631,7 +631,7 @@ class GalleryViewModel @JvmOverloads constructor(application: Application,
         moveFinishing.value = true
         viewModelScope.launch {
             try {
-                if (deleted.isNotEmpty()) runCatching { remapMoved(de.luma.gallery.data.SelectionTransfer(getApplication()).movedIds().filterKeys { it in deleted }) }
+                runCatching { remapMoved(de.luma.gallery.data.SelectionTransfer(getApplication()).movedIds(deleted)) }
                     .onFailure { if (it is CancellationException) throw it }
                 de.luma.gallery.data.TransferController.finishMove(getApplication())
             }
@@ -652,7 +652,7 @@ class GalleryViewModel @JvmOverloads constructor(application: Application,
         state.first { !it.settingsLoading } // Titelbilder stehen in den Einstellungen
         remapMoved(pending); moved.done(pending)
     }
-    // Favoriten, Archiv und Alben hängen an der ID: nach dem Verschieben auf die neue ID der Kopie umschreiben
+    // Favoriten, Archiv, Alben, Projekte und Entwürfe hängen an der ID: nach dem Verschieben auf die neue ID der Kopie umschreiben
     internal suspend fun remapMoved(moved: Map<String, String>) {
         if (moved.isEmpty()) return
         val favorites = repository.favorites().map { moved[it] ?: it }.toSet(); val archived = repository.archived().map { moved[it] ?: it }.toSet()
@@ -665,6 +665,7 @@ class GalleryViewModel @JvmOverloads constructor(application: Application,
 
     fun forgetImportedReferences(ids:Set<String>) {
         if(state.value.removingImports) return
+        de.luma.gallery.data.ProjectSourceProtection(getApplication(), projectRepository.database).remap(moved)
         mutableState.update {it.copy(removingImports=true)}
         viewModelScope.launch {
             try {

@@ -18,18 +18,21 @@ internal class ProjectSourceProtection(private val context:Context,private val d
     private val folder get()=File(context.filesDir,"luma-project-sources")
     private fun uri(file:File)=androidx.core.content.FileProvider.getUriForFile(context,"${context.packageName}.project-sources",file).toString()
     private val prefs get()=context.getSharedPreferences("luma",0)
-    private fun redirect(value:Any?,from:String,to:String,id:String):Boolean {
+    // Alte Adresse → neue Adresse und neue ID
+    private fun redirect(value:Any?,targets:Map<String,Pair<String,String>>):Boolean {
         var changed=false
         when(value) {
             is JSONObject -> value.keys().asSequence().toList().forEach {key->
                 val child=value.opt(key)
-                if(key in listOf("uri","image") && child==from) {
+                val target=if(key=="uri" || key=="image") targets[child] else null
+                if(target!=null) {
+                    val (to,id)=target
                     value.put(key,to)
                     if(key=="uri" && value.has("video") && value.has("id")) {value.put("id",id);value.put("demo",false)}
                     changed=true
-                } else if(redirect(child,from,to,id)) changed=true
+                } else if(redirect(child,targets)) changed=true
             }
-            is JSONArray -> (0 until value.length()).forEach {if(redirect(value.opt(it),from,to,id)) changed=true}
+            is JSONArray -> (0 until value.length()).forEach {if(redirect(value.opt(it),targets)) changed=true}
         }
         return changed
     }
@@ -37,12 +40,12 @@ internal class ProjectSourceProtection(private val context:Context,private val d
     // true, wenn Projekte oder Entwürfe umgeleitet wurden
     suspend fun protect(item:GalleryMedia,original:File,taskId:String,originalHash:String?=null):Boolean=withContext(Dispatchers.IO) {files.withLock {
         val backup=File(folder,"$taskId.${original.extension}")
-        val target=uri(backup);val id="protected:$taskId"
+        val target=uri(backup);val id="protected:$taskId";val targets=mapOf(item.uri.toString() to (target to id))
         suspend fun pending():Pair<List<ProjectEntity>,List<Pair<String,String>>> {
             val rows=database.projects().all()
             val changed=rows.mapNotNull {row->
                 val recipe=JSONObject(row.recipeJson)
-                val embedded=redirect(recipe,item.uri.toString(),target,id)
+                val embedded=redirect(recipe,targets)
                 if(row.sourceUri!=item.uri.toString() && !embedded) null else row.copy(
                     sourceId=if(row.sourceUri==item.uri.toString()) id else row.sourceId,
                     sourceUri=if(row.sourceUri==item.uri.toString()) target else row.sourceUri,
@@ -51,7 +54,7 @@ internal class ProjectSourceProtection(private val context:Context,private val d
             }
             val drafts=prefs.all.entries.filter {it.key.startsWith("videoRecipe:") && it.key!="videoRecipe:${item.id}"}.mapNotNull {(key,value)->
                 val json=runCatching {JSONObject(value as String)}.getOrNull() ?: return@mapNotNull null
-                if(redirect(json,item.uri.toString(),target,id)) key to json.toString() else null
+                if(redirect(json,targets)) key to json.toString() else null
             }
             return changed to drafts
         }
@@ -72,6 +75,29 @@ internal class ProjectSourceProtection(private val context:Context,private val d
             if(drafts.isNotEmpty()) check(prefs.edit().also {editor->drafts.forEach {(key,value)->editor.putString(key,value)}}.commit())
             true
         }
+    }}
+    // Verschobene Medien (alte → neue Bibliotheks-ID, zugleich Adresse): Projekte und begonnene Bearbeitungen ziehen mit um
+    suspend fun remap(moved:Map<String,String>)=withContext(Dispatchers.IO) {files.withLock {
+        val targets=moved.mapValues {it.value to it.value}
+        database.withTransaction {
+            database.projects().all().forEach {row->
+                val recipe=JSONObject(row.recipeJson);val embedded=redirect(recipe,targets);val source=moved[row.sourceUri]
+                if(embedded || source!=null) check(database.projects().replace(row.copy(sourceId=source ?: row.sourceId,sourceUri=source ?: row.sourceUri,
+                    recipeJson=if(embedded) recipe.toString() else row.recipeJson))==1)
+            }
+        }
+        val stored=prefs.all;val editor=prefs.edit();var changed=false
+        for((key,value) in stored) {
+            val prefix=listOf("recipe:","videoRecipe:").firstOrNull {key.startsWith(it)} ?: continue
+            val json=runCatching {JSONObject(value as String)}.getOrNull() ?: continue
+            val embedded=redirect(json,targets);val renamed=moved[key.removePrefix(prefix)]?.let {prefix+it}
+            if(!embedded && renamed==null) continue
+            changed=true
+            if(renamed!=null) editor.remove(key)
+            // An der neuen ID schon begonnen: das ist die neuere Bearbeitung
+            if(renamed==null || renamed !in stored) editor.putString(renamed ?: key,json.toString())
+        }
+        if(changed) check(editor.commit())
     }}
     suspend fun cleanupUnused()=withContext(Dispatchers.IO) {files.withLock {
         database.withTransaction {

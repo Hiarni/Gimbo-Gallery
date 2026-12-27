@@ -54,6 +54,26 @@ class ProjectSourceProtectionTest {
         val draft=RecipeJson.readVideo(app.getSharedPreferences("luma",0).getString("videoRecipe:other",null)!!)
         assertEquals(uri,draft.overlays.single().imageUri)
     }
+    // Verschoben: die Datei hat eine neue ID, Projekt, eingebettete Bilder und begonnene Bearbeitungen finden sie dort wieder
+    @Test fun projectsAndDraftsFollowMovedMedia()=runBlocking {
+        val old="content://media/external/images/media/1";val new="content://media/external/images/media/7"
+        val clip="content://media/external/video/media/2";val movedClip="content://media/external/video/media/8"
+        val source=photo().copy(id=old);val video=GalleryMedia(clip,Uri.parse(clip),"Video.mp4","Camera",0,true,5000)
+        val recipe=VideoRecipe(0,5000,overlays=listOf(VideoOverlay("overlay",imageUri=old,startMs=0,endMs=1000)))
+        val first=repository.save(source,"Foto",photo=PhotoRecipe(quarterTurns=1));val second=repository.save(video,"Video",video=recipe)
+        val prefs=app.getSharedPreferences("luma",0)
+        prefs.edit().putString("recipe:$old",RecipeJson.photo(PhotoRecipe(quarterTurns=2))).putString("videoRecipe:$clip",RecipeJson.video(recipe)).putString("recipe:keep","{}").commit()
+        ProjectSourceProtection(app,database).remap(mapOf(old to new,clip to movedClip))
+        val a=repository.find(first)!!;assertEquals(new,a.source.id);assertEquals(Uri.parse(new),a.source.uri);assertEquals(PhotoRecipe(quarterTurns=1),a.photo)
+        val b=repository.find(second)!!;assertEquals(movedClip,b.source.id);assertEquals(new,b.video!!.overlays.single().imageUri)
+        assertEquals(setOf("recipe:$new","videoRecipe:$movedClip","recipe:keep"),prefs.all.keys)
+        assertEquals(PhotoRecipe(quarterTurns=2),RecipeJson.readPhoto(prefs.getString("recipe:$new",null)!!))
+        assertEquals(new,RecipeJson.readVideo(prefs.getString("videoRecipe:$movedClip",null)!!).overlays.single().imageUri)
+        // Unter der neuen ID schon weiterbearbeitet: die neuere Fassung bleibt
+        prefs.edit().putString("recipe:$old",RecipeJson.photo(PhotoRecipe(quarterTurns=3))).commit()
+        ProjectSourceProtection(app,database).remap(mapOf(old to new))
+        assertEquals(PhotoRecipe(quarterTurns=2),RecipeJson.readPhoto(prefs.getString("recipe:$new",null)!!));assertFalse(prefs.contains("recipe:$old"))
+    }
     @Test fun pendingExportJournalKeepsTheProtectedCopyUntilItIsGone()=runBlocking {
         val source=photo();val video=GalleryMedia("video",Uri.parse("content://media/external/video/media/2"),"Video.mp4","Camera",0,true,5000)
         val recipe=VideoRecipe(0,5000,overlays=listOf(VideoOverlay("overlay",imageUri=source.uri.toString(),startMs=0,endMs=1000)))

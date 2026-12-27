@@ -157,9 +157,10 @@ internal class SelectionTransfer(private val context:Context) {
         }
     }
     // Neue Bibliotheks-IDs der verschobenen Kopien (alte ID → neue); nicht gefundene fehlen, z. B. noch nicht eingelesen
-    suspend fun movedIds():Map<String,String> = withContext(Dispatchers.IO) {
+    // Auch Quellen, die ein früherer, abgebrochener Durchgang schon gelöscht hat: ihr Journal ist gleich weg
+    suspend fun movedIds(deleted:Set<String>):Map<String,String> = withContext(Dispatchers.IO) {
         val task=SelectionJournal(context).read() ?: return@withContext emptyMap()
-        task.copies.mapNotNull { n -> n.target?.let { target ->
+        task.copies.filter { it.target!=null && (it.media.id in deleted || gone(it)) }.mapNotNull { n -> n.target?.let { target ->
             // Eine unlesbare Antwort kostet nur diesen Eintrag, nicht die Zuordnungen aller anderen
             libraryId(context,Uri.parse(target),n.media.isVideo)?.let { n.media.id to it } } }.toMap()
     }

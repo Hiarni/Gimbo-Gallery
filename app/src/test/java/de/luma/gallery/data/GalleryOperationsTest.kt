@@ -197,6 +197,16 @@ open class GalleryOperationsTest {
         assertEquals(setOf("Photo-1.jpg","Photo-2.jpg"),DocumentTools(app).children(DocumentTools(app).root(tree)).map {it.name}.toSet())
     }
     @Test fun sourceChangesAndDestinationCorruptionStopResumptionWithoutDeletion()=runBlocking {
+    // Nach dem Löschen beendet, bevor der Abschluss lief: beim Fortsetzen ziehen auch die Markierungen der schon gelöschten Originale um
+    @Test fun marksOfOriginalsDeletedInAnInterruptedMoveFollowTheirCopies()=runBlocking {
+        org.robolectric.Shadows.shadowOf(app).grantPermissions(android.Manifest.permission.ACCESS_MEDIA_LOCATION)
+        val initial=task(true);SelectionJournal(app).write(initial);SelectionTransfer(app).run(initial) {}
+        SelectionJournal(app).read()!!.copies.forEachIndexed {i,c->originals.documents[DocumentsContract.getDocumentId(Uri.parse(c.target))]=50L+i}
+        assertTrue(SelectionTransfer(app).movedIds(emptySet()).isEmpty())
+        originals.files.remove(1L)!!.delete()
+        assertEquals(mapOf(media(1).id to media(50).id),SelectionTransfer(app).movedIds(emptySet()))
+        assertEquals(mapOf(media(1).id to media(50).id,media(2).id to media(51).id),SelectionTransfer(app).movedIds(setOf(media(2).id)))
+    }
         org.robolectric.Shadows.shadowOf(app).grantPermissions(android.Manifest.permission.ACCESS_MEDIA_LOCATION)
         val initial=task(true);SelectionJournal(app).write(initial);SelectionTransfer(app).run(initial) {}
         val copy=SelectionJournal(app).read()!!.copies.first()

@@ -60,6 +60,10 @@ class TrashViewModelTest {
         assertEquals(setOf("a"), vm.state.value.favorites)
         de.luma.gallery.ui.applyReviewMarks(vm, ReviewSession(listOf("a", "b"), listOf(ReviewAction.FAVORITE, ReviewAction.FAVORITE)))
         assertEquals(setOf("a", "b"), vm.state.value.favorites)
+        // Nach einem Prozessende ist nur der gespeicherte Stand bekannt
+        val fresh = GalleryViewModel(RuntimeEnvironment.getApplication(), ProjectRepository(database))
+        de.luma.gallery.ui.applyReviewMarks(fresh, ReviewSession(listOf("a"), listOf(ReviewAction.FAVORITE)))
+        assertEquals(setOf("a", "b"), fresh.repository.favorites())
     }
 
     // Prozessende im Dateiwähler: das Archiv wartet auf die Bibliothek statt eine leere Liste zu sichern
