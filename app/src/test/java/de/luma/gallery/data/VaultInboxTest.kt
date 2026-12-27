@@ -36,6 +36,12 @@ class VaultInboxTest {
         assertEquals("image/jpeg", VaultInbox.mimeOf(app, uri, "image/jpeg"))
         assertNull(VaultInbox.mimeOf(app, uri, null))
         assertNull(VaultInbox.mimeOf(app, uri, "application/pdf"))
+        // Eigener Anbieter: nur geteilte Kopien, nie Projektquellen oder der Tresor-Eingang
+        val own = "content://${app.packageName}.project-sources"
+        org.robolectric.shadows.ShadowContentResolver.registerProviderInternal("${app.packageName}.project-sources", Untyped())
+        assertEquals("image/jpeg", VaultInbox.mimeOf(app, Uri.parse("$own/share/a.jpg"), "image/jpeg"))
+        assertNull(VaultInbox.mimeOf(app, Uri.parse("$own/project_sources/a.jpg"), "image/jpeg"))
+        assertNull(VaultInbox.mimeOf(app, Uri.parse("$own/vault_inbox/a.jpg"), "image/jpeg"))
         assertNull(VaultInbox.mimeOf(app, Uri.parse("file:///data/data/${app.packageName}/shared_prefs/luma.xml"), "image/jpeg"))
     }
     // Eine unlesbare Datei (Cloud nicht geladen, zu groß) fehlt nur selbst, die übrigen kommen in den Tresor
