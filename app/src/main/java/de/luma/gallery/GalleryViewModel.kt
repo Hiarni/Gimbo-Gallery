@@ -192,6 +192,7 @@ class GalleryViewModel @JvmOverloads constructor(application: Application,
         // Widgets auch bei verdeckter Galerie: gelöscht, in den Papierkorb oder den Tresor verschoben soll nicht auf dem Startbildschirm bleiben
         libraryObserver = de.luma.gallery.data.LibraryObserver(application) { de.luma.gallery.widget.refreshWidgets(application); if (libraryVisible) refreshIfChanged(de.luma.gallery.ui.PermissionSetup.media(application)) }
         reloadSettings()
+        viewModelScope.launch { if (de.luma.gallery.data.CaptureDates(application).recover()) interruptedNotice.value = strings.getString(R.string.overwrite_restored_without_access) }
         viewModelScope.launch {
             for (write in preferenceWrites) {
                 try {
@@ -689,6 +690,50 @@ class GalleryViewModel @JvmOverloads constructor(application: Application,
         catch(e: Exception) { if(e is CancellationException) throw e; mutableMessages.emit(e.userMessage(strings,R.string.file_action_failed)) }
     }
     fun favorite(id: String) = favoriteAll(setOf(id))
+
+    /** sender: Android 10 will die Freigabe für die nächste Datei. */
+    data class DateTask(val done: Int, val total: Int, val failed: Int = 0, val sender: android.content.IntentSender? = null)
+    val dateTask = MutableStateFlow<DateTask?>(null)
+    private var dateQueue: List<Pair<GalleryMedia, Long>> = emptyList()
+    fun setCaptureDates(values: Map<GalleryMedia, Long>) {
+        if (dateTask.value != null || values.isEmpty()) return
+        dateQueue = values.toList(); dateTask.value = DateTask(0, values.size); runCaptureDates()
+    }
+    // Beim Drehen nicht noch einmal fragen
+    fun captureDateAsked() { dateTask.update { it?.copy(sender = null) } }
+    fun continueCaptureDates(granted: Boolean) {
+        val task = dateTask.value ?: return
+        // Abgelehnt: nur diese Datei auslassen, die übrigen fragen selbst
+        if (!granted) dateQueue = dateQueue.drop(1)
+        dateTask.value = task.copy(done = task.done + if (granted) 0 else 1, failed = task.failed + if (granted) 0 else 1, sender = null); runCaptureDates()
+    }
+    private fun runCaptureDates() = viewModelScope.launch {
+        val dates = de.luma.gallery.data.CaptureDates(getApplication())
+        while (dateQueue.isNotEmpty()) {
+            val (item, millis) = dateQueue.first(); var failed = 0
+            try { dates.set(item, millis) }
+            catch (error: Exception) {
+                if (error is CancellationException) throw error
+                if (error is android.app.RecoverableSecurityException) { dateTask.update { it?.copy(sender = error.userAction.actionIntent.intentSender) }; return@launch }
+                failed = 1
+            }
+            dateQueue = dateQueue.drop(1); dateTask.update { it?.copy(done = it.done + 1, failed = it.failed + failed) }
+        }
+        val task = dateTask.value ?: return@launch
+        dateTask.value = null; refresh()
+        val changed = task.total - task.failed
+        mutableMessages.emit(listOfNotNull(if (changed > 0 || task.failed == 0) strings.getQuantityString(R.plurals.capture_date_changed, changed, changed) else null,
+            if (task.failed > 0) strings.getQuantityString(R.plurals.capture_date_failed, task.failed, task.failed) else null).joinToString(" "))
+    }
+
+    private var savingFrame = false
+    fun saveFrame(item: GalleryMedia, positionMs: Long) = viewModelScope.launch {
+        if (savingFrame) return@launch
+        savingFrame = true
+        try { repository.saveFrame(item, positionMs); mutableMessages.emit(strings.getString(R.string.frame_saved)); refresh() }
+        catch (error: Exception) { if (error is CancellationException) throw error; mutableMessages.emit(error.userMessage(strings, R.string.frame_failed)) }
+        finally { savingFrame = false }
+    }
 
     private suspend fun applyMovedDocuments() {
         val moved = de.luma.gallery.data.MovedMedia(getApplication<Application>())

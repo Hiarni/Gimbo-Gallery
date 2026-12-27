@@ -40,7 +40,8 @@ import kotlin.math.abs
 @Composable
 internal fun MediaViewer(item: GalleryMedia, state: GalleryState, onBack: () -> Unit, onEdit: () -> Unit,
     onFavorite: () -> Unit, onMove: (Int) -> Unit, onTrash: () -> Unit, onAlbum: () -> Unit, canPrevious: Boolean, canNext: Boolean,
-    onArchive: () -> Unit = {}, onRemoveImport:(()->Unit)?=null, strip: List<GalleryMedia> = emptyList(), inLibrary: Boolean = true) {
+    onArchive: () -> Unit = {}, onRemoveImport:(()->Unit)?=null, strip: List<GalleryMedia> = emptyList(), inLibrary: Boolean = true,
+    onSaveFrame: (Long) -> Unit = {}, onCaptureDate: () -> Unit = {}) {
     val strings = appStrings()
     val context = LocalContext.current
     var info by remember { mutableStateOf(false) }
@@ -55,6 +56,7 @@ internal fun MediaViewer(item: GalleryMedia, state: GalleryState, onBack: () -> 
     val playerInset=dockHeight+with(density) {24.dp.roundToPx()}+WindowInsets.safeDrawing.getBottom(density)
     var more by remember(item.id) {mutableStateOf(false)}
     var videoError by remember(item.id) { mutableStateOf<String?>(null) }
+    var videoPlayer by remember {mutableStateOf<androidx.media3.common.Player?>(null)}
     var zoom by remember(item.id) { mutableFloatStateOf(1f) }
     var offset by remember(item.id) { mutableStateOf(Offset.Zero) }
     // Gezoomt kommt eine schärfere Fassung über das bildschirmgroße Foto; zurück auf 1x wird sie wieder freigegeben
@@ -207,7 +209,7 @@ internal fun MediaViewer(item: GalleryMedia, state: GalleryState, onBack: () -> 
             if (!item.isVideo && android.os.Build.VERSION.SDK_INT >= 31) AsyncImage(coil.request.ImageRequest.Builder(context).data(item.uri).size(160).build(), null,
                 Modifier.fillMaxSize().blur(60.dp).graphicsLayer {alpha=.4f}, contentScale = ContentScale.Crop)
             if (item.isVideo) {
-                if (videoError == null) key(item.id) { VideoPlayer(item,onError={videoError=it},autoPlay=state.settingsReady && state.settings.autoPlayVideos,showControls=controls,onSurfaceTap={controls=!controls},controlInsetPx=if(controls) playerInset else 0) }
+                if (videoError == null) key(item.id) { VideoPlayer(item,onError={videoError=it},autoPlay=state.settingsReady && state.settings.autoPlayVideos,showControls=controls,onSurfaceTap={controls=!controls},onPlayer={videoPlayer=it},controlInsetPx=if(controls) playerInset else 0) }
                 else Text(videoError!!, Modifier.padding(24.dp), color = Color.White)
             } else Box(Modifier.fillMaxSize().graphicsLayer {
                 scaleX = zoom; scaleY = zoom; translationX = offset.x; translationY = offset.y
@@ -298,6 +300,11 @@ internal fun MediaViewer(item: GalleryMedia, state: GalleryState, onBack: () -> 
                                     val intent=android.content.Intent(android.content.Intent.ACTION_ATTACH_DATA).setDataAndType(item.uri,"image/*").putExtra("mimeType","image/*").addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
                                     runCatching {context.startActivity(android.content.Intent.createChooser(intent,strings.getString(R.string.use_as)))}
                                 })
+                                if(item.isVideo) DropdownMenuItem(text={Text(strings.getString(R.string.frame_save))},leadingIcon={Icon(LumaIcons.Frame,null)},enabled=videoPlayer!=null && videoError==null,onClick={
+                                    more=false;videoPlayer?.let {it.pause();onSaveFrame(it.currentPosition)}
+                                })
+                                DropdownMenuItem(text={Text(strings.getString(R.string.capture_date_change))},leadingIcon={Icon(LumaIcons.CalendarMonth,null)},
+                                    enabled=inLibrary && !state.exporting && de.luma.gallery.data.CaptureDates.supported(item),onClick={more=false;videoPlayer?.pause();onCaptureDate()})
                                 if(onRemoveImport!=null && !referenceOnly) HorizontalDivider(Modifier.padding(horizontal=12.dp,vertical=4.dp))
                                 if(onRemoveImport!=null && !referenceOnly) DropdownMenuItem(text={Text(strings.getString(R.string.remove_import_references))},
                                     leadingIcon={Icon(LumaIcons.Close,null)},onClick={more=false;onRemoveImport()})

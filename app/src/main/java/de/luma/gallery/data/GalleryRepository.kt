@@ -389,6 +389,22 @@ class GalleryRepository internal constructor(private val context: Context, priva
         }
     }
 
+    /** Das Bild an dieser Stelle in voller Auflösung als Foto; es bekommt die Aufnahmezeit des Augenblicks im Video. */
+    suspend fun saveFrame(item: GalleryMedia, positionMs: Long): Uri = withContext(Dispatchers.IO) {
+        val bitmap = MediaMetadataRetriever().use { reader ->
+            reader.setDataSource(context, item.uri)
+            // Ganz am Ende gibt es kein nächstes Bild mehr
+            reader.getFrameAtTime(positionMs * 1000, MediaMetadataRetriever.OPTION_CLOSEST) ?: reader.getFrameAtTime(positionMs * 1000, MediaMetadataRetriever.OPTION_PREVIOUS_SYNC)
+        } ?: messageError(R.string.frame_failed)
+        val file = java.io.File.createTempFile("luma_tile_", ".jpg", context.cacheDir)
+        try {
+            try { file.outputStream().use { check(bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 95, it)) } } finally { bitmap.recycle() }
+            if (item.timestamp > 0) androidx.exifinterface.media.ExifInterface(file).run { CaptureDates.stamp(this, item.timestamp + positionMs); saveAttributes() }
+            val stamp = SimpleDateFormat("HHmmssSSS", Locale.ROOT).format(Date())
+            saveCopy(file, false, "image/jpeg", "jpg", "${item.name.substringBeforeLast('.').take(80)}_${positionMs / 1000}s_$stamp")
+        } finally { file.delete() }
+    }
+
     suspend fun exportExists(video: Boolean, name: String): Uri? = withContext(Dispatchers.IO) {
         val collection = mediaCollection(video, MediaStore.VOLUME_EXTERNAL_PRIMARY)
         val selection = "${MediaStore.MediaColumns.DISPLAY_NAME} = ? AND ${MediaStore.MediaColumns.RELATIVE_PATH} = ? AND ${MediaStore.MediaColumns.OWNER_PACKAGE_NAME} = ?"

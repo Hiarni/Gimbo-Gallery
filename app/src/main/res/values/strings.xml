@@ -1228,4 +1228,32 @@
         <item quantity="other">%1$d days left</item>
     </plurals>
     <string name="confirm_kept">Kept</string>
+    <string name="capture_date_change">Change capture date</string>
+    <string name="capture_date_short">Date</string>
+    <string name="capture_date_apply">Change</string>
+    <string name="capture_date_now">Currently: %1$s</string>
+    <string name="capture_date_from_name">From the file name</string>
+    <string name="capture_date_no_name">No date found in the file name</string>
+    <string name="capture_date_named">Found for %1$d of %2$d, e.g. %3$s</string>
+    <string name="capture_date_own">Your own date</string>
+    <string name="capture_date_own_hint">All of them get this date and keep their order.</string>
+    <string name="capture_date_time">Time</string>
+    <string name="capture_date_hint">The date is written into the file, so other apps use it too. Picture and sound stay the same.</string>
+    <string name="capture_date_unsupported">This file format can\'t store a capture date. It works for JPEG, PNG, WebP and MP4.</string>
+    <string name="capture_date_denied">The date can\'t be changed without this permission.</string>
+    <plurals name="capture_date_skipped">
+        <item quantity="one">%1$d file has a format that can\'t store a capture date.</item>
+        <item quantity="other">%1$d files have a format that can\'t store a capture date.</item>
+    </plurals>
+    <plurals name="capture_date_changed">
+        <item quantity="one">Capture date of %1$d file changed.</item>
+        <item quantity="other">Capture date of %1$d files changed.</item>
+    </plurals>
+    <plurals name="capture_date_failed">
+        <item quantity="one">%1$d file couldn\'t be changed.</item>
+        <item quantity="other">%1$d files couldn\'t be changed.</item>
+    </plurals>
+    <string name="frame_save">Save still image</string>
+    <string name="frame_saved">Still image saved in the Gimbo Galerie folder.</string>
+    <string name="frame_failed">The still image couldn\'t be saved.</string>
 </resources>

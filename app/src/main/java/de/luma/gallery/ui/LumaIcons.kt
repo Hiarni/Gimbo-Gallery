@@ -73,5 +73,6 @@ object LumaIcons {
     val Grid get() = Icons.Rounded.GridView
     val MotionPhoto get() = Icons.Rounded.MotionPhotosOn
     val Star get() = Icons.Rounded.Star
+    val Frame get() = Icons.Rounded.AddAPhoto
     val Save get() = Icons.Rounded.Save
 }

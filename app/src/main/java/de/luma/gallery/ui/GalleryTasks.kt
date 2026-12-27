@@ -34,6 +34,7 @@ internal fun GalleryTasks(state:GalleryState,transfer:TransferSnapshot,vm:Galler
     }
     val cloud=cloudInfos.firstOrNull {it.state==androidx.work.WorkInfo.State.RUNNING}
     val vault by VaultController.state.collectAsState()
+    val dates by vm.dateTask.collectAsState()
     val duplicate=state.duplicateTask
     val mood=state.moodAnalysis.task
     val duplicatePending=duplicate?.status in listOf(AnalysisStatus.RUNNING,AnalysisStatus.QUEUED,AnalysisStatus.PAUSED,AnalysisStatus.FAILED)
@@ -41,7 +42,7 @@ internal fun GalleryTasks(state:GalleryState,transfer:TransferSnapshot,vm:Galler
     val transferPending=transfer.running || transfer.interrupted || transfer.moveSources.isNotEmpty()
     val exportPending=state.exporting || state.exportSnapshot.interrupted
     val backupPending=state.backupBusy || state.backupSnapshot.interrupted
-    val count=listOf(duplicatePending,moodPending,transferPending,exportPending,backupPending,vault.running,cloud!=null).count {it}
+    val count=listOf(duplicatePending,moodPending,transferPending,exportPending,backupPending,vault.running,cloud!=null,dates!=null).count {it}
     var expanded by remember {mutableStateOf(false)}
     // Sonst öffnete sich die Liste bei der nächsten Aufgabe von selbst
     LaunchedEffect(count==0) {if(count==0) expanded=false}
@@ -55,7 +56,8 @@ internal fun GalleryTasks(state:GalleryState,transfer:TransferSnapshot,vm:Galler
         Line(strings.getString(R.string.backup_title),state.backupSnapshot.done,state.backupSnapshot.total,state.backupBusy,null).takeIf {backupPending},
         Line(strings.getString(R.string.export_notification_title),state.exportSnapshot.completed,state.exportSnapshot.total,state.exporting,null).takeIf {exportPending},
         cloud?.let {Line(strings.getString(R.string.cloud_title),it.progress.getInt("done",0),it.progress.getInt("total",0),true,onCloud)},
-        Line(strings.getString(R.string.vault_title),vault.done,vault.total,true,onVault).takeIf {vault.running})
+        Line(strings.getString(R.string.vault_title),vault.done,vault.total,true,onVault).takeIf {vault.running},
+        dates?.let {Line(strings.getString(R.string.capture_date_change),it.done,it.total,true,null)})
     val first=lines.sortedByDescending {it.active}.first()
     val fraction=if(first.total>0) first.done.toFloat()/first.total else null
     val label=listOfNotNull(first.title,fraction?.let {"${(it*100).toInt()} %"},if(!first.active) strings.getString(R.string.background_paused_short) else null,

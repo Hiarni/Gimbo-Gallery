@@ -55,8 +55,8 @@ Swipe photo by photo like a card deck: **left** marks for deletion, **right** ke
 | **Gallery** | Zoomable grid with sharp previews, dates and a scroll handle, month overview by pinching, Motion Photo playback, search, favorites, archive, trash with grid, sorting and expiry display, slideshow, "On this day" and "Random photo" widgets |
 | **Albums** | Custom albums and device folders, own sort order and covers, quick access |
 | **Photo editor** | Light, color, curves, masks, crop with perspective, text, brush, retouch, layers, filters |
-| **Video editor** | Trimming, multiple clips, speed, music, text, color |
-| **Tidy up** | Duplicates, storage overview, copy, move and rename folders, collages |
+| **Video editor** | Trimming, multiple clips, speed, music, text, color, save a still image as a photo |
+| **Tidy up** | Duplicates, storage overview, change the capture date (also from the file name), copy, move and rename folders, collages |
 | **Security** | Encrypted vault, share without location and shrunk, ZIP and cloud backup |
 | **Handling** | Configurable gestures, light, dark or black, accent color, text size, tablet and landscape including notches, searchable settings, notices for updates and problems |
 | **Android** | Default gallery for "Open with", "Share", photo picking and "Use as"; German and English |
@@ -66,6 +66,7 @@ Swipe photo by photo like a card deck: **left** marks for deletion, **right** ke
 - **Android 10 or newer**, phone and tablet.
 - Photos as JPEG or PNG up to 16384 px, videos up to 4K.
 - Overwriting refuses photos that would lose data (HDR, motion photos, wide color gamut); save as a copy instead.
+- The capture date can be changed for JPEG, PNG, WebP and MP4, not for HEIC or GIF.
 - A custom order exists for albums, not for the photo overview.
 - No cloud service of its own: backups go to a folder Android offers, such as Google Drive or an SD card.
 

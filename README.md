@@ -55,8 +55,8 @@ Foto für Foto wischen wie bei einem Kartenstapel: **links** zum Löschen vormer
 | **Galerie** | Zoombares Raster mit scharfen Vorschaubildern, Datum und Ziehgriff, Monatsübersicht per Zusammenziehen, Motion Photos abspielen, Suche, Favoriten, Archiv, Papierkorb mit Raster, Sortierung und Fristanzeige, Diashow, Widgets „An diesem Tag“ und „Zufallsfoto“ |
 | **Alben** | Eigene Alben und Geräteordner, eigene Sortierung und Titelbilder, Schnellzugriff |
 | **Fotoeditor** | Licht, Farbe, Kurven, Masken, Zuschnitt mit Perspektive, Text, Pinsel, Retusche, Ebenen, Filter |
-| **Videoeditor** | Schnitt, mehrere Clips, Tempo, Musik, Text, Farbe |
-| **Ordnung** | Duplikate, Speicherübersicht, Ordner kopieren, verschieben und umbenennen, Collagen |
+| **Videoeditor** | Schnitt, mehrere Clips, Tempo, Musik, Text, Farbe, Standbild als Foto speichern |
+| **Ordnung** | Duplikate, Speicherübersicht, Aufnahmedatum ändern (auch aus dem Dateinamen), Ordner kopieren, verschieben und umbenennen, Collagen |
 | **Sicherheit** | Verschlüsselter Tresor, Teilen ohne Standort und verkleinert, ZIP- und Cloud-Sicherung |
 | **Bedienung** | Gesten frei belegbar, Hell, Dunkel oder Schwarz, Akzentfarbe, Schriftgröße, Tablet und Querformat samt Notch, Einstellungen mit Suche, Hinweise bei Updates und Problemen |
 | **Android** | Standard-Galerie für „Öffnen mit“, „Teilen“, Fotoauswahl und „Verwenden als“; Deutsch und Englisch |
@@ -66,6 +66,7 @@ Foto für Foto wischen wie bei einem Kartenstapel: **links** zum Löschen vormer
 - **Android 10 oder neuer**, Handy und Tablet.
 - Fotos als JPEG oder PNG bis 16384 px, Videos bis 4K.
 - Überschreiben lehnt Fotos ab, die dabei Daten verlieren würden (HDR, Motion Photos, Breitfarbraum); dann als Kopie speichern.
+- Das Aufnahmedatum lässt sich bei JPEG, PNG, WebP und MP4 ändern, nicht bei HEIC oder GIF.
 - Eigene Reihenfolge gibt es für Alben, nicht für die Fotoübersicht.
 - Kein eigener Cloud-Dienst: Die Sicherung geht in einen Ordner, den Android anbietet, etwa Google Drive oder eine SD-Karte.
 

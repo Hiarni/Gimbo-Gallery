@@ -227,6 +227,12 @@ fun GalleryApp(vm: GalleryViewModel) {
     var selection by remember { mutableStateOf(vm.gallerySelection) }
     SideEffect {vm.gallerySelection=selection}
     var batchIds by rememberSaveable { mutableStateOf<List<String>?>(null) }
+    var dateIds by rememberSaveable { mutableStateOf<List<String>?>(null) }
+    val dateTask by vm.dateTask.collectAsStateWithLifecycle()
+    val dateGrant = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { vm.continueCaptureDates(it.resultCode == android.app.Activity.RESULT_OK) }
+    LaunchedEffect(dateTask?.sender) { dateTask?.sender?.let { sender ->
+        vm.captureDateAsked()
+        try { dateGrant.launch(androidx.activity.result.IntentSenderRequest.Builder(sender).build()) } catch (_: Exception) { vm.continueCaptureDates(false) } } }
     // Der Dialog „Zu Album hinzufügen“ übersteht das Drehen; sehr große Auswahlen werden nicht gespeichert (Grenze des Zustands-Bundles)
     var albumPickerIds by rememberIdList<Set<String>?>(boundedIdSet) { null }
     var removeAlbumIds by rememberIdList(boundedIdSet) { null }
@@ -589,6 +595,8 @@ fun GalleryApp(vm: GalleryViewModel) {
                 item { ActionButton(LumaIcons.Archive,strings.getString(if(archivedOpen) R.string.unarchive else R.string.library_archive),{
                     archiveWithUndo(selection,!archivedOpen);selection=emptySet()
                 }) }
+                item {ActionButton(LumaIcons.CalendarMonth,strings.getString(R.string.capture_date_short),{dateIds=chosen.map {it.id}},
+                    chosen.size<=MEDIA_ACTION_LIMIT && !state.exporting && dateTask==null && chosen.any(de.luma.gallery.data.CaptureDates::supported))}
                 item {ActionButton(LumaIcons.Lock,strings.getString(R.string.vault_secure),{vaultSources=chosen;vaultOpen=true;selection=emptySet()},chosen.size in 1..5000)}
                 item {ActionButton(LumaIcons.Collage,strings.getString(R.string.collage_create),{startCollage(chosen,0xFFF8F7FA)},chosen.size in 2..9 && chosen.all {!it.isVideo} && !state.exporting)}
                 if(references.isNotEmpty()) item {ActionButton(LumaIcons.Close,strings.getString(R.string.remove_import_references),{importsToRemove=references},!state.removingImports)}
@@ -616,6 +624,7 @@ fun GalleryApp(vm: GalleryViewModel) {
             TextButton(onClick={reviewReplace=null;resumeReview()}) {Text(strings.getString(R.string.review_resume))}
             Button(onClick={reviewReplace=null;beginReview(fresh.retain(state.media.filter(::canManageMedia).mapTo(HashSet()) {it.id}),replace=true)}) {Text(strings.getString(R.string.review_replace))}
         }) {Text(strings.getString(R.string.review_replace_hint))}}
+        dateIds?.mapNotNull { mediaIndex[it]?.value }?.takeIf { it.isNotEmpty() }?.let { items -> CaptureDateDialog(items, { dateIds = null }) { vm.setCaptureDates(it); selection = emptySet() } }
         batchIds?.mapNotNull { mediaIndex[it]?.value }?.takeIf { it.isNotEmpty() }?.let { items -> BatchPhotoDialog(items, state.projects, state.exportOptions, { batchIds = null },
             { recipe, options -> vm.exportPhotos(items, recipe, options); batchIds = null; selection = emptySet() }) }
 
@@ -716,6 +725,7 @@ fun GalleryApp(vm: GalleryViewModel) {
                             onMove = { offset -> if (openedIndex >= 0) viewerMedia.getOrNull(openedIndex + offset)?.let { openedId = it.id } }, onTrash = { requestMediaAction(PendingMediaAction(removalAction(), listOf(opened))) },
                             onArchive = { archiveWithUndo(setOf(opened.id), opened.id !in state.archived); openedId=null },
                             onAlbum = { albumPickerIds = setOf(opened.id) },
+                            onSaveFrame = { position -> vm.saveFrame(opened, position) }, onCaptureDate = { dateIds = listOf(opened.id) },
                             onRemoveImport=if(opened.id in state.importedReferences) ({importsToRemove=setOf(opened.id)}) else null,
                             canPrevious = openedIndex > 0,
                             canNext = openedIndex >= 0 && openedIndex < viewerMedia.lastIndex, inLibrary = opened.id in mediaIndex)
@@ -1062,6 +1072,9 @@ private fun AppHeader(title: String?, onTrash:()->Unit, onSettings: () -> Unit, 
     val screenshots by produceState(0,library,more) {if(more) value=kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {library.count {it.isScreenshot}}}
     BoxWithConstraints(Modifier.fillMaxWidth()) {
     val compact=maxWidth<400.dp || androidx.compose.ui.platform.LocalDensity.current.fontScale>1.35f
+    // Neben Fotos/Videos und den Knöpfen blieben dem Titel nur wenige Buchstaben
+    val below=titleBelow && title!=null && maxWidth<600.dp
+    Column {
     Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
         leading()
         if(title!=null && !below) Text(title, Modifier.weight(1f).padding(start=4.dp), style = MaterialTheme.typography.headlineSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -1072,9 +1085,6 @@ private fun AppHeader(title: String?, onTrash:()->Unit, onSettings: () -> Unit, 
         if(!compact) LabeledIconButton(LumaIcons.Sort,strings.getString(R.string.sort_media),onSort)
         Box {
             LabeledIconButton(LumaIcons.More,strings.getString(R.string.more_actions),{more=true})
-    // Neben Fotos/Videos und den Knöpfen blieben dem Titel nur wenige Buchstaben
-    val below=titleBelow && title!=null && maxWidth<600.dp
-    Column {
             DropdownMenu(more,{more=false}) {
                 if(compact) {
                     DropdownMenuItem(text={Text(strings.getString(R.string.sort_media))},leadingIcon={Icon(LumaIcons.Sort,null)},onClick={more=false;onSort()})
@@ -1099,6 +1109,8 @@ private fun AppHeader(title: String?, onTrash:()->Unit, onSettings: () -> Unit, 
         LabeledIconButton(LumaIcons.Settings,strings.getString(R.string.settings)+when {problem->" · "+strings.getString(R.string.settings_attention);update->" · "+strings.getString(R.string.update_badge);else->""},onSettings,
             dot=when {problem->MaterialTheme.colorScheme.error;update->MaterialTheme.colorScheme.primary;else->null})
     }
+    if(below) Text(title.orEmpty(),Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=4.dp),style=MaterialTheme.typography.headlineSmall,maxLines=2,overflow=TextOverflow.Ellipsis)
+    }
     }
 }
 
@@ -1109,8 +1121,6 @@ internal fun mediaActionSucceeded(confirmed: Boolean, lastSucceeded: Boolean, pe
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-    if(below) Text(title.orEmpty(),Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=4.dp),style=MaterialTheme.typography.headlineSmall,maxLines=2,overflow=TextOverflow.Ellipsis)
-    }
 internal fun MediaGrid(media: List<GalleryMedia>, columns: Int, favorites: Set<String>, selection: Set<String>,
     onOpen: (GalleryMedia) -> Unit, onSelect: (GalleryMedia) -> Unit, onColumns: (Int) -> Unit, onSelection: (Set<String>) -> Unit, animate: Boolean = true, revision: Long = 0, groupByDay: Boolean = true, monthOverview: Boolean = true, gridState:androidx.compose.foundation.lazy.grid.LazyGridState?=null, tiles: TileStyle = TileStyle.STANDARD, videoLength: Boolean = true, pinch: Boolean = true, dragSelect: Boolean = true, scrubberAlways: Boolean = false) {
     val strings = appStrings()

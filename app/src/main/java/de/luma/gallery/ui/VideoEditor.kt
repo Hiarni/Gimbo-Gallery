@@ -43,10 +43,10 @@ import java.util.UUID
 @androidx.annotation.OptIn(UnstableApi::class)
 @Composable
 fun VideoPlayer(item: GalleryMedia, mute: Boolean = false, startMs: Long = 0, endMs: Long = item.durationMs,
-    playRequest: Int = 0, onError: (String) -> Unit = {}, recipe: VideoRecipe? = null, speed: Float = 1f, volume: Float = 1f,autoPlay:Boolean=false,showControls:Boolean=true,onSurfaceTap:(()->Unit)?=null,controlInsetPx:Int=0,playHandled:Int=0,onPlayHandled:(Int)->Unit={}) {
+    playRequest: Int = 0, onError: (String) -> Unit = {}, recipe: VideoRecipe? = null, speed: Float = 1f, volume: Float = 1f,autoPlay:Boolean=false,showControls:Boolean=true,onSurfaceTap:(()->Unit)?=null,onPlayer:(androidx.media3.common.Player?)->Unit={},controlInsetPx:Int=0,playHandled:Int=0,onPlayHandled:(Int)->Unit={}) {
     VideoPreview(item.uri, onError) { onFailure ->
         ClipPlaybackSession(item, mute, startMs, endMs, playRequest, recipe, speed, volume,
-            autoPlay, showControls, onSurfaceTap, controlInsetPx, playHandled, onPlayHandled, onFailure)
+            autoPlay, showControls, onSurfaceTap, controlInsetPx, playHandled, onPlayHandled, onPlayer, onFailure)
     }
 }
 
@@ -54,7 +54,7 @@ fun VideoPlayer(item: GalleryMedia, mute: Boolean = false, startMs: Long = 0, en
 @Composable
 private fun ClipPlaybackSession(item: GalleryMedia, mute: Boolean, startMs: Long, endMs: Long,
     playRequest: Int, recipe: VideoRecipe?, speed: Float, volume: Float, autoPlay: Boolean,
-    showControls: Boolean, onSurfaceTap: (() -> Unit)?, controlInsetPx: Int, playHandled: Int, onPlayHandled: (Int) -> Unit, onFailure: (Exception) -> Unit) {
+    showControls: Boolean, onSurfaceTap: (() -> Unit)?, controlInsetPx: Int, playHandled: Int, onPlayHandled: (Int) -> Unit, onPlayer: (androidx.media3.common.Player?) -> Unit, onFailure: (Exception) -> Unit) {
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current
     val currentFailure by rememberUpdatedState(onFailure)
@@ -74,7 +74,7 @@ private fun ClipPlaybackSession(item: GalleryMedia, mute: Boolean, startMs: Long
         LaunchedEffect(created) { currentFailure(created.exceptionOrNull() as Exception) }
         return
     }
-    DisposableEffect(player) { onDispose { videoPreviewOperation { player.release() } } }
+    DisposableEffect(player) { onPlayer(player); onDispose { onPlayer(null); videoPreviewOperation { player.release() } } }
     DisposableEffect(owner, player) {
         val lifecycle = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_PAUSE) videoPreviewOperation(currentFailure) { player.pause() }
