@@ -40,6 +40,17 @@ internal fun MotionPhotoPlayer(uri: Uri, video: MotionPhoto.Video, playing: Bool
         }
     }
     var frame by remember(player) { mutableStateOf(false) }
+    val live by rememberUpdatedState(playing)
+    // Im Hintergrund pausieren wie die anderen Vorschauen, sonst liefe die Schleife unsichtbar weiter
+    val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    DisposableEffect(player, owner) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_PAUSE) player.pause()
+            else if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME && live) player.play()
+        }
+        owner.lifecycle.addObserver(observer)
+        onDispose { owner.lifecycle.removeObserver(observer) }
+    }
     DisposableEffect(player) {
         val listener = object : Player.Listener {
             override fun onRenderedFirstFrame() { frame = true }
