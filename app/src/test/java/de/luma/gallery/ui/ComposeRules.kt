@@ -16,3 +16,6 @@ fun activityRule() = createAndroidComposeRule<ComponentActivity>(mainThreadDispa
 
 // Eingereihte Arbeit (etwa Scrollen) liefe sonst erst mit dem nächsten Bild, und performScrollToNode wartet endlos: bei jedem Leerlauf abarbeiten
 private fun mainThreadDispatcher() = StandardTestDispatcher().also { Looper.getMainLooper().queue.addIdleHandler { it.scheduler.runCurrent(); true } }
+
+/** Klickbare Zeile, deren Aktion so heißt (Ansage der Bedienungshilfen). */
+fun hasClickLabel(label: String) = androidx.compose.ui.test.SemanticsMatcher("Aktion $label") { it.config.getOrElseNullable(androidx.compose.ui.semantics.SemanticsActions.OnClick) { null }?.label == label }

@@ -746,7 +746,7 @@ fun GalleryApp(vm: GalleryViewModel) {
                 // Die seitliche Leiste reicht bis an den unteren Rand, nur ihr Inhalt hält Abstand
                 Row(Modifier.fillMaxSize()) {
                 if(wide && navShown) GalleryRail(if(settingsOpen || filter==MediaFilter.FAVORITES) -1 else page,padding.calculateBottomPadding(),settingsOpen,{if(!settingsOpen) tick();settingsOpen=true},::switchTo)
-                Box(Modifier.weight(1f).graphicsLayer {alpha=fade.value}.padding(padding).consumeWindowInsets(padding).then(if (!fullScreen) Modifier.statusBarsPadding().windowInsetsPadding(WindowInsets.safeDrawing.only(if(wide && navShown) WindowInsetsSides.End else WindowInsetsSides.Horizontal)).then(if(projectsOpen || filesOpen || trashOpen) Modifier.navigationBarsPadding() else Modifier) else Modifier).fillMaxSize()) {
+                Box(Modifier.weight(1f).graphicsLayer {alpha=if(lastPage!=shownPage) 0f else fade.value}.padding(padding).consumeWindowInsets(padding).then(if (!fullScreen) Modifier.statusBarsPadding().windowInsetsPadding(WindowInsets.safeDrawing.only(if(wide && navShown) WindowInsetsSides.End else WindowInsetsSides.Horizontal)).then(if(projectsOpen || filesOpen || trashOpen) Modifier.navigationBarsPadding() else Modifier) else Modifier).fillMaxSize()) {
                     val screenContent: @Composable () -> Unit = {
                     when {
                         vaultOpen -> VaultScreen(remember(state.media) {state.media.filter {!it.isDemo}},vaultSources,{vaultOpen=false;discardInbox();vaultSources=emptyList()},autoPlay=state.settings.autoPlayVideos) {originals->
@@ -846,7 +846,7 @@ fun GalleryApp(vm: GalleryViewModel) {
                                 layout(placeable.width, placeable.height + shift) { placeable.place(0, shift) }
                             }) {
                                 AppHeader(if(picking!=null) strings.getString(R.string.pick_title) else if(creativeIds!=null) creativeTitle else if(archivedOpen) strings.getString(R.string.library_archive) else if(filter==MediaFilter.FAVORITES) strings.getString(R.string.favorites) else if(filter==MediaFilter.SCREENSHOTS) strings.getString(R.string.screenshots) else if(importsOpen) strings.getString(R.string.imported_media_collection) else if (page == 3 && album == null && virtualAlbumId == null) null else if (page == 4) null else virtualAlbum?.name ?: album?.let {key->state.media.firstOrNull {it.folder==key}?.album ?: key},
-                                    onTrash = { trashOpen = true }, onSettings = { settingsOpen = true }, showSettings = !wide, onImport = { importLauncher.launch(arrayOf("image/*", "video/*")) },
+                                    onTrash = { trashOpen = true }, onSettings = { tick(); settingsOpen = true }, showSettings = !wide, onImport = { importLauncher.launch(arrayOf("image/*", "video/*")) },
                                     onVault={vaultSources=emptyList();vaultOpen=true},onDuplicates={duplicatesOpen=true},onCreative={creativeOpen=true},onScreenshots=::openScreenshots,
                                     onSort = { sorting = true }, onProjects = { projectsOpen = true }, onArchive = ::openArchive, counts = shortcutCounts, library = extrasLibrary, titleBelow = picking!=null) {
                                     // Fotos/Videos sitzen in der Kopfzeile statt in einer eigenen Zeile

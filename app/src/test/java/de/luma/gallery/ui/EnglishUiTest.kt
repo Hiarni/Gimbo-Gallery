@@ -32,8 +32,8 @@ class EnglishUiTest {
         } }
         compose.onNodeWithText("Size & language").performClick()
         fun choose(name:String) {
-            compose.onNodeWithContentDescription("Settings").performScrollToNode(hasContentDescription("Choose language"))
-            compose.onNodeWithContentDescription("Choose language").performScrollTo().performClick()
+            compose.onNodeWithContentDescription("Settings").performScrollToNode(hasClickLabel("Choose language"))
+            compose.onNode(hasClickLabel("Choose language")).performScrollTo().performClick()
             compose.onNodeWithText(name).performScrollTo().performClick()
         }
         choose("Deutsch")

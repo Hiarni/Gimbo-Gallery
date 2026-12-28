@@ -97,7 +97,8 @@ fun SettingsScreen(state: GalleryState, onBack: () -> Unit, onSettings: (AppSett
     val lead = (if (state.settingsLoading) 1 else 0) + (if (state.settingsError != null) 1 else 0)
     fun position(key: String): Int {
         var index = lead
-        blocks.values.forEach { members -> index++; members.forEach { if (it.key == key) return index; index++ } }
+        // Aus der vollen Liste: gesprungen wird nur ohne Suche, ein eben geleerter Suchtext gilt hier noch
+        sections.groupBy { it.theme }.values.forEach { members -> index++; members.forEach { if (it.key == key) return index; index++ } }
         return 0
     }
     // Die Anfrage erst nach dem Sprung löschen: ihr Wechsel startet diesen Block neu und bräche ihn sonst vorher ab

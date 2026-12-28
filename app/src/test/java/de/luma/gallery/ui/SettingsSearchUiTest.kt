@@ -73,6 +73,16 @@ class SettingsSearchUiTest {
         compose.runOnIdle { assertNull(settingsRequest.value) }
     }
 
+    @Test fun aRequestedGroupIsShownEvenWhileSearching() {
+        compose.setContent { MaterialTheme { SettingsScreen(GalleryState(settings = AppSettings(), settingsReady = true), {}, {}, {}, {}) } }
+        compose.onNode(hasSetTextAction()).performTextInput("papierkorb")
+        compose.waitForIdle()
+        compose.runOnIdle { settingsRequest.value = "update" }
+        compose.waitForIdle()
+        compose.onNodeWithText("Update & Info").assertIsDisplayed()
+        compose.onNodeWithText("Papierkorb").assertDoesNotExist()
+    }
+
     @Test fun choosingAnOptionTicksOnce() {
         var ticks = 0; var settings by mutableStateOf(AppSettings())
         val haptics = object : androidx.compose.ui.hapticfeedback.HapticFeedback {

@@ -42,7 +42,9 @@ import de.luma.gallery.R
 /** Kurzer Tick beim Wechsel eines Reiters oder einer Auswahl. */
 @Composable internal fun rememberTick(): () -> Unit {
     val haptics = LocalHapticFeedback.current
-    return remember(haptics) { { haptics.performHapticFeedback(HapticFeedbackType.SegmentTick) } }
+    // SegmentTick gibt es erst ab Android 14, davor bliebe es stumm
+    val type = if (android.os.Build.VERSION.SDK_INT >= 34) HapticFeedbackType.SegmentTick else HapticFeedbackType.TextHandleMove
+    return remember(haptics) { { haptics.performHapticFeedback(type) } }
 }
 
 /**
@@ -102,8 +104,8 @@ internal fun SettingNote(text: String) { Text(text, style = MaterialTheme.typogr
 
 /** Zeile, die etwas öffnet oder startet; extra steht vor dem Pfeil, etwa eine Anzahl. */
 @Composable
-internal fun SettingRow(label: String, enabled: Boolean = true, note: String? = null, modifier: Modifier = Modifier, extra: @Composable () -> Unit = {}, onClick: () -> Unit) {
-    Row(modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable(enabled = enabled, role = Role.Button, onClick = onClick).heightIn(min = 48.dp).padding(vertical = 10.dp),
+internal fun SettingRow(label: String, enabled: Boolean = true, note: String? = null, modifier: Modifier = Modifier, action: String? = null, extra: @Composable () -> Unit = {}, onClick: () -> Unit) {
+    Row(modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable(enabled = enabled, onClickLabel = action, role = Role.Button, onClick = onClick).heightIn(min = 48.dp).padding(vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Column(Modifier.weight(1f)) {
             Text(label, style = MaterialTheme.typography.bodyLarge, color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = .38f))
