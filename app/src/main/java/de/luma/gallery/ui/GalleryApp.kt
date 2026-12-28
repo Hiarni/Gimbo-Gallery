@@ -1053,7 +1053,9 @@ fun GalleryApp(vm: GalleryViewModel) {
                             } ?: false
                             if(started) finishMove=false
                             else if(busy) finishMove=false
-                            else {runningOrigin=ActionOrigin.PLAIN;runningIds=emptyList()}
+                            else {runningOrigin=ActionOrigin.PLAIN;runningIds=emptyList()
+                                // Android nahm die Löschanfrage nicht an: wie bei einer gescheiterten Prüfung fragen
+                                if(origin==ActionOrigin.MOVE) {finishMove=false;moveKeep=true}}
                         }
                     } catch(e: Exception) {
                         if(e is kotlinx.coroutines.CancellationException) {

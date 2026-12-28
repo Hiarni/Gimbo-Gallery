@@ -198,6 +198,30 @@ class GallerySelectionFlowTest {
         } finally { de.luma.gallery.data.TransferController.update(de.luma.gallery.data.TransferSnapshot()) }
     }
 
+    // Prüfung gelingt, aber Android nimmt die Löschanfrage nicht an (Mediathek startet neu): ebenfalls fragen
+    @Config(sdk = [35], qualifiers = "de")
+    @Test fun aRefusedDeleteRequestAfterAMoveAsksToo() {
+        val app = RuntimeEnvironment.getApplication()
+        shadowOf(app).grantPermissions(android.Manifest.permission.ACCESS_MEDIA_LOCATION)
+        compose.setContent { GalleryApp(vm) }
+        loaded()
+        val originals = de.luma.gallery.data.GalleryOperationsTest.OriginalProvider().apply { attachInfo(app, android.content.pm.ProviderInfo().apply { authority = "media" }) }
+        org.robolectric.shadows.ShadowContentResolver.registerProviderInternal("media", originals)
+        originals.add(1, byteArrayOf(1, 2)); provider.add("Kopie", "root", "Photo-1.jpg", byteArrayOf(1, 2))
+        val tree = android.provider.DocumentsContract.buildTreeDocumentUri("luma.test.docs", "root")
+        val uri = de.luma.gallery.data.GalleryOperationsTest.OriginalProvider.uri(1)
+        val media = de.luma.gallery.model.GalleryMedia(uri.toString(), uri, "Photo-1.jpg", "Camera", 0, size = 2)
+        val hash = hashStream(byteArrayOf(1, 2).inputStream()).sha256
+        val journal = SelectionJournal(app)
+        journal.write(SelectionTask(tree.toString(), true, listOf(SelectionCopy(media, android.provider.DocumentsContract.buildDocumentUriUsingTree(tree, "Kopie").toString(), 2, hash)), waiting = true))
+        try {
+            compose.runOnIdle { TransferController.update(TransferSnapshot(moveSources = listOf(media))) }
+            compose.onNodeWithText("Endgültig löschen").performClick()
+            compose.waitUntil(10_000) { shadowOf(android.os.Looper.getMainLooper()).idle(); compose.onAllNodesWithText("Originale behalten?").fetchSemanticsNodes().isNotEmpty() }
+            assertNotNull(journal.read()); assertEquals(1, TransferController.state.value.moveSources.size)
+        } finally { TransferController.update(TransferSnapshot()); journal.delete(); originals.files.values.forEach { it.delete() } }
+    }
+
     // Aus der Mediathek geteilt, ohne Standort-Freigabe: erst fragen, die geteilten Bilder warten so lange
     @Test fun sharingIntoTheVaultAsksForLocationAccessFirst() {
         val permission = android.Manifest.permission.ACCESS_MEDIA_LOCATION
