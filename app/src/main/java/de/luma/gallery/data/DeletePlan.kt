@@ -35,7 +35,7 @@ class DeletePlanner(context: Context, private val fullAccess: (Context) -> Boole
         val place = place(entry.uri, mounted)
         // Vor dem Lesen der Mediathek: ein währenddessen erteilter Zugriff darf Unsichtbares nicht zu „anderen Dateien“ machen
         val seesAll = place == null || fullAccess(context)
-        val known = place?.let { indexed(it.first, if (entry.directory) it.second else it.second.substringBeforeLast('/', "")) }.orEmpty()
+        val known = place?.let { indexed(it.first, if (entry.directory) it.second else it.second.substringBeforeLast('/', ""), seesAll) }.orEmpty()
         val files = mutableListOf<DocumentEntry>()
         if (entry.directory) {
             val open = ArrayDeque(listOf(entry.uri))
@@ -81,7 +81,7 @@ class DeletePlanner(context: Context, private val fullAccess: (Context) -> Boole
         return if (volume in mounted) volume to path else null
     }
 
-    private suspend fun indexed(volume: String, folder: String): Map<String, GalleryMedia> {
+    private suspend fun indexed(volume: String, folder: String, seesAll: Boolean): Map<String, GalleryMedia> {
         val result = HashMap<String, GalleryMedia>()
         for (video in listOf(false, true)) {
             val columns = arrayOf(MediaStore.MediaColumns._ID, MediaStore.MediaColumns.DISPLAY_NAME, MediaStore.MediaColumns.RELATIVE_PATH, MediaStore.MediaColumns.SIZE)
@@ -91,7 +91,8 @@ class DeletePlanner(context: Context, private val fullAccess: (Context) -> Boole
             }
             // Ohne Freigabe für Fotos oder Videos bleibt die Liste leer: plan zählt die Dateien dann als hidden
             try {
-                context.contentResolver.query(mediaCollection(video, volume), columns, args, null)?.use { cursor ->
+                // Kein Cursor (MediaProvider startet gerade neu): Fehler, sonst gälten alle Fotos als nicht papierkorbfähig und nur das endgültige Löschen bliebe
+                (context.contentResolver.query(mediaCollection(video, volume), columns, args, null) ?: de.luma.gallery.localization.messageError(R.string.media_load_failed)).use { cursor ->
                     while (cursor.moveToNext()) {
                         currentCoroutineContext().ensureActive()
                         val name = cursor.getString(1) ?: continue
@@ -103,7 +104,7 @@ class DeletePlanner(context: Context, private val fullAccess: (Context) -> Boole
                             GalleryMedia(uri.toString(), uri, name, path.substringAfterLast('/'), 0, video, 0, cursor.getLong(3))
                     }
                 }
-            } catch (_: SecurityException) { }
+            } catch (e: SecurityException) { if (seesAll) throw e }
         }
         return result
     }

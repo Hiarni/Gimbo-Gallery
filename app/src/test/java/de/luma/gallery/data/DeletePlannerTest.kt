@@ -28,10 +28,11 @@ class DeletePlannerTest {
 
     // Name, Pfad und Art, wie sie die Mediathek kennt
     class Media : android.content.ContentProvider() {
+        var silent = false
         val rows = mutableListOf<Triple<String, String, Boolean>>()
         override fun onCreate() = true
         override fun getType(uri: Uri): String? = null
-        override fun query(uri: Uri, projection: Array<out String>?, args: Bundle?, signal: android.os.CancellationSignal?): Cursor = MatrixCursor(projection!!).apply {
+        override fun query(uri: Uri, projection: Array<out String>?, args: Bundle?, signal: android.os.CancellationSignal?): Cursor? = if (silent) null else MatrixCursor(projection!!).apply {
             val video = "video" in uri.pathSegments
             // Wie SQLite: „_“ und „%“ sind Platzhalter
             val like = args!!.getStringArray(android.content.ContentResolver.QUERY_ARG_SQL_SELECTION_ARGS)!!.single()
@@ -80,6 +81,13 @@ class DeletePlannerTest {
     }
 
     // Android 14 „Nur ausgewählte Fotos“ gilt nicht als voller Zugriff
+    // Antwortet die Mediathek nicht, darf nicht alles als „kann nicht in den Papierkorb“ gelten
+    @Test fun aSilentMediaStoreStopsThePlanInsteadOfOfferingOnlyPermanentDeletion() = runBlocking {
+        media.silent = true
+        val error = runCatching { planner.plan(entry("primary:DCIM/A_1")) }.exceptionOrNull()
+        assertTrue("$error", error is de.luma.gallery.localization.ResourceFailure)
+    }
+
     @Test fun onlySelectedPhotosCountAsLimitedAccess() = runBlocking {
         org.robolectric.Shadows.shadowOf(app).grantPermissions(android.Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED)
         val plan = DeletePlanner(app) { setOf("external_primary") }.plan(entry("primary:DCIM/A_1"))
