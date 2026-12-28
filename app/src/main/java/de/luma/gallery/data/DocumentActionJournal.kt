@@ -26,7 +26,12 @@ class DocumentActionJournal(context:Context) {
             DocumentAction.CREATE->{if(tools.children(task.parent).none {it.directory && it.name==task.name}) tools.createFolder(task.parent,task.name)}
             DocumentAction.RENAME->{val source=requireNotNull(task.source);val current=tools.find(source.uri)
                 if(current!=null && current.name!=task.name) {
-                    require(current.name==source.name && current.mime==source.mime);tools.rename(task.parent,current,task.name)
+                    require(current.name==source.name && current.mime==source.mime)
+                    // Das gemerkte Datum hängt am Dateinamen: unter dem neuen Namen weiterführen
+                    val video=current.mime.startsWith("video/");val id=if(video || current.mime.startsWith("image/")) libraryId(context,current.uri,video) else null
+                    val kept=id?.let {MovedDates(context).all()[it]}?.takeIf {it.second==current.name}
+                    val renamed=tools.rename(task.parent,current,task.name)
+                    if(id!=null && kept!=null) MovedDates(context).record(mapOf((libraryId(context,renamed,video) ?: id) to (kept.first to (runCatching {tools.find(renamed)?.name}.getOrNull() ?: task.name))),setOf(id))
                 } else if(current==null) require(tools.children(task.parent).any {it.name==task.name && it.mime==source.mime})
             }
             DocumentAction.DELETE->{val source=requireNotNull(task.source);val current=tools.find(source.uri)

@@ -56,6 +56,15 @@ class DocumentActionJournalTest {
         assertTrue(runCatching { replay() }.isFailure)
         assertNull(DocumentActionJournal(context).read())
     }
+    // Bild ohne Datum in der Datei: nach dem Umbenennen springt es sonst auf den Tag des Verschiebens
+    @Test fun renamingKeepsTheRememberedDate() = runBlocking {
+        val library = GalleryOperationsTest.OriginalProvider().apply { attachInfo(this@DocumentActionJournalTest.context, ProviderInfo().apply { authority = "media" }); documents["source"] = 41 }
+        ShadowContentResolver.registerProviderInternal("media", library)
+        val id = GalleryOperationsTest.OriginalProvider.uri(41).toString(); val original = source()
+        MovedDates(context).record(mapOf(id to (5_000L to original.name)))
+        DocumentActionJournal(context).run(context, DocumentActionTask(DocumentAction.RENAME, parent, original, "Renamed.jpg"))
+        assertEquals(mapOf(id to (5_000L to "Renamed.jpg")), MovedDates(context).all())
+    }
     @Test fun appliedRenameIsNotAppliedTwice() = runBlocking {
         val original = source()
         DocumentActionJournal(context).write(DocumentActionTask(DocumentAction.RENAME, parent, original, "Renamed.jpg"))

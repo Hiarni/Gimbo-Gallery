@@ -523,9 +523,11 @@ class GalleryViewModel @JvmOverloads constructor(application: Application,
             val drafts = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { repository.draftIds() }.filterTo(HashSet()) { it !in known }
             // Favoriten und Archiv gelöschter Medien mit derselben Wartezeit vergessen, sonst wachsen die Listen ohne Ende
             val marks = (repository.favorites() + repository.archived()).filterTo(HashSet()) { it !in known }
+            val dates = de.luma.gallery.data.MovedDates(getApplication())
+            val dated = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { dates.all().keys }.filterTo(HashSet()) { it !in known }
             var due = emptySet<String>()
-            albumRepository.forgetMissing(library) { ids -> repository.longMissing(ids + drafts + marks).also { due = it } }
-            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { repository.clearDrafts(due.filter { it in drafts }) }
+            albumRepository.forgetMissing(library) { ids -> repository.longMissing(ids + drafts + marks + dated).also { due = it } }
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { repository.clearDrafts(due.filter { it in drafts }); dates.record(emptyMap(), due.filterTo(HashSet()) { it in dated }) }
             if (due.any { it in marks }) {
                 val favorites = repository.favorites() - due; val archived = repository.archived() - due
                 repository.saveFavorites(favorites); repository.saveArchived(archived)
