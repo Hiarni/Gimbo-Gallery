@@ -506,7 +506,7 @@ fun GalleryApp(vm: GalleryViewModel) {
         undoTrash = null } }
     SideEffect {vm.mediaRequest=mediaRequest}
     fun removalAction()=if(state.settings.trashDays==0 || Build.VERSION.SDK_INT<30) MediaAction.DELETE else MediaAction.TRASH
-    fun requestMediaAction(action:PendingMediaAction,origin:ActionOrigin=ActionOrigin.PLAIN,vault:List<de.luma.gallery.data.VaultItem> = emptyList()) {mediaRequest=MediaRequest(action,origin,vault)}
+    fun requestMediaAction(action:PendingMediaAction,origin:ActionOrigin=ActionOrigin.PLAIN,vault:List<de.luma.gallery.data.VaultItem> = emptyList(),asked:Boolean=false) {mediaRequest=MediaRequest(action,origin,vault,asked)}
     val vaultLocation = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         val originals = vaultLocationPending; vaultLocationPending = null
         if (!originals.isNullOrEmpty()) mediaRequest = MediaRequest(PendingMediaAction(MediaAction.DELETE, originals.map { it.media }.distinctBy { it.uri }), ActionOrigin.VAULT, originals)
@@ -999,10 +999,10 @@ fun GalleryApp(vm: GalleryViewModel) {
                 if(items.isEmpty()) {if(!state.loading) LaunchedEffect(folder) {folderTrash=null}}
                 else FolderTrashSheet(items.first().album,items,{folderTrash=null},{folderTrash=null
                     if(mediaRequest!=null || state.pendingMediaAction!=null) uiScope.launch {snackbar.showSnackbar(strings.getString(R.string.system_confirmation_busy))}
-                    else requestMediaAction(PendingMediaAction(MediaAction.TRASH,items))}) {folderTrash=null;managedFolder=folder;managedFolderAction=FolderAction.DELETE;filesOpen=true}
+                    else requestMediaAction(PendingMediaAction(MediaAction.TRASH,items),asked=true)}) {folderTrash=null;managedFolder=folder;managedFolderAction=FolderAction.DELETE;filesOpen=true}
             }
             mediaRequest?.let { request -> val pending=request.action; MediaActionDialog(pending, moving=request.origin==ActionOrigin.MOVE,
-                auto=request.origin in setOf(ActionOrigin.PLAIN,ActionOrigin.FOLDER,ActionOrigin.UNDO_REVIEW) && Build.VERSION.SDK_INT>=30 && (pending.action==MediaAction.TRASH || pending.action==MediaAction.RESTORE), onDismiss = {
+                auto=startsWithoutQuestion(request,remember(request) {Build.VERSION.SDK_INT==30 || !PermissionSetup.manageMedia(context)}), onDismiss = {
                 mediaRequest = null
                 if(request.origin==ActionOrigin.MOVE) moveKeep=true
             }, onConfirm = {confirmedItems->
@@ -1060,7 +1060,17 @@ fun GalleryApp(vm: GalleryViewModel) {
 
 private fun Set<String>.toggle(id: String) = if (id in this) this - id else this + id
 
-internal data class MediaRequest(val action:PendingMediaAction,val origin:ActionOrigin,val vault:List<de.luma.gallery.data.VaultItem> = emptyList())
+internal data class MediaRequest(val action:PendingMediaAction,val origin:ActionOrigin,val vault:List<de.luma.gallery.data.VaultItem> = emptyList(),val asked:Boolean=false)
+
+/**
+ * Ohne eigene Rückfrage nur, wo schon gefragt wurde oder nichts verloren geht. Mit der Freigabe „Medien verwalten“ fragt Android
+ * beim Papierkorb nicht mehr (systemAsks=false): dann muss die Galerie selbst fragen, sonst löscht ein Fehltipp sofort.
+ */
+internal fun startsWithoutQuestion(request:MediaRequest,systemAsks:Boolean)=when(request.action.action) {
+    MediaAction.DELETE->false
+    MediaAction.RESTORE->request.origin in setOf(ActionOrigin.PLAIN,ActionOrigin.FOLDER,ActionOrigin.UNDO_REVIEW)
+    MediaAction.TRASH->request.origin==ActionOrigin.FOLDER || request.origin==ActionOrigin.PLAIN && (request.asked || systemAsks)
+}
 
 // Antwort an eine andere App; über PICK_LIMIT keine: Tausende Adressen sprengen die Übergabe, die Galerie stürzte dann beim Beenden ab
 internal fun pickResult(context: android.content.Context, items: List<GalleryMedia>): Intent? {

@@ -138,6 +138,8 @@
     <string name="vault_verify_locked">Der Tresor wurde während der Prüfung gesperrt. Es wurden keine Originale entfernt.</string>
     <string name="vault_verifying">Originale werden geprüft … %1$d/%2$d</string>
     <string name="vault_discard_task">Aufgabe verwerfen</string>
+    <string name="vault_discard_title">Aufgabe verwerfen?</string>
+    <string name="vault_discard_hint">Was schon erledigt ist, bleibt so. Aus anderen Apps geteilte Kopien, die noch nicht im Tresor liegen, werden gelöscht.</string>
     <string name="vault_task_damaged">Die gespeicherte Tresor-Aufgabe konnte nicht gelesen werden. Verwirf sie, um fortzufahren.</string>
     <string name="import_label">Import</string>
     <string name="invalid_album_name">Bitte einen Albumnamen mit 1 bis 80 Zeichen eingeben.</string>
@@ -969,8 +971,8 @@
     <string name="perm_location_hint">Standorte bleiben beim Kopieren, Sichern und im Tresor erhalten</string>
     <string name="perm_notifications">Benachrichtigungen</string>
     <string name="perm_notifications_hint">Fortschritt von Export, Duplikatsuche und Sicherung</string>
-    <string name="perm_manage">Medien ohne Rückfrage verwalten</string>
-    <string name="perm_manage_hint">Löschen, Papierkorb und Überschreiben ohne Android-Bestätigung bei jedem Mal</string>
+    <string name="perm_manage">Medien ohne Android-Rückfrage verwalten</string>
+    <string name="perm_manage_hint">Löschen, Papierkorb und Überschreiben ohne zweite Bestätigung von Android. Vor dem Löschen fragt die Galerie weiterhin.</string>
     <string name="perm_install">Updates installieren</string>
     <string name="perm_install_hint">Neue Versionen direkt aus der App installieren</string>
     <string name="perm_allow_all">Alle erlauben</string>
@@ -1290,7 +1292,7 @@
     <string name="media_rest_unchanged">Der Rest ist unverändert.</string>
     <string name="move_originals_removed">Verschoben. Die Originale sind entfernt.</string>
     <string name="manage_offer_title">Android fragt jedes Mal nach?</string>
-    <string name="manage_offer_hint">Mit der Freigabe „Medien verwalten“ löschst du ohne diese zweite Abfrage. Rückgängig bleibt.</string>
+    <string name="manage_offer_hint">Mit der Freigabe „Medien verwalten“ fragt vor dem Löschen nur noch die Galerie. Rückgängig bleibt.</string>
     <string name="not_now">Nicht jetzt</string>
     <string name="folder_delete_title">Ordner „%1$s“ löschen?</string>
     <string name="file_delete_title">„%1$s“ löschen?</string>

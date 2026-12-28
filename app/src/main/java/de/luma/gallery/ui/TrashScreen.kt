@@ -348,7 +348,7 @@ private fun TrashRow(item: GalleryMedia, due: Long?, expiresAt: Long?, appDeadli
 
 @Composable
 fun MediaActionDialog(pending: PendingMediaAction, onDismiss: () -> Unit, onConfirm: (List<de.luma.gallery.model.GalleryMedia>) -> Unit, moving: Boolean = false, auto: Boolean = false) {
-    // Papierkorb und Wiederherstellen fragt Android ohnehin selbst; ein zweiter Dialog davor wäre doppelt
+    // Wann das gilt, entscheidet startsWithoutQuestion
     if (auto) { LaunchedEffect(pending) { onConfirm(pending.items) }; return }
     val strings = appStrings()
     val context = androidx.compose.ui.platform.LocalContext.current

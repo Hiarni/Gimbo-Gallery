@@ -66,6 +66,7 @@ fun VaultScreen(library:List<GalleryMedia>,initialSources:List<GalleryMedia>,onB
     var authenticating by remember {mutableStateOf<CancellationSignal?>(null)}
     var invalidated by remember {mutableStateOf(false)}
     var resetting by remember {mutableStateOf(false)}
+    var discarding by remember {mutableStateOf(false)}
     fun operation(block:suspend ()->Unit) {error=null;scope.launch {try {block()} catch(e:Exception) {if(e is CancellationException) throw e;error=e.userMessage(strings,R.string.vault_failed);invalidated=(e as? de.luma.gallery.localization.ResourceFailure)?.messageRes==R.string.vault_key_invalidated} catch(e:OutOfMemoryError) {error=strings.getString(R.string.image_memory_limit)}}}
     fun unlock() {
         if((activity as? androidx.lifecycle.LifecycleOwner)?.lifecycle?.currentState?.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)!=true) return
@@ -110,6 +111,10 @@ fun VaultScreen(library:List<GalleryMedia>,initialSources:List<GalleryMedia>,onB
     if(removing && chosen.isNotEmpty() && state.unlocked) ConfirmSheet(strings.getQuantityString(R.plurals.confirm_delete_title,chosen.size,chosen.size),{removing=false},
         strings.getQuantityString(R.plurals.confirm_delete_button,chosen.size,chosen.size),{removing=false;selected=emptySet();operation {VaultController.remove(context,chosen)}},true) {
         SheetText(strings.getString(R.string.vault_delete_hint))
+    }
+    if(discarding && state.pending && !state.running) ConfirmSheet(strings.getString(R.string.vault_discard_title),{discarding=false},
+        strings.getString(R.string.vault_discard_task),{discarding=false;operation {VaultController.discard(context)}},true) {
+        SheetText(strings.getString(R.string.vault_discard_hint))
     }
     Column(Modifier.fillMaxSize().safeDrawingPadding()) {
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
@@ -167,7 +172,7 @@ fun VaultScreen(library:List<GalleryMedia>,initialSources:List<GalleryMedia>,onB
                     if(!missing) operation {VaultController.resume(context)}
                     else {resuming=true;try {location.launch(android.Manifest.permission.ACCESS_MEDIA_LOCATION)} catch(_:Exception) {resuming=false;operation {VaultController.resume(context)}}}
                 }) {Text(strings.getString(R.string.background_resume))}
-                TextButton(onClick={operation {VaultController.discard(context)}}) {Text(strings.getString(R.string.vault_discard_task))}
+                TextButton(onClick={discarding=true}) {Text(strings.getString(R.string.vault_discard_task))}
             }
             (error?:state.error)?.let {Text(it,Modifier.padding(16.dp),color=MaterialTheme.colorScheme.error)}
             if(state.items.isEmpty()) Text(strings.getString(R.string.vault_empty),Modifier.padding(24.dp))

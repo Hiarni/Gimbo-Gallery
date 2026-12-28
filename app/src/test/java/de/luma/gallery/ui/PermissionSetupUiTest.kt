@@ -38,7 +38,7 @@ class PermissionSetupUiTest {
         var closed = false
         compose.setContent { LumaTheme(AppSettings()) { PermissionSetupDialog(onChanged = {}, onClose = { closed = true }) } }
         compose.onNodeWithText("Fotos und Videos").assertExists()
-        compose.onNodeWithText("Medien ohne Rückfrage verwalten").assertExists()
+        compose.onNodeWithText("Medien ohne Android-Rückfrage verwalten").assertExists()
         compose.onNodeWithText("Alle erlauben").assertIsEnabled()
         compose.onNodeWithText("Später").performClick()
         assertTrue(closed)

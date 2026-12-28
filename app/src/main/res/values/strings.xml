@@ -141,6 +141,8 @@
     <string name="vault_verify_locked">The vault was locked during the check. No originals were removed.</string>
     <string name="vault_verifying">Checking originals… %1$d/%2$d</string>
     <string name="vault_discard_task">Discard task</string>
+    <string name="vault_discard_title">Discard task?</string>
+    <string name="vault_discard_hint">What is already done stays as it is. Copies shared from other apps that are not in the vault yet are deleted.</string>
     <string name="vault_task_damaged">The saved vault task could not be read. Discard it to continue.</string>
     <string name="import_label">Import</string>
     <string name="invalid_album_name">Enter an album name with 1 to 80 characters.</string>
@@ -978,8 +980,8 @@
     <string name="perm_location_hint">Locations are kept when copying, backing up and in the vault</string>
     <string name="perm_notifications">Notifications</string>
     <string name="perm_notifications_hint">Progress of exports, duplicate search and backups</string>
-    <string name="perm_manage">Manage media without asking</string>
-    <string name="perm_manage_hint">Delete, trash and overwrite without an Android confirmation every time</string>
+    <string name="perm_manage">Manage media without Android asking</string>
+    <string name="perm_manage_hint">Delete, trash and overwrite without a second confirmation from Android. The gallery still asks before deleting.</string>
     <string name="perm_install">Install updates</string>
     <string name="perm_install_hint">Install new versions right from the app</string>
     <string name="perm_allow_all">Allow all</string>
@@ -1299,7 +1301,7 @@
     <string name="media_rest_unchanged">The rest is unchanged.</string>
     <string name="move_originals_removed">Moved. The originals have been removed.</string>
     <string name="manage_offer_title">Android asks every time?</string>
-    <string name="manage_offer_hint">Allow media management and you delete without this second question. Undo still works.</string>
+    <string name="manage_offer_hint">Allow media management and only the gallery asks before deleting. Undo still works.</string>
     <string name="not_now">Not now</string>
     <string name="folder_delete_title">Delete folder “%1$s”?</string>
     <string name="file_delete_title">Delete “%1$s”?</string>
