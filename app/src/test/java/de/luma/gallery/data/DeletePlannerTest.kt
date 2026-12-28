@@ -22,7 +22,9 @@ class DeletePlannerTest {
     private val authority = "com.android.externalstorage.documents"
     private val docs = DocumentToolsTest.TestProvider()
     private val media = Media()
-    private val planner get() = DeletePlanner(app) { setOf("external_primary") }
+    private var volumeReads = 0
+    private val planner get() = planner()
+    private fun planner(access: Boolean = true, limit: Int = 100) = DeletePlanner(app, { access }, limit) { volumeReads++; setOf("external_primary") }
 
     // Name, Pfad und Art, wie sie die Mediathek kennt
     class Media : android.content.ContentProvider() {
@@ -68,12 +70,24 @@ class DeletePlannerTest {
         assertTrue(plan.media.all { de.luma.gallery.model.canManageMedia(it) })
         assertEquals(setOf("Notiz.pdf", "fremd.jpg"), plan.others.map { it.name }.toSet())
         assertEquals(1, plan.unindexed); assertEquals(1, plan.trashed); assertTrue(plan.trashHere)
+        assertEquals("Speicher nur einmal lesen", 1, volumeReads)
+    }
+
+    @Test fun mediaTheAppCannotSeeAreNeverOfferedAsOtherFiles() = runBlocking {
+        val plan = planner(access = false).plan(entry("primary:DCIM/A_1"))
+        assertEquals(setOf("eins.jpg", "Film.mp4"), plan.media.map { it.name }.toSet())
+        assertEquals(listOf("Notiz.pdf"), plan.others.map { it.name }); assertEquals(1, plan.hidden); assertEquals(0, plan.unindexed)
+    }
+
+    @Test fun aFolderTooLargeToCountCanStillBeDeletedForever() = runBlocking {
+        for (limit in 1..3) planner(limit = limit).plan(entry("primary:DCIM/A_1")).let { assertFalse(it.complete); assertTrue(it.media.isEmpty() && it.others.isEmpty()) }
+        assertTrue(planner(limit = 5).plan(entry("primary:DCIM/A_1")).complete)
     }
 
     @Test fun aSingleFileIsRecognisedAndAnUnknownVolumeHasNoTrash() = runBlocking {
         assertEquals(listOf("Film.mp4"), planner.plan(entry("primary:DCIM/A_1/Tief/Film.mp4")).media.map { it.name })
         assertTrue(planner.plan(entry("primary:DCIM/A_1/Notiz.pdf")).let { it.media.isEmpty() && it.others.size == 1 && it.trashHere })
-        val stick = DeletePlanner(app) { emptySet() }.plan(entry("primary:DCIM/A_1"))
+        val stick = DeletePlanner(app, { false }) { emptySet() }.plan(entry("primary:DCIM/A_1"))
         assertFalse(stick.trashHere); assertTrue(stick.media.isEmpty()); assertEquals(4, stick.others.size)
     }
 

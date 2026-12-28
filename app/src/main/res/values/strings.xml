@@ -1343,4 +1343,14 @@
         <item quantity="other">%1$d other files couldn\'t be deleted and are still there.</item>
     </plurals>
     <string name="trash_bring_back">Restore</string>
+    <plurals name="folder_delete_hidden_stay">
+        <item quantity="one">%1$d photo or video stays in the folder: the app cannot see it because its access to photos and videos is limited.</item>
+        <item quantity="other">%1$d photos and videos stay in the folder: the app cannot see them because its access to photos and videos is limited.</item>
+    </plurals>
+    <plurals name="folder_delete_hidden">
+        <item quantity="one">The app cannot see %1$d photo or video because its access is limited. With full access it could go to the trash instead.</item>
+        <item quantity="other">The app cannot see %1$d photos and videos because its access is limited. With full access they could go to the trash instead.</item>
+    </plurals>
+    <string name="folder_delete_unchecked">This folder is too large to check beforehand. Everything in it is deleted, including files from the trash that are still stored there.</string>
+    <string name="action_interrupted_partly">The app was closed in between. Only part of the files were processed; start again for the rest.</string>
 </resources>

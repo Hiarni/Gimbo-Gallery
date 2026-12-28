@@ -143,15 +143,18 @@ internal fun DeleteEntrySheet(name: String, directory: Boolean, plan: DeletePlan
                 }
             }
         }
+        if (plan.hidden > 0) SheetWarning(strings.getQuantityString(R.plurals.folder_delete_hidden_stay, plan.hidden, plan.hidden))
         SheetLink(strings.getString(R.string.delete_forever_instead)) { forever = true }
     } else ConfirmSheet(strings.getString(if (directory) R.string.folder_delete_forever_title else R.string.file_delete_forever_title, name), onDismiss,
         strings.getString(R.string.permanently_delete), onForever, true, header = if (plan.media.isEmpty()) null else ({ MediaPeek(plan.media, true) })) {
-        val count = plan.media.size + plan.others.size
+        val count = plan.media.size + plan.others.size + plan.hidden
         SheetText(listOfNotNull(
-            when { !directory || count == 0 && plan.trashed > 0 -> null; count == 0 -> strings.getString(R.string.folder_delete_empty)
+            when { !directory || !plan.complete || count == 0 && plan.trashed > 0 -> null; count == 0 -> strings.getString(R.string.folder_delete_empty)
                 else -> strings.getQuantityString(R.plurals.folder_delete_forever_hint, count, count) },
             strings.getString(R.string.no_trash_here).takeIf { !plan.trashHere },
             strings.getString(R.string.confirm_delete_hint)).joinToString(" "))
+        if (!plan.complete) SheetWarning(strings.getString(R.string.folder_delete_unchecked))
+        if (plan.hidden > 0) SheetWarning(strings.getQuantityString(R.plurals.folder_delete_hidden, plan.hidden, plan.hidden))
         if (plan.trashed > 0) SheetWarning(strings.getQuantityString(R.plurals.folder_delete_in_trash, plan.trashed, plan.trashed))
     }
 }

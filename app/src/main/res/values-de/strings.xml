@@ -1334,4 +1334,14 @@
         <item quantity="other">%1$d andere Dateien ließen sich nicht löschen und sind noch da.</item>
     </plurals>
     <string name="trash_bring_back">Zurückholen</string>
+    <plurals name="folder_delete_hidden_stay">
+        <item quantity="one">%1$d Foto oder Video bleibt im Ordner: Die App sieht es nicht, weil ihr Zugriff auf Fotos und Videos eingeschränkt ist.</item>
+        <item quantity="other">%1$d Fotos und Videos bleiben im Ordner: Die App sieht sie nicht, weil ihr Zugriff auf Fotos und Videos eingeschränkt ist.</item>
+    </plurals>
+    <plurals name="folder_delete_hidden">
+        <item quantity="one">%1$d Foto oder Video sieht die App nicht, weil ihr Zugriff eingeschränkt ist. Mit vollem Zugriff könnte es stattdessen in den Papierkorb.</item>
+        <item quantity="other">%1$d Fotos und Videos sieht die App nicht, weil ihr Zugriff eingeschränkt ist. Mit vollem Zugriff könnten sie stattdessen in den Papierkorb.</item>
+    </plurals>
+    <string name="folder_delete_unchecked">Der Ordner ist zu groß, um ihn vorher zu prüfen. Alles darin wird gelöscht, auch Dateien aus dem Papierkorb, die noch hier liegen.</string>
+    <string name="action_interrupted_partly">Die App wurde zwischendurch beendet. Nur ein Teil der Dateien ist bearbeitet, starte den Rest noch einmal.</string>
 </resources>

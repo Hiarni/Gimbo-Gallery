@@ -8,7 +8,7 @@ import android.os.Bundle
 import android.provider.DocumentsContract
 import android.provider.MediaStore
 import de.luma.gallery.R
-import de.luma.gallery.localization.requireMessage
+import de.luma.gallery.localization.MessageArgumentException
 import de.luma.gallery.model.GalleryMedia
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
@@ -19,36 +19,46 @@ import java.util.Locale
 /**
  * Was beim Löschen einer Datei oder eines Ordners passiert: media kann in den Papierkorb, others nur endgültig weg.
  * trashed zählt Dateien, die schon im Papierkorb liegen: Android bewahrt sie im alten Ordner auf, mit ihm wären sie verloren.
+ * hidden zählt Fotos und Videos, die die App ohne vollen Medienzugriff nicht sieht: ob sie in den Papierkorb könnten, ist unbekannt.
+ * complete ist false, wenn der Ordner zu groß zum Durchzählen ist.
  */
 data class DeletePlan(val entry: DocumentEntry, val media: List<GalleryMedia> = emptyList(), val others: List<DocumentEntry> = emptyList(),
-    val unindexed: Int = 0, val trashed: Int = 0, val trashHere: Boolean = false)
+    val unindexed: Int = 0, val trashed: Int = 0, val trashHere: Boolean = false, val hidden: Int = 0, val complete: Boolean = true)
 
-class DeletePlanner(context: Context, private val volumes: (Context) -> Set<String> = { MediaStore.getExternalVolumeNames(it) }) {
+class DeletePlanner(context: Context, private val fullAccess: (Context) -> Boolean = de.luma.gallery.ui.PermissionSetup::media, private val limit: Int = MAX_FILES,
+    private val volumes: (Context) -> Set<String> = { MediaStore.getExternalVolumeNames(it) }) {
     private val context = context.applicationContext
     private val tools = DocumentTools(this.context)
 
     suspend fun plan(entry: DocumentEntry): DeletePlan = withContext(Dispatchers.IO) {
-        val place = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) place(entry.uri) else null
+        val mounted = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) volumes(context) else emptySet()
+        val place = place(entry.uri, mounted)
         val known = place?.let { indexed(it.first, if (entry.directory) it.second else it.second.substringBeforeLast('/', "")) }.orEmpty()
         val files = mutableListOf<DocumentEntry>()
         if (entry.directory) {
             val open = ArrayDeque(listOf(entry.uri))
             while (open.isNotEmpty()) {
                 currentCoroutineContext().ensureActive()
-                tools.children(open.removeFirst(), limit = MAX_FILES).forEach { if (it.directory) open += it.uri else files += it }
-                requireMessage(files.size + open.size <= MAX_FILES, R.string.folder_too_large)
+                // Mehr als das Limit je Ordner liest children nicht: dann bleibt nur das endgültige Löschen, mit Hinweis
+                val children = try { tools.children(open.removeFirst(), limit = limit) } catch (e: MessageArgumentException) { if (e.messageRes != R.string.folder_too_large) throw e; null }
+                children?.forEach { if (it.directory) open += it.uri else files += it }
+                if (children == null || files.size + open.size > limit) return@withContext DeletePlan(entry, trashHere = place != null, complete = false)
             }
         } else files += entry
-        val media = mutableListOf<GalleryMedia>(); val others = mutableListOf<DocumentEntry>(); var trashed = 0; var unindexed = 0
+        val media = mutableListOf<GalleryMedia>(); val others = mutableListOf<DocumentEntry>(); var trashed = 0; var unindexed = 0; var hidden = 0
+        val seesAll = place == null || fullAccess(context)
         files.forEach { file ->
-            val item = place?.let { place(file.uri) }?.let { known[it.second.lowercase(Locale.ROOT)] }
+            currentCoroutineContext().ensureActive()
+            val visual = file.mime.startsWith("image/") || file.mime.startsWith("video/")
+            val item = place?.let { place(file.uri, mounted) }?.let { known[it.second.lowercase(Locale.ROOT)] }
             when {
                 item != null -> media += item
                 file.name.startsWith(TRASHED) -> trashed++
-                else -> { others += file; if (file.mime.startsWith("image/") || file.mime.startsWith("video/")) unindexed++ }
+                visual && !seesAll -> hidden++
+                else -> { others += file; if (visual) unindexed++ }
             }
         }
-        DeletePlan(entry, media.distinctBy { it.id }, others, unindexed, trashed, place != null)
+        DeletePlan(entry, media.distinctBy { it.id }, others, unindexed, trashed, place != null, hidden)
     }
 
     /** Löscht nur, was beim Prüfen gezeigt wurde und seither gleich ist; liefert die Zahl der gelöschten Dateien. */
@@ -64,10 +74,10 @@ class DeletePlanner(context: Context, private val volumes: (Context) -> Set<Stri
     }
 
     // Speicher und Pfad hinter einer Datei aus der Android-Ordnerauswahl; null bei Cloud-Anbietern und Sticks, die Android nicht als Mediathek führt
-    private fun place(uri: Uri): Pair<String, String>? {
+    private fun place(uri: Uri, mounted: Set<String>): Pair<String, String>? {
         if (uri.authority != "com.android.externalstorage.documents") return null
         val (volume, path) = documentPlace(runCatching { DocumentsContract.getDocumentId(uri) }.getOrNull() ?: return null) ?: return null
-        return if (volume in volumes(context)) volume to path else null
+        return if (volume in mounted) volume to path else null
     }
 
     private fun indexed(volume: String, folder: String): Map<String, GalleryMedia> {
@@ -78,7 +88,7 @@ class DeletePlanner(context: Context, private val volumes: (Context) -> Set<Stri
                 putString(android.content.ContentResolver.QUERY_ARG_SQL_SELECTION, "${MediaStore.MediaColumns.RELATIVE_PATH} LIKE ?")
                 putStringArray(android.content.ContentResolver.QUERY_ARG_SQL_SELECTION_ARGS, arrayOf(if (folder.isEmpty()) "%" else "$folder/%"))
             }
-            // Ohne Freigabe für Fotos oder Videos bleibt die Liste leer: die Dateien gelten dann als „andere“ und werden nur nach eigenem Häkchen gelöscht
+            // Ohne Freigabe für Fotos oder Videos bleibt die Liste leer: plan zählt die Dateien dann als hidden
             try {
                 context.contentResolver.query(mediaCollection(video, volume), columns, args, null)?.use { cursor ->
                     while (cursor.moveToNext()) {
