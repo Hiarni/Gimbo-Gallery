@@ -15,6 +15,10 @@
 ## 2.51.0
 - Change the capture date, for one photo or video or for many at once, optionally from the file name; the date is stored in the file and applies in other apps too
 - Save a still image from a video as a photo, in full resolution
+- New trash: grouped by "Expiring soon" and "Later", a tap opens the picture large, a long press selects, "Empty" sits at the top
+- Deleting asks briefly and clearly, with preview, count and size, and can be undone after sorting out and for duplicates too
+- Deleting a folder moves photos and videos to the trash, other files are only removed if you tick them
+- Light design is clearer and easier to read, labels and bars also fit small phones and tablets
 - Trash, archive and duplicates show how many items they hold in the shortcuts, the menu and the settings
 - Moving takes projects, unfinished edits, favorites, albums and the date along, even after an interruption
 - Very large libraries stay smooth, and the cloud backup keeps track of up to 100,000 photos and videos

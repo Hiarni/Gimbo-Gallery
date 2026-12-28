@@ -44,7 +44,7 @@ Swipe photo by photo like a card deck: **left** marks for deletion, **right** ke
 | :---: | :---: | :---: | :---: | :---: |
 | <img src=".github/screenshots/aussortieren.webp" width="160" alt="Sort out"> | <img src=".github/screenshots/serien.webp" width="160" alt="Bursts"> | <img src=".github/screenshots/fotos.webp" width="160" alt="Photos"> | <img src=".github/screenshots/alben.webp" width="160" alt="Albums"> | <img src=".github/screenshots/editor.webp" width="160" alt="Editor"> |
 
-<img src=".github/screenshots/querformat.webp" width="560" alt="Landscape: delete confirmation with the image on the left and details on the right">
+<img src=".github/screenshots/querformat.webp" width="560" alt="Landscape: trash with the confirmation before emptying">
 
 </div>
 
@@ -52,7 +52,7 @@ Swipe photo by photo like a card deck: **left** marks for deletion, **right** ke
 
 | Area | What it does |
 | :--- | :--- |
-| **Gallery** | Zoomable grid with sharp previews, dates and a scroll handle, month overview by pinching, Motion Photo playback, search, favorites, archive, trash with grid, sorting and expiry display, slideshow, "On this day" and "Random photo" widgets |
+| **Gallery** | Zoomable grid with sharp previews, dates and a scroll handle, month overview by pinching, Motion Photo playback, search, favorites, archive, trash with large view, groups by expiry and sorting, slideshow, "On this day" and "Random photo" widgets |
 | **Albums** | Custom albums and device folders, own sort order and covers, quick access |
 | **Photo editor** | Light, color, curves, masks, crop with perspective, text, brush, retouch, layers, filters |
 | **Video editor** | Trimming, multiple clips, speed, music, text, color, save a still image as a photo |
@@ -72,7 +72,7 @@ Swipe photo by photo like a card deck: **left** marks for deletion, **right** ke
 
 ## You can rely on it
 
-- Nothing is deleted without confirmation: you check every item in a large preview first and can deselect single ones. Deleted items go to the trash first.
+- Nothing is deleted without confirmation: you see the count and size first and can check every item and deselect single ones. Deleted items go to the trash first, whole folders included.
 - Overwriting backs up the original first and restores it after an error.
 - Export, copying, moving, backup and vault continue where they stopped after an interruption or restart. A full storage pauses the task instead of leaving anything half done.
 - Updates carry two signatures: the app only installs packages whose checksum is signed with the Gimbo release key, and Android also checks the APK signature. An update waits until export, copying, backup or vault work is done. More than 700 automated tests run on every change.

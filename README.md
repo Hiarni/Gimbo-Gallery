@@ -44,7 +44,7 @@ Foto für Foto wischen wie bei einem Kartenstapel: **links** zum Löschen vormer
 | :---: | :---: | :---: | :---: | :---: |
 | <img src=".github/screenshots/aussortieren.webp" width="160" alt="Aussortieren"> | <img src=".github/screenshots/serien.webp" width="160" alt="Serien"> | <img src=".github/screenshots/fotos.webp" width="160" alt="Fotos"> | <img src=".github/screenshots/alben.webp" width="160" alt="Alben"> | <img src=".github/screenshots/editor.webp" width="160" alt="Editor"> |
 
-<img src=".github/screenshots/querformat.webp" width="560" alt="Querformat: Rückfrage vor dem Löschen mit Bild links und Details rechts">
+<img src=".github/screenshots/querformat.webp" width="560" alt="Querformat: Papierkorb mit der Rückfrage vor dem Leeren">
 
 </div>
 
@@ -52,7 +52,7 @@ Foto für Foto wischen wie bei einem Kartenstapel: **links** zum Löschen vormer
 
 | Bereich | Was es tut |
 | :--- | :--- |
-| **Galerie** | Zoombares Raster mit scharfen Vorschaubildern, Datum und Ziehgriff, Monatsübersicht per Zusammenziehen, Motion Photos abspielen, Suche, Favoriten, Archiv, Papierkorb mit Raster, Sortierung und Fristanzeige, Diashow, Widgets „An diesem Tag“ und „Zufallsfoto“ |
+| **Galerie** | Zoombares Raster mit scharfen Vorschaubildern, Datum und Ziehgriff, Monatsübersicht per Zusammenziehen, Motion Photos abspielen, Suche, Favoriten, Archiv, Papierkorb mit Großansicht, Gruppen nach Frist und Sortierung, Diashow, Widgets „An diesem Tag“ und „Zufallsfoto“ |
 | **Alben** | Eigene Alben und Geräteordner, eigene Sortierung und Titelbilder, Schnellzugriff |
 | **Fotoeditor** | Licht, Farbe, Kurven, Masken, Zuschnitt mit Perspektive, Text, Pinsel, Retusche, Ebenen, Filter |
 | **Videoeditor** | Schnitt, mehrere Clips, Tempo, Musik, Text, Farbe, Standbild als Foto speichern |
@@ -72,7 +72,7 @@ Foto für Foto wischen wie bei einem Kartenstapel: **links** zum Löschen vormer
 
 ## Darauf ist Verlass
 
-- Nichts wird ohne Bestätigung gelöscht: Vorher prüfst du jedes Bild groß und kannst einzelne abwählen. Gelöschtes landet zuerst im Papierkorb.
+- Nichts wird ohne Bestätigung gelöscht: Du siehst vorher Anzahl und Größe und kannst jedes Bild einzeln prüfen und abwählen. Gelöschtes landet zuerst im Papierkorb, auch bei ganzen Ordnern.
 - Beim Überschreiben wird das Original vorher gesichert und nach einem Fehler wiederhergestellt.
 - Export, Kopieren, Verschieben, Sicherung und Tresor laufen nach einem Abbruch oder Neustart an derselben Stelle weiter. Voller Speicher hält an, statt etwas halb zu lassen.
 - Updates tragen zwei Signaturen: die App installiert nur Pakete, deren Prüfsumme mit dem Gimbo-Release-Schlüssel unterschrieben ist, und Android prüft zusätzlich die APK-Signatur. Ein Update wartet, bis Export, Kopieren, Sicherung oder Tresor fertig sind. Über 700 automatische Tests laufen bei jeder Änderung.

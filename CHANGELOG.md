@@ -15,6 +15,10 @@
 ## 2.51.0
 - Aufnahmedatum ändern, für ein Foto oder Video oder für viele auf einmal, auf Wunsch aus dem Dateinamen; das Datum steht danach in der Datei und gilt auch in anderen Apps
 - Standbild aus einem Video als Foto speichern, in voller Auflösung
+- Neuer Papierkorb: gruppiert nach „Läuft bald ab“ und „Später“, Antippen zeigt das Bild groß, Halten wählt aus, „Leeren“ steht oben
+- Löschen fragt kurz und klar nach, mit Vorschau, Anzahl und Größe, und lässt sich auch nach dem Aussortieren und bei Duplikaten rückgängig machen
+- Ordner löschen legt Fotos und Videos in den Papierkorb, andere Dateien verschwinden nur, wenn du es ankreuzt
+- Helles Design klarer und besser lesbar, Beschriftungen und Leisten passen auch auf kleinen Handys und Tablets
 - Papierkorb, Archiv und Duplikate zeigen im Schnellzugriff, im Menü und in den Einstellungen, wie viel darin liegt
 - Verschieben nimmt Projekte, begonnene Bearbeitungen, Favoriten, Alben und das Datum mit, auch nach einem Abbruch
 - Sehr große Bibliotheken bleiben flüssig, die Cloud-Sicherung verwaltet bis zu 100.000 Fotos und Videos
