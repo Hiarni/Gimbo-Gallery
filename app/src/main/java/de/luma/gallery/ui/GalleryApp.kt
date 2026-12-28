@@ -233,6 +233,7 @@ fun GalleryApp(vm: GalleryViewModel) {
     var runningBytes by rememberSaveable { mutableLongStateOf(0L) }
     // Bei sehr vielen Dateien fragt Android mehrmals; nach einem Prozessende dazwischen ist nur noch die Gesamtzahl bekannt
     var runningCount by rememberSaveable { mutableIntStateOf(0) }
+    var runningOthers by rememberSaveable { mutableIntStateOf(0) }
     var selection by remember { mutableStateOf(vm.gallerySelection) }
     SideEffect {vm.gallerySelection=selection}
     var batchIds by rememberSaveable { mutableStateOf<List<String>?>(null) }
@@ -254,7 +255,7 @@ fun GalleryApp(vm: GalleryViewModel) {
         vm.archive(ids,archive)
         uiScope.launch {
             val text=strings.getQuantityString(if(archive) R.plurals.archived_items else R.plurals.unarchived_items,ids.size,ids.size)
-            if(snackbar.showSnackbar(text,strings.getString(R.string.undo),duration=SnackbarDuration.Long)==SnackbarResult.ActionPerformed) vm.archive(ids,!archive)
+            if(snackbar.showLatest(text,strings.getString(R.string.undo))==SnackbarResult.ActionPerformed) vm.archive(ids,!archive)
         }
     }
     fun openArchive() {keepBackPage();creativeIds=null;archivedOpen=true;page=0;filter=MediaFilter.ALL;album=null;virtualAlbumId=null;importsOpen=false;selection=emptySet();headerOffset=0f}
@@ -395,8 +396,8 @@ fun GalleryApp(vm: GalleryViewModel) {
         val ok = partial || mediaActionSucceeded(confirmed, vm.lastMediaActionSucceeded, pending != null, runningIds.isNotEmpty())
         afterMediaAction(ok, pending?.action == MediaAction.RESTORE, partial)
         if (ok && pending != null) reportMediaAction(pending.action, done, origin, partial)
-        else if (mediaActionCutShort(confirmed, pending != null, runningCount)) uiScope.launch { snackbar.showSnackbar(strings.getString(R.string.action_interrupted_partly)) }
-        runningCount = 0
+        else if (mediaActionCutShort(confirmed, pending != null, runningCount, if (origin == ActionOrigin.FOLDER) runningOthers else 0)) uiScope.launch { snackbar.showSnackbar(strings.getString(R.string.action_interrupted_partly)) }
+        runningCount = 0; runningOthers = 0
     }
     lateinit var continueMediaAction: (android.content.IntentSender) -> Unit
     val trashLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
@@ -823,7 +824,7 @@ fun GalleryApp(vm: GalleryViewModel) {
                         filesOpen -> FileToolsScreen(onBack = { filesOpen = false;managedFolder=null;managedFolderAction=null }, onChanged = vm::refresh,requestedFolder=managedFolder,requestedAction=managedFolderAction,
                             useTrash=removalAction()==MediaAction.TRASH,changed=vm.filesChanged.collectAsStateWithLifecycle().value) {items,others->
                                 if(mediaRequest!=null || state.pendingMediaAction!=null) uiScope.launch {snackbar.showSnackbar(strings.getString(R.string.system_confirmation_busy))}
-                                else {vm.folderOthers=others;requestMediaAction(PendingMediaAction(MediaAction.TRASH,items),ActionOrigin.FOLDER)}
+                                else {vm.folderOthers=others;runningOthers=others.size;requestMediaAction(PendingMediaAction(MediaAction.TRASH,items),ActionOrigin.FOLDER)}
                             }
                         settingsOpen -> SettingsScreen(state, sortChoice = vm.sortChoice.collectAsStateWithLifecycle().value, onSort = vm::sortMedia, onPermissions = { permissionSetup = true }, onCancelBackup = vm::cancelBackup, onSaveArchive = { saveArchive() }, onReadArchive = { archiveReader.launch(arrayOf("application/zip", "application/octet-stream")) }, onBack = { settingsOpen = false; if (trashAfterSettings) trashOpen = true }, onSettings = vm::settings,
                             onImport = { importLauncher.launch(arrayOf("image/*", "video/*")) },
@@ -1197,8 +1198,8 @@ internal suspend fun SnackbarHostState.showLatest(message: String, action: Strin
     return showSnackbar(message, action, duration = if (action == null) SnackbarDuration.Short else SnackbarDuration.Long)
 }
 
-/** Bestätigt, aber nach einem Prozessende sind die übrigen Dateien einer mehrteiligen Anfrage nicht mehr bekannt. */
-internal fun mediaActionCutShort(confirmed: Boolean, pendingKnown: Boolean, count: Int) = confirmed && !pendingKnown && count > SYSTEM_REQUEST_LIMIT
+/** Bestätigt, aber nach einem Prozessende sind die übrigen Dateien einer mehrteiligen Anfrage oder die angekreuzten anderen Dateien nicht mehr bekannt. */
+internal fun mediaActionCutShort(confirmed: Boolean, pendingKnown: Boolean, count: Int, others: Int = 0) = confirmed && !pendingKnown && (count > SYSTEM_REQUEST_LIMIT || others > 0)
 
 internal fun mediaActionSucceeded(confirmed: Boolean, lastSucceeded: Boolean, pendingKnown: Boolean, running: Boolean) =
     confirmed && (lastSucceeded || !pendingKnown && running)

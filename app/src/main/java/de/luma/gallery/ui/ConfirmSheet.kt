@@ -154,7 +154,7 @@ internal fun DeleteEntrySheet(name: String, directory: Boolean, plan: DeletePlan
             strings.getString(R.string.no_trash_here).takeIf { !plan.trashHere },
             strings.getString(R.string.confirm_delete_hint)).joinToString(" "))
         if (!plan.complete) SheetWarning(strings.getString(R.string.folder_delete_unchecked))
-        if (plan.hidden > 0) SheetWarning(strings.getQuantityString(R.plurals.folder_delete_hidden, plan.hidden, plan.hidden))
+        if (plan.hidden > 0 && useTrash) SheetWarning(strings.getQuantityString(R.plurals.folder_delete_hidden, plan.hidden, plan.hidden))
         if (plan.trashed > 0) SheetWarning(strings.getQuantityString(R.plurals.folder_delete_in_trash, plan.trashed, plan.trashed))
     }
 }

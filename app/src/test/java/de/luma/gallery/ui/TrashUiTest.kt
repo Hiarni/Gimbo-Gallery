@@ -321,10 +321,15 @@ class TrashUiTest {
     }
 
     @Test fun limitedAccessAndHugeFoldersAreNamedBeforeDeleting() {
-        var plan by mutableStateOf(de.luma.gallery.data.DeletePlan(entry("Urlaub", android.provider.DocumentsContract.Document.MIME_TYPE_DIR), listOf(photo), trashHere = true, hidden = 2))
-        compose.setContent { MaterialTheme { DeleteEntrySheet("Urlaub", true, plan, true, {}, {}, {}) } }
+        var plan by mutableStateOf(de.luma.gallery.data.DeletePlan(entry("Urlaub", android.provider.DocumentsContract.Document.MIME_TYPE_DIR), listOf(photo), trashHere = true, hidden = 2)); var useTrash by mutableStateOf(true)
+        compose.setContent { MaterialTheme { DeleteEntrySheet("Urlaub", true, plan, useTrash, {}, {}, {}) } }
         compose.onNodeWithText("2 Fotos und Videos bleiben im Ordner", substring = true).assertExists()
-        compose.runOnIdle { plan = plan.copy(media = emptyList(), hidden = 0, complete = false) }
+        compose.runOnIdle { plan = plan.copy(media = emptyList()) }
+        compose.onNodeWithText("Mit vollem Zugriff", substring = true).assertExists()
+        // Papierkorb abgeschaltet: nicht mit ihm werben
+        compose.runOnIdle { useTrash = false }
+        compose.onNodeWithText("Mit vollem Zugriff", substring = true).assertDoesNotExist()
+        compose.runOnIdle { plan = plan.copy(hidden = 0, complete = false) }
         compose.onNodeWithText("Der Ordner ist zu groß", substring = true).assertExists()
         compose.onNodeWithText("Der Ordner ist leer.", substring = true).assertDoesNotExist()
         compose.onNodeWithText("Endgültig löschen").assertExists()
@@ -342,6 +347,7 @@ class TrashUiTest {
 
     @Test fun aLostMultiPartRequestIsReported() {
         assertTrue(mediaActionCutShort(true, false, 5000)); assertFalse(mediaActionCutShort(true, false, 2000))
+        assertTrue(mediaActionCutShort(true, false, 3, 2)); assertFalse(mediaActionCutShort(true, true, 3, 2))
         assertFalse(mediaActionCutShort(true, true, 5000)); assertFalse(mediaActionCutShort(false, false, 5000))
     }
 }

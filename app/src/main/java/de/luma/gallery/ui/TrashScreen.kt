@@ -75,8 +75,7 @@ fun TrashScreen(media: List<TrashMedia>, loading: Boolean, error: String?, acces
     val dueOf = remember(media) { media.associate { it.media.id to trashDue(it, retention.deadline(it.media)) } }
     val sorted = remember(media, sort, dueOf) { sortTrash(media, sort) { dueOf[it.media.id] } }
     val overdue = remember(media) { retention.due(media, now) }
-    // Sehr große Auswahl nicht sichern: der gespeicherte Zustand hat bei Android eine Obergrenze
-    var selected by rememberSaveable(stateSaver = androidx.compose.runtime.saveable.listSaver<List<String>, String>({ if (it.size <= 500) it else emptyList() }, { it })) { mutableStateOf(emptyList()) }
+    var selected by rememberIdList(boundedTransferIds) { emptyList() }
     val selectedSet = remember(selected) { selected.toHashSet() }
     val chosen = remember(sorted, selectedSet) { sorted.filter { it.media.id in selectedSet }.map { it.media } }
     // Nach Prozessende ist die Liste kurz leer, bevor sie neu lädt: dann die Auswahl behalten
