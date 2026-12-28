@@ -12,6 +12,24 @@
 
 </div>
 
+## 2.52.0
+- Deleting now always asks: with the "Manage media" permission Android no longer asks, so the gallery shows its own short question with a preview
+- Settings reorganized: four topics instead of twelve separate cards, only one group is open, its content scrolls into view by itself, and search still finds every option
+- The bottom bar stays visible in the settings, and on tablets and in landscape the settings have their own entry in the side bar
+- A short tick when switching pages and choosing options in the settings, and pages fade in gently
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Gallery@main/docs/badges/fix-en-2.svg" alt="2 bug fixes – Show list"></picture></summary>
+
+<br>
+
+| Area | What is better now |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Vault-EF4444?style=flat-square" alt="Vault"></picture> | “Discard task” now asks before shared copies are deleted |
+| <picture><img src="https://img.shields.io/badge/Settings-64748B?style=flat-square" alt="Settings"></picture> | Sliders for days and hours show whole numbers instead of “30.00” |
+
+</details>
+
 ## 2.51.0
 - Change the capture date, for one photo or video or for many at once, optionally from the file name; the date is stored in the file and applies in other apps too
 - Save a still image from a video as a photo, in full resolution

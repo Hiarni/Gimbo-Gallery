@@ -12,6 +12,24 @@
 
 </div>
 
+## 2.52.0
+- Löschen fragt jetzt immer nach: Hat die Galerie die Freigabe „Medien verwalten“, fragt Android nicht mehr, dann zeigt sie selbst eine kurze Rückfrage mit Vorschau
+- Einstellungen neu geordnet: vier Themen statt zwölf einzelner Karten, nur eine Gruppe ist offen, ihr Inhalt rollt von selbst ins Bild, und die Suche findet weiter jede Option
+- Die untere Leiste bleibt in den Einstellungen sichtbar, auf Tablets und im Querformat stehen die Einstellungen in der Seitenleiste
+- Kurzes Ticken beim Seitenwechsel und beim Auswählen in den Einstellungen, Seiten blenden sanft ein
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Gallery@main/docs/badges/fix-de-2.svg" alt="2 Fehlerbehebungen – Liste anzeigen"></picture></summary>
+
+<br>
+
+| Bereich | Was jetzt besser ist |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Tresor-EF4444?style=flat-square" alt="Tresor"></picture> | „Aufgabe verwerfen“ fragt jetzt nach, bevor geteilte Kopien gelöscht werden |
+| <picture><img src="https://img.shields.io/badge/Einstellungen-64748B?style=flat-square" alt="Einstellungen"></picture> | Regler für Tage und Stunden zeigen ganze Zahlen statt „30,00“ |
+
+</details>
+
 ## 2.51.0
 - Aufnahmedatum ändern, für ein Foto oder Video oder für viele auf einmal, auf Wunsch aus dem Dateinamen; das Datum steht danach in der Datei und gilt auch in anderen Apps
 - Standbild aus einem Video als Foto speichern, in voller Auflösung

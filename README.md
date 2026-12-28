@@ -40,9 +40,9 @@ Foto für Foto wischen wie bei einem Kartenstapel: **links** zum Löschen vormer
 
 <div align="center">
 
-| Aussortieren | Serien | Fotos | Alben | Editor |
-| :---: | :---: | :---: | :---: | :---: |
-| <img src=".github/screenshots/aussortieren.webp" width="160" alt="Aussortieren"> | <img src=".github/screenshots/serien.webp" width="160" alt="Serien"> | <img src=".github/screenshots/fotos.webp" width="160" alt="Fotos"> | <img src=".github/screenshots/alben.webp" width="160" alt="Alben"> | <img src=".github/screenshots/editor.webp" width="160" alt="Editor"> |
+| Aussortieren | Serien | Fotos | Alben | Editor | Einstellungen |
+| :---: | :---: | :---: | :---: | :---: | :---: |
+| <img src=".github/screenshots/aussortieren.webp" width="160" alt="Aussortieren"> | <img src=".github/screenshots/serien.webp" width="160" alt="Serien"> | <img src=".github/screenshots/fotos.webp" width="160" alt="Fotos"> | <img src=".github/screenshots/alben.webp" width="160" alt="Alben"> | <img src=".github/screenshots/editor.webp" width="160" alt="Editor"> | <img src=".github/screenshots/einstellungen.webp" width="160" alt="Einstellungen"> |
 
 <img src=".github/screenshots/querformat.webp" width="560" alt="Querformat: Papierkorb mit der Rückfrage vor dem Leeren">
 
@@ -58,7 +58,7 @@ Foto für Foto wischen wie bei einem Kartenstapel: **links** zum Löschen vormer
 | **Videoeditor** | Schnitt, mehrere Clips, Tempo, Musik, Text, Farbe, Standbild als Foto speichern |
 | **Ordnung** | Duplikate, Speicherübersicht, Aufnahmedatum ändern (auch aus dem Dateinamen), Ordner kopieren, verschieben und umbenennen, Collagen |
 | **Sicherheit** | Verschlüsselter Tresor, Teilen ohne Standort und verkleinert, ZIP- und Cloud-Sicherung |
-| **Bedienung** | Gesten frei belegbar, Hell, Dunkel oder Schwarz, Akzentfarbe, Schriftgröße, Tablet und Querformat samt Notch, Einstellungen mit Suche, Hinweise bei Updates und Problemen |
+| **Bedienung** | Gesten frei belegbar, Hell, Dunkel oder Schwarz, Akzentfarbe, Schriftgröße, Tablet und Querformat samt Notch, Einstellungen nach Themen mit Suche, Hinweise bei Updates und Problemen |
 | **Android** | Standard-Galerie für „Öffnen mit“, „Teilen“, Fotoauswahl und „Verwenden als“; Deutsch und Englisch |
 
 ## Was geht, was nicht
@@ -75,8 +75,8 @@ Foto für Foto wischen wie bei einem Kartenstapel: **links** zum Löschen vormer
 - Nichts wird ohne Bestätigung gelöscht: Du siehst vorher Anzahl und Größe und kannst jedes Bild einzeln prüfen und abwählen. Gelöschtes landet zuerst im Papierkorb, auch bei ganzen Ordnern.
 - Beim Überschreiben wird das Original vorher gesichert und nach einem Fehler wiederhergestellt.
 - Export, Kopieren, Verschieben, Sicherung und Tresor laufen nach einem Abbruch oder Neustart an derselben Stelle weiter. Voller Speicher hält an, statt etwas halb zu lassen.
-- Updates tragen zwei Signaturen: die App installiert nur Pakete, deren Prüfsumme mit dem Gimbo-Release-Schlüssel unterschrieben ist, und Android prüft zusätzlich die APK-Signatur. Ein Update wartet, bis Export, Kopieren, Sicherung oder Tresor fertig sind. Über 700 automatische Tests laufen bei jeder Änderung.
-- Kein Konto, keine Werbung, keine Telemetrie. Die App verbindet sich nur mit GitHub (Updates), abschaltbar unter Einstellungen → Updates.
+- Updates tragen zwei Signaturen: die App installiert nur Pakete, deren Prüfsumme mit dem Gimbo-Release-Schlüssel unterschrieben ist, und Android prüft zusätzlich die APK-Signatur. Ein Update wartet, bis Export, Kopieren, Sicherung oder Tresor fertig sind. Über 850 automatische Tests laufen bei jeder Änderung.
+- Kein Konto, keine Werbung, keine Telemetrie. Die App verbindet sich nur mit GitHub (Updates), abschaltbar unter Einstellungen → Update & Info.
 
 <p align="center"><img src="docs/banner.png" width="760" alt="Gimbo Galerie"></p>
 

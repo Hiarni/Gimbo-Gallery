@@ -40,9 +40,9 @@ Swipe photo by photo like a card deck: **left** marks for deletion, **right** ke
 
 <div align="center">
 
-| Sort out | Bursts | Photos | Albums | Editor |
-| :---: | :---: | :---: | :---: | :---: |
-| <img src=".github/screenshots/aussortieren.webp" width="160" alt="Sort out"> | <img src=".github/screenshots/serien.webp" width="160" alt="Bursts"> | <img src=".github/screenshots/fotos.webp" width="160" alt="Photos"> | <img src=".github/screenshots/alben.webp" width="160" alt="Albums"> | <img src=".github/screenshots/editor.webp" width="160" alt="Editor"> |
+| Sort out | Bursts | Photos | Albums | Editor | Settings |
+| :---: | :---: | :---: | :---: | :---: | :---: |
+| <img src=".github/screenshots/aussortieren.webp" width="160" alt="Sort out"> | <img src=".github/screenshots/serien.webp" width="160" alt="Bursts"> | <img src=".github/screenshots/fotos.webp" width="160" alt="Photos"> | <img src=".github/screenshots/alben.webp" width="160" alt="Albums"> | <img src=".github/screenshots/editor.webp" width="160" alt="Editor"> | <img src=".github/screenshots/einstellungen.webp" width="160" alt="Settings"> |
 
 <img src=".github/screenshots/querformat.webp" width="560" alt="Landscape: trash with the confirmation before emptying">
 
@@ -58,7 +58,7 @@ Swipe photo by photo like a card deck: **left** marks for deletion, **right** ke
 | **Video editor** | Trimming, multiple clips, speed, music, text, color, save a still image as a photo |
 | **Tidy up** | Duplicates, storage overview, change the capture date (also from the file name), copy, move and rename folders, collages |
 | **Security** | Encrypted vault, share without location and shrunk, ZIP and cloud backup |
-| **Handling** | Configurable gestures, light, dark or black, accent color, text size, tablet and landscape including notches, searchable settings, notices for updates and problems |
+| **Handling** | Configurable gestures, light, dark or black, accent color, text size, tablet and landscape including notches, searchable settings sorted by topic, notices for updates and problems |
 | **Android** | Default gallery for "Open with", "Share", photo picking and "Use as"; German and English |
 
 ## What works, what doesn't
@@ -75,8 +75,8 @@ Swipe photo by photo like a card deck: **left** marks for deletion, **right** ke
 - Nothing is deleted without confirmation: you see the count and size first and can check every item and deselect single ones. Deleted items go to the trash first, whole folders included.
 - Overwriting backs up the original first and restores it after an error.
 - Export, copying, moving, backup and vault continue where they stopped after an interruption or restart. A full storage pauses the task instead of leaving anything half done.
-- Updates carry two signatures: the app only installs packages whose checksum is signed with the Gimbo release key, and Android also checks the APK signature. An update waits until export, copying, backup or vault work is done. More than 700 automated tests run on every change.
-- No account, no ads, no telemetry. The app only connects to GitHub (updates), which you can turn off under Settings → Updates.
+- Updates carry two signatures: the app only installs packages whose checksum is signed with the Gimbo release key, and Android also checks the APK signature. An update waits until export, copying, backup or vault work is done. More than 850 automated tests run on every change.
+- No account, no ads, no telemetry. The app only connects to GitHub (updates), which you can turn off under Settings → Update & info.
 
 <p align="center"><img src="docs/banner.png" width="760" alt="Gimbo Gallery"></p>
 
