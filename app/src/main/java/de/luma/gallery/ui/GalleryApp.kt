@@ -742,7 +742,7 @@ fun GalleryApp(vm: GalleryViewModel) {
                 val shownPage=when {vaultOpen->"vault";collageIds!=null->"collage";reviewIds!=null->"review";duplicatesOpen->"duplicates";creativeOpen->"creative";trashOpen->"trash";filesOpen->"files";settingsOpen->"settings";projectsOpen->"projects";else->"page$page"}
                 val fade=remember {androidx.compose.animation.core.Animatable(1f)}
                 var lastPage by remember {mutableStateOf(shownPage)}
-                LaunchedEffect(shownPage) {if(lastPage!=shownPage) {lastPage=shownPage;fade.snapTo(0f);fade.animateTo(1f,androidx.compose.animation.core.tween(180))}}
+                LaunchedEffect(shownPage) {if(lastPage!=shownPage) {lastPage=shownPage;fade.snapTo(0f)};if(fade.value<1f) fade.animateTo(1f,androidx.compose.animation.core.tween(180))}
                 // Die seitliche Leiste reicht bis an den unteren Rand, nur ihr Inhalt hält Abstand
                 Row(Modifier.fillMaxSize()) {
                 if(wide && navShown) GalleryRail(if(settingsOpen || filter==MediaFilter.FAVORITES) -1 else page,padding.calculateBottomPadding(),settingsOpen,{if(!settingsOpen) tick();settingsOpen=true},::switchTo)

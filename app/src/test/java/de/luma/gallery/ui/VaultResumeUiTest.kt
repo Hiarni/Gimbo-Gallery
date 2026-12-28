@@ -34,4 +34,15 @@ class VaultResumeUiTest {
         // Ohne Fix bliebe es beim Hinweis auf die Freigabe und VaultController.resume liefe nie
         compose.onNodeWithText("Standortdaten",substring=true).assertDoesNotExist()
     }
+
+    // Verwerfen löscht geteilte Kopien, die noch nicht im Tresor liegen
+    @Test fun discardingATaskAsksFirst() {
+        VaultController.update {it.copy(unlocked=true,pending=true,operation="IMPORT",running=false,items=emptyList())}
+        compose.setContent {LumaTheme(AppSettings()) {VaultScreen(emptyList(),emptyList(),{}) {}}}
+        compose.onNodeWithText("Aufgabe verwerfen").performClick(); compose.waitForIdle()
+        compose.onNodeWithText("Aufgabe verwerfen?").assertExists()
+        compose.onNodeWithText("Abbrechen").performClick(); compose.waitForIdle()
+        compose.onNodeWithText("Aufgabe verwerfen?").assertDoesNotExist()
+        compose.runOnIdle {org.junit.Assert.assertTrue(VaultController.state.value.pending)}
+    }
 }
