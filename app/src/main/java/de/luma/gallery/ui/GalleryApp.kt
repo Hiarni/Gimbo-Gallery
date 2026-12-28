@@ -139,10 +139,14 @@ fun GalleryApp(vm: GalleryViewModel) {
     // Fotos aus der Mediathek kommen nur mit Standort-Freigabe vollständig an: vorher fragen. Gesichert, damit Drehen nicht doppelt fragt
     var inboxAsking by rememberSaveable {mutableStateOf(false)}
     var inboxAsked by rememberSaveable {mutableStateOf(false)}
-    val inboxLocation=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {inboxAsked=true;inboxAsking=false}
+    val inboxLocation=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        // Nach einem Prozessende sind die geteilten Dateien nicht mehr da: sagen statt still nichts tun
+        if(vm.vaultIncoming.value.isEmpty()) vm.interruptedNotice.value=strings.getString(R.string.vault_share_failed) else inboxAsked=true
+        inboxAsking=false
+    }
     LaunchedEffect(Unit) {combine(vm.vaultIncoming,snapshotFlow {inboxAsking}) {uris,asking->if(asking) emptyList() else uris}.collect {uris->
         if(uris.isEmpty()) return@collect
-        if(!inboxAsked && uris.any(de.luma.gallery.data.OriginalStreams::eligible) && ContextCompat.checkSelfPermission(context,Manifest.permission.ACCESS_MEDIA_LOCATION)!=PackageManager.PERMISSION_GRANTED) {
+        if(!inboxAsked && uris.any(de.luma.gallery.data.OriginalStreams::eligible) && !de.luma.gallery.data.OriginalStreams.located(context)) {
             inboxAsking=true
             try {inboxLocation.launch(Manifest.permission.ACCESS_MEDIA_LOCATION);return@collect} catch(_:Exception) {inboxAsking=false}
         }

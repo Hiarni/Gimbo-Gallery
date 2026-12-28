@@ -55,8 +55,10 @@ object VaultInbox {
             val file=File(folder,"${UUID.randomUUID()}-$name").also {created+=it;current=it}
             val declared=context.contentResolver.query(uri,arrayOf(OpenableColumns.SIZE),null,null,null)?.use {if(it.moveToFirst() && !it.isNull(0)) it.getLong(0) else null}
             require(declared==null || declared<=LIMIT)
-            // Ohne Standort-Freigabe käme die Datei ohne Aufnahmeort an, und der fehlte dann auch im Tresor
-            OriginalStreams.open(context,uri,strict=true,denied=de.luma.gallery.R.string.vault_location_required).use {input->file.outputStream().use {output->
+            // Ohne Standort-Freigabe käme die Datei ohne Aufnahmeort an, und der fehlte dann auch im Tresor.
+            // Nicht strict: eine Freigabe der anderen App gilt nur für genau diese Adresse, der Zusatz für das Original kann daran scheitern
+            if(OriginalStreams.eligible(uri) && !OriginalStreams.located(context)) de.luma.gallery.localization.messageError(de.luma.gallery.R.string.vault_location_required)
+            OriginalStreams.open(context,uri).use {input->file.outputStream().use {output->
                 val buffer=ByteArray(65536);var total=0L
                 while(true) {check();val count=input.read(buffer);if(count<0) break;total+=count;require(total<=LIMIT) {"too large"};output.write(buffer,0,count)}
             }}

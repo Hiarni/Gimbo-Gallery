@@ -65,8 +65,13 @@ class VaultInboxTest {
         assertTrue(VaultInbox.folder(app).listFiles().isNullOrEmpty())
         org.robolectric.Shadows.shadowOf(app).grantPermissions(permission)
         assertEquals(1, VaultInbox.receive(app, listOf(photo)).size)
+        // Nur ausgewählte Fotos freigegeben: die Freigabe der anderen App deckt die Adresse ohne Zusatz, nicht die mit
+        org.robolectric.shadows.ShadowContentResolver.registerProviderInternal("media", object : Shared() {
+            override fun openFile(uri: Uri, mode: String) = if (uri.getQueryParameter("requireOriginal") != null) throw SecurityException() else super.openFile(uri, mode)
+        }.apply { attachInfo(app, android.content.pm.ProviderInfo().apply { authority = "media" }) })
+        assertEquals(1, VaultInbox.receive(app, listOf(photo)).size)
     }
-    private class Shared : android.content.ContentProvider() {
+    private open class Shared : android.content.ContentProvider() {
         override fun onCreate() = true
         override fun getType(uri: Uri): String? = "image/jpeg"
         override fun openFile(uri: Uri, mode: String): android.os.ParcelFileDescriptor {
