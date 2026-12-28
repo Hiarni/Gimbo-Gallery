@@ -348,9 +348,10 @@ class TrashUiTest {
 
     @Test fun reloadingKeepsTheHeaderAndTheMenu() {
         compose.setContent { MaterialTheme { TrashScreen(listOf(TrashMedia(photo)), true, null, false, true, false, {}, {}, {}, { _, _ -> }) } }
-        compose.onNodeWithText("Leeren").assertExists()
+        // Sichtbar, aber gesperrt: die alte Liste kann eben zurückgeholte Fotos nennen
+        compose.onNodeWithText("Leeren").assertIsNotEnabled()
         compose.onNodeWithContentDescription("Mehr").performClick()
-        compose.onNodeWithText("Alle wiederherstellen").assertExists()
+        compose.onNodeWithText("Alle wiederherstellen").assertIsNotEnabled()
     }
 
     @Test fun limitedAccessAndHugeFoldersAreNamedBeforeDeleting() {

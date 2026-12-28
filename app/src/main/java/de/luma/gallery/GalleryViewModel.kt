@@ -628,7 +628,9 @@ class GalleryViewModel @JvmOverloads constructor(application: Application,
         val done = if (success) pending?.items.orEmpty() else pending?.items.orEmpty().take(actionDone)
         actionDone = 0; lastActionItems = done
         lastMediaActionSucceeded = pending != null && (success || done.isNotEmpty())
-        mutableState.update { it.copy(pendingMediaAction = null) }
+        // Zurückgeholtes und Gelöschtes sofort aus dem Papierkorb nehmen: bis zum Neuladen träfe „Leeren“ sonst eben gerettete Fotos
+        val left = if (done.isEmpty() || pending?.action == MediaAction.TRASH) emptySet() else done.mapTo(HashSet()) { it.id }
+        mutableState.update { it.copy(pendingMediaAction = null, trash = if (left.isEmpty()) it.trash else it.trash.filter { entry -> entry.media.id !in left }) }
         if(pending!=null) {
             if(done.isNotEmpty()) {
                 if(pending.action==MediaAction.TRASH && state.value.settings.trashDays>0) trashRetention.record(done,state.value.settings.trashDays)

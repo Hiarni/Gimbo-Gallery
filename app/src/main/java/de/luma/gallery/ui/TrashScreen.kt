@@ -94,6 +94,8 @@ fun TrashScreen(media: List<TrashMedia>, loading: Boolean, error: String?, acces
     val all = remember(sorted) { sorted.map { it.media } }
     // Auch beim Neuladen, solange die alte Liste dasteht: sonst rückten Menüzeilen unter dem Finger nach
     val ready = supported && error == null && media.isNotEmpty()
+    // Alles auf einmal nur mit frischer Liste: eine alte kann Fotos nennen, die längst wieder in der Galerie sind
+    val fresh = !busy && !loading
     val low = androidx.compose.ui.platform.LocalConfiguration.current.let { it.screenHeightDp < 480 && it.screenWidthDp > it.screenHeightDp }
     // Schmal oder mit großer Schrift bliebe für den Titel kein Platz: „Leeren“ und „Ansicht“ stehen dann im Menü
     val roomy = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp / androidx.compose.ui.platform.LocalDensity.current.fontScale >= 330
@@ -111,9 +113,9 @@ fun TrashScreen(media: List<TrashMedia>, loading: Boolean, error: String?, acces
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                 }
             }
-            if (selecting) TextButton(onClick = { selected = all.map { it.id } }, enabled = !busy && chosen.size < media.size) { Text(strings.getString(R.string.select_all)) }
+            if (selecting) TextButton(onClick = { selected = all.map { it.id } }, enabled = fresh && chosen.size < media.size) { Text(strings.getString(R.string.select_all)) }
             else {
-                if (ready && roomy) TextButton(onClick = { onAction(MediaAction.DELETE, all) }, enabled = !busy, contentPadding = PaddingValues(horizontal = 8.dp),
+                if (ready && roomy) TextButton(onClick = { onAction(MediaAction.DELETE, all) }, enabled = fresh, contentPadding = PaddingValues(horizontal = 8.dp),
                     colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) { Text(strings.getString(R.string.trash_empty_short)) }
                 Box {
                     if (ready && roomy) LabeledIconButton(LumaIcons.Grid, strings.getString(R.string.trash_view), { viewMenu = true }, active = viewMenu)
@@ -136,13 +138,13 @@ fun TrashScreen(media: List<TrashMedia>, loading: Boolean, error: String?, acces
                     DropdownMenu(moreMenu, { moreMenu = false }) {
                         if (ready) {
                             DropdownMenuItem({ Text(strings.getString(R.string.select_all)) }, { moreMenu = false; selected = all.map { it.id } },
-                                leadingIcon = { Icon(LumaIcons.CheckCircle, null) }, enabled = !busy)
+                                leadingIcon = { Icon(LumaIcons.CheckCircle, null) }, enabled = fresh)
                             DropdownMenuItem({ Text(strings.getString(R.string.trash_restore_all)) }, { moreMenu = false; onAction(MediaAction.RESTORE, all) },
-                                leadingIcon = { Icon(LumaIcons.Undo, null) }, enabled = !busy)
+                                leadingIcon = { Icon(LumaIcons.Undo, null) }, enabled = fresh)
                             if (!roomy) DropdownMenuItem({ Text(strings.getString(R.string.trash_view)) }, { moreMenu = false; viewMenu = true },
                                 leadingIcon = { Icon(LumaIcons.Grid, null) })
                             if (!roomy) DropdownMenuItem({ Text(strings.getString(R.string.trash_empty_all)) }, { moreMenu = false; onAction(MediaAction.DELETE, all) },
-                                leadingIcon = { Icon(LumaIcons.DeleteOutline, null) }, enabled = !busy,
+                                leadingIcon = { Icon(LumaIcons.DeleteOutline, null) }, enabled = fresh,
                                 colors = MenuDefaults.itemColors(textColor = MaterialTheme.colorScheme.error, leadingIconColor = MaterialTheme.colorScheme.error))
                         }
                         DropdownMenuItem({ Text(strings.getString(R.string.refresh)) }, { moreMenu = false; onRefresh() },
@@ -185,7 +187,7 @@ fun TrashScreen(media: List<TrashMedia>, loading: Boolean, error: String?, acces
                     // Hinweis auf die Frist; Überfälliges löscht die App nie von selbst, sie bietet es hier an
                     val notice: @Composable () -> Unit = {
                         if (overdue.isNotEmpty()) TrashNotice(strings.getQuantityString(R.plurals.trash_overdue, overdue.size, overdue.size),
-                            strings.getString(R.string.permanently_delete), { onAction(MediaAction.DELETE, overdue) }, !busy, urgent = true)
+                            strings.getString(R.string.permanently_delete), { onAction(MediaAction.DELETE, overdue) }, fresh, urgent = true)
                         else TrashNotice(if (days in 1..29) strings.getQuantityString(R.plurals.trash_info_days, days, days) else strings.getString(R.string.trash_info),
                             strings.getString(R.string.trash_change_period), onPeriod, true)
                     }

@@ -74,6 +74,19 @@ class TrashViewModelTest {
         } finally { docs.folder.deleteRecursively() }
     }
 
+    // Bis zum Neuladen stand das zurückgeholte Foto noch im Papierkorb: „Leeren“ hätte es endgültig gelöscht
+    @Test fun aRestoredPhotoLeavesTheTrashBeforeItIsReloaded() = runBlocking {
+        provider.rows += TrashRepositoryTest.Row(1, trashed = true); provider.rows += TrashRepositoryTest.Row(2, trashed = true)
+        vm.refreshTrash(); await { vm.state.value.trash.size == 2 && !vm.state.value.trashLoading && !vm.state.value.loading }
+        val restored = vm.state.value.trash.first().media
+        val gate = java.util.concurrent.CountDownLatch(1); provider.gate = gate
+        try {
+            assertNotNull(vm.prepareMediaAction(MediaAction.RESTORE, listOf(restored)))
+            vm.completeMediaAction(true)
+            assertEquals(1, vm.state.value.trash.size); assertFalse(vm.state.value.trash.any { it.media.id == restored.id })
+        } finally { gate.countDown(); provider.gate = null }
+    }
+
     // Aussortieren mit „Favorit“ auf ein schon favorisiertes Foto: favoriteAll schaltet um, die Marke darf den Favoriten nicht entfernen
     @Test fun reviewFavoritesNeverRemoveExistingFavorites() {
         vm.favoriteAll(setOf("a"))
