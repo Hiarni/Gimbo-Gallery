@@ -44,6 +44,8 @@ internal fun hashStream(input: java.io.InputStream, copyTo: java.io.OutputStream
 internal suspend fun hashWhileActive(input: java.io.InputStream, copyTo: java.io.OutputStream? = null): DocumentTools.Fingerprint {
     val job = currentCoroutineContext(); return hashStream(input, copyTo) { job.ensureActive() }
 }
+// Vor dem Löschen eines Originals: die Kopie liegt sonst womöglich nur im Zwischenspeicher und wäre bei leerem Akku verloren. Anbieter über eine Pipe können das nicht
+internal fun syncToDisk(output: java.io.OutputStream) { output.flush(); try { (output as? java.io.FileOutputStream)?.fd?.sync() } catch (_: java.io.SyncFailedException) {} }
 internal fun releaseUnusedPermission(context: Context, uri: Uri?, ignoreOpen: Boolean = false) {
     if (uri == null || uri.scheme != "content") return
     val resolver = context.contentResolver
@@ -154,7 +156,7 @@ class DocumentTools(context: Context) {
         var verified = false
         try {
             val expected = OriginalStreams.open(context, source.uri, strict).use { input ->
-                resolver.openOutputStream(created, "wt")?.use { output -> hashWhileActive(input, output) } ?: throw java.io.IOException()
+                resolver.openOutputStream(created, "wt")?.use { output -> hashWhileActive(input, output).also { if (strict) syncToDisk(output) } } ?: throw java.io.IOException()
             }
             requireMessage(expected == fingerprint(created, strict), R.string.copy_verification_failed)
             currentCoroutineContext().ensureActive()

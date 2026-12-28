@@ -160,6 +160,22 @@ class ResumableTransferTest {
         engine().run(saved){}
         assertArrayEquals(byteArrayOf(7),planned.value.file!!.readBytes())
     }
+    // Kopie fertig, aber noch nicht vermerkt, und die Quelle danach gelöscht: die Kopie ist die einzige und bleibt
+    @Test fun aCopyWhoseSourceIsGoneSurvivesResumingAndDiscarding()=runBlocking {
+        provider.addFolder("folder","root","Folder");provider.add("a","folder","A.jpg",byteArrayOf(1,2));provider.add("b","folder","B.jpg",byteArrayOf(3))
+        engine().run(task("folder")){}
+        val saved=TransferJournal(context).read()!!;saved.verified=false
+        val node=saved.nodes.single{it.name=="A.jpg"};node.hash=null
+        val copy=DocumentsContract.getDocumentId(Uri.parse(node.target))
+        assertEquals(listOf(node.target),TransferController.partialTargets(context,saved))
+        provider.records.remove("a")
+        assertTrue(TransferController.partialTargets(context,saved).isEmpty())
+        engine().run(saved){}
+        assertArrayEquals(byteArrayOf(1,2),provider.records.getValue(copy).file!!.readBytes())
+        // Eine leere, nur angelegte Datei darf weg
+        node.target=uri(copy).toString();provider.records.getValue(copy).file!!.writeBytes(ByteArray(0))
+        assertEquals(1,TransferController.partialTargets(context,saved).size)
+    }
     @Test fun lossOfTheJournalAfterCreatingFilesAdoptsThemByTheirPlannedNames()=runBlocking {
         provider.addFolder("folder","root","Folder");provider.add("a","folder","A.jpg",byteArrayOf(1));provider.add("b","folder","B.jpg",byteArrayOf(2))
         provider.add("taken","target","Folder",byteArrayOf(3))

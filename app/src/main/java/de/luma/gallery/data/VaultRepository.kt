@@ -145,6 +145,7 @@ class VaultRepository(context:Context) {
             dataSource(key,item).use {source->context.contentResolver.openOutputStream(target)?.use {output->
                 var position=0L;val buffer=ByteArray(65536)
                 while(position<source.size) {ensureActive();val count=source.readAt(position,buffer,0,buffer.size);require(count>0);output.write(buffer,0,count);position+=count}
+                syncToDisk(output)
             } ?: error("Destination unavailable")}
             ensureActive()
             require(context.contentResolver.update(target,android.content.ContentValues().apply {put(android.provider.MediaStore.MediaColumns.IS_PENDING,0)},null,null)==1)

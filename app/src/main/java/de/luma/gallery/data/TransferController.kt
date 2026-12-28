@@ -82,7 +82,8 @@ object TransferController {
         val tools = DocumentTools(context); val listings = HashMap<String, List<DocumentEntry>>()
         val owned = task.nodes.mapNotNullTo(HashSet()) { it.target }
         return task.nodes.filter { !it.directory && it.hash == null }.mapNotNull { node ->
-            node.target ?: node.targetName?.let { name ->
+            // Ist die Quelle fort, kann die Kopie die einzige sein: nur eine leere verwerfen
+            node.target?.takeIf { runCatching { tools.find(Uri.parse(node.source)) != null || tools.find(Uri.parse(it))?.size == 0L }.getOrDefault(false) } ?: node.targetName?.takeIf { node.target == null }?.let { name ->
                 val parent = if (node.parent < 0) task.destination else task.nodes[node.parent].target ?: return@mapNotNull null
                 val listed = listings.getOrPut(parent) { runCatching { tools.children(Uri.parse(parent)) }.getOrDefault(emptyList()) }
                 // Ist die Quelle fort, kann die Datei die vom Nutzer selbst hierher verschobene einzige Kopie sein; eine fremde Datei gleichen Namens bleibt ebenso

@@ -100,7 +100,8 @@ internal class ResumableTransfer(private val context: Context, private val check
             // Kopieren: was inzwischen gelöscht wurde, auslassen und am Ende melden, sonst scheiterte jede Wiederaufnahme daran
             if (!task.move && node.parent >= 0 && node.hash == null && (node.skipped || task.nodes[node.parent].skipped || (node.target == null || !node.directory) && !exists(task, index) && tools.find(Uri.parse(node.source)) == null)) {
                 if (!node.skipped) withContext(NonCancellable) {
-                    node.target?.let { partial -> runCatching { DocumentsContract.deleteDocument(resolver, Uri.parse(partial)) } }
+                    // Ohne Quelle kann die Kopie die einzige sein (fertig, aber noch nicht vermerkt): nur eine leere löschen
+                    node.target?.let { partial -> runCatching { if (tools.find(Uri.parse(partial))?.size == 0L) DocumentsContract.deleteDocument(resolver, Uri.parse(partial)) } }
                     node.target = null; node.skipped = true; save(task, false)
                 }
                 continue
@@ -140,7 +141,7 @@ internal class ResumableTransfer(private val context: Context, private val check
 
                 // Prüfsumme der Quelle beim Kopieren bilden, wie DocumentTools.copyVerified: ein Lesedurchgang weniger
                 val expected = resolver.openInputStream(Uri.parse(node.source))?.use { input ->
-                    resolver.openOutputStream(target, "wt")?.use { output -> hashWhileActive(input, output) } ?: throw java.io.IOException()
+                    resolver.openOutputStream(target, "wt")?.use { output -> hashWhileActive(input, output).also { if (task.move) syncToDisk(output) } } ?: throw java.io.IOException()
                 } ?: throw java.io.IOException()
                 requireMessage(tools.fingerprint(target) == expected, R.string.copy_verification_failed)
                 // Wuchs oder schrumpfte die Quelle während des Lesens, wäre die Kopie ein Zwischenstand; beim Fortsetzen wird neu kopiert.
