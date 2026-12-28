@@ -2,11 +2,15 @@ package de.luma.gallery.ui
 
 import android.net.Uri
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.ui.test.*
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import de.luma.gallery.model.*
+import kotlinx.coroutines.async
+import kotlinx.coroutines.yield
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
@@ -91,7 +95,7 @@ class TrashUiTest {
     @Test fun viewerActsOnTheShownMediumAndClosesAfterTheLastOne() {
         var requested: PendingMediaAction? = null; var closed = 0
         var items by mutableStateOf(listOf(TrashMedia(photo), TrashMedia(photo.copy(id = "3", name = "G.jpg"))))
-        compose.setContent { MaterialTheme { TrashViewer(items, "3", TrashSort.EXPIRES, false, false, { closed++ }) { a, i -> requested = PendingMediaAction(a, i) } } }
+        compose.setContent { MaterialTheme { TrashViewer(items, "3", TrashSort.EXPIRES, false, false, false, { closed++ }) { a, i -> requested = PendingMediaAction(a, i) } } }
         compose.onNodeWithText("G.jpg").assertExists(); compose.onNodeWithText("2 / 2").assertExists()
         compose.onNodeWithTag("trash_pager").performTouchInput { swipeRight() }
         compose.onNodeWithText("Foto.jpg").assertExists()
@@ -306,5 +310,38 @@ class TrashUiTest {
         compose.onNodeWithText("An diesem Speicherort gibt es keinen Papierkorb.", substring = true).assertExists()
         compose.onNodeWithText("Auch 3 Dateien aus dem Papierkorb", substring = true).assertExists()
         compose.onNodeWithText("In den Papierkorb").assertDoesNotExist()
+    }
+
+    @Test fun theLargeViewLeavesWhenTheTrashStaysEmptyAfterLoading() {
+        var closed = 0; var loading by mutableStateOf(false)
+        compose.setContent { MaterialTheme { TrashViewer(emptyList(), "3", TrashSort.EXPIRES, false, false, loading, { closed++ }) { _, _ -> } } }
+        compose.waitForIdle(); assertEquals("noch nicht geladen", 0, closed)
+        compose.runOnIdle { loading = true }; compose.waitForIdle(); assertEquals(0, closed)
+        compose.runOnIdle { loading = false }; compose.waitForIdle(); assertEquals(1, closed)
+    }
+
+    @Test fun limitedAccessAndHugeFoldersAreNamedBeforeDeleting() {
+        var plan by mutableStateOf(de.luma.gallery.data.DeletePlan(entry("Urlaub", android.provider.DocumentsContract.Document.MIME_TYPE_DIR), listOf(photo), trashHere = true, hidden = 2))
+        compose.setContent { MaterialTheme { DeleteEntrySheet("Urlaub", true, plan, true, {}, {}, {}) } }
+        compose.onNodeWithText("2 Fotos und Videos bleiben im Ordner", substring = true).assertExists()
+        compose.runOnIdle { plan = plan.copy(media = emptyList(), hidden = 0, complete = false) }
+        compose.onNodeWithText("Der Ordner ist zu groß", substring = true).assertExists()
+        compose.onNodeWithText("Der Ordner ist leer.", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("Endgültig löschen").assertExists()
+    }
+
+    @Test fun undoAlwaysBelongsToTheLatestAction() = kotlinx.coroutines.runBlocking {
+        val host = SnackbarHostState()
+        val first = async { host.showLatest("A", "Rückgängig") }; yield()
+        assertEquals("A", host.currentSnackbarData?.visuals?.message)
+        val second = async { host.showLatest("B", "Rückgängig") }
+        assertEquals(SnackbarResult.Dismissed, first.await()); yield()
+        assertEquals("B", host.currentSnackbarData?.visuals?.message)
+        host.currentSnackbarData!!.performAction(); assertEquals(SnackbarResult.ActionPerformed, second.await())
+    }
+
+    @Test fun aLostMultiPartRequestIsReported() {
+        assertTrue(mediaActionCutShort(true, false, 5000)); assertFalse(mediaActionCutShort(true, false, 2000))
+        assertFalse(mediaActionCutShort(true, true, 5000)); assertFalse(mediaActionCutShort(false, false, 5000))
     }
 }

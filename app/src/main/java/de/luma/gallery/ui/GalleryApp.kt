@@ -231,6 +231,8 @@ fun GalleryApp(vm: GalleryViewModel) {
     var runningIds by rememberIdList(boundedTransferIds) { emptyList() }
     // Größe der laufenden Dateiaktion für die Aussortier-Bilanz; vorher erfassen, danach fehlen die Dateien in der Bibliothek
     var runningBytes by rememberSaveable { mutableLongStateOf(0L) }
+    // Bei sehr vielen Dateien fragt Android mehrmals; nach einem Prozessende dazwischen ist nur noch die Gesamtzahl bekannt
+    var runningCount by rememberSaveable { mutableIntStateOf(0) }
     var selection by remember { mutableStateOf(vm.gallerySelection) }
     SideEffect {vm.gallerySelection=selection}
     var batchIds by rememberSaveable { mutableStateOf<List<String>?>(null) }
@@ -380,8 +382,8 @@ fun GalleryApp(vm: GalleryViewModel) {
         val message = if (origin == ActionOrigin.MOVE && !partial) strings.getString(R.string.move_originals_removed) else mediaActionMessage(context, strings, action, done.size, done.sumOf { it.size.coerceAtLeast(0) }, partial)
         uiScope.launch {
             if (action == MediaAction.TRASH) {
-                if (snackbar.showSnackbar(message, strings.getString(R.string.undo), duration = SnackbarDuration.Long) == SnackbarResult.ActionPerformed) undoTrash = done to (origin == ActionOrigin.REVIEW)
-            } else snackbar.showSnackbar(message)
+                if (snackbar.showLatest(message, strings.getString(R.string.undo)) == SnackbarResult.ActionPerformed) undoTrash = done to (origin == ActionOrigin.REVIEW)
+            } else snackbar.showLatest(message)
         }
         if (action != MediaAction.RESTORE && PermissionSetup.manageOffer(context)) { PermissionSetup.manageOffered(context); manageOffer = true }
     }
@@ -393,6 +395,8 @@ fun GalleryApp(vm: GalleryViewModel) {
         val ok = partial || mediaActionSucceeded(confirmed, vm.lastMediaActionSucceeded, pending != null, runningIds.isNotEmpty())
         afterMediaAction(ok, pending?.action == MediaAction.RESTORE, partial)
         if (ok && pending != null) reportMediaAction(pending.action, done, origin, partial)
+        else if (mediaActionCutShort(confirmed, pending != null, runningCount)) uiScope.launch { snackbar.showSnackbar(strings.getString(R.string.action_interrupted_partly)) }
+        runningCount = 0
     }
     lateinit var continueMediaAction: (android.content.IntentSender) -> Unit
     val trashLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
@@ -807,7 +811,7 @@ fun GalleryApp(vm: GalleryViewModel) {
                             keepBackPage();creativeIds=media.map {it.id};creativeTitle=title;creativeOpen=false;selection=emptySet();page=0;filter=MediaFilter.ALL;album=null;virtualAlbumId=null;importsOpen=false;archivedOpen=false;headerOffset=0f
                         }
                         trashOpen && trashItem != null -> TrashViewer(state.trash, trashItem.orEmpty(), state.settings.trashSort, state.settingsReady && state.settings.autoPlayVideos,
-                            state.pendingMediaAction != null, onBack = { trashItem = null }, onAction = { action, items -> requestMediaAction(PendingMediaAction(action, items)) })
+                            state.pendingMediaAction != null, state.trashLoading, onBack = { trashItem = null }, onAction = { action, items -> requestMediaAction(PendingMediaAction(action, items)) })
                         trashOpen -> TrashScreen(state.trash, state.trashLoading, state.trashError,
                             state.trashAccessLimited || !hasFullAccess, Build.VERSION.SDK_INT >= 30,
                             state.pendingMediaAction != null, onBack = { trashOpen = false },
@@ -1022,7 +1026,7 @@ fun GalleryApp(vm: GalleryViewModel) {
                         if(items!=null && items.isNotEmpty()) {
                             val busy=vm.state.value.exporting || vm.state.value.pendingMediaAction!=null
                             // Läuft schon eine Aktion, gehören Herkunft und IDs ihr; die neue wird ohnehin abgelehnt (Hinweis kommt vom ViewModel)
-                            if(!busy) {runningOrigin=origin;runningIds=items.map {it.id};runningBytes=items.sumOf {it.size.coerceAtLeast(0)}}
+                            if(!busy) {runningOrigin=origin;runningCount=items.size;runningIds=items.map {it.id};runningBytes=items.sumOf {it.size.coerceAtLeast(0)}}
                             val started=if(Build.VERSION.SDK_INT==29 && pending.action==MediaAction.DELETE) vm.startLegacyDelete(items)
                             else vm.prepareMediaAction(pending.action, items)?.let { sender ->
                                 try { trashLauncher.launch(IntentSenderRequest.Builder(sender).build()) }
@@ -1187,6 +1191,15 @@ private fun AppHeader(title: String?, onTrash:()->Unit, onSettings: () -> Unit, 
 
 // Nach dem Systemdialog: nur dann gelten Folgeaktionen (Marken des Aussortierens, Bilanz, Entwurf löschen).
 // Nach Prozessende fehlt pending; dann zählt die bestätigte, noch laufende Aktion selbst
+/** Meldung zur letzten Aktion; ein noch sichtbares „Rückgängig“ der vorigen weicht, sonst träfe der Knopf das falsche Medium. */
+internal suspend fun SnackbarHostState.showLatest(message: String, action: String? = null): SnackbarResult {
+    currentSnackbarData?.takeIf { it.visuals.actionLabel != null }?.dismiss()
+    return showSnackbar(message, action, duration = if (action == null) SnackbarDuration.Short else SnackbarDuration.Long)
+}
+
+/** Bestätigt, aber nach einem Prozessende sind die übrigen Dateien einer mehrteiligen Anfrage nicht mehr bekannt. */
+internal fun mediaActionCutShort(confirmed: Boolean, pendingKnown: Boolean, count: Int) = confirmed && !pendingKnown && count > SYSTEM_REQUEST_LIMIT
+
 internal fun mediaActionSucceeded(confirmed: Boolean, lastSucceeded: Boolean, pendingKnown: Boolean, running: Boolean) =
     confirmed && (lastSucceeded || !pendingKnown && running)
 

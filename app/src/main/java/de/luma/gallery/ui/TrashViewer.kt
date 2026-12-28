@@ -30,7 +30,7 @@ import de.luma.gallery.model.*
 
 /** Medium aus dem Papierkorb groß ansehen und durchblättern; wiederherstellen oder löschen geht direkt von hier. */
 @Composable
-internal fun TrashViewer(media: List<TrashMedia>, start: String, sort: TrashSort, autoPlay: Boolean, busy: Boolean, onBack: () -> Unit, onAction: (MediaAction, List<GalleryMedia>) -> Unit) {
+internal fun TrashViewer(media: List<TrashMedia>, start: String, sort: TrashSort, autoPlay: Boolean, busy: Boolean, loading: Boolean, onBack: () -> Unit, onAction: (MediaAction, List<GalleryMedia>) -> Unit) {
     val strings = appStrings()
     val context = LocalContext.current
     val retention = remember(context) { de.luma.gallery.data.TrashRetention(context) }
@@ -38,9 +38,10 @@ internal fun TrashViewer(media: List<TrashMedia>, start: String, sort: TrashSort
     val sorted = remember(media, sort) { sortTrash(media, sort) { trashDue(it, retention.deadline(it.media)) } }
     val leave by rememberUpdatedState(onBack)
     androidx.activity.compose.BackHandler { leave() }
-    // Das letzte Medium ist wiederhergestellt oder gelöscht: zurück zur Übersicht. Beim Neuladen nach einem Prozessende ist die Liste nur kurz leer
-    var seen by remember { mutableStateOf(false) }
-    LaunchedEffect(sorted.isEmpty()) { if (sorted.isNotEmpty()) seen = true else if (seen) leave() }
+    // Das letzte Medium ist wiederhergestellt oder gelöscht: zurück zur Übersicht. Beim Neuladen nach einem Prozessende ist die Liste nur kurz leer,
+    // bleibt sie es nach dem Laden (anderswo geleert, Ladefehler), geht es ebenfalls zurück
+    var loaded by remember { mutableStateOf(false) }
+    LaunchedEffect(sorted.isEmpty(), loading) { if (sorted.isNotEmpty() || loading) loaded = true else if (loaded) leave() }
     if (sorted.isEmpty()) { Box(Modifier.fillMaxSize().background(Color.Black)); return }
     LightSystemIcons()
     var controls by rememberSaveable { mutableStateOf(true) }
