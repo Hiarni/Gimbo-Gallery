@@ -329,6 +329,7 @@ class TrashUiTest {
         // Papierkorb abgeschaltet: nicht mit ihm werben
         compose.runOnIdle { useTrash = false }
         compose.onNodeWithText("Mit vollem Zugriff", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("Der Ordner ist leer.", substring = true).assertDoesNotExist()
         compose.runOnIdle { plan = plan.copy(hidden = 0, complete = false) }
         compose.onNodeWithText("Der Ordner ist zu groß", substring = true).assertExists()
         compose.onNodeWithText("Der Ordner ist leer.", substring = true).assertDoesNotExist()

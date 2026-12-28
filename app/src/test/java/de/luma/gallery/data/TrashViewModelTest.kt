@@ -53,6 +53,27 @@ class TrashViewModelTest {
         while (!condition()) delay(10)
     }
 
+    // „Dateien“: das Häkchen für andere Dateien gilt nur, wenn der Papierkorb-Schritt davor geklappt hat
+    @Test fun otherFilesStayWhenTheTrashStepFailed() = runBlocking {
+        val app = RuntimeEnvironment.getApplication(); val authority = "com.android.externalstorage.documents"
+        val docs = DocumentToolsTest.TestProvider()
+        docs.attachInfo(app, ProviderInfo().apply { this.authority = authority; exported = true; grantUriPermissions = true
+            readPermission = android.Manifest.permission.MANAGE_DOCUMENTS; writePermission = android.Manifest.permission.MANAGE_DOCUMENTS })
+        ShadowContentResolver.registerProviderInternal(authority, docs)
+        try {
+            docs.records.clear(); docs.addFolder("primary:DCIM", "none", "DCIM")
+            val id = "primary:DCIM/Notiz.pdf"
+            docs.records[id] = DocumentToolsTest.TestProvider.Record("Notiz.pdf", "application/pdf", "primary:DCIM", java.io.File(docs.folder, "Notiz.pdf").apply { writeText("x") })
+            val tree = android.provider.DocumentsContract.buildTreeDocumentUri(authority, "primary:DCIM")
+            val note = DocumentTools(app).describe(android.provider.DocumentsContract.buildDocumentUriUsingTree(tree, id))
+            vm.folderOthers = listOf(note); vm.finishFolderDelete(false)
+            assertTrue(vm.folderOthers.isEmpty()); vm.finishFolderDelete(true)
+            assertEquals(2L, vm.filesChanged.value); assertNotNull(docs.records[id])
+            vm.folderOthers = listOf(note); vm.finishFolderDelete(true); await { vm.filesChanged.value == 3L }
+            assertNull(docs.records[id])
+        } finally { docs.folder.deleteRecursively() }
+    }
+
     // Aussortieren mit „Favorit“ auf ein schon favorisiertes Foto: favoriteAll schaltet um, die Marke darf den Favoriten nicht entfernen
     @Test fun reviewFavoritesNeverRemoveExistingFavorites() {
         vm.favoriteAll(setOf("a"))

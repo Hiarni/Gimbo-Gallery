@@ -33,6 +33,8 @@ class DeletePlanner(context: Context, private val fullAccess: (Context) -> Boole
     suspend fun plan(entry: DocumentEntry): DeletePlan = withContext(Dispatchers.IO) {
         val mounted = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) volumes(context) else emptySet()
         val place = place(entry.uri, mounted)
+        // Vor dem Lesen der Mediathek: ein währenddessen erteilter Zugriff darf Unsichtbares nicht zu „anderen Dateien“ machen
+        val seesAll = place == null || fullAccess(context)
         val known = place?.let { indexed(it.first, if (entry.directory) it.second else it.second.substringBeforeLast('/', "")) }.orEmpty()
         val files = mutableListOf<DocumentEntry>()
         if (entry.directory) {
@@ -46,7 +48,6 @@ class DeletePlanner(context: Context, private val fullAccess: (Context) -> Boole
             }
         } else files += entry
         val media = mutableListOf<GalleryMedia>(); val others = mutableListOf<DocumentEntry>(); var trashed = 0; var unindexed = 0; var hidden = 0
-        val seesAll = place == null || fullAccess(context)
         files.forEach { file ->
             currentCoroutineContext().ensureActive()
             val visual = file.mime.startsWith("image/") || file.mime.startsWith("video/")
@@ -80,7 +81,7 @@ class DeletePlanner(context: Context, private val fullAccess: (Context) -> Boole
         return if (volume in mounted) volume to path else null
     }
 
-    private fun indexed(volume: String, folder: String): Map<String, GalleryMedia> {
+    private suspend fun indexed(volume: String, folder: String): Map<String, GalleryMedia> {
         val result = HashMap<String, GalleryMedia>()
         for (video in listOf(false, true)) {
             val columns = arrayOf(MediaStore.MediaColumns._ID, MediaStore.MediaColumns.DISPLAY_NAME, MediaStore.MediaColumns.RELATIVE_PATH, MediaStore.MediaColumns.SIZE)
@@ -92,6 +93,7 @@ class DeletePlanner(context: Context, private val fullAccess: (Context) -> Boole
             try {
                 context.contentResolver.query(mediaCollection(video, volume), columns, args, null)?.use { cursor ->
                     while (cursor.moveToNext()) {
+                        currentCoroutineContext().ensureActive()
                         val name = cursor.getString(1) ?: continue
                         val path = cursor.getString(2).orEmpty().trim('/')
                         // LIKE kennt Platzhalter: „_“ und „%“ im Ordnernamen träfen sonst auch Nachbarordner

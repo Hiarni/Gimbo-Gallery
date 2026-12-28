@@ -79,6 +79,13 @@ class DeletePlannerTest {
         assertEquals(listOf("Notiz.pdf"), plan.others.map { it.name }); assertEquals(1, plan.hidden); assertEquals(0, plan.unindexed)
     }
 
+    // Android 14 „Nur ausgewählte Fotos“ gilt nicht als voller Zugriff
+    @Test fun onlySelectedPhotosCountAsLimitedAccess() = runBlocking {
+        org.robolectric.Shadows.shadowOf(app).grantPermissions(android.Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED)
+        val plan = DeletePlanner(app) { setOf("external_primary") }.plan(entry("primary:DCIM/A_1"))
+        assertEquals(1, plan.hidden); assertEquals(listOf("Notiz.pdf"), plan.others.map { it.name })
+    }
+
     @Test fun aFolderTooLargeToCountCanStillBeDeletedForever() = runBlocking {
         for (limit in 1..3) planner(limit = limit).plan(entry("primary:DCIM/A_1")).let { assertFalse(it.complete); assertTrue(it.media.isEmpty() && it.others.isEmpty()) }
         assertTrue(planner(limit = 5).plan(entry("primary:DCIM/A_1")).complete)
