@@ -556,30 +556,12 @@ private fun ReviewPopup(action:ReviewAction,title:String,modifier:Modifier=Modif
 @Composable
 fun ReviewGestureSettings(settings:AppSettings,enabled:Boolean,onSettings:(AppSettings)->Unit) {
     val strings=appStrings()
-    Text(strings.getString(R.string.review_gestures),style=MaterialTheme.typography.titleSmall)
-    Text(strings.getString(R.string.review_settings_hint),style=MaterialTheme.typography.bodySmall)
-    Row(verticalAlignment=Alignment.CenterVertically) {
-        Text(strings.getString(R.string.review_swipe_enabled),Modifier.weight(1f))
-        Switch(settings.reviewGestures,{onSettings(settings.copy(reviewGestures=it))},enabled=enabled)
-    }
-    Row(verticalAlignment=Alignment.CenterVertically) {
-        Text(strings.getString(R.string.review_playful),Modifier.weight(1f))
-        Switch(settings.reviewPlayful,{onSettings(settings.copy(reviewPlayful=it))},enabled=enabled)
-    }
-    Text(strings.getString(R.string.review_playful_hint),style=MaterialTheme.typography.bodySmall)
-    // Links, nach oben und rechts: je eine eingestellte Aktion
-    listOf(-1,0,1).forEach {side->
-        var menu by remember {mutableStateOf(false)}
-        val selected=when(side) {-1->settings.reviewLeft;0->settings.reviewUp;else->settings.reviewRight}
-        Column {
-            Text(strings.getString(when(side) {-1->R.string.review_left;0->R.string.review_up;else->R.string.review_right}),style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.onSurfaceVariant)
-            Box {
-                OutlinedButton(onClick={menu=true},enabled=enabled,modifier=Modifier.fillMaxWidth()) {
-                    Icon(selected.icon,null,Modifier.size(20.dp));Spacer(Modifier.width(8.dp))
-                    Text(strings.getString(selected.labelRes),Modifier.weight(1f));Icon(LumaIcons.ChevronDown,null)
-                }
-                DropdownMenu(menu,{menu=false}) {ReviewAction.entries.forEach {action->DropdownMenuItem(text={Text(strings.getString(action.labelRes))},leadingIcon={Icon(action.icon,null)},trailingIcon={if(action==selected) Icon(LumaIcons.Check,null)},onClick={menu=false;onSettings(when(side) {-1->settings.copy(reviewLeft=action);0->settings.copy(reviewUp=action);else->settings.copy(reviewRight=action)})})}}
-            }
-        }
-    }
+    SettingHead(strings.getString(R.string.review_gestures))
+    SettingNote(strings.getString(R.string.review_settings_hint))
+    SettingSwitch(strings.getString(R.string.review_swipe_enabled),null,settings.reviewGestures,enabled) {onSettings(settings.copy(reviewGestures=it))}
+    SettingSwitch(strings.getString(R.string.review_playful),strings.getString(R.string.review_playful_hint),settings.reviewPlayful,enabled) {onSettings(settings.copy(reviewPlayful=it))}
+    val label:(ReviewAction)->String={strings.getString(it.labelRes)}
+    GestureChoice(strings.getString(R.string.review_left),LumaIcons.ArrowBack,ReviewAction.entries,settings.reviewLeft,enabled,label) {onSettings(settings.copy(reviewLeft=it))}
+    GestureChoice(strings.getString(R.string.review_up),LumaIcons.ArrowUpward,ReviewAction.entries,settings.reviewUp,enabled,label) {onSettings(settings.copy(reviewUp=it))}
+    GestureChoice(strings.getString(R.string.review_right),LumaIcons.ArrowForward,ReviewAction.entries,settings.reviewRight,enabled,label) {onSettings(settings.copy(reviewRight=it))}
 }

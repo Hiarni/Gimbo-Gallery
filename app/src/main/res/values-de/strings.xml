@@ -656,7 +656,6 @@
     <string name="retention_hint">Gilt für Medien, die du ab jetzt in den Papierkorb legst. Nach Ablauf zeigt der Papierkorb einen Hinweis. Von selbst löscht die App nichts.</string>
     <string name="delete_immediately_hint">Bei neuen Löschaktionen den Papierkorb überspringen. Endgültiges Löschen benötigt weiterhin eine Bestätigung.</string>
     <string name="retention_system_limit">1–30 Tage oder 0 für sofortiges Löschen. Nach 30 Tagen räumt Android selbst auf.</string>
-    <string name="trash_retention">Papierkorb-Aufbewahrung</string>
     <string name="trash_due_title">Papierkorbfrist abgelaufen</string>
     <plurals name="trash_due_hint">
         <item quantity="one">Gimbo Galerie öffnen, um das Löschen von %1$d Datei zu prüfen.</item>
@@ -697,10 +696,6 @@
     <string name="overwrite_keeps_original">Beim Überschreiben bleiben die volle Auflösung und die Fotodaten (Datum, Ort, Kamera) erhalten. Größe und Metadaten gelten nur für Kopien.</string>
     <string name="overwrite_permission_hint">Schreib- oder Metadatenzugriff wurde nicht gewährt. Dein Original ist unverändert; erlaube den Zugriff oder speichere eine Kopie.</string>
     <string name="copy_verify_failed">Dateiprüfung fehlgeschlagen. Die Wiederherstellungsdaten bleiben erhalten.</string>
-    <string name="category_gallery">Galerie &amp; Sortierung</string>
-    <string name="category_editor">Editor &amp; Werkzeugreihenfolge</string>
-    <string name="category_export">Speichern &amp; Benachrichtigungen</string>
-    <string name="category_storage">Speicher, Ordner &amp; Sicherungen</string>
     <plurals name="saved_files">
         <item quantity="one">%1$d Datei gespeichert</item>
         <item quantity="other">%1$d Dateien gespeichert</item>
@@ -945,7 +940,6 @@
     <string name="pick_hint_multiple">Antippen zum Wählen, dann bestätigen</string>
     <string name="pick_done">Auswählen (%1$d)</string>
     <string name="use_as">Verwenden als</string>
-    <string name="update_title">Updates</string>
     <string name="update_idle">Noch nicht gesucht</string>
     <string name="update_checking">Suche nach Updates …</string>
     <string name="update_current">Gimbo Galerie ist aktuell</string>
@@ -1022,18 +1016,14 @@
     <string name="shortcuts_edit">Anpassen</string>
     <string name="shortcuts_reset">Standard wiederherstellen</string>
     <string name="done">Fertig</string>
-    <string name="appearance_title">Darstellung</string>
     <string name="language_title">Sprache</string>
     <string name="settings_gallery_summary">Raster, Vorschaubilder, Sortierung und Videos</string>
     <string name="settings_editor_summary">Reihenfolge der Bearbeitungswerkzeuge</string>
-    <string name="settings_trash_summary">Wie lange Gelöschtes bleibt</string>
     <string name="settings_cloud_summary">Automatisch in Cloud oder Ordner sichern</string>
     <string name="settings_storage_summary">Ordner, Projekt- und Archivsicherung</string>
-    <string name="settings_update_summary">Nach neuer Version suchen</string>
     <string name="review_home_batch">Pro Runde bis zu %1$d Elemente, der Rest kommt beim nächsten Mal</string>
     <string name="settings_show_shortcuts">Schnellzugriff anzeigen</string>
     <string name="settings_show_albums">Eigene Alben anzeigen</string>
-    <string name="settings_albums_page">Alben-Seite</string>
     <string name="duplicates_finished">Fertig: %1$s gefunden</string>
     <string name="moods_finished">Fertig: Farbstimmungen sind bereit</string>
     <string name="duplicates_discard">Ergebnis verwerfen</string>
@@ -1119,12 +1109,8 @@
     <string name="settings2_keep_file_hint">Landet in Downloads/Gimbo; sonst wird sie automatisch gelöscht</string>
     <string name="settings2_changelog_all">Alle Änderungen auf GitHub</string>
     <string name="settings2_update_badge">Update verfügbar</string>
-    <string name="settings2_appearance_summary">Design, Farben, Schriftgröße und Sprache</string>
     <string name="settings2_albums_summary">Sortierung, Schnellzugriff und Spalten</string>
-    <string name="settings2_review_summary">Ton von Videos beim Aussortieren</string>
-    <string name="settings2_export_summary">Fortschritt und Benachrichtigungen</string>
     <string name="settings2_privacy_title">Datenschutz &amp; Berechtigungen</string>
-    <string name="settings2_privacy_summary">Berechtigungen, Standort beim Teilen, Lizenzen</string>
     <string name="gesture_none">Nichts</string>
     <string name="gesture_close">Schließen</string>
     <string name="gesture_info">Details</string>
@@ -1132,7 +1118,6 @@
     <string name="gesture_trash">In den Papierkorb</string>
     <string name="gesture_archive">Archivieren / zurückholen</string>
     <string name="gestures_title">Gesten</string>
-    <string name="gestures_summary">Wischen und Tippen in Vollansicht, Fotoübersicht und beim Aussortieren</string>
     <string name="gestures_viewer">Vollansicht</string>
     <string name="gesture_swipe_up">Nach oben wischen</string>
     <string name="gesture_swipe_down">Nach unten wischen</string>
@@ -1270,7 +1255,7 @@
     </plurals>
     <string name="confirm_delete_hint">Das lässt sich nicht rückgängig machen.</string>
     <string name="confirm_delete_hint_size">Das lässt sich nicht rückgängig machen. %1$s werden frei.</string>
-    <string name="confirm_trash_hint">Dort bleiben sie bis zu 30 Tage und lassen sich wiederherstellen.</string>
+    <string name="confirm_trash_hint">Von dort bis zu 30 Tage lang wiederherstellbar.</string>
     <plurals name="confirm_delete_button">
         <item quantity="one">Endgültig löschen</item>
         <item quantity="other">%1$d endgültig löschen</item>
@@ -1346,4 +1331,25 @@
     </plurals>
     <string name="folder_delete_unchecked">Der Ordner ist zu groß, um ihn vorher zu prüfen. Alles darin wird gelöscht, auch Dateien aus dem Papierkorb, die noch hier liegen.</string>
     <string name="action_interrupted_partly">Die App wurde zwischendurch beendet. Nur ein Teil der Dateien ist bearbeitet, starte den Rest noch einmal.</string>
+    <string name="settings3_urgent">Braucht Aufmerksamkeit</string>
+    <string name="settings3_look">Aussehen</string>
+    <string name="settings3_media">Fotos &amp; Alben</string>
+    <string name="settings3_use">Bedienung</string>
+    <string name="settings3_data">Daten &amp; App</string>
+    <string name="settings3_look_title">Design &amp; Farben</string>
+    <string name="settings3_look_summary">Hell, dunkel und Akzentfarbe</string>
+    <string name="settings3_display_title">Größe &amp; Sprache</string>
+    <string name="settings3_display_summary">Schriftgröße, Leiste, Animation und Sprache</string>
+    <string name="settings3_grid_title">Fotoübersicht</string>
+    <string name="settings3_editor_title">Editor</string>
+    <string name="settings3_trash_summary">Öffnen und wie lange Gelöschtes bleibt</string>
+    <string name="settings3_review_summary">Wischgesten und Ton von Videos</string>
+    <string name="settings3_gestures_summary">Wischen, Tippen und Zoomen</string>
+    <string name="settings3_notices_title">Benachrichtigungen &amp; Hinweise</string>
+    <string name="settings3_notices_summary">Fortschritt und wichtige Meldungen</string>
+    <string name="settings3_storage_title">Speicher &amp; Sicherung</string>
+    <string name="settings3_archive">Medienarchiv</string>
+    <string name="settings3_privacy_summary">Berechtigungen und Standort beim Teilen</string>
+    <string name="settings3_update_title">Update &amp; Info</string>
+    <string name="settings3_update_summary">Neue Version, Änderungen und Lizenzen</string>
 </resources>

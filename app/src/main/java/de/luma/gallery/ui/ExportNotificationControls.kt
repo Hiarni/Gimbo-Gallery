@@ -26,11 +26,9 @@ fun ExportNotificationControls() {
         val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_RESUME) granted = allowed() }
         owner.lifecycle.addObserver(observer); onDispose { owner.lifecycle.removeObserver(observer) }
     }
-    Text(strings.getString(R.string.export_notifications_hint), style = MaterialTheme.typography.bodySmall)
-    if (Build.VERSION.SDK_INT >= 33 && !granted) OutlinedButton(onClick = { permission.launch(Manifest.permission.POST_NOTIFICATIONS) }) { Text(strings.getString(R.string.export_notifications_enable)) }
-    TextButton(onClick = { openNotificationSettings(context) }) {
-        Text(strings.getString(R.string.notification_settings))
-    }
+    SettingNote(strings.getString(R.string.export_notifications_hint))
+    if (Build.VERSION.SDK_INT >= 33 && !granted) SettingRow(strings.getString(R.string.export_notifications_enable)) { permission.launch(Manifest.permission.POST_NOTIFICATIONS) }
+    SettingRow(strings.getString(R.string.notification_settings)) { openNotificationSettings(context) }
 }
 
 internal fun openNotificationSettings(context: android.content.Context) {

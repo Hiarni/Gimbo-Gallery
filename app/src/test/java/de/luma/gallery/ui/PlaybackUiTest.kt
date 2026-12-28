@@ -25,8 +25,8 @@ class PlaybackUiTest {
     @Test fun gallerySettingsAllowDisablingAutomaticVideoPlayback() {
         var settings by mutableStateOf(AppSettings())
         compose.setContent {LumaTheme(settings) {SettingsScreen(GalleryState(settings=settings),{}, {settings=it},{},{})}}
-        compose.onNodeWithContentDescription("Einstellungen").performScrollToNode(hasText("Galerie & Sortierung"))
-        compose.onNodeWithText("Galerie & Sortierung").performClick()
+        compose.onNodeWithContentDescription("Einstellungen").performScrollToNode(hasText("Fotoübersicht"))
+        compose.onNodeWithText("Fotoübersicht").performClick()
         compose.onNodeWithText("Videos automatisch abspielen").performScrollTo().assertIsOn().performClick()
         compose.onNodeWithText("Videos automatisch abspielen").assertIsOff()
         compose.runOnIdle {assertFalse(settings.autoPlayVideos)}

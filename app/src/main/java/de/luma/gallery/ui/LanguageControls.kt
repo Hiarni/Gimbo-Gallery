@@ -26,10 +26,7 @@ internal fun appStrings(): Resources {
 fun LanguageControls(language: AppLanguage, onLanguage: (AppLanguage) -> Unit) {
     val strings=appStrings();var open by remember {mutableStateOf(false)}
     fun label(option:AppLanguage)=strings.getString(option.labelRes)
-    OutlinedButton(onClick={open=true},modifier=Modifier.fillMaxWidth().semantics {selected=true;contentDescription=strings.getString(R.string.choose_language)}) {
-        Text(label(language),Modifier.weight(1f));Text("▾")
-    }
-    Text(strings.getString(R.string.language_hint),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+    SettingRow(label(language),note=strings.getString(R.string.language_hint),modifier=Modifier.semantics {contentDescription=strings.getString(R.string.choose_language)}) {open=true}
     if(open) AlertDialog(onDismissRequest={open=false},title={Text(strings.getString(R.string.choose_language))},text={
         Column {
             val choices=AppLanguage.entries

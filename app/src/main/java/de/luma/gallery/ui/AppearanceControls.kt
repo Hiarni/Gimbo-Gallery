@@ -14,7 +14,7 @@ import de.luma.gallery.model.AppSettings
 fun ToolOrderControls(settings: AppSettings, enabled: Boolean, onChange: (AppSettings) -> Unit) {
     val strings = appStrings()
     fun move(index: Int, by: Int) = onChange(settings.copy(toolOrder = settings.toolOrder.toMutableList().also { java.util.Collections.swap(it, index, index + by) }))
-    Text(strings.getString(R.string.tool_order), style = MaterialTheme.typography.titleSmall)
+    SettingHead(strings.getString(R.string.tool_order))
     Column {
         settings.toolOrder.forEachIndexed { index, name ->
             val page = PhotoToolPage.entries.firstOrNull { it.name == name } ?: return@forEachIndexed

@@ -17,7 +17,7 @@ fun OpenSourceLicenses() {
     val strings = appStrings()
     val context = LocalContext.current
     var open by remember { mutableStateOf(false) }
-    TextButton(onClick = { open = true }) { Text(strings.getString(R.string.open_source_licenses)) }
+    SettingRow(strings.getString(R.string.open_source_licenses)) { open = true }
     if (open) {
         val texts = remember {
             licenseFiles.mapNotNull { name ->

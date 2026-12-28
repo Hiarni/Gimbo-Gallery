@@ -10,7 +10,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import de.luma.gallery.model.PhotoRecipe
 
 enum class PhotoToolPage(val labelRes: Int) {
@@ -50,23 +49,25 @@ fun PhotoAdjustmentControls(page: PhotoToolPage, recipe: PhotoRecipe, onChange: 
 
 @Composable
 @OptIn(ExperimentalMaterial3Api::class)
-internal fun EditorSlider(label: String, value: Float, limits: ClosedFloatingPointRange<Float>, onChange: (Float) -> Unit, onFinish: () -> Unit, neutral: Float = sliderNeutral(limits)) {
+internal fun EditorSlider(label: String, value: Float, limits: ClosedFloatingPointRange<Float>, onChange: (Float) -> Unit, onFinish: () -> Unit, neutral: Float = sliderNeutral(limits), whole: Boolean = false) {
     val strings = appStrings()
     // Nach einem Zuschnitt dürfen Ebenen über den üblichen Bereich hinausgehen: der Regler wächst mit, statt den Wert beim ersten Antippen abzuschneiden.
     // Nur wachsen, nie schrumpfen, damit der Daumen beim Ziehen nicht springt
     val reach = remember(limits) { arrayOf(limits) }
     if (value.isFinite() && value !in reach[0]) reach[0] = minOf(reach[0].start, value)..maxOf(reach[0].endInclusive, value)
     val range = reach[0]
+    // Ganze Zahlen (Tage, Stunden) ohne Nachkommastellen
+    fun exact()=if(whole) "${value.toInt()}" else "%.3f".format(java.util.Locale.ROOT,value)
     var editing by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
-    var number by androidx.compose.runtime.saveable.rememberSaveable(value) { mutableStateOf("%.3f".format(java.util.Locale.ROOT,value)) }
+    var number by androidx.compose.runtime.saveable.rememberSaveable(value) { mutableStateOf(exact()) }
     val parsed=number.replace(',', '.').toFloatOrNull()?.takeIf {it.isFinite() && it in range}
     Surface(shape=RoundedCornerShape(16.dp),color=androidx.compose.ui.graphics.Color.Transparent,modifier=Modifier.fillMaxWidth().padding(vertical=4.dp)) {
         Column(Modifier.padding(horizontal=12.dp,vertical=4.dp)) {
             Row(Modifier.fillMaxWidth(),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
                 Text(label,Modifier.weight(1f),style=MaterialTheme.typography.labelLarge)
-                Surface(onClick={number="%.3f".format(java.util.Locale.ROOT,value);editing=true},shape=RoundedCornerShape(50),color=MaterialTheme.colorScheme.surfaceContainerHigh,
+                Surface(onClick={number=exact();editing=true},shape=RoundedCornerShape(50),color=MaterialTheme.colorScheme.surfaceContainerHigh,
                     modifier=Modifier.heightIn(min=48.dp).semantics {contentDescription=strings.getString(R.string.slider_precision,label)}) {
-                    Box(Modifier.padding(horizontal=12.dp,vertical=8.dp),contentAlignment=androidx.compose.ui.Alignment.Center) {Text("%.2f".format(strings.appLocale,value),style=MaterialTheme.typography.labelLarge)}
+                    Box(Modifier.padding(horizontal=12.dp,vertical=8.dp),contentAlignment=androidx.compose.ui.Alignment.Center) {Text(if(whole) "${value.toInt()}" else "%.2f".format(strings.appLocale,value),style=MaterialTheme.typography.labelLarge)}
                 }
             }
             val active=MaterialTheme.colorScheme.primary
@@ -94,7 +95,7 @@ internal fun EditorSlider(label: String, value: Float, limits: ClosedFloatingPoi
     }) {
         OutlinedTextField(number,{number=it},singleLine=true,isError=parsed==null,
             keyboardOptions=androidx.compose.foundation.text.KeyboardOptions(keyboardType=androidx.compose.ui.text.input.KeyboardType.Decimal),
-            supportingText={Text("${range.start} … ${range.endInclusive}")},
+            supportingText={Text(if(whole) "${range.start.toInt()} … ${range.endInclusive.toInt()}" else "${range.start} … ${range.endInclusive}")},
             trailingIcon={if(range.start<0) TextButton(onClick={number=if(number.startsWith("-")) number.drop(1) else "-$number"}) {Text("±")}})
     }
 }

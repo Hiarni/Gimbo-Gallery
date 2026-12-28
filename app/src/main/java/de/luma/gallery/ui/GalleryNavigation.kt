@@ -3,13 +3,16 @@ package de.luma.gallery.ui
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -45,15 +48,39 @@ internal fun GalleryNavigation(page:Int,labels:Boolean=true,onNavigate:(Int)->Un
 }
 
 @Composable
-internal fun GalleryRail(page:Int,bottom:Dp,onNavigate:(Int)->Unit) {
+internal fun settingsDot():Color?=when {
+    de.luma.gallery.Notices.problems.isNotEmpty()->MaterialTheme.colorScheme.error
+    de.luma.gallery.Updater.infoOf(de.luma.gallery.Updater.state)!=null->MaterialTheme.colorScheme.primary
+    else->null
+}
+
+@Composable
+internal fun settingsLabel():String {
+    val strings=appStrings()
+    return strings.getString(R.string.settings)+when {
+        de.luma.gallery.Notices.problems.isNotEmpty()->" · "+strings.getString(R.string.settings_attention)
+        de.luma.gallery.Updater.infoOf(de.luma.gallery.Updater.state)!=null->" · "+strings.getString(R.string.update_badge)
+        else->""
+    }
+}
+
+@Composable
+internal fun GalleryRail(page:Int,bottom:Dp,settings:Boolean,onSettings:()->Unit,onNavigate:(Int)->Unit) {
     val strings=appStrings()
     NavigationRail(Modifier.fillMaxHeight(),containerColor=MaterialTheme.colorScheme.surfaceContainer,windowInsets=WindowInsets.safeDrawing.only(WindowInsetsSides.Top+WindowInsetsSides.Start).add(WindowInsets(bottom=bottom))) {
-        Spacer(Modifier.weight(1f))
-        navDestinations.forEach {(index,resource,icon)->
-            NavigationRailItem(selected=page==index || index==0 && page==1,onClick={onNavigate(index)},icon={Icon(icon,null)},label={Text(strings.getString(resource))},
-                // Seitlicher Abstand: die Leiste ist so breit wie ihr längstes Wort, das sonst am Rand klebt
-                modifier=Modifier.padding(vertical=6.dp,horizontal=8.dp))
+        // Quer am Handy und bei großer Schrift passen nicht alle Einträge untereinander: dann scrollt die Leiste
+        val low=LocalConfiguration.current.screenHeightDp<480
+        // Seitlicher Abstand: die Leiste ist so breit wie ihr längstes Wort, das sonst am Rand klebt
+        val space=Modifier.padding(vertical=if(low) 1.dp else 6.dp,horizontal=8.dp)
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.Center,horizontalAlignment=Alignment.CenterHorizontally) {
+            navDestinations.forEach {(index,resource,icon)->
+                NavigationRailItem(selected=page==index || index==0 && page==1,onClick={onNavigate(index)},icon={Icon(icon,null)},label={Text(strings.getString(resource))},modifier=space)
+            }
+            val hint=settingsLabel()
+            NavigationRailItem(selected=settings,onClick=onSettings,icon={Box {
+                Icon(LumaIcons.Settings,null)
+                settingsDot()?.let {AttentionDot(it,Modifier.align(Alignment.TopEnd).offset(x=4.dp,y=(-4).dp),MaterialTheme.colorScheme.surfaceContainer)}
+            }},label={Text(strings.getString(R.string.settings))},modifier=space.semantics {contentDescription=hint})
         }
-        Spacer(Modifier.weight(1f))
     }
 }

@@ -45,13 +45,10 @@ fun CloudBackupControls() {
     fun choose()=if(androidx.core.content.ContextCompat.checkSelfPermission(context,android.Manifest.permission.ACCESS_MEDIA_LOCATION)!=android.content.pm.PackageManager.PERMISSION_GRANTED)
         location.launch(android.Manifest.permission.ACCESS_MEDIA_LOCATION) else picker.launch(state.tree?.let(android.net.Uri::parse))
     Column(verticalArrangement=Arrangement.spacedBy(10.dp)) {
-        Text(strings.getString(R.string.cloud_title),style=MaterialTheme.typography.titleMedium)
-        Text(strings.getString(R.string.cloud_provider_hint),style=MaterialTheme.typography.bodySmall)
-        OutlinedButton(onClick={consent=true},enabled=!busy&&!state.automatic&&running==null,modifier=Modifier.fillMaxWidth()) {
-            Icon(LumaIcons.Cloud,null);Spacer(Modifier.width(8.dp));Text(strings.getString(if(state.tree==null) R.string.cloud_choose_folder else R.string.cloud_change_folder))
-        }
+        SettingNote(strings.getString(R.string.cloud_provider_hint))
+        SettingRow(strings.getString(if(state.tree==null) R.string.cloud_choose_folder else R.string.cloud_change_folder),enabled=!busy&&!state.automatic&&running==null,
+            note=if(state.tree==null) null else state.destinationName ?: strings.getString(R.string.cloud_configured)) {consent=true}
         if(state.tree!=null) {
-            Text(state.destinationName ?: strings.getString(R.string.cloud_configured),style=MaterialTheme.typography.labelMedium)
             fun update(value:CloudStatus)=repository.save(value)
             SettingSwitch(strings.getString(R.string.cloud_automatic),null,state.automatic,true) {update(state.copy(automatic=it))}
             SettingSwitch(strings.getString(R.string.cloud_wifi),null,state.wifi,true) {update(state.copy(wifi=it))}
@@ -60,9 +57,9 @@ fun CloudBackupControls() {
             SettingSwitch(strings.getString(R.string.videos),null,state.videos,true) {update(state.copy(videos=it))}
             // Erst beim Loslassen speichern: jedes Speichern plant die Sicherung bei WorkManager neu
             var hours by remember(state.hours) {mutableIntStateOf(state.hours)}
-            EditorSlider(strings.getString(R.string.cloud_interval),hours.toFloat(),1f..24f,{hours=it.toInt()},{if(hours!=state.hours) update(state.copy(hours=hours))})
+            EditorSlider(strings.getString(R.string.cloud_interval),hours.toFloat(),1f..24f,{hours=it.toInt()},{if(hours!=state.hours) update(state.copy(hours=hours))},whole=true)
             SettingSwitch(strings.getString(R.string.cloud_mirror),null,state.mirror,true) {update(state.copy(mirror=it))}
-            Text(strings.getString(R.string.cloud_delete_hint),style=MaterialTheme.typography.bodySmall)
+            SettingNote(strings.getString(R.string.cloud_delete_hint))
             state.lastSync.takeIf {it>0}?.let {Text(strings.getString(R.string.cloud_last,DateFormat.getDateTimeInstance(DateFormat.SHORT,DateFormat.SHORT,strings.appLocale).format(Date(it)),state.count),style=MaterialTheme.typography.bodySmall)}
             Button(onClick={CloudScheduler.now(context,state)},enabled=!busy&&running==null&&(state.photos||state.videos),modifier=Modifier.fillMaxWidth()) {Text(strings.getString(R.string.cloud_sync_now))}
             if(running!=null) { LinearProgressIndicator(Modifier.fillMaxWidth());val done=running.progress.getInt("done",0);val total=running.progress.getInt("total",0)
@@ -70,9 +67,9 @@ fun CloudBackupControls() {
             if(waiting) Text(strings.getString(R.string.cloud_waiting_network),style=MaterialTheme.typography.bodySmall)
             if(running!=null || waiting) TextButton(onClick={CloudScheduler.cancel(context)}) {Text(strings.getString(R.string.cancel))}
             // Während eines Laufs hält der Abgleich die Sperre: die Prüfung wartete sonst bis zu seinem Ende
-            if(state.mirror) OutlinedButton(onClick={reviewing=true},enabled=!busy&&running==null,modifier=Modifier.fillMaxWidth()) {Text(strings.getString(R.string.cloud_review_deletions))}
-            Text(strings.getString(R.string.cloud_restore_hint),style=MaterialTheme.typography.bodySmall)
-            Text(strings.getString(R.string.cloud_schedule_hint),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+            if(state.mirror) SettingRow(strings.getString(R.string.cloud_review_deletions),enabled=!busy&&running==null) {reviewing=true}
+            SettingNote(strings.getString(R.string.cloud_restore_hint))
+            SettingNote(strings.getString(R.string.cloud_schedule_hint))
         }
         (error?:state.message)?.let {Text(it,color=MaterialTheme.colorScheme.error)}
         if(busy) LinearProgressIndicator(Modifier.fillMaxWidth())

@@ -22,11 +22,11 @@ class SettingsSearchUiTest {
     @Test fun categoriesStartClosedAndSearchOpensOnlyMatches() {
         var settings by mutableStateOf(AppSettings())
         compose.setContent { MaterialTheme { SettingsScreen(GalleryState(settings = settings), {}, { settings = it }, {}, {}) } }
-        compose.onNodeWithText("Darstellung").assertExists()
+        compose.onNodeWithText("Design & Farben").assertExists()
         compose.onNodeWithText("Schriftgröße").assertDoesNotExist()
         compose.onNode(hasSetTextAction()).performTextInput("schriftgrosse")
         compose.onNodeWithText("Schriftgröße").assertExists()
-        compose.onNodeWithText("Galerie & Sortierung").assertDoesNotExist()
+        compose.onNodeWithText("Fotoübersicht").assertDoesNotExist()
         compose.onNodeWithText("Groß").performScrollTo().performClick()
         compose.runOnIdle { assertEquals(TextSize.LARGE, settings.textSize) }
         // Treffer in einer Option zeigt nur diese Option, nicht den ganzen Bereich
@@ -37,8 +37,52 @@ class SettingsSearchUiTest {
         compose.onNode(hasSetTextAction()).performTextReplacement("xyzq")
         compose.onNodeWithText("Keine Einstellung passt zu „xyzq“.").assertExists()
         compose.onNodeWithContentDescription("Suche leeren").performClick()
-        compose.onNodeWithText("Galerie & Sortierung").assertExists()
+        compose.onNodeWithText("Fotoübersicht").assertExists()
         compose.onNodeWithText("Schriftgröße").assertDoesNotExist()
+    }
+
+    // Wie im Gimbo Kalender: eine Gruppe auf, die vorige zu
+    @Test fun onlyOneGroupIsOpenAndTheTappedOneStaysVisible() {
+        compose.setContent { MaterialTheme { SettingsScreen(GalleryState(settings = AppSettings(), settingsReady = true), {}, {}, {}, {}) } }
+        val list = compose.onNodeWithContentDescription("Einstellungen")
+        compose.onNodeWithText("AUSSEHEN").assertExists()
+        list.performScrollToNode(hasText("Alben")); compose.onNodeWithText("Alben").performClick()
+        list.performScrollToNode(hasText("Schnellzugriff anzeigen"))
+        list.performScrollToNode(hasText("Editor")); compose.onNodeWithText("Editor").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Schnellzugriff anzeigen").assertDoesNotExist()
+        compose.onNodeWithText("Editor").assertIsDisplayed()
+        compose.onNodeWithText("Reihenfolge der Fotowerkzeuge").assertExists()
+        compose.onNodeWithText("Editor").performClick()
+        compose.onNodeWithText("Reihenfolge der Fotowerkzeuge").assertDoesNotExist()
+    }
+
+    @Test fun theLastGroupScrollsItsContentIntoView() {
+        compose.setContent { MaterialTheme { SettingsScreen(GalleryState(settings = AppSettings(), settingsReady = true), {}, {}, {}, {}) } }
+        compose.onNodeWithContentDescription("Einstellungen").performScrollToNode(hasText("Datenschutz & Berechtigungen"))
+        compose.onNodeWithText("Datenschutz & Berechtigungen").performClick()
+        compose.mainClock.advanceTimeBy(2_000); compose.waitForIdle()
+        compose.onNodeWithText("Datenschutz & Berechtigungen").assertIsDisplayed()
+        compose.onNodeWithText("Berechtigungen").assertIsDisplayed()
+    }
+
+    @Test fun trashAsksForItsGroupAndLandsOnIt() {
+        compose.runOnIdle { settingsRequest.value = "trash" }
+        compose.setContent { MaterialTheme { SettingsScreen(GalleryState(settings = AppSettings(), settingsReady = true), {}, {}, {}, {}) } }
+        compose.onNodeWithText("Papierkorb öffnen").assertIsDisplayed()
+        compose.runOnIdle { assertNull(settingsRequest.value) }
+    }
+
+    @Test fun choosingAnOptionTicksOnce() {
+        var ticks = 0; var settings by mutableStateOf(AppSettings())
+        val haptics = object : androidx.compose.ui.hapticfeedback.HapticFeedback {
+            override fun performHapticFeedback(hapticFeedbackType: androidx.compose.ui.hapticfeedback.HapticFeedbackType) { ticks++ }
+        }
+        compose.setContent { CompositionLocalProvider(androidx.compose.ui.platform.LocalHapticFeedback provides haptics) { MaterialTheme {
+            SettingsScreen(GalleryState(settings = settings, settingsReady = true), {}, { settings = it }, {}, {}) } } }
+        compose.onNodeWithText("Design & Farben").performClick()
+        compose.onNodeWithText("Hell").performClick(); compose.onNodeWithText("Hell").performClick()
+        compose.runOnIdle { assertEquals(ThemeMode.LIGHT, settings.theme); assertEquals(1, ticks) }
     }
 
     @Test fun reviewSoundAndAlbumSortAreAdjustable() {
@@ -60,7 +104,7 @@ class SettingsSearchUiTest {
             compose.setContent { MaterialTheme { SettingsScreen(GalleryState(settings = AppSettings()), {}, {}, {}, {}) } }
             // Problemgruppe steht oben und nennt das Problem
             compose.onNodeWithText("Letzte Sicherung fehlgeschlagen").assertExists()
-            compose.runOnIdle { settingsRequest.value = "update" }
+            compose.runOnIdle { settingsRequest.value = "export" }
             compose.onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(hasText("Cloud-Sicherung fehlgeschlagen"))
             compose.onNode(isToggleable() and hasText("Cloud-Sicherung fehlgeschlagen")).assertIsOn().performClick()
             compose.runOnIdle { assertTrue(de.luma.gallery.Notices.problems.isEmpty()) }

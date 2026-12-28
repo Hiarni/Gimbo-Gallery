@@ -20,8 +20,8 @@ class SettingsStorageUiTest {
     @Test fun retentionSliderSavesOnceWhenReleased() {
         val saved = mutableListOf<de.luma.gallery.model.AppSettings>()
         compose.setContent { MaterialTheme { SettingsScreen(GalleryState(settingsReady = true), {}, { saved += it }, {}, {}) } }
-        compose.onNodeWithContentDescription("Einstellungen").performScrollToNode(hasText("Papierkorb-Aufbewahrung"))
-        compose.onNodeWithText("Papierkorb-Aufbewahrung").performClick()
+        compose.onNodeWithContentDescription("Einstellungen").performScrollToNode(hasText("Papierkorb"))
+        compose.onNodeWithText("Papierkorb").performClick()
         compose.onNodeWithContentDescription("Einstellungen").performScrollToNode(hasContentDescription("Tage (0 = sofort löschen)"))
         compose.onNode(hasContentDescription("Tage (0 = sofort löschen)") and SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.ProgressBarRangeInfo))
             .performTouchInput { down(centerRight - androidx.compose.ui.geometry.Offset(20f, 0f)); repeat(20) { moveBy(androidx.compose.ui.geometry.Offset(-width / 20f, 0f)) }; up() }
@@ -39,8 +39,10 @@ class SettingsStorageUiTest {
         compose.onNodeWithContentDescription("Einstellungen").performScrollToNode(hasText("Ladefehler"))
         compose.onNodeWithText("Ladefehler").assertExists()
         compose.onNodeWithText("Hell").assertDoesNotExist()
-        compose.onNodeWithText("Darstellung").performClick()
+        compose.onNodeWithText("Design & Farben").performClick()
         compose.onNodeWithText("Hell").assertIsNotEnabled()
+        compose.onNodeWithContentDescription("Einstellungen").performScrollToNode(hasText("Größe & Sprache"))
+        compose.onNodeWithText("Größe & Sprache").performClick()
         compose.onNodeWithContentDescription("Einstellungen").performScrollToNode(hasContentDescription("Sprache auswählen"))
         compose.onNodeWithContentDescription("Sprache auswählen").performScrollTo().performClick()
         compose.onNodeWithText("English").performScrollTo().performClick()

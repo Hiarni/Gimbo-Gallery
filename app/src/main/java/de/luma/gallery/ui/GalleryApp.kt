@@ -13,7 +13,6 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.rememberScrollState
@@ -26,11 +25,7 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.foundation.gestures.rememberTransformableState
-import androidx.compose.foundation.gestures.transformable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -74,7 +69,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
-import de.luma.gallery.GalleryState
 import de.luma.gallery.GalleryViewModel
 import de.luma.gallery.model.*
 import java.text.SimpleDateFormat
@@ -528,6 +522,9 @@ fun GalleryApp(vm: GalleryViewModel) {
         page=index;creativeIds=null;archivedOpen=false;importsOpen=false;headerOffset=0f;album=null;virtualAlbumId=null;selection=emptySet()
         filter=when(index) {0->MediaFilter.PHOTOS;1->MediaFilter.VIDEOS;else->MediaFilter.ALL}
     }
+    // Tipp in der unteren oder seitlichen Leiste: verlässt auch die Einstellungen
+    val tick=rememberTick()
+    fun switchTo(index:Int) {if(settingsOpen || page!=index) tick();settingsOpen=false;navigate(index)}
     // Sehr große Sammlungen werden nicht gespeichert: nach einem Prozessende zurück zur Übersicht statt auf eine Seite ohne Titel. Reihenfolge der beiden Effekte zählt
     LaunchedEffect(Unit) {if(creativeShown && creativeIds==null) {navigate(backPage);creativeOpen=true}}
     LaunchedEffect(creativeIds!=null) {creativeShown=creativeIds!=null}
@@ -686,7 +683,7 @@ fun GalleryApp(vm: GalleryViewModel) {
             val wide=androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp>=600
             // Diese Ansichten füllen den ganzen Bildschirm in Schwarz und halten selbst Abstand zu Kamera und Systemleisten
             val fullScreen=opened!=null || trashOpen && trashItem!=null && !vaultOpen && !duplicatesOpen && !creativeOpen && collageIds==null && reviewIds==null
-            val navShown=!vaultOpen && !duplicatesOpen && !creativeOpen && collageIds==null && reviewIds==null && !settingsOpen && !projectsOpen && !trashOpen && !filesOpen && opened == null
+            val navShown=!vaultOpen && !duplicatesOpen && !creativeOpen && collageIds==null && reviewIds==null && !projectsOpen && !trashOpen && !filesOpen && opened == null
             Scaffold(
                 contentWindowInsets = WindowInsets(0, 0, 0, 0),
                 snackbarHost = {
@@ -707,7 +704,7 @@ fun GalleryApp(vm: GalleryViewModel) {
                     if(!filesOpen && !vaultOpen && !duplicatesOpen && !creativeOpen && !fullScreen && reviewIds==null && collageIds==null) GalleryTasks(state,transfer,vm,
                         onFiles={trashOpen=false;filesOpen=true},onDuplicates={duplicatesOpen=true},onMoods={creativeOpen=true},onVault={vaultSources=emptyList();vaultOpen=true},onCloud={trashOpen=false;if(projectsOpen) {projectsOpen=false;vm.closeEditor()};settingsOpen=true})
                     if (navShown) Column {
-                        if(picking!=null) Surface(Modifier.fillMaxWidth().padding(horizontal=12.dp),shape=RoundedCornerShape(24.dp),color=MaterialTheme.colorScheme.primaryContainer) {
+                        if(settingsOpen) Unit else if(picking!=null) Surface(Modifier.fillMaxWidth().padding(horizontal=12.dp),shape=RoundedCornerShape(24.dp),color=MaterialTheme.colorScheme.primaryContainer) {
                             // Schmaler Bildschirm oder große Schrift: Text über den Knöpfen, daneben blieben ihm nur wenige Buchstaben je Zeile
                             val stacked=LocalDensity.current.fontScale>1.3f || androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp<360
                             val hint:@Composable (Modifier)->Unit={modifier->Text(strings.getString(if(picking.multiple) R.string.pick_hint_multiple else R.string.pick_hint),modifier,style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onPrimaryContainer)}
@@ -723,7 +720,7 @@ fun GalleryApp(vm: GalleryViewModel) {
                         if(selection.isNotEmpty()) selectionSummary()
                         selectionActions()
                         }
-                        if(!wide) GalleryNavigation(if(filter==MediaFilter.FAVORITES) -1 else page,state.settings.navLabels,::navigate)
+                        if(!wide) GalleryNavigation(if(settingsOpen || filter==MediaFilter.FAVORITES) -1 else page,state.settings.navLabels,::switchTo)
                     }
                     }
                 },
@@ -741,10 +738,15 @@ fun GalleryApp(vm: GalleryViewModel) {
                     page==3 && album==null && virtualAlbumId==null && !importsOpen->"albums"
                     else->collectionKey()
                 }
+                // Seitenwechsel blendet kurz ein; Vollansicht und Raster-Zustände bleiben unberührt
+                val shownPage=when {vaultOpen->"vault";collageIds!=null->"collage";reviewIds!=null->"review";duplicatesOpen->"duplicates";creativeOpen->"creative";trashOpen->"trash";filesOpen->"files";settingsOpen->"settings";projectsOpen->"projects";else->"page$page"}
+                val fade=remember {androidx.compose.animation.core.Animatable(1f)}
+                var lastPage by remember {mutableStateOf(shownPage)}
+                LaunchedEffect(shownPage) {if(lastPage!=shownPage) {lastPage=shownPage;fade.snapTo(0f);fade.animateTo(1f,androidx.compose.animation.core.tween(180))}}
                 // Die seitliche Leiste reicht bis an den unteren Rand, nur ihr Inhalt hält Abstand
                 Row(Modifier.fillMaxSize()) {
-                if(wide && navShown) GalleryRail(if(filter==MediaFilter.FAVORITES) -1 else page,padding.calculateBottomPadding(),::navigate)
-                Box(Modifier.weight(1f).padding(padding).then(if (!fullScreen) Modifier.statusBarsPadding().windowInsetsPadding(WindowInsets.safeDrawing.only(if(wide && navShown) WindowInsetsSides.End else WindowInsetsSides.Horizontal)).then(if(settingsOpen || projectsOpen || filesOpen || trashOpen) Modifier.navigationBarsPadding() else Modifier) else Modifier).fillMaxSize()) {
+                if(wide && navShown) GalleryRail(if(settingsOpen || filter==MediaFilter.FAVORITES) -1 else page,padding.calculateBottomPadding(),settingsOpen,{if(!settingsOpen) tick();settingsOpen=true},::switchTo)
+                Box(Modifier.weight(1f).graphicsLayer {alpha=fade.value}.padding(padding).consumeWindowInsets(padding).then(if (!fullScreen) Modifier.statusBarsPadding().windowInsetsPadding(WindowInsets.safeDrawing.only(if(wide && navShown) WindowInsetsSides.End else WindowInsetsSides.Horizontal)).then(if(projectsOpen || filesOpen || trashOpen) Modifier.navigationBarsPadding() else Modifier) else Modifier).fillMaxSize()) {
                     val screenContent: @Composable () -> Unit = {
                     when {
                         vaultOpen -> VaultScreen(remember(state.media) {state.media.filter {!it.isDemo}},vaultSources,{vaultOpen=false;discardInbox();vaultSources=emptyList()},autoPlay=state.settings.autoPlayVideos) {originals->
@@ -844,14 +846,14 @@ fun GalleryApp(vm: GalleryViewModel) {
                                 layout(placeable.width, placeable.height + shift) { placeable.place(0, shift) }
                             }) {
                                 AppHeader(if(picking!=null) strings.getString(R.string.pick_title) else if(creativeIds!=null) creativeTitle else if(archivedOpen) strings.getString(R.string.library_archive) else if(filter==MediaFilter.FAVORITES) strings.getString(R.string.favorites) else if(filter==MediaFilter.SCREENSHOTS) strings.getString(R.string.screenshots) else if(importsOpen) strings.getString(R.string.imported_media_collection) else if (page == 3 && album == null && virtualAlbumId == null) null else if (page == 4) null else virtualAlbum?.name ?: album?.let {key->state.media.firstOrNull {it.folder==key}?.album ?: key},
-                                    onTrash = { trashOpen = true }, onSettings = { settingsOpen = true }, onImport = { importLauncher.launch(arrayOf("image/*", "video/*")) },
+                                    onTrash = { trashOpen = true }, onSettings = { settingsOpen = true }, showSettings = !wide, onImport = { importLauncher.launch(arrayOf("image/*", "video/*")) },
                                     onVault={vaultSources=emptyList();vaultOpen=true},onDuplicates={duplicatesOpen=true},onCreative={creativeOpen=true},onScreenshots=::openScreenshots,
                                     onSort = { sorting = true }, onProjects = { projectsOpen = true }, onArchive = ::openArchive, counts = shortcutCounts, library = extrasLibrary, titleBelow = picking!=null) {
                                     // Fotos/Videos sitzen in der Kopfzeile statt in einer eigenen Zeile
                                     if(page<=1 && album==null && virtualAlbumId==null && !importsOpen && !archivedOpen && creativeIds==null && (filter==MediaFilter.PHOTOS || filter==MediaFilter.VIDEOS))
                                         Row(Modifier.padding(start=4.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                                             listOf(0 to R.string.photos,1 to R.string.videos).forEach {(index,label)->
-                                                FilterChip(page==index,{if(page!=index) navigate(index)},label={Text(strings.getString(label))},shape=RoundedCornerShape(50),
+                                                FilterChip(page==index,{if(page!=index) switchTo(index)},label={Text(strings.getString(label))},shape=RoundedCornerShape(50),
                                                     leadingIcon=if(page==index) ({Icon(LumaIcons.Check,null,Modifier.size(18.dp))}) else null)
                                             }
                                         }
@@ -1151,7 +1153,7 @@ internal fun mediaActionMessage(context: android.content.Context, strings: andro
 }
 
 @Composable
-private fun AppHeader(title: String?, onTrash:()->Unit, onSettings: () -> Unit, onImport: () -> Unit, onProjects: () -> Unit, onArchive: () -> Unit, onSort: () -> Unit,onCreative:()->Unit,onScreenshots:()->Unit,onDuplicates:()->Unit,onVault:()->Unit,counts:Map<String,Int>,library:List<GalleryMedia>,titleBelow:Boolean=false,leading:@Composable RowScope.()->Unit={}) {
+private fun AppHeader(title: String?, onTrash:()->Unit, onSettings: () -> Unit, showSettings: Boolean, onImport: () -> Unit, onProjects: () -> Unit, onArchive: () -> Unit, onSort: () -> Unit,onCreative:()->Unit,onScreenshots:()->Unit,onDuplicates:()->Unit,onVault:()->Unit,counts:Map<String,Int>,library:List<GalleryMedia>,titleBelow:Boolean=false,leading:@Composable RowScope.()->Unit={}) {
     val strings = appStrings()
     var more by remember {mutableStateOf(false)}
     // Die Erkennung prüft Namen per Regex: erst beim Öffnen des Menüs und im Hintergrund
@@ -1190,10 +1192,8 @@ private fun AppHeader(title: String?, onTrash:()->Unit, onSettings: () -> Unit, 
                 }
             }
         }
-        val problem=de.luma.gallery.Notices.problems.isNotEmpty()
-        val update=de.luma.gallery.Updater.infoOf(de.luma.gallery.Updater.state)!=null
-        LabeledIconButton(LumaIcons.Settings,strings.getString(R.string.settings)+when {problem->" · "+strings.getString(R.string.settings_attention);update->" · "+strings.getString(R.string.update_badge);else->""},onSettings,
-            dot=when {problem->MaterialTheme.colorScheme.error;update->MaterialTheme.colorScheme.primary;else->null})
+        // In der seitlichen Leiste sind die Einstellungen ein eigener Eintrag
+        if(showSettings) LabeledIconButton(LumaIcons.Settings,settingsLabel(),onSettings,dot=settingsDot())
     }
     if(below) Text(title.orEmpty(),Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=4.dp),style=MaterialTheme.typography.headlineSmall,maxLines=2,overflow=TextOverflow.Ellipsis)
     }

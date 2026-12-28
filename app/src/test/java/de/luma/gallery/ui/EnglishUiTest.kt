@@ -30,7 +30,7 @@ class EnglishUiTest {
         compose.setContent { MaterialTheme {
             SettingsScreen(GalleryState(), {}, { settings = it }, {}, {}, language.value, { language.value = it })
         } }
-        compose.onNodeWithText("Appearance").performClick()
+        compose.onNodeWithText("Size & language").performClick()
         fun choose(name:String) {
             compose.onNodeWithContentDescription("Settings").performScrollToNode(hasContentDescription("Choose language"))
             compose.onNodeWithContentDescription("Choose language").performScrollTo().performClick()
@@ -40,6 +40,8 @@ class EnglishUiTest {
         compose.runOnIdle {assertEquals(AppLanguage.GERMAN,language.value)}
         choose("English")
         choose("System language")
+        compose.onNodeWithContentDescription("Settings").performScrollToNode(hasText("Theme & colors"))
+        compose.onNodeWithText("Theme & colors").performClick()
         compose.onNodeWithContentDescription("Settings").performScrollToNode(hasText("Light"))
         compose.onNodeWithText("Light").performScrollTo().performClick()
         compose.runOnIdle { assertEquals(AppLanguage.SYSTEM, language.value); assertEquals(ThemeMode.LIGHT, settings.theme) }

@@ -5,8 +5,6 @@ import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -84,7 +82,7 @@ internal fun UpdateControls() {
     SettingSwitch(strings.getString(R.string.update_automatic), null, automatic, true) { automatic = it; Updater.automatic(app, it) }
     SettingSwitch(strings.getString(R.string.settings2_keep_file), strings.getString(R.string.settings2_keep_file_hint), keepFile, true) { keepFile = it; Updater.keepFile(app, it) }
     current?.let { entry ->
-        Text("${strings.getString(R.string.whats_new)} · ${entry.version}", Modifier.padding(top = 4.dp), style = MaterialTheme.typography.titleSmall)
+        SettingHead("${strings.getString(R.string.whats_new)} · ${entry.version}")
         entry.points.forEach { Text("✓  $it", style = MaterialTheme.typography.bodySmall) }
         if (entry.fixes.isNotEmpty()) {
             TextButton(onClick = { fixesOpen = !fixesOpen }, contentPadding = PaddingValues(horizontal = 0.dp)) {
@@ -96,9 +94,6 @@ internal fun UpdateControls() {
             }
         }
     }
-    OutlinedButton(onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(changelogUrl(german))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } },
-        modifier = Modifier.fillMaxWidth()) {
-        Icon(Icons.AutoMirrored.Rounded.OpenInNew, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text(strings.getString(R.string.settings2_changelog_all))
-    }
-    Text(strings.getString(R.string.update_privacy), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    SettingRow(strings.getString(R.string.settings2_changelog_all)) { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(changelogUrl(german))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
+    SettingNote(strings.getString(R.string.update_privacy))
 }

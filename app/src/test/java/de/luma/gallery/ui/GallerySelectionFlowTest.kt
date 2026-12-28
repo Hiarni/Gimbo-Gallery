@@ -114,6 +114,41 @@ class GallerySelectionFlowTest {
         compose.onNodeWithText("Hauptbild").assertDoesNotExist()
     }
 
+    // Wie im Gimbo Kalender: die Leiste bleibt in den Einstellungen stehen und führt von dort weiter
+    @Test fun theBottomBarStaysInSettingsAndLeavesThem() {
+        compose.setContent { GalleryApp(vm) }
+        loaded()
+        val tab = SemanticsMatcher.expectValue(androidx.compose.ui.semantics.SemanticsProperties.Role, androidx.compose.ui.semantics.Role.Tab)
+        compose.onNodeWithContentDescription("Einstellungen").performClick()
+        compose.onNodeWithText("Design & Farben").assertExists()
+        compose.onAllNodes(tab and isSelected()).assertCountEquals(0)
+        compose.onNode(tab and hasContentDescription("Alben")).performClick().assertIsSelected()
+        compose.onNodeWithText("Design & Farben").assertDoesNotExist()
+        // Zurück aus dem Papierkorb landet wieder in den Einstellungen
+        compose.onNode(tab and hasContentDescription("Fotos")).performClick()
+        compose.onNodeWithContentDescription("Einstellungen").performClick()
+        compose.onNodeWithContentDescription("Einstellungen").performScrollToNode(hasText("Papierkorb"))
+        compose.onNodeWithText("Papierkorb").performClick()
+        compose.onNodeWithContentDescription("Einstellungen").performScrollToNode(hasText("Papierkorb öffnen"))
+        compose.onNodeWithText("Papierkorb öffnen").performClick()
+        compose.onNodeWithText("Design & Farben").assertDoesNotExist()
+        compose.runOnIdle { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        compose.onNodeWithText("Papierkorb öffnen").assertExists()
+    }
+
+    // Quer und auf Tablets: eigener Eintrag in der seitlichen Leiste statt Zahnrad in der Kopfzeile
+    @Config(qualifiers = "de-w740dp-h360dp-land")
+    @Test fun theRailReachesSettingsAndEveryPageOnALowScreen() {
+        compose.setContent { GalleryApp(vm) }
+        loaded()
+        val tab = SemanticsMatcher.expectValue(androidx.compose.ui.semantics.SemanticsProperties.Role, androidx.compose.ui.semantics.Role.Tab)
+        listOf("Suche", "Einstellungen", "Fotos").forEach { compose.onNode(tab and hasText(it)).performScrollTo().assertIsDisplayed() }
+        compose.onNode(tab and hasContentDescription("Einstellungen")).performScrollTo().performClick().assertIsSelected()
+        compose.onNodeWithText("Design & Farben").assertExists()
+        compose.onNode(tab and hasText("Suche")).performScrollTo().performClick()
+        compose.onNodeWithText("Design & Farben").assertDoesNotExist()
+    }
+
     // Aufgabenliste offen, Aufgabe fertig: bei der nächsten springt sie nicht von selbst wieder auf
     @Test fun theTaskListStaysClosedForTheNextTask() {
         try {
