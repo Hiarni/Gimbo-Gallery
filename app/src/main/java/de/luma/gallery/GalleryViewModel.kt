@@ -639,7 +639,7 @@ class GalleryViewModel @JvmOverloads constructor(application: Application,
         refresh()
         if (launchFailed) mutableMessages.tryEmit(strings.getString(R.string.android_confirmation_failed))
         // Was geklappt hat, meldet die Oberfläche selbst: mit Anzahl, Größe und „Rückgängig“
-        else if (pending != null && !lastMediaActionSucceeded) mutableMessages.tryEmit(strings.getString(R.string.action_canceled))
+        else if (pending != null && !lastMediaActionSucceeded && legacyDeleted.isEmpty()) mutableMessages.tryEmit(strings.getString(R.string.action_canceled))
     }
 
     // „Dateien“: andere Dateien, die nach dem Papierkorb-Schritt endgültig gelöscht werden sollen (eigenes Häkchen in der Rückfrage)

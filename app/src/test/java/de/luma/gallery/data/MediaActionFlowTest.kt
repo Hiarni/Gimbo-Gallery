@@ -143,9 +143,14 @@ class MediaActionFlowTest {
         ShadowContentResolver.registerProviderInternal("media", asking)
         assertTrue(vm.startLegacyDelete(listOf(item.copy(size = 3_000), second.copy(size = 5_000))))
         await { vm.legacySender.value != null }
+        val messages = mutableListOf<String>()
+        val listening = launch(Dispatchers.Unconfined) { vm.messages.collect { messages += it } }
         vm.continueLegacyDelete(false)
+        listening.cancel()
         assertFalse(vm.lastMediaActionSucceeded)
         assertEquals(mapOf(item.id to 3_000L), vm.legacyDeleted)
+        // Den Teilerfolg meldet die Oberfläche; „abgebrochen“ daneben klänge, als wäre nichts gelöscht
+        assertFalse("$messages", app.getString(de.luma.gallery.R.string.action_canceled) in messages)
     }
 
     @Test fun legacyDeleteReportsBusyInsteadOfThrowingAndMessagesNeverBlock() = runBlocking {
