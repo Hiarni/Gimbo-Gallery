@@ -320,6 +320,39 @@ class TrashUiTest {
         compose.runOnIdle { loading = false }; compose.waitForIdle(); assertEquals(1, closed)
     }
 
+    // Nach dem Zurückholen eines vergrößerten Fotos rückt ein Video nach: Wischen muss weiter blättern
+    @Test fun aZoomedPhotoThatLeavesDoesNotLockThePager() {
+        // Lesbares Bild: ein nicht ladbares zeigt nur Text und lässt sich nicht vergrößern
+        val bitmap = android.graphics.Bitmap.createBitmap(8, 8, android.graphics.Bitmap.Config.ARGB_8888)
+        val bytes = java.io.ByteArrayOutputStream().apply { bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, this) }.toByteArray(); bitmap.recycle()
+        val provider = de.luma.gallery.data.DocumentToolsTest.TestProvider().apply {
+            attachInfo(org.robolectric.RuntimeEnvironment.getApplication(), android.content.pm.ProviderInfo().apply { authority = "luma.test.docs"; exported = true; grantUriPermissions = true
+                readPermission = android.Manifest.permission.MANAGE_DOCUMENTS; writePermission = android.Manifest.permission.MANAGE_DOCUMENTS })
+            add("bild", "root", "bild.png", bytes) }
+        org.robolectric.shadows.ShadowContentResolver.registerProviderInternal("luma.test.docs", provider)
+        val uri = android.provider.DocumentsContract.buildDocumentUriUsingTree(android.provider.DocumentsContract.buildTreeDocumentUri("luma.test.docs", "root"), "bild")
+        val items = listOf(photo.copy(uri = uri, size = 3), video.copy(size = 2), photo.copy(id = "3", uri = uri, name = "Letztes.jpg", size = 1)).map { TrashMedia(it) }
+        var shown by mutableStateOf(items)
+        compose.setContent { MaterialTheme { TrashViewer(shown, "1", TrashSort.LARGEST, false, false, false, {}) { _, _ -> } } }
+        compose.onNodeWithText("1 / 3").assertExists()
+        compose.onNodeWithTag("trash_pager").performTouchInput { doubleClick() }
+        compose.waitForIdle()
+        compose.onNodeWithTag("trash_pager").performTouchInput { swipeLeft() }
+        compose.onNodeWithText("1 / 3").assertExists() // vergrößert gehört das Wischen dem Foto
+        compose.runOnIdle { shown = items.drop(1) }
+        compose.onNodeWithText("1 / 2").assertExists()
+        compose.onNodeWithTag("trash_pager").performTouchInput { swipeLeft() }
+        compose.waitForIdle()
+        compose.onNodeWithText("2 / 2").assertExists()
+    }
+
+    @Test fun reloadingKeepsTheHeaderAndTheMenu() {
+        compose.setContent { MaterialTheme { TrashScreen(listOf(TrashMedia(photo)), true, null, false, true, false, {}, {}, {}, { _, _ -> }) } }
+        compose.onNodeWithText("Leeren").assertExists()
+        compose.onNodeWithContentDescription("Mehr").performClick()
+        compose.onNodeWithText("Alle wiederherstellen").assertExists()
+    }
+
     @Test fun limitedAccessAndHugeFoldersAreNamedBeforeDeleting() {
         var plan by mutableStateOf(de.luma.gallery.data.DeletePlan(entry("Urlaub", android.provider.DocumentsContract.Document.MIME_TYPE_DIR), listOf(photo), trashHere = true, hidden = 2)); var useTrash by mutableStateOf(true)
         compose.setContent { MaterialTheme { DeleteEntrySheet("Urlaub", true, plan, useTrash, {}, {}, {}) } }

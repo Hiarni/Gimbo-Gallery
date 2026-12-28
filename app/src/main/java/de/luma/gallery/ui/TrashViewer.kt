@@ -49,8 +49,9 @@ internal fun TrashViewer(media: List<TrashMedia>, start: String, sort: TrashSort
     val pager = rememberPagerState(sorted.indexOfFirst { it.media.id == start }.coerceAtLeast(0)) { sorted.size }
     var zoomed by remember { mutableStateOf(false) }
     var barHeight by remember { mutableIntStateOf(0) }
-    LaunchedEffect(pager.currentPage) { zoomed = false }
     val current = sorted[pager.currentPage.coerceIn(sorted.indices)]
+    // Am Medium, nicht an der Seitenzahl: rückt nach dem Löschen ein Video nach, bleibt die Seite gleich und das Wischen gesperrt
+    LaunchedEffect(current.media.id) { zoomed = false }
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         HorizontalPager(pager, Modifier.fillMaxSize().testTag("trash_pager"), userScrollEnabled = !zoomed, key = { sorted[it].media.id }) { page ->
             val item = sorted[page].media
@@ -61,7 +62,7 @@ internal fun TrashViewer(media: List<TrashMedia>, start: String, sort: TrashSort
                     // Nur das sichtbare Video hält einen Player offen
                     item.isVideo && page == pager.settledPage -> VideoPlayer(item, onError = { failed = true }, autoPlay = autoPlay, showControls = controls,
                         onSurfaceTap = { controls = !controls }, controlInsetPx = if (controls) barHeight else 0)
-                    else -> ZoomPhoto(item, page == pager.currentPage, { controls = !controls }, { failed = true }) { if (page == pager.currentPage) zoomed = it }
+                    else -> ZoomPhoto(item, page == pager.currentPage, { controls = !controls }, { if (!item.isVideo) failed = true }) { if (page == pager.currentPage) zoomed = it }
                 }
             }
         }

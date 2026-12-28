@@ -92,7 +92,8 @@ fun TrashScreen(media: List<TrashMedia>, loading: Boolean, error: String?, acces
     val toggle: (GalleryMedia) -> Unit = { item -> selected = if (item.id in selectedSet) selected - item.id else selected + item.id }
     val tap: (GalleryMedia) -> Unit = { item -> if (selecting) toggle(item) else onOpen(item) }
     val all = remember(sorted) { sorted.map { it.media } }
-    val ready = supported && !loading && error == null && media.isNotEmpty()
+    // Auch beim Neuladen, solange die alte Liste dasteht: sonst rückten Menüzeilen unter dem Finger nach
+    val ready = supported && error == null && media.isNotEmpty()
     val low = androidx.compose.ui.platform.LocalConfiguration.current.let { it.screenHeightDp < 480 && it.screenWidthDp > it.screenHeightDp }
     // Schmal oder mit großer Schrift bliebe für den Titel kein Platz: „Leeren“ und „Ansicht“ stehen dann im Menü
     val roomy = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp / androidx.compose.ui.platform.LocalDensity.current.fontScale >= 330
