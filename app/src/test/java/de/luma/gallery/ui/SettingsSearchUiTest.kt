@@ -2,7 +2,9 @@ package de.luma.gallery.ui
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.*
+import androidx.compose.foundation.layout.width
 import androidx.compose.ui.test.*
+import androidx.compose.ui.unit.dp
 import de.luma.gallery.GalleryState
 import de.luma.gallery.model.*
 import org.junit.Assert.*
@@ -64,6 +66,15 @@ class SettingsSearchUiTest {
         compose.mainClock.advanceTimeBy(2_000); compose.waitForIdle()
         compose.onNodeWithText("Datenschutz & Berechtigungen").assertIsDisplayed()
         compose.onNodeWithText("Berechtigungen").assertIsDisplayed()
+    }
+
+    // Die lange Auswahl nahm sich die ganze Zeile, der Titel brach mitten im Wort um
+    @Test fun aLongGestureChoiceLeavesRoomForItsTitle() {
+        compose.setContent { MaterialTheme { androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.width(252.dp)) {
+            GestureChoice("Nach links wischen", LumaIcons.ArrowBack, listOf("Archivieren / zurückholen"), "Archivieren / zurückholen", true, { it }) {} } } }
+        val title = compose.onNodeWithText("Nach links wischen").assertWidthIsAtLeast(120.dp).getUnclippedBoundsInRoot()
+        assertTrue("${title.bottom - title.top}", title.bottom - title.top < 40.dp)
+        compose.onNodeWithText("Archivieren / zurückholen").assertIsDisplayed()
     }
 
     @Test fun trashAsksForItsGroupAndLandsOnIt() {

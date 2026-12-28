@@ -289,6 +289,8 @@ fun GalleryApp(vm: GalleryViewModel) {
         listOf("media",targetPage.toString(),targetFilter.name,targetAlbum,targetVirtualAlbum,targetImports.toString(),targetArchive.toString(),targetCreative,state.settings.sort.name,state.settings.newestFirst.toString(),state.settings.groupByDay.toString()).joinToString("|") {value->value?.let {"${it.length}:$it"} ?: "-"}
 
     LaunchedEffect(virtualAlbumId, state.albumsLoading, state.albumsError, virtualAlbum?.id) {
+    // Die Einstellungen öffnen immer ohne Suche und zugeklappt
+    LaunchedEffect(settingsOpen) {if(!settingsOpen) scrollStates.removeState("settings")}
         if (virtualAlbumId != null && !state.albumsLoading && state.albumsError == null && virtualAlbum == null) virtualAlbumId = null
     }
     // Ordner leer geräumt: zurück zu den Alben, statt den internen Pfadschlüssel über einer leeren Seite zu zeigen
@@ -746,7 +748,7 @@ fun GalleryApp(vm: GalleryViewModel) {
                 // Die seitliche Leiste reicht bis an den unteren Rand, nur ihr Inhalt hält Abstand
                 Row(Modifier.fillMaxSize()) {
                 if(wide && navShown) GalleryRail(if(settingsOpen || filter==MediaFilter.FAVORITES) -1 else page,padding.calculateBottomPadding(),settingsOpen,{if(!settingsOpen) tick();settingsOpen=true},::switchTo)
-                Box(Modifier.weight(1f).graphicsLayer {alpha=if(lastPage!=shownPage) 0f else fade.value}.padding(padding).consumeWindowInsets(padding).then(if (!fullScreen) Modifier.statusBarsPadding().windowInsetsPadding(WindowInsets.safeDrawing.only(if(wide && navShown) WindowInsetsSides.End else WindowInsetsSides.Horizontal)).then(if(projectsOpen || filesOpen || trashOpen) Modifier.navigationBarsPadding() else Modifier) else Modifier).fillMaxSize()) {
+                Box(Modifier.weight(1f).graphicsLayer {alpha=if(lastPage!=shownPage) 0f else fade.value}.padding(padding).consumeWindowInsets(padding).then(if (!fullScreen) Modifier.statusBarsPadding().then(if(wide && navShown) Modifier.consumeWindowInsets(WindowInsets.safeDrawing.only(WindowInsetsSides.Start)) else Modifier).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)).then(if(projectsOpen || filesOpen || trashOpen) Modifier.navigationBarsPadding() else Modifier) else Modifier).fillMaxSize()) {
                     val screenContent: @Composable () -> Unit = {
                     when {
                         vaultOpen -> VaultScreen(remember(state.media) {state.media.filter {!it.isDemo}},vaultSources,{vaultOpen=false;discardInbox();vaultSources=emptyList()},autoPlay=state.settings.autoPlayVideos) {originals->

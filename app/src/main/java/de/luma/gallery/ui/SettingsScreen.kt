@@ -341,10 +341,13 @@ private fun <T> ChoiceChips(title: String, options: List<T>, selected: T, enable
 @Composable
 internal fun <T> GestureChoice(title: String, icon: ImageVector, options: List<T>, selected: T, enabled: Boolean, label: (T) -> String, onSelect: (T) -> Unit) {
     var menu by remember { mutableStateOf(false) }
-    Row(Modifier.fillMaxWidth().heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically) {
-        Icon(icon, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(title, Modifier.weight(1f).padding(horizontal = 12.dp), style = MaterialTheme.typography.bodyLarge)
-        Box {
+    // Passt beides nicht nebeneinander (schmal, große Schrift, lange Auswahl), rutscht der Knopf unter den Titel
+    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        Row(Modifier.heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(icon, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(title, Modifier.padding(horizontal = 12.dp), style = MaterialTheme.typography.bodyLarge)
+        }
+        Box(Modifier.align(Alignment.CenterVertically)) {
             OutlinedButton(onClick = { menu = true }, enabled = enabled) {
                 Text(label(selected)); Spacer(Modifier.width(4.dp)); Icon(LumaIcons.ChevronDown, null, Modifier.size(18.dp))
             }
