@@ -55,15 +55,16 @@ object VaultInbox {
             val file=File(folder,"${UUID.randomUUID()}-$name").also {created+=it;current=it}
             val declared=context.contentResolver.query(uri,arrayOf(OpenableColumns.SIZE),null,null,null)?.use {if(it.moveToFirst() && !it.isNull(0)) it.getLong(0) else null}
             require(declared==null || declared<=LIMIT)
-            context.contentResolver.openInputStream(uri)!!.use {input->file.outputStream().use {output->
+            // Ohne Standort-Freigabe käme die Datei ohne Aufnahmeort an, und der fehlte dann auch im Tresor
+            OriginalStreams.open(context,uri,strict=true,denied=de.luma.gallery.R.string.vault_location_required).use {input->file.outputStream().use {output->
                 val buffer=ByteArray(65536);var total=0L
                 while(true) {check();val count=input.read(buffer);if(count<0) break;total+=count;require(total<=LIMIT) {"too large"};output.write(buffer,0,count)}
             }}
             GalleryMedia("vault-inbox:${file.name}",FileProvider.getUriForFile(context,"${context.packageName}.project-sources",file),name,"",
                 System.currentTimeMillis(),isVideo=mime.startsWith("video/"),size=file.length(),isImported=true)
         } catch(e:Exception) {
-            // Eine unlesbare oder zu große Datei fehlt nur selbst (der Aufrufer meldet, wie viele); voller Speicher oder Abbruch betrifft alle
-            if(e is kotlinx.coroutines.CancellationException || de.luma.gallery.noSpace(e)) throw e
+            // Eine unlesbare oder zu große Datei fehlt nur selbst (der Aufrufer meldet, wie viele); voller Speicher, fehlende Standort-Freigabe oder Abbruch betrifft alle
+            if(e is kotlinx.coroutines.CancellationException || e is de.luma.gallery.localization.ResourceFailure || de.luma.gallery.noSpace(e)) throw e
             current?.let {created-=it;it.delete()};null
         }}} catch(e:Throwable) {created.forEach {it.delete()};throw e}
     }

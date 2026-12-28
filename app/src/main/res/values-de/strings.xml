@@ -851,6 +851,8 @@
     <string name="review_replace_title">Unfertiges Aussortieren ersetzen?</string>
     <string name="review_replace_hint">Ein unfertiges Aussortieren enthält noch nicht übernommene Entscheidungen. Startest du neu, werden sie verworfen.</string>
     <string name="review_replace">Neu starten</string>
+    <string name="trash_reminder_later">Den Papierkorb findest du nach dem Bearbeiten in den Alben.</string>
+    <string name="trash_reminder_waiting">Geh zurück, um den Papierkorb zu sehen.</string>
     <string name="analysis_results_waiting">Die Ergebnisse sind fertig. Geh zurück, um sie zu sehen.</string>
     <string name="confirm_selection_hint">Wischen zum Prüfen. Antippen zum Abwählen oder Auswählen.</string>
     <string name="confirm_select_media">Medium %1$d von %2$d</string>

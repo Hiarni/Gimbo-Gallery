@@ -185,6 +185,56 @@ class GallerySelectionFlowTest {
         } finally { de.luma.gallery.data.TransferController.update(de.luma.gallery.data.TransferSnapshot()) }
     }
 
+    // Scheitert die Prüfung vor dem Löschen der Originale, wird aus dem Verschieben nicht still ein Kopieren
+    @Test fun aFailedMoveCheckAsksInsteadOfKeepingTheOriginalsSilently() {
+        try {
+            compose.setContent { GalleryApp(vm) }
+            loaded()
+            compose.runOnIdle { de.luma.gallery.data.TransferController.update(de.luma.gallery.data.TransferSnapshot(moveSources = vm.state.value.media.take(1))) }
+            compose.onNodeWithText("Verschieben abschließen").assertExists()
+            compose.onNodeWithText("Endgültig löschen").performClick() // ohne Journal scheitert die Prüfung
+            compose.waitUntil(10_000) { shadowOf(android.os.Looper.getMainLooper()).idle(); compose.onAllNodesWithText("Originale behalten?").fetchSemanticsNodes().isNotEmpty() }
+            assertEquals(1, de.luma.gallery.data.TransferController.state.value.moveSources.size)
+        } finally { de.luma.gallery.data.TransferController.update(de.luma.gallery.data.TransferSnapshot()) }
+    }
+
+    // Aus der Mediathek geteilt, ohne Standort-Freigabe: erst fragen, die geteilten Bilder warten so lange
+    @Test fun sharingIntoTheVaultAsksForLocationAccessFirst() {
+        val permission = android.Manifest.permission.ACCESS_MEDIA_LOCATION
+        shadowOf(RuntimeEnvironment.getApplication()).denyPermissions(permission)
+        compose.setContent { GalleryApp(vm) }
+        loaded()
+        val shared = listOf(android.net.Uri.parse("content://media/external/images/media/1"))
+        compose.runOnIdle { vm.vaultIncomingType = "image/jpeg"; vm.vaultIncoming.value = shared }
+        compose.waitUntil(10_000) { shadowOf(android.os.Looper.getMainLooper()).idle(); shadowOf(compose.activity).lastRequestedPermission != null }
+        val request = shadowOf(compose.activity).lastRequestedPermission
+        assertEquals(listOf(permission), request.requestedPermissions.toList())
+        assertEquals(shared, vm.vaultIncoming.value)
+        compose.runOnIdle { compose.activity.onRequestPermissionsResult(request.requestCode, request.requestedPermissions, intArrayOf(android.content.pm.PackageManager.PERMISSION_DENIED)) }
+        compose.waitUntil(10_000) { shadowOf(android.os.Looper.getMainLooper()).idle(); compose.onAllNodesWithText("Der Tresor braucht Zugriff auf die Standortdaten", substring = true).fetchSemanticsNodes().isNotEmpty() }
+        assertTrue(vm.vaultIncoming.value.isEmpty())
+    }
+
+    // Gemerkte Daten verschobener Medien: was lange fehlt, fällt weg, Vorhandenes bleibt
+    @Test fun rememberedDatesOfLongGoneMediaAreForgotten() {
+        val app = RuntimeEnvironment.getApplication()
+        shadowOf(app).grantPermissions(android.Manifest.permission.READ_EXTERNAL_STORAGE)
+        val originals = de.luma.gallery.data.GalleryOperationsTest.OriginalProvider().apply { attachInfo(app, android.content.pm.ProviderInfo().apply { authority = "media" }) }
+        org.robolectric.shadows.ShadowContentResolver.registerProviderInternal("media", originals)
+        originals.add(1, byteArrayOf(1))
+        val kept = de.luma.gallery.data.GalleryOperationsTest.OriginalProvider.uri(1).toString(); val gone = de.luma.gallery.data.GalleryOperationsTest.OriginalProvider.uri(99).toString()
+        val dates = de.luma.gallery.data.MovedDates(app)
+        dates.record(mapOf(kept to (5L to "Photo-1.jpg"), gone to (5L to "Weg.jpg")))
+        app.getSharedPreferences("luma", 0).edit().putString("mediaVolumesSeen", "{\"external_primary\":${System.currentTimeMillis()}}").commit()
+        java.io.File(app.filesDir, "luma-missing-media.json").writeText("""{"$gone":[1,9]}""")
+        try {
+            vm.refresh()
+            val end = System.currentTimeMillis() + 10_000
+            while (gone in dates.all() && System.currentTimeMillis() < end) { shadowOf(android.os.Looper.getMainLooper()).idle(); Thread.sleep(20) }
+            assertEquals(setOf(kept), dates.all().keys)
+        } finally { originals.files.values.forEach { it.delete() } }
+    }
+
     // Aufgaben-Pille im Papierkorb: die Übertragung muss sichtbar aufgehen, nicht verdeckt hinter dem Papierkorb
     @Test fun theTransferPillOpensFileToolsFromTheTrash() {
         try {
@@ -341,6 +391,34 @@ class GallerySelectionFlowTest {
             compose.waitForIdle()
             compose.onNodeWithContentDescription("Collagevorschau").assertExists()
         }
+    }
+
+    // Der Papierkorb kann über der Collage nicht aufgehen: das muss dastehen, die Benachrichtigung ist nach dem Tipp weg
+    @Test fun aTrashReminderOverACollageSaysWhereToFindIt() {
+        compose.setContent { GalleryApp(vm) }
+        loaded()
+        compose.onNodeWithContentDescription("Strand.jpg").performScrollTo().performTouchInput { longClick() }
+        compose.onNodeWithContentDescription("Berge.jpg").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Auswahlaktionen").performScrollToNode(hasText("Collage erstellen"))
+        compose.onNodeWithText("Collage erstellen").performClick()
+        compose.waitUntil(10_000) { compose.onAllNodesWithContentDescription("Collagevorschau").fetchSemanticsNodes().isNotEmpty() }
+        compose.runOnIdle { vm.launchRequest.value = de.luma.gallery.OPEN_TRASH }
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Geh zurück, um den Papierkorb zu sehen.").fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    @Test fun settingsOpenWithoutTheLastSearch() {
+        compose.setContent { GalleryApp(vm) }
+        loaded()
+        compose.runOnIdle { vm.launchRequest.value = de.luma.gallery.Notices.OPEN_SETTINGS }
+        compose.waitForIdle()
+        compose.onNode(hasSetTextAction()).performTextInput("cloud")
+        compose.onNodeWithText("Fotoübersicht").assertDoesNotExist()
+        compose.onAllNodesWithText("Alben").onFirst().performClick()
+        compose.waitForIdle()
+        compose.runOnIdle { vm.launchRequest.value = de.luma.gallery.Notices.OPEN_SETTINGS }
+        compose.waitForIdle()
+        compose.onNodeWithText("cloud").assertDoesNotExist()
+        compose.onNodeWithText("Fotoübersicht").assertExists()
     }
 
     // Screenshots aus den Favoriten heraus: Zurück führt dorthin, woher die Favoriten kamen, nicht auf eine namenlose Seite „alles“

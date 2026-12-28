@@ -53,6 +53,19 @@ class VaultInboxTest {
         assertEquals(2, copies.size)
         assertEquals(2, VaultInbox.folder(app).listFiles()!!.size)
     }
+    // Aus der Mediathek käme das Foto ohne Freigabe ohne Aufnahmeort: nichts übernehmen, sondern sagen, was fehlt
+    @Test fun aMediaStoreShareWithoutLocationAccessIsRefusedInsteadOfLosingTheLocation() {
+        TestPlatform.resetFileProvider(app)
+        org.robolectric.shadows.ShadowContentResolver.registerProviderInternal("media", Shared().apply { attachInfo(app, android.content.pm.ProviderInfo().apply { authority = "media" }) })
+        val photo = Uri.parse("content://media/external/images/media/1")
+        val permission = android.Manifest.permission.ACCESS_MEDIA_LOCATION
+        org.robolectric.Shadows.shadowOf(app).denyPermissions(permission)
+        val error = runCatching { VaultInbox.receive(app, listOf(photo)) }.exceptionOrNull()
+        assertEquals(de.luma.gallery.R.string.vault_location_required, (error as? de.luma.gallery.localization.ResourceFailure)?.messageRes)
+        assertTrue(VaultInbox.folder(app).listFiles().isNullOrEmpty())
+        org.robolectric.Shadows.shadowOf(app).grantPermissions(permission)
+        assertEquals(1, VaultInbox.receive(app, listOf(photo)).size)
+    }
     private class Shared : android.content.ContentProvider() {
         override fun onCreate() = true
         override fun getType(uri: Uri): String? = "image/jpeg"

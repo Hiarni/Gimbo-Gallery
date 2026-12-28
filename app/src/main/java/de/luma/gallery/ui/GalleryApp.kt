@@ -76,6 +76,7 @@ import java.util.Date
 import java.util.Locale
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.combine
 
 @Composable
 fun GalleryApp(vm: GalleryViewModel) {
@@ -135,11 +136,20 @@ fun GalleryApp(vm: GalleryViewModel) {
     var vaultSources by remember {mutableStateOf(vm.vaultSources)}
     SideEffect {vm.vaultSources=vaultSources}
     // Sammeln statt als Schlüssel: das Leeren der Liste würde sonst die laufende Übernahme abbrechen
-    LaunchedEffect(Unit) {vm.vaultIncoming.collect {uris->
+    // Fotos aus der Mediathek kommen nur mit Standort-Freigabe vollständig an: vorher fragen. Gesichert, damit Drehen nicht doppelt fragt
+    var inboxAsking by rememberSaveable {mutableStateOf(false)}
+    var inboxAsked by rememberSaveable {mutableStateOf(false)}
+    val inboxLocation=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {inboxAsked=true;inboxAsking=false}
+    LaunchedEffect(Unit) {combine(vm.vaultIncoming,snapshotFlow {inboxAsking}) {uris,asking->if(asking) emptyList() else uris}.collect {uris->
         if(uris.isEmpty()) return@collect
+        if(!inboxAsked && uris.any(de.luma.gallery.data.OriginalStreams::eligible) && ContextCompat.checkSelfPermission(context,Manifest.permission.ACCESS_MEDIA_LOCATION)!=PackageManager.PERMISSION_GRANTED) {
+            inboxAsking=true
+            try {inboxLocation.launch(Manifest.permission.ACCESS_MEDIA_LOCATION);return@collect} catch(_:Exception) {inboxAsking=false}
+        }
+        inboxAsked=false
         // Freigaben anderer Apps gelten nur kurz: erst in den App-Speicher kopieren, dann verschlüsselt der Tresor in Ruhe
         val copies=try {kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {val job=coroutineContext[kotlinx.coroutines.Job];de.luma.gallery.data.VaultInbox.receive(context,uris.take(500),vm.vaultIncomingType) {job?.ensureActive()}}}
-            catch(e:Exception) {if(e is kotlinx.coroutines.CancellationException) throw e;vm.vaultIncoming.compareAndSet(uris,emptyList());snackbar.showSnackbar(strings.getString(R.string.vault_share_failed));return@collect}
+            catch(e:Exception) {if(e is kotlinx.coroutines.CancellationException) throw e;vm.vaultIncoming.compareAndSet(uris,emptyList());snackbar.showSnackbar(e.userMessage(strings,R.string.vault_share_failed));return@collect}
         // Erst nach dem Kopieren leeren: bricht eine Drehung das Kopieren ab, versucht der neue Effekt es erneut
         vm.vaultIncoming.compareAndSet(uris,emptyList())
         if(copies.isNotEmpty()) {vm.dropExternalItem();openedId=null;editing=false;vaultSources=copies;vaultOpen=true}
@@ -279,6 +289,8 @@ fun GalleryApp(vm: GalleryViewModel) {
     }
     val scrollStates=rememberSaveableStateHolder()
     LaunchedEffect(collageIds==null) {if(collageIds==null) scrollStates.removeState("collage")}
+    // Die Einstellungen öffnen immer ohne Suche und zugeklappt
+    LaunchedEffect(settingsOpen) {if(!settingsOpen) scrollStates.removeState("settings")}
     // Jede neue Sortierung beginnt oben: eigener Zähler, ein gleicher Schlüssel stellte sonst die alte Scrollstelle wieder her
     val sortSignature="${state.settings.sort.name}:${state.settings.newestFirst}:${state.settings.groupByDay}"
     var sortEpoch by rememberSaveable {mutableIntStateOf(0)}
@@ -289,8 +301,6 @@ fun GalleryApp(vm: GalleryViewModel) {
         listOf("media",targetPage.toString(),targetFilter.name,targetAlbum,targetVirtualAlbum,targetImports.toString(),targetArchive.toString(),targetCreative,state.settings.sort.name,state.settings.newestFirst.toString(),state.settings.groupByDay.toString()).joinToString("|") {value->value?.let {"${it.length}:$it"} ?: "-"}
 
     LaunchedEffect(virtualAlbumId, state.albumsLoading, state.albumsError, virtualAlbum?.id) {
-    // Die Einstellungen öffnen immer ohne Suche und zugeklappt
-    LaunchedEffect(settingsOpen) {if(!settingsOpen) scrollStates.removeState("settings")}
         if (virtualAlbumId != null && !state.albumsLoading && state.albumsError == null && virtualAlbum == null) virtualAlbumId = null
     }
     // Ordner leer geräumt: zurück zu den Alben, statt den internen Pfadschlüssel über einer leeren Seite zu zeigen
@@ -559,6 +569,7 @@ fun GalleryApp(vm: GalleryViewModel) {
             duplicatesOpen = false; duplicatePreviewIds = null; creativeOpen = false; settingsOpen = false
             filesOpen = false; managedFolder = null; managedFolderAction = null
             if (!editing) { trashItem = null; trashOpen = true }
+            if (editing || vaultOpen || collageIds != null) uiScope.launch { snackbar.showSnackbar(strings.getString(if (editing) R.string.trash_reminder_later else R.string.trash_reminder_waiting)) }
             return@LaunchedEffect
         }
         if (!editing) { vm.dropExternalItem(); openedId = null }
@@ -1051,6 +1062,8 @@ fun GalleryApp(vm: GalleryViewModel) {
                             if(origin==ActionOrigin.DUPLICATES) vm.interruptedNotice.value=strings.getString(R.string.duplicate_check_interrupted)
                             finishMove=false;throw e
                         }
+                        // Eine gescheiterte Prüfung darf aus dem Verschieben nicht still ein Kopieren machen: Journal behalten und fragen
+                        if(origin==ActionOrigin.MOVE) {finishMove=false;moveKeep=true}
                         snackbar.showSnackbar(e.userMessage(strings,if(origin==ActionOrigin.VAULT) R.string.file_action_failed else R.string.copy_source_changed))
                     } finally {
                         when(origin) {ActionOrigin.MOVE->moveChecking=false;ActionOrigin.DUPLICATES->duplicateChecking=false;ActionOrigin.VAULT->vaultVerifying=null;else->{}}
