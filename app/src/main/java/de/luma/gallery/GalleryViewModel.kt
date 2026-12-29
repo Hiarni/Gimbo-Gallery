@@ -599,6 +599,7 @@ class GalleryViewModel @JvmOverloads constructor(application: Application,
     private var actionDone = 0
     // Was die letzte Aktion wirklich erledigt hat; weniger als angefragt, wenn ein späterer Schritt abgelehnt wurde
     var lastActionItems: List<GalleryMedia> = emptyList(); private set
+    suspend fun stillTrashed(items: List<GalleryMedia>) = trashRepository.stillTrashed(items)
     fun prepareMediaAction(action: MediaAction, items: List<GalleryMedia>): android.content.IntentSender? {
         if (!mediaActionAllowed()) return null
         actionDone = 0

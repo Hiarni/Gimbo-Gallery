@@ -1041,7 +1041,8 @@ fun GalleryApp(vm: GalleryViewModel) {
                             }
                             ActionOrigin.DUPLICATES->vm.verifyDuplicateRemoval(confirmedIds)
                             ActionOrigin.MOVE->de.luma.gallery.data.TransferController.verifyMove(context,confirmedIds)
-                            else->stillDeletable(request,confirmedItems,vm.state.value.trash)
+                            // Papierkorb: was während der Rückfrage anderswo zurückgeholt wurde, nicht mitlöschen
+                            else->if(request.trashed && pending.action==MediaAction.DELETE) vm.stillTrashed(confirmedItems) else confirmedItems
                         }
                         if(items!=null && items.isNotEmpty()) {
                             val busy=vm.state.value.exporting || vm.state.value.pendingMediaAction!=null
@@ -1093,13 +1094,6 @@ internal fun startsWithoutQuestion(request:MediaRequest,systemAsks:Boolean)=when
     MediaAction.DELETE->false
     MediaAction.RESTORE->request.origin in setOf(ActionOrigin.PLAIN,ActionOrigin.FOLDER,ActionOrigin.UNDO_REVIEW)
     MediaAction.TRASH->request.origin==ActionOrigin.FOLDER || request.origin==ActionOrigin.PLAIN && (request.asked || systemAsks)
-}
-
-/** Aus dem Papierkorb gelöscht wird nur, was noch darin liegt: während der Rückfrage kann eine andere App etwas zurückgeholt haben. */
-internal fun stillDeletable(request:MediaRequest,confirmed:List<GalleryMedia>,trash:List<TrashMedia>):List<GalleryMedia> {
-    if(!request.trashed || request.action.action!=MediaAction.DELETE) return confirmed
-    val there=trash.mapTo(HashSet()) {it.media.id}
-    return confirmed.filter {it.id in there}
 }
 
 // Antwort an eine andere App; über PICK_LIMIT keine: Tausende Adressen sprengen die Übergabe, die Galerie stürzte dann beim Beenden ab

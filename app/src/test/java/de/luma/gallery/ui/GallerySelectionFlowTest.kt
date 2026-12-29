@@ -384,13 +384,26 @@ class GallerySelectionFlowTest {
 
     // Rückfrage offen, das Foto wird in einer anderen App zurückgeholt: Bestätigen darf es nicht mehr mitlöschen
     @Config(sdk = [35], qualifiers = "de")
-    @Test fun aPhotoRestoredElsewhereDuringTheQuestionIsNotDeleted() {
+    @Test fun aPhotoRestoredElsewhereDuringTheQuestionIsNotDeleted() = confirmingAfterAChange({ it.rows.first().trashed = false }) { library ->
+        wait { vm.state.value.pendingMediaAction != null }
+        assertEquals(listOf("2.jpg"), vm.state.value.pendingMediaAction!!.items.map { it.name })
+        assertEquals("die geladene Liste ist noch die alte", 2, vm.state.value.trash.size)
+        assertEquals(1, library.requests.size)
+    }
+
+    // Ohne Antwort der Mediathek ist offen, was noch im Papierkorb liegt: dann gar nicht löschen
+    @Config(sdk = [35], qualifiers = "de")
+    @Test fun nothingIsDeletedWhenTheTrashCannotBeChecked() = confirmingAfterAChange({ it.failQueries = true }) { library ->
+        wait { compose.onAllNodesWithText("Papierkorb konnte nicht geladen werden", substring = true).fetchSemanticsNodes().isNotEmpty() }
+        assertNull(vm.state.value.pendingMediaAction); assertTrue(library.requests.isEmpty())
+    }
+
+    private fun wait(done: () -> Boolean) = compose.waitUntil(10_000) { shadowOf(android.os.Looper.getMainLooper()).idle(); done() }
+    private fun confirmingAfterAChange(change: (de.luma.gallery.data.TrashRepositoryTest.TestMediaProvider) -> Unit, check: (de.luma.gallery.data.TrashRepositoryTest.TestMediaProvider) -> Unit) {
         val app = RuntimeEnvironment.getApplication()
         val library = de.luma.gallery.data.TrashRepositoryTest.TestMediaProvider().apply { attachInfo(app, android.content.pm.ProviderInfo().apply { authority = "media" }) }
         org.robolectric.shadows.ShadowContentResolver.registerProviderInternal("media", library)
-        val rescued = de.luma.gallery.data.TrashRepositoryTest.Row(1)
-        library.rows += rescued; library.rows += de.luma.gallery.data.TrashRepositoryTest.Row(2)
-        fun wait(done: () -> Boolean) = compose.waitUntil(10_000) { shadowOf(android.os.Looper.getMainLooper()).idle(); done() }
+        library.rows += de.luma.gallery.data.TrashRepositoryTest.Row(1); library.rows += de.luma.gallery.data.TrashRepositoryTest.Row(2)
         compose.setContent { GalleryApp(vm) }
         loaded()
         compose.onNodeWithContentDescription("Alben").performClick()
@@ -400,12 +413,9 @@ class GallerySelectionFlowTest {
         compose.onNodeWithContentDescription("2.jpg", substring = true).performClick()
         compose.onNodeWithText("Löschen").performClick()
         compose.onNodeWithText("2 Medien endgültig löschen?").assertExists()
-        rescued.trashed = false
-        compose.runOnIdle { vm.refresh() }
-        wait { vm.state.value.trash.size == 1 && !vm.state.value.trashLoading }
+        change(library)
         compose.onNodeWithText("2 endgültig löschen").performClick()
-        wait { vm.state.value.pendingMediaAction != null }
-        assertEquals(listOf("2.jpg"), vm.state.value.pendingMediaAction!!.items.map { it.name })
+        check(library)
     }
 
     // Benachrichtigung „Stimmungen“ bei offenem Papierkorb: die danach gewählte Sammlung liegt vorn, nicht hinter dem Papierkorb

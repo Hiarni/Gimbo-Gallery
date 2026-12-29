@@ -56,6 +56,24 @@ class TrashRepository(private val context: Context) {
         TrashSnapshot(items.sortedWith(compareBy<TrashMedia> { it.expiresAt ?: Long.MAX_VALUE }.thenBy { it.media.name }), limited)
     }
 
+    /** Was davon jetzt noch im Papierkorb liegt. Frisch gefragt, die geladene Liste kann veraltet sein; ohne Antwort ein Fehler, damit nichts auf Verdacht gelöscht wird. */
+    suspend fun stillTrashed(items: List<GalleryMedia>): List<GalleryMedia> = withContext(Dispatchers.IO) {
+        val there = HashSet<String>()
+        try {
+            for (video in items.map { it.isVideo }.distinct()) {
+                val collection = mediaCollection(video)
+                val args = Bundle().apply { putInt(MediaStore.QUERY_ARG_MATCH_TRASHED, MediaStore.MATCH_ONLY) }
+                (resolver.query(collection, arrayOf(MediaStore.MediaColumns._ID), args, null) ?: messageError(R.string.trash_load_failed)).use {
+                    while (it.moveToNext()) there += ContentUris.withAppendedId(collection, it.getLong(0)).toString()
+                }
+            }
+        } catch (error: Exception) {
+            if (error is kotlinx.coroutines.CancellationException) throw error
+            messageError(R.string.trash_load_failed)
+        }
+        items.filter { it.id in there }
+    }
+
     private fun fullAccess() = de.luma.gallery.ui.PermissionSetup.media(context)
 
     fun request(action: MediaAction, items: List<GalleryMedia>): IntentSender {
