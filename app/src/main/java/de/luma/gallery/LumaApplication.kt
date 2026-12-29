@@ -20,6 +20,8 @@ class LumaApplication: Application(), coil.ImageLoaderFactory, androidx.work.Con
             runCatching {de.luma.gallery.data.VaultRepository(this@LumaApplication).clearPreviews()}
             // Nur Reste früherer Läufe: ein gerade neu gestarteter Export legt seine Datei vielleicht schon an
             cacheDir.listFiles()?.filter { (it.name.startsWith("luma_backup_") || de.luma.gallery.data.ExportController.isLeftover(it)) && it.lastModified() < started - 5_000 }?.forEach { it.delete() }
+            runCatching {de.luma.gallery.data.SharePrivacy.cleanup(this@LumaApplication)}
+            runCatching {de.luma.gallery.data.VaultInbox.cleanup(this@LumaApplication,started-5_000)}
             if(getDatabasePath("gimbo-analysis.db").exists()) runCatching {de.luma.gallery.data.AnalysisController.recover(this@LumaApplication)}
             if(java.io.File(filesDir,"luma-project-sources").exists()) runCatching {de.luma.gallery.data.ProjectSourceProtection(this@LumaApplication).cleanupUnused()}
         }

@@ -22,10 +22,14 @@ object VaultInbox {
         val media=task?.optJSONArray("media") ?: return emptySet()
         return (0 until media.length()).mapNotNullTo(HashSet()) {i->media.optJSONObject(i)?.optJSONObject("source")?.let {runCatching {RecipeJson.readMedia(it)}.getOrNull()}?.let {file(context,it.uri)}}
     }
-    // Reste älter als eine Woche löschen, außer denen des offenen Auftrags; jüngere Kopien kann die Tresor-Ansicht noch zeigen
-    internal fun prune(context:Context,keep:Set<File>) {
-        folder(context).listFiles()?.filter {it !in keep && System.currentTimeMillis()-it.lastModified()>7*86_400_000L}?.forEach {it.delete()}
+    // Kopien dieses Prozesses: nur sie kann die Tresor-Ansicht noch zeigen, die Auswahl überlebt kein Prozessende
+    private val current=java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+    // Unverschlüsselte Reste früherer Läufe löschen, außer denen des offenen Auftrags
+    internal fun prune(context:Context,keep:Set<File>,before:Long=Long.MAX_VALUE) {
+        folder(context).listFiles()?.filter {it !in keep && it.name !in current && it.lastModified()<before}?.forEach {it.delete()}
     }
+    /** Auch beim App-Start. Ohne Schlüssel ist ein offener Auftrag nicht lesbar, dann räumt erst das Entsperren auf. */
+    internal fun cleanup(context:Context,before:Long=Long.MAX_VALUE) {if(!pending(context)) prune(context,emptySet(),before)}
     // filesDir statt cacheDir: das System darf den Cache leeren, während ein pausierter Import die Kopien noch braucht
     internal fun folder(context:Context)=File(context.filesDir,"vault-inbox").also {dir->
         // Kopien aus 2.1.0 lagen im Cache; gleicher Pfadname im Provider, darum passen gespeicherte Verweise nach dem Verschieben wieder
@@ -43,8 +47,7 @@ object VaultInbox {
     }
     fun receive(context:Context,uris:List<Uri>,shared:String?=null,check:()->Unit={}):List<GalleryMedia> {
         val folder=folder(context).apply {mkdirs()}
-        // Ohne Schlüssel ist der Auftrag nicht lesbar: dann nur aufräumen, wenn keiner offen ist (mit Schlüssel erledigt das VaultController.unlock)
-        if(!pending(context)) prune(context,emptySet())
+        cleanup(context)
         val created=mutableListOf<File>()
         // Scheitert eine Datei oder bricht der Aufrufer ab, keine unverschlüsselten Reste liegen lassen
         try {return uris.mapNotNull {uri->var current:File?=null;try {
@@ -52,7 +55,7 @@ object VaultInbox {
             val sanitized=context.contentResolver.query(uri,arrayOf(OpenableColumns.DISPLAY_NAME),null,null,null)?.use {if(it.moveToFirst()) it.getString(0) else null}
                 ?.replace(Regex("[^A-Za-z0-9._ -]"),"_")?.takeIf {it.isNotBlank()} ?: "shared"
             val name=withExtension(fitName(sanitized),mime)
-            val file=File(folder,"${UUID.randomUUID()}-$name").also {created+=it;current=it}
+            val file=File(folder,"${UUID.randomUUID()}-$name").also {VaultInbox.current+=it.name;created+=it;current=it}
             val declared=context.contentResolver.query(uri,arrayOf(OpenableColumns.SIZE),null,null,null)?.use {if(it.moveToFirst() && !it.isNull(0)) it.getLong(0) else null}
             require(declared==null || declared<=LIMIT)
             // Ohne Standort-Freigabe käme die Datei ohne Aufnahmeort an, und der fehlte dann auch im Tresor.

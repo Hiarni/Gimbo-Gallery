@@ -14,6 +14,13 @@ import org.robolectric.RobolectricTestRunner
 class SharePrivacyTest {
     @get:Rule val folder = TemporaryFolder()
 
+    @Test fun copiesForSharingAreRemovedAfterADay() {
+        val context = org.robolectric.RuntimeEnvironment.getApplication(); val shared = java.io.File(context.cacheDir, "share").apply { mkdirs() }
+        val old = java.io.File(shared, "old.jpg").apply { writeText("x"); setLastModified(System.currentTimeMillis() - 25 * 3_600_000L) }
+        val recent = java.io.File(shared, "recent.jpg").apply { writeText("x"); setLastModified(System.currentTimeMillis() - 3_600_000L) }
+        try { SharePrivacy.cleanup(context); assertFalse(old.exists()); assertTrue(recent.exists()) } finally { recent.delete() }
+    }
+
     @Test fun stripRemovesLocationButKeepsOtherData() {
         val file = folder.newFile("photo.jpg")
         file.writeBytes(tinyJpeg())

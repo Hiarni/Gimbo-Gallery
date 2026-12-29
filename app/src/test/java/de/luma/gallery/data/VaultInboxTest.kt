@@ -108,8 +108,11 @@ class VaultInboxTest {
         } finally { vault.deleteRecursively() }
     }
 
-    @Test fun pruneKeepsCopiesOfThePendingTaskAndRecentSharesButRemovesOldLeftovers() {
-        val needed = copy("a.jpg", 2 * week); val stale = copy("b.jpg", 2 * week); val fresh = copy("c.jpg", 0)
+    @Test fun pruneKeepsCopiesOfThePendingTaskAndThisProcessButRemovesLeftovers() {
+        TestPlatform.resetFileProvider(app)
+        org.robolectric.shadows.ShadowContentResolver.registerProviderInternal("share.test", Shared().apply { attachInfo(app, android.content.pm.ProviderInfo().apply { authority = "share.test" }) })
+        val fresh = VaultInbox.file(app, VaultInbox.receive(app, listOf(Uri.parse("content://share.test/good"))).single().uri)!!.apply { setLastModified(1_000) }
+        val needed = copy("a.jpg", 2 * week); val stale = copy("b.jpg", 0)
         val task = JSONObject().put("operation", "IMPORT").put("media", JSONArray()
             .put(JSONObject().put("id", "x").put("source", RecipeJson.media(GalleryMedia("vault-inbox:a.jpg", uri(needed), "a.jpg", "", 0, isImported = true))))
             .put(JSONObject().put("id", "y").put("source", RecipeJson.media(GalleryMedia("other", Uri.parse("content://media/external/images/media/1"), "o.jpg", "", 0)))))
@@ -119,5 +122,14 @@ class VaultInboxTest {
         assertTrue(needed.exists()); assertFalse(stale.exists()); assertTrue(fresh.exists())
         assertEquals(stale, VaultInbox.file(app, uri(stale)))
         assertNull(VaultInbox.file(app, Uri.parse("content://media/external/images/media/1")))
+    }
+
+    // Aus der Übersicht gewischt, bevor der Import begann: die unverschlüsselte Kopie muss beim nächsten Start weg
+    @Test fun theAppStartRemovesLeftoversUnlessAnImportIsPending() {
+        val start = System.currentTimeMillis() - 5_000
+        val old = copy("a.jpg", 60_000); val arriving = copy("b.jpg", 0)
+        val vault = File(app.filesDir, "gimbo-vault").apply { mkdirs() }; val pending = File(vault, "pending").apply { writeText("x") }
+        try { VaultInbox.cleanup(app, start); assertTrue(old.exists()) } finally { pending.delete() }
+        VaultInbox.cleanup(app, start); assertFalse(old.exists()); assertTrue(arriving.exists())
     }
 }

@@ -32,13 +32,17 @@ object SharePrivacy {
         ExifInterface.TAG_OFFSET_TIME,ExifInterface.TAG_OFFSET_TIME_ORIGINAL,ExifInterface.TAG_OFFSET_TIME_DIGITIZED,
         ExifInterface.TAG_SUBSEC_TIME,ExifInterface.TAG_SUBSEC_TIME_ORIGINAL,ExifInterface.TAG_SUBSEC_TIME_DIGITIZED,ExifInterface.TAG_MAKE,ExifInterface.TAG_MODEL)
 
+    /** Alte Kopien löschen, auch beim App-Start; die empfangende App hatte einen Tag Zeit. */
+    internal fun cleanup(context:Context) {
+        File(context.cacheDir,"share").listFiles()?.filter {System.currentTimeMillis()-it.lastModified()>86_400_000}?.forEach {it.delete()}
+    }
+
     /** Liefert die Adressen zum Teilen; Videos und Fotos ohne Standort bleiben die Originale. Läuft auf einem Hintergrund-Thread. */
     fun prepare(context:Context,media:List<GalleryMedia>):List<Uri> {
         val strip=stripLocation;val edge=maxEdge
         if(!strip && edge<=0) return media.map {it.uri}
         val folder=File(context.cacheDir,"share").apply {mkdirs()}
-        // Alte Kopien aufräumen; die empfangende App hatte einen Tag Zeit
-        folder.listFiles()?.filter {System.currentTimeMillis()-it.lastModified()>86_400_000}?.forEach {it.delete()}
+        cleanup(context)
         return media.map {item->
             if(item.isVideo) return@map item.uri
             try {
