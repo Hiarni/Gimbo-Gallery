@@ -354,6 +354,28 @@ class TrashUiTest {
         compose.onNodeWithText("Alle wiederherstellen").assertIsNotEnabled()
     }
 
+    @Test fun onlyMediaStillInTheTrashAreDeletedFromIt() {
+        val rescued = photo.copy(id = "gerettet")
+        fun request(action: MediaAction, trashed: Boolean) = MediaRequest(PendingMediaAction(action, listOf(photo, rescued)), ActionOrigin.PLAIN, trashed = trashed)
+        val both = listOf(photo, rescued); val trash = listOf(TrashMedia(photo))
+        assertEquals(listOf(photo), stillDeletable(request(MediaAction.DELETE, true), both, trash))
+        // Fotos der Galerie stehen nie im Papierkorb und bleiben trotzdem löschbar
+        assertEquals(both, stillDeletable(request(MediaAction.DELETE, false), both, trash))
+        assertEquals(both, stillDeletable(request(MediaAction.RESTORE, true), both, trash))
+    }
+
+    @Test fun overdueAndSelectedMediaWaitForAFreshListToo() {
+        val item = GalleryMedia("content://media/external/images/media/8", Uri.parse("content://media/external/images/media/8"), "alt.jpg", "A", 0)
+        de.luma.gallery.data.TrashRetention(compose.activity).record(listOf(item), 1, System.currentTimeMillis() - 2 * 86_400_000L)
+        var loading by mutableStateOf(true)
+        compose.setContent { MaterialTheme { TrashScreen(listOf(TrashMedia(item)), loading, null, false, true, false, {}, {}, {}, { _, _ -> }, days = 7) } }
+        compose.onNodeWithText("Endgültig löschen").assertIsNotEnabled()
+        hold("alt.jpg")
+        compose.onNodeWithText("Zurückholen").assertIsNotEnabled(); compose.onNodeWithText("Löschen").assertIsNotEnabled()
+        compose.runOnIdle { loading = false }
+        compose.onNodeWithText("Zurückholen").assertIsEnabled(); compose.onNodeWithText("Löschen").assertIsEnabled()
+    }
+
     @Test fun limitedAccessAndHugeFoldersAreNamedBeforeDeleting() {
         var plan by mutableStateOf(de.luma.gallery.data.DeletePlan(entry("Urlaub", android.provider.DocumentsContract.Document.MIME_TYPE_DIR), listOf(photo), trashHere = true, hidden = 2)); var useTrash by mutableStateOf(true)
         compose.setContent { MaterialTheme { DeleteEntrySheet("Urlaub", true, plan, useTrash, {}, {}, {}) } }

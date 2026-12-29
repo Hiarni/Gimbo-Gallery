@@ -516,7 +516,7 @@ fun GalleryApp(vm: GalleryViewModel) {
         undoTrash = null } }
     SideEffect {vm.mediaRequest=mediaRequest}
     fun removalAction()=if(state.settings.trashDays==0 || Build.VERSION.SDK_INT<30) MediaAction.DELETE else MediaAction.TRASH
-    fun requestMediaAction(action:PendingMediaAction,origin:ActionOrigin=ActionOrigin.PLAIN,vault:List<de.luma.gallery.data.VaultItem> = emptyList(),asked:Boolean=false) {mediaRequest=MediaRequest(action,origin,vault,asked)}
+    fun requestMediaAction(action:PendingMediaAction,origin:ActionOrigin=ActionOrigin.PLAIN,vault:List<de.luma.gallery.data.VaultItem> = emptyList(),asked:Boolean=false,trashed:Boolean=false) {mediaRequest=MediaRequest(action,origin,vault,asked,trashed)}
     val vaultLocation = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         val originals = vaultLocationPending; vaultLocationPending = null
         if (!originals.isNullOrEmpty()) mediaRequest = MediaRequest(PendingMediaAction(MediaAction.DELETE, originals.map { it.media }.distinctBy { it.uri }), ActionOrigin.VAULT, originals)
@@ -831,12 +831,12 @@ fun GalleryApp(vm: GalleryViewModel) {
                             keepBackPage();creativeIds=media.map {it.id};creativeTitle=title;creativeOpen=false;selection=emptySet();page=0;filter=MediaFilter.ALL;album=null;virtualAlbumId=null;importsOpen=false;archivedOpen=false;headerOffset=0f
                         }
                         trashOpen && trashItem != null -> TrashViewer(state.trash, trashItem.orEmpty(), state.settings.trashSort, state.settingsReady && state.settings.autoPlayVideos,
-                            state.pendingMediaAction != null, state.trashLoading, onBack = { trashItem = null }, onAction = { action, items -> requestMediaAction(PendingMediaAction(action, items)) })
+                            state.pendingMediaAction != null, state.trashLoading, onBack = { trashItem = null }, onAction = { action, items -> requestMediaAction(PendingMediaAction(action, items), trashed = true) })
                         trashOpen -> TrashScreen(state.trash, state.trashLoading, state.trashError,
                             state.trashAccessLimited || !hasFullAccess, Build.VERSION.SDK_INT >= 30,
                             state.pendingMediaAction != null, onBack = { trashOpen = false },
                             onRefresh = vm::refreshTrash, onAccess = requestAccess,
-                            onAction = { action, items -> requestMediaAction(PendingMediaAction(action, items)) },
+                            onAction = { action, items -> requestMediaAction(PendingMediaAction(action, items), trashed = true) },
                             columns = state.settings.trashColumns, sort = state.settings.trashSort, pinch = state.settings.pinchColumns,
                             onView = { c, s -> vm.settings(state.settings.copy(trashColumns = c, trashSort = s)) },
                             days = state.settings.trashDays, onPeriod = { settingsRequest.value = "trash"; settingsOpen = true; trashOpen = false; trashAfterSettings = true }, onOpen = { trashItem = it.id })
@@ -1041,7 +1041,7 @@ fun GalleryApp(vm: GalleryViewModel) {
                             }
                             ActionOrigin.DUPLICATES->vm.verifyDuplicateRemoval(confirmedIds)
                             ActionOrigin.MOVE->de.luma.gallery.data.TransferController.verifyMove(context,confirmedIds)
-                            else->confirmedItems
+                            else->stillDeletable(request,confirmedItems,vm.state.value.trash)
                         }
                         if(items!=null && items.isNotEmpty()) {
                             val busy=vm.state.value.exporting || vm.state.value.pendingMediaAction!=null
@@ -1083,7 +1083,7 @@ fun GalleryApp(vm: GalleryViewModel) {
 
 private fun Set<String>.toggle(id: String) = if (id in this) this - id else this + id
 
-internal data class MediaRequest(val action:PendingMediaAction,val origin:ActionOrigin,val vault:List<de.luma.gallery.data.VaultItem> = emptyList(),val asked:Boolean=false)
+internal data class MediaRequest(val action:PendingMediaAction,val origin:ActionOrigin,val vault:List<de.luma.gallery.data.VaultItem> = emptyList(),val asked:Boolean=false,val trashed:Boolean=false)
 
 /**
  * Ohne eigene Rückfrage nur, wo schon gefragt wurde oder nichts verloren geht. Mit der Freigabe „Medien verwalten“ fragt Android
@@ -1093,6 +1093,13 @@ internal fun startsWithoutQuestion(request:MediaRequest,systemAsks:Boolean)=when
     MediaAction.DELETE->false
     MediaAction.RESTORE->request.origin in setOf(ActionOrigin.PLAIN,ActionOrigin.FOLDER,ActionOrigin.UNDO_REVIEW)
     MediaAction.TRASH->request.origin==ActionOrigin.FOLDER || request.origin==ActionOrigin.PLAIN && (request.asked || systemAsks)
+}
+
+/** Aus dem Papierkorb gelöscht wird nur, was noch darin liegt: während der Rückfrage kann eine andere App etwas zurückgeholt haben. */
+internal fun stillDeletable(request:MediaRequest,confirmed:List<GalleryMedia>,trash:List<TrashMedia>):List<GalleryMedia> {
+    if(!request.trashed || request.action.action!=MediaAction.DELETE) return confirmed
+    val there=trash.mapTo(HashSet()) {it.media.id}
+    return confirmed.filter {it.id in there}
 }
 
 // Antwort an eine andere App; über PICK_LIMIT keine: Tausende Adressen sprengen die Übergabe, die Galerie stürzte dann beim Beenden ab

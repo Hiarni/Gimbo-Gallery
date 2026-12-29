@@ -81,6 +81,9 @@ class TrashViewModelTest {
         val restored = vm.state.value.trash.first().media
         val gate = java.util.concurrent.CountDownLatch(1); provider.gate = gate
         try {
+            // Abgelehnt: alles liegt noch im Papierkorb
+            assertNotNull(vm.prepareMediaAction(MediaAction.RESTORE, vm.state.value.trash.map { it.media }))
+            vm.completeMediaAction(false); assertEquals(2, vm.state.value.trash.size)
             assertNotNull(vm.prepareMediaAction(MediaAction.RESTORE, listOf(restored)))
             vm.completeMediaAction(true)
             assertEquals(1, vm.state.value.trash.size); assertFalse(vm.state.value.trash.any { it.media.id == restored.id })

@@ -81,7 +81,7 @@ internal fun TrashViewer(media: List<TrashMedia>, start: String, sort: TrashSort
             Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().onSizeChanged { barHeight = it.height }.snackbarClearance()
                 .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = .75f))))
                 .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)).padding(horizontal = 16.dp, vertical = 12.dp), contentAlignment = Alignment.Center) {
-                TrashButtons({ onAction(MediaAction.RESTORE, listOf(current.media)) }, { onAction(MediaAction.DELETE, listOf(current.media)) }, !busy, Modifier.widthIn(max = 480.dp).fillMaxWidth())
+                TrashButtons({ onAction(MediaAction.RESTORE, listOf(current.media)) }, { onAction(MediaAction.DELETE, listOf(current.media)) }, !busy && !loading, Modifier.widthIn(max = 480.dp).fillMaxWidth())
             }
         }
     }

@@ -94,7 +94,7 @@ fun TrashScreen(media: List<TrashMedia>, loading: Boolean, error: String?, acces
     val all = remember(sorted) { sorted.map { it.media } }
     // Auch beim Neuladen, solange die alte Liste dasteht: sonst rückten Menüzeilen unter dem Finger nach
     val ready = supported && error == null && media.isNotEmpty()
-    // Alles auf einmal nur mit frischer Liste: eine alte kann Fotos nennen, die längst wieder in der Galerie sind
+    // Löschen und Zurückholen nur mit frischer Liste: eine alte kann Fotos nennen, die längst wieder in der Galerie sind
     val fresh = !busy && !loading
     val low = androidx.compose.ui.platform.LocalConfiguration.current.let { it.screenHeightDp < 480 && it.screenWidthDp > it.screenHeightDp }
     // Schmal oder mit großer Schrift bliebe für den Titel kein Platz: „Leeren“ und „Ansicht“ stehen dann im Menü
@@ -217,7 +217,7 @@ fun TrashScreen(media: List<TrashMedia>, loading: Boolean, error: String?, acces
                     }
                     if (selecting) Surface(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = if (low) 4.dp else 8.dp).snackbarClearance(), shape = RoundedCornerShape(28.dp),
                         color = MaterialTheme.colorScheme.surfaceContainer, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
-                        TrashButtons({ onAction(MediaAction.RESTORE, chosen) }, { onAction(MediaAction.DELETE, chosen) }, !busy, Modifier.padding(if (low) 4.dp else 8.dp))
+                        TrashButtons({ onAction(MediaAction.RESTORE, chosen) }, { onAction(MediaAction.DELETE, chosen) }, fresh, Modifier.padding(if (low) 4.dp else 8.dp))
                     }
                 }
             }

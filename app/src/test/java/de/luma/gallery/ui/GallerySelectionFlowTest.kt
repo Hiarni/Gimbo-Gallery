@@ -382,6 +382,32 @@ class GallerySelectionFlowTest {
         compose.onNodeWithText(RuntimeEnvironment.getApplication().getString(de.luma.gallery.R.string.backup_replace_title)).assertExists()
     }
 
+    // Rückfrage offen, das Foto wird in einer anderen App zurückgeholt: Bestätigen darf es nicht mehr mitlöschen
+    @Config(sdk = [35], qualifiers = "de")
+    @Test fun aPhotoRestoredElsewhereDuringTheQuestionIsNotDeleted() {
+        val app = RuntimeEnvironment.getApplication()
+        val library = de.luma.gallery.data.TrashRepositoryTest.TestMediaProvider().apply { attachInfo(app, android.content.pm.ProviderInfo().apply { authority = "media" }) }
+        org.robolectric.shadows.ShadowContentResolver.registerProviderInternal("media", library)
+        val rescued = de.luma.gallery.data.TrashRepositoryTest.Row(1)
+        library.rows += rescued; library.rows += de.luma.gallery.data.TrashRepositoryTest.Row(2)
+        fun wait(done: () -> Boolean) = compose.waitUntil(10_000) { shadowOf(android.os.Looper.getMainLooper()).idle(); done() }
+        compose.setContent { GalleryApp(vm) }
+        loaded()
+        compose.onNodeWithContentDescription("Alben").performClick()
+        compose.onNodeWithText("Papierkorb").performClick()
+        wait { vm.state.value.trash.size == 2 && !vm.state.value.trashLoading }
+        compose.onNodeWithContentDescription("1.jpg", substring = true).performTouchInput { longClick() }
+        compose.onNodeWithContentDescription("2.jpg", substring = true).performClick()
+        compose.onNodeWithText("Löschen").performClick()
+        compose.onNodeWithText("2 Medien endgültig löschen?").assertExists()
+        rescued.trashed = false
+        compose.runOnIdle { vm.refresh() }
+        wait { vm.state.value.trash.size == 1 && !vm.state.value.trashLoading }
+        compose.onNodeWithText("2 endgültig löschen").performClick()
+        wait { vm.state.value.pendingMediaAction != null }
+        assertEquals(listOf("2.jpg"), vm.state.value.pendingMediaAction!!.items.map { it.name })
+    }
+
     // Benachrichtigung „Stimmungen“ bei offenem Papierkorb: die danach gewählte Sammlung liegt vorn, nicht hinter dem Papierkorb
     @Test fun aCollectionOpenedAboveTheTrashIsVisible() {
         val app = RuntimeEnvironment.getApplication()
