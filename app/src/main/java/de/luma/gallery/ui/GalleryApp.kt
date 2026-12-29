@@ -133,7 +133,10 @@ fun GalleryApp(vm: GalleryViewModel) {
     var vaultOpen by rememberSaveable {mutableStateOf(false)}
     var vaultVerifying by remember {mutableStateOf<Pair<Int,Int>?>(null)}
     var vaultSources by remember {mutableStateOf(vm.vaultSources)}
-    SideEffect {vm.vaultSources=vaultSources}
+    // Hier und bei den folgenden: den Wert schon beim Aufbau lesen. Nur im SideEffect gelesen, liefe er bei einer Änderung nicht noch einmal
+    vaultSources.let {SideEffect {vm.vaultSources=it}}
+    // Geteilte Klartext-Kopien nicht liegen lassen, wenn der Tresor ohne Import geschlossen wird; nur die eines wartenden Auftrags bleiben (vor lock(), das braucht den Schlüssel)
+    fun discardInbox() {de.luma.gallery.data.VaultController.discardInbox(context,vaultSources.map {it.uri})}
     // Sammeln statt als Schlüssel: das Leeren der Liste würde sonst die laufende Übernahme abbrechen
     // Fotos aus der Mediathek kommen nur mit Standort-Freigabe vollständig an: vorher fragen. Gesichert, damit Drehen nicht doppelt fragt
     var inboxAsking by rememberSaveable {mutableStateOf(false)}
@@ -151,19 +154,21 @@ fun GalleryApp(vm: GalleryViewModel) {
         }
         inboxAsked=false
         // Freigaben anderer Apps gelten nur kurz: erst in den App-Speicher kopieren, dann verschlüsselt der Tresor in Ruhe
-        val copies=try {kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {val job=coroutineContext[kotlinx.coroutines.Job];de.luma.gallery.data.VaultInbox.receive(context,uris.take(500),vm.vaultIncomingType) {job?.ensureActive()}}}
-            catch(e:Exception) {if(e is kotlinx.coroutines.CancellationException) throw e;vm.vaultIncoming.compareAndSet(uris,emptyList());snackbar.showSnackbar(e.userMessage(strings,R.string.vault_share_failed));return@collect}
+        var received=emptyList<GalleryMedia>()
+        val copies=try {kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {val job=coroutineContext[kotlinx.coroutines.Job];de.luma.gallery.data.VaultInbox.receive(context,uris.take(500),vm.vaultIncomingType) {job?.ensureActive()}.also {received=it}}}
+            catch(e:Exception) {
+                // Drehung genau am Ende des Kopierens: der neue Effekt kopiert alles noch einmal
+                if(e is kotlinx.coroutines.CancellationException) {received.forEach {de.luma.gallery.data.VaultInbox.discard(context,it.uri)};throw e}
+                vm.vaultIncoming.compareAndSet(uris,emptyList());snackbar.showSnackbar(e.userMessage(strings,R.string.vault_share_failed));return@collect}
         // Erst nach dem Kopieren leeren: bricht eine Drehung das Kopieren ab, versucht der neue Effekt es erneut
         vm.vaultIncoming.compareAndSet(uris,emptyList())
-        if(copies.isNotEmpty()) {vm.dropExternalItem();openedId=null;editing=false;vaultSources=copies;vaultOpen=true}
+        if(copies.isNotEmpty()) {vm.dropExternalItem();openedId=null;editing=false;discardInbox();vaultSources=copies;vaultOpen=true}
         // Über 500 Dateien, ohne Bild- oder Videotyp oder unlesbar: sagen, wie viele fehlen, statt sie still wegzulassen
         val lost=uris.size-copies.size
         if(lost>0) snackbar.showSnackbar(strings.getQuantityString(R.plurals.vault_items_failed,lost,lost))
     }}
-    // Geteilte Klartext-Kopien nicht liegen lassen, wenn der Tresor ohne Import geschlossen wird; nur die eines wartenden Auftrags bleiben (vor lock(), das braucht den Schlüssel)
-    fun discardInbox() {de.luma.gallery.data.VaultController.discardInbox(context,vaultSources.map {it.uri})}
     var vaultLocationPending by remember {mutableStateOf(vm.vaultLocationPending)}
-    SideEffect {vm.vaultLocationPending=vaultLocationPending}
+    vaultLocationPending.let {SideEffect {vm.vaultLocationPending=it}}
     DisposableEffect(vaultOpen,activity) {
         // Beim Aufräumen ist vaultOpen schon der neue Wert: der alte entscheidet, sonst blieben Screenshots danach überall gesperrt
         val secure=vaultOpen
@@ -242,7 +247,7 @@ fun GalleryApp(vm: GalleryViewModel) {
     var runningCount by rememberSaveable { mutableIntStateOf(0) }
     var runningOthers by rememberSaveable { mutableIntStateOf(0) }
     var selection by remember { mutableStateOf(vm.gallerySelection) }
-    SideEffect {vm.gallerySelection=selection}
+    selection.let {SideEffect {vm.gallerySelection=it}}
     var batchIds by rememberSaveable { mutableStateOf<List<String>?>(null) }
     var dateIds by rememberSaveable { mutableStateOf<List<String>?>(null) }
     val dateTask by vm.dateTask.collectAsStateWithLifecycle()
@@ -323,7 +328,7 @@ fun GalleryApp(vm: GalleryViewModel) {
         if (uri != null && id != null) vm.prepareSourceReplacement(id, uri)
     }
     var backupReplace by remember { mutableStateOf(vm.backupReplace) }
-    SideEffect { vm.backupReplace = backupReplace }
+    backupReplace.let { SideEffect { vm.backupReplace = it } }
     fun saveBackupFile(archive: Boolean, uri: Uri) = uiScope.launch {
         val existing = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { de.luma.gallery.data.BackupController.existingBytes(context, uri) }
         if (existing > 0) backupReplace = archive to uri else if (archive) vm.saveMediaArchive(uri) else vm.saveBackup(uri)
@@ -519,7 +524,7 @@ fun GalleryApp(vm: GalleryViewModel) {
         if (mediaRequest == null && vm.state.value.pendingMediaAction == null) mediaRequest = MediaRequest(PendingMediaAction(MediaAction.RESTORE, it.first), if (it.second) ActionOrigin.UNDO_REVIEW else ActionOrigin.PLAIN)
         else snackbar.showSnackbar(strings.getString(R.string.system_confirmation_busy))
         undoTrash = null } }
-    SideEffect {vm.mediaRequest=mediaRequest}
+    mediaRequest.let {SideEffect {vm.mediaRequest=it}}
     fun removalAction()=if(state.settings.trashDays==0 || Build.VERSION.SDK_INT<30) MediaAction.DELETE else MediaAction.TRASH
     fun requestMediaAction(action:PendingMediaAction,origin:ActionOrigin=ActionOrigin.PLAIN,vault:List<de.luma.gallery.data.VaultItem> = emptyList(),asked:Boolean=false,trashed:Boolean=false) {mediaRequest=MediaRequest(action,origin,vault,asked,trashed)}
     val vaultLocation = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {

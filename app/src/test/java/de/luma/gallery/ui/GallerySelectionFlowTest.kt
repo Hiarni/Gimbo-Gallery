@@ -239,6 +239,34 @@ class GallerySelectionFlowTest {
         assertTrue(vm.vaultIncoming.value.isEmpty())
     }
 
+    // Zweite Freigabe bei offener Tresor-Ansicht: sie ersetzt die erste, deren unverschlüsselte Kopie darf nicht liegen bleiben
+    @Test fun aSecondShareIntoTheVaultRemovesTheCopiesOfTheFirst() {
+        val app = RuntimeEnvironment.getApplication(); de.luma.gallery.data.TestPlatform.resetFileProvider(app)
+        val source = java.io.File(app.cacheDir, "geteilt.jpg").apply { writeBytes(byteArrayOf(1, 2)) }
+        org.robolectric.shadows.ShadowContentResolver.registerProviderInternal("share.test", object : android.content.ContentProvider() {
+            override fun onCreate() = true
+            override fun getType(uri: android.net.Uri) = "image/jpeg"
+            override fun openFile(uri: android.net.Uri, mode: String) = android.os.ParcelFileDescriptor.open(source, android.os.ParcelFileDescriptor.MODE_READ_ONLY)
+            override fun query(u: android.net.Uri, p: Array<out String>?, s: String?, a: Array<out String>?, o: String?) = null
+            override fun insert(u: android.net.Uri, v: android.content.ContentValues?) = null
+            override fun delete(u: android.net.Uri, s: String?, a: Array<out String>?) = 0
+            override fun update(u: android.net.Uri, v: android.content.ContentValues?, s: String?, a: Array<out String>?) = 0
+        }.apply { attachInfo(app, android.content.pm.ProviderInfo().apply { authority = "share.test" }) })
+        val inbox = java.io.File(app.filesDir, "vault-inbox"); inbox.deleteRecursively()
+        try {
+            compose.setContent { GalleryApp(vm) }
+            loaded()
+            fun share(name: String): String {
+                val before = vm.vaultSources
+                compose.runOnIdle { vm.vaultIncomingType = "image/jpeg"; vm.vaultIncoming.value = listOf(android.net.Uri.parse("content://share.test/$name")) }
+                wait { compose.waitForIdle(); vm.vaultSources.isNotEmpty() && vm.vaultSources !== before }
+                return vm.vaultSources.single().uri.lastPathSegment!!
+            }
+            val first = share("a"); assertEquals(listOf(first), inbox.list()!!.toList())
+            val second = share("b"); assertNotEquals(first, second); assertEquals(listOf(second), inbox.list()!!.toList())
+        } finally { inbox.deleteRecursively(); source.delete() }
+    }
+
     // Gemerkte Daten verschobener Medien: was lange fehlt, fällt weg, Vorhandenes bleibt
     @Test fun rememberedDatesOfLongGoneMediaAreForgotten() {
         val app = RuntimeEnvironment.getApplication()
