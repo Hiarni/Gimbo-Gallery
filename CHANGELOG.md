@@ -12,6 +12,38 @@
 
 </div>
 
+## 2.52.1
+- Endgültig löschen prüft vor jedem Schritt frisch, was noch im Papierkorb liegt: Zwischendurch Zurückgeholtes bleibt erhalten
+- Verschieben löscht das Original erst, wenn die Kopie sicher auf dem Speicher liegt, und fragt nach, wenn etwas nicht klappt
+- Teilen in den Tresor behält den Aufnahmeort
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Gallery@main/docs/badges/fix-de-17.svg" alt="17 Fehlerbehebungen – Liste anzeigen"></picture></summary>
+
+<br>
+
+| Bereich | Was jetzt besser ist |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Papierkorb-E5A00D?style=flat-square" alt="Papierkorb"></picture> | Holst du ein Foto aus dem Papierkorb zurück, während die Löschfrage noch offen ist, wird es nicht mehr mitgelöscht |
+| <picture><img src="https://img.shields.io/badge/Papierkorb-E5A00D?style=flat-square" alt="Papierkorb"></picture> | Großansicht im Papierkorb: Nach dem Löschen eines vergrößerten Fotos lässt sich weiterblättern, auch wenn ein Video folgt |
+| <picture><img src="https://img.shields.io/badge/Papierkorb-E5A00D?style=flat-square" alt="Papierkorb"></picture> | Videos ohne Vorschaubild gelten im Papierkorb nicht mehr als nicht anzeigbar |
+| <picture><img src="https://img.shields.io/badge/Papierkorb-E5A00D?style=flat-square" alt="Papierkorb"></picture> | Kopfzeile und Menü bleiben beim Neuladen des Papierkorbs stehen |
+| <picture><img src="https://img.shields.io/badge/Papierkorb-E5A00D?style=flat-square" alt="Papierkorb"></picture> | Die Erinnerung an den Papierkorb geht bei offenem Editor oder Tresor nicht mehr verloren |
+| <picture><img src="https://img.shields.io/badge/Papierkorb-E5A00D?style=flat-square" alt="Papierkorb"></picture> | Auch beim Löschen von mehr als 2000 Medien bleibt erhalten, was zwischendurch zurückgeholt wurde |
+| <picture><img src="https://img.shields.io/badge/Papierkorb-E5A00D?style=flat-square" alt="Papierkorb"></picture> | Entfällt ein Löschen, weil das Gerät gedreht wurde oder nichts mehr im Papierkorb liegt, sagt es die App |
+| <picture><img src="https://img.shields.io/badge/Verschieben-14B8A6?style=flat-square" alt="Verschieben"></picture> | Beim Verschieben wird das Original erst gelöscht, wenn die Kopie sicher auf dem Speicher liegt |
+| <picture><img src="https://img.shields.io/badge/Verschieben-14B8A6?style=flat-square" alt="Verschieben"></picture> | Ordner kopieren: Fortsetzen oder Verwerfen löscht keine fertige Kopie mehr, deren Original schon fort ist |
+| <picture><img src="https://img.shields.io/badge/Verschieben-14B8A6?style=flat-square" alt="Verschieben"></picture> | Scheitert beim Verschieben die Prüfung oder die Löschanfrage, fragt die App nach, statt still nur zu kopieren |
+| <picture><img src="https://img.shields.io/badge/Dateien-14B8A6?style=flat-square" alt="Dateien"></picture> | Antwortet die Mediathek beim Löschen eines Ordners nicht, bricht die App ab, statt nur endgültiges Löschen anzubieten |
+| <picture><img src="https://img.shields.io/badge/Dateien-14B8A6?style=flat-square" alt="Dateien"></picture> | Umbenennen in „Dateien“ behält das gemerkte Aufnahmedatum |
+| <picture><img src="https://img.shields.io/badge/Tresor-EF4444?style=flat-square" alt="Tresor"></picture> | Beim Teilen in den Tresor bleibt der Aufnahmeort erhalten; fehlt die Freigabe dafür, fragt die App vorher |
+| <picture><img src="https://img.shields.io/badge/Galerie-8B5CF6?style=flat-square" alt="Galerie"></picture> | Android 10: Wurde nur ein Teil gelöscht, erscheint nur noch die passende Meldung |
+| <picture><img src="https://img.shields.io/badge/Einstellungen-64748B?style=flat-square" alt="Einstellungen"></picture> | Die Auswahl der Gesten drückt auf schmalen Bildschirmen und bei großer Schrift den Titel nicht mehr zusammen |
+| <picture><img src="https://img.shields.io/badge/Einstellungen-64748B?style=flat-square" alt="Einstellungen"></picture> | Die Einstellungen öffnen wieder ohne alte Suche und zugeklappt |
+| <picture><img src="https://img.shields.io/badge/Einstellungen-64748B?style=flat-square" alt="Einstellungen"></picture> | Quer auf großen Bildschirmen ist der Abstand zur Kamera nicht mehr doppelt |
+
+</details>
+
 ## 2.52.0
 - Löschen fragt jetzt immer nach: Hat die Galerie die Freigabe „Medien verwalten“, fragt Android nicht mehr, dann zeigt sie selbst eine kurze Rückfrage mit Vorschau
 - Einstellungen neu geordnet: vier Themen statt zwölf einzelner Karten, nur eine Gruppe ist offen, ihr Inhalt rollt von selbst ins Bild, und die Suche findet weiter jede Option

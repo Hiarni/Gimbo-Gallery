@@ -12,6 +12,38 @@
 
 </div>
 
+## 2.52.1
+- Permanent deletion checks before every step what is still in the trash: anything restored in the meantime is kept
+- Moving deletes the original only once the copy is safely written to storage, and asks if something goes wrong
+- Sharing into the vault keeps the location
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Gallery@main/docs/badges/fix-en-17.svg" alt="17 bug fixes – Show list"></picture></summary>
+
+<br>
+
+| Area | What is better now |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Trash-E5A00D?style=flat-square" alt="Trash"></picture> | A photo restored from the trash while the delete question is still open is no longer deleted along with the rest |
+| <picture><img src="https://img.shields.io/badge/Trash-E5A00D?style=flat-square" alt="Trash"></picture> | Trash viewer: after deleting a zoomed photo you can keep swiping, even if a video follows |
+| <picture><img src="https://img.shields.io/badge/Trash-E5A00D?style=flat-square" alt="Trash"></picture> | Videos without a preview image are no longer shown as unavailable in the trash |
+| <picture><img src="https://img.shields.io/badge/Trash-E5A00D?style=flat-square" alt="Trash"></picture> | The trash keeps its header and menu while reloading |
+| <picture><img src="https://img.shields.io/badge/Trash-E5A00D?style=flat-square" alt="Trash"></picture> | The trash reminder is no longer lost while the editor or vault is open |
+| <picture><img src="https://img.shields.io/badge/Trash-E5A00D?style=flat-square" alt="Trash"></picture> | When deleting more than 2000 items, anything restored in between is kept as well |
+| <picture><img src="https://img.shields.io/badge/Trash-E5A00D?style=flat-square" alt="Trash"></picture> | If a deletion does not happen because the device was rotated or nothing is left in the trash, the app says so |
+| <picture><img src="https://img.shields.io/badge/Move-14B8A6?style=flat-square" alt="Move"></picture> | Moving deletes the original only once the copy is safely written to storage |
+| <picture><img src="https://img.shields.io/badge/Move-14B8A6?style=flat-square" alt="Move"></picture> | Copying folders: resuming or discarding no longer deletes a finished copy whose original is already gone |
+| <picture><img src="https://img.shields.io/badge/Move-14B8A6?style=flat-square" alt="Move"></picture> | If the check or the delete request fails while moving, the app asks instead of silently just copying |
+| <picture><img src="https://img.shields.io/badge/Files-14B8A6?style=flat-square" alt="Files"></picture> | If the media library does not respond while deleting a folder, the app stops instead of only offering permanent deletion |
+| <picture><img src="https://img.shields.io/badge/Files-14B8A6?style=flat-square" alt="Files"></picture> | Renaming in “Files” keeps the remembered capture date |
+| <picture><img src="https://img.shields.io/badge/Vault-EF4444?style=flat-square" alt="Vault"></picture> | Sharing into the vault keeps the location; if the permission is missing, the app asks first |
+| <picture><img src="https://img.shields.io/badge/Gallery-8B5CF6?style=flat-square" alt="Gallery"></picture> | Android 10: when only some items were deleted, only the matching message appears |
+| <picture><img src="https://img.shields.io/badge/Settings-64748B?style=flat-square" alt="Settings"></picture> | Gesture choices no longer squeeze their title on narrow screens or with large text |
+| <picture><img src="https://img.shields.io/badge/Settings-64748B?style=flat-square" alt="Settings"></picture> | Settings open again without the last search and with groups collapsed |
+| <picture><img src="https://img.shields.io/badge/Settings-64748B?style=flat-square" alt="Settings"></picture> | On large screens in landscape, the space beside the camera is no longer doubled |
+
+</details>
+
 ## 2.52.0
 - Deleting now always asks: with the "Manage media" permission Android no longer asks, so the gallery shows its own short question with a preview
 - Settings reorganized: four topics instead of twelve separate cards, only one group is open, its content scrolls into view by itself, and search still finds every option
