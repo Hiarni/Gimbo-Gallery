@@ -113,11 +113,13 @@ internal class TileDecoder(private val decoder: Decoder, private val target: Til
 
     class Factory : Decoder.Factory {
         private val standard = BitmapFactoryDecoder.Factory()
+        // Am Inhalt erkennen: der Typ stammt aus der Dateiendung, ein PNG namens .jpg bekäme sonst schwarze Flächen
+        private val JPEG = okio.ByteString.of(0xFF.toByte(), 0xD8.toByte())
         override fun create(result: SourceResult, options: Options, imageLoader: ImageLoader): Decoder? {
             val target = result.source.metadata as? TileTarget ?: return null
             // Zum Ablegen im Arbeitsspeicher dekodieren: aus dem Grafikspeicher müsste das Bild erst zurückgelesen werden
             val software = if (options.config == Bitmap.Config.HARDWARE) options.copy(config = Bitmap.Config.ARGB_8888) else options
-            return TileDecoder(standard.create(result, software, imageLoader), target, options, result.mimeType == "image/jpeg")
+            return TileDecoder(standard.create(result, software, imageLoader), target, options, result.source.source().rangeEquals(0, JPEG))
         }
     }
 }

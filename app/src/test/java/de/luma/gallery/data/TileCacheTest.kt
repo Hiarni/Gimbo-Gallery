@@ -160,6 +160,12 @@ class TileCacheTest {
         assertEquals(0xFF.toByte(), TileCache.of(context).file("42", "1-1", 300, 300).readBytes()[0])
     }
 
+    // MediaStore nennt den Typ nach der Dateiendung: ein PNG namens .jpg behält seine durchsichtigen Flächen
+    @Test fun aPngNamedJpgStaysTransparent() = runBlocking {
+        Provider(1200, png = true).install()
+        repeat(2) { loader().let { loader -> assertEquals(0, Color.alpha(bitmap(load(loader, "1-1")).getPixel(150, 150))); loader.shutdown() } }
+    }
+
     // „Cache leeren“ bei laufender App: der Zähler darf neue Kacheln nicht gleich wieder entfernen
     @Test fun aFolderClearedFromOutsideFillsUpAgain() {
         val single = TileCache(folder).let { it.store(it.file("0", "1-1", 300, 300), bitmap()); it.file("0", "1-1", 300, 300).length() }
@@ -171,9 +177,9 @@ class TileCacheTest {
         assertEquals(3, folder.list()!!.size)
     }
 
-    private inner class Provider(private val edge: Int = 1200, private val orientation: Int = 1) : android.content.ContentProvider() {
+    private inner class Provider(private val edge: Int = 1200, private val orientation: Int = 1, private val png: Boolean = false) : android.content.ContentProvider() {
         var opened = 0
-        private val source by lazy { File(context!!.cacheDir, "original.jpg").apply { outputStream().use { bitmap(Color.BLUE, edge).compress(Bitmap.CompressFormat.JPEG, 90, it) }
+        private val source by lazy { File(context!!.cacheDir, "original.jpg").apply { outputStream().use { if (png) Bitmap.createBitmap(edge, edge, Bitmap.Config.ARGB_8888).compress(Bitmap.CompressFormat.PNG, 100, it) else bitmap(Color.BLUE, edge).compress(Bitmap.CompressFormat.JPEG, 90, it) }
             if (orientation != 1) androidx.exifinterface.media.ExifInterface(this).run { setAttribute(androidx.exifinterface.media.ExifInterface.TAG_ORIENTATION, "$orientation"); saveAttributes() } } }
         fun install() = apply { attachInfo(this@TileCacheTest.context, ProviderInfo().apply { authority = "media" }); org.robolectric.shadows.ShadowContentResolver.registerProviderInternal("media", this) }
         override fun onCreate() = true
