@@ -114,6 +114,9 @@ class GalleryViewModel @JvmOverloads constructor(application: Application,
     var handledLegacyEvent = 0L
     val legacySender = MutableStateFlow<android.content.IntentSender?>(null)
     val legacyEvent = MutableStateFlow(0L)
+    // Zählt hoch, wenn vor dem nächsten Schritt nachgesehen ist, was noch im Papierkorb liegt; im ViewModel, damit Drehen nichts abbricht
+    val stepChecked = MutableStateFlow(0L)
+    var handledStep = 0L
     private var libraryVisible = true
     var lastMediaActionSucceeded = false
         private set
@@ -597,12 +600,13 @@ class GalleryViewModel @JvmOverloads constructor(application: Application,
     }
     // Android nimmt höchstens SYSTEM_REQUEST_LIMIT Medien je Anfrage: mehr läuft in mehreren Schritten, actionDone zählt die bestätigten
     private var actionDone = 0
+    private var actionFromTrash = false
     // Was die letzte Aktion wirklich erledigt hat; weniger als angefragt, wenn ein späterer Schritt abgelehnt wurde
     var lastActionItems: List<GalleryMedia> = emptyList(); private set
     suspend fun stillTrashed(items: List<GalleryMedia>) = trashRepository.stillTrashed(items)
-    fun prepareMediaAction(action: MediaAction, items: List<GalleryMedia>): android.content.IntentSender? {
+    fun prepareMediaAction(action: MediaAction, items: List<GalleryMedia>, trashed: Boolean = false): android.content.IntentSender? {
         if (!mediaActionAllowed()) return null
-        actionDone = 0
+        actionDone = 0; actionFromTrash = trashed && action == MediaAction.DELETE
         return try {
             val pending = checkedMediaAction(action, items)
             val sender = trashRepository.request(action, pending.items.take(SYSTEM_REQUEST_LIMIT))
@@ -613,6 +617,21 @@ class GalleryViewModel @JvmOverloads constructor(application: Application,
             mutableMessages.tryEmit(error.userMessage(strings, R.string.system_action_unavailable))
             null
         }
+    }
+
+    /** Zwischen zwei Android-Fragen kann eine andere App etwas zurückholen: den Rest neu prüfen, dann meldet [stepChecked]. false, wenn nichts zu prüfen ist. */
+    fun recheckRest(confirmed: Boolean): Boolean {
+        val pending = state.value.pendingMediaAction
+        val asked = actionDone + SYSTEM_REQUEST_LIMIT
+        if (!confirmed || !actionFromTrash || pending == null || asked >= pending.items.size) return false
+        viewModelScope.launch {
+            // Ohne Antwort bleibt es bei dem, was schon bestätigt ist
+            val rest = try { stillTrashed(pending.items.drop(asked)) }
+                catch (error: Exception) { if (error is CancellationException) throw error; mutableMessages.emit(error.userMessage(strings, R.string.trash_load_failed)); emptyList() }
+            mutableState.update { it.copy(pendingMediaAction = pending.copy(items = pending.items.take(asked) + rest)) }
+            stepChecked.update { it + 1 }
+        }
+        return true
     }
 
     /** Antwort auf eine Android-Anfrage; liefert die nächste, solange noch Medien übrig sind. */

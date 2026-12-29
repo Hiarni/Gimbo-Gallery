@@ -398,13 +398,62 @@ class GallerySelectionFlowTest {
         assertNull(vm.state.value.pendingMediaAction); assertTrue(library.requests.isEmpty())
     }
 
+    @Config(sdk = [35], qualifiers = "de")
+    @Test fun itIsSaidWhenEverythingWasRestoredElsewhere() = confirmingAfterAChange({ it.rows.forEach { row -> row.trashed = false } }) { library ->
+        wait { compose.onAllNodesWithText("Die Auswahl liegt nicht mehr im Papierkorb", substring = true).fetchSemanticsNodes().isNotEmpty() }
+        wait { vm.state.value.trash.isEmpty() }
+        assertNull(vm.state.value.pendingMediaAction); assertTrue(library.requests.isEmpty())
+    }
+
+    // Drehen während der Prüfung: gelöscht wird nichts, und das steht auch da
+    @Config(sdk = [35], qualifiers = "de")
+    @Test fun rotatingDuringTheTrashCheckIsReported() {
+        val gate = java.util.concurrent.CountDownLatch(1)
+        confirmingAfterAChange({ it.gate = gate }) { library ->
+            compose.waitForIdle(); compose.runOnIdle { shown.value = false }; compose.waitForIdle()
+            // Die laufende Abfrage endet erst, dann kommt der Abbruch an
+            gate.countDown(); wait { vm.interruptedNotice.value != null }
+            compose.runOnIdle { shown.value = true }
+            wait { compose.onAllNodesWithText("Die Prüfung des Papierkorbs wurde unterbrochen", substring = true).fetchSemanticsNodes().isNotEmpty() }
+            assertNull(vm.state.value.pendingMediaAction); assertTrue(library.requests.isEmpty())
+        }
+    }
+
+    // Prozessende bei offener Standort-Abfrage: die geteilten Dateien sind fort, die Antwort darf nicht ins Leere gehen
+    @Test fun answeringTheLocationQuestionAfterTheShareIsLostSaysSo() {
+        shadowOf(RuntimeEnvironment.getApplication()).denyPermissions(android.Manifest.permission.ACCESS_MEDIA_LOCATION)
+        compose.setContent { GalleryApp(vm) }
+        loaded()
+        compose.runOnIdle { vm.vaultIncomingType = "image/jpeg"; vm.vaultIncoming.value = listOf(android.net.Uri.parse("content://media/external/images/media/1")) }
+        wait { shadowOf(compose.activity).lastRequestedPermission != null }
+        val request = shadowOf(compose.activity).lastRequestedPermission
+        compose.runOnIdle { vm.vaultIncoming.value = emptyList()
+            compose.activity.onRequestPermissionsResult(request.requestCode, request.requestedPermissions, intArrayOf(android.content.pm.PackageManager.PERMISSION_GRANTED)) }
+        wait { compose.onAllNodesWithText("Die geteilten Dateien konnten nicht übernommen werden").fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    // Unter Android 14 gibt es SEGMENT_TICK nicht: das Zahnrad tickt dort mit dem älteren Muster
+    @Test fun theSettingsWheelTicksOnOlderAndroidToo() = assertTick(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+    @Config(sdk = [35], qualifiers = "de")
+    @Test fun theSettingsWheelTicks() = assertTick(androidx.compose.ui.hapticfeedback.HapticFeedbackType.SegmentTick)
+    private fun assertTick(expected: androidx.compose.ui.hapticfeedback.HapticFeedbackType) {
+        val ticks = mutableListOf<androidx.compose.ui.hapticfeedback.HapticFeedbackType>()
+        val haptics = object : androidx.compose.ui.hapticfeedback.HapticFeedback {
+            override fun performHapticFeedback(hapticFeedbackType: androidx.compose.ui.hapticfeedback.HapticFeedbackType) { ticks += hapticFeedbackType } }
+        compose.setContent { androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalHapticFeedback provides haptics) { GalleryApp(vm) } }
+        loaded()
+        compose.onNodeWithContentDescription("Einstellungen").performClick()
+        compose.runOnIdle { assertEquals(listOf(expected), ticks) }
+    }
+
+    private val shown = androidx.compose.runtime.mutableStateOf(true)
     private fun wait(done: () -> Boolean) = compose.waitUntil(10_000) { shadowOf(android.os.Looper.getMainLooper()).idle(); done() }
     private fun confirmingAfterAChange(change: (de.luma.gallery.data.TrashRepositoryTest.TestMediaProvider) -> Unit, check: (de.luma.gallery.data.TrashRepositoryTest.TestMediaProvider) -> Unit) {
         val app = RuntimeEnvironment.getApplication()
         val library = de.luma.gallery.data.TrashRepositoryTest.TestMediaProvider().apply { attachInfo(app, android.content.pm.ProviderInfo().apply { authority = "media" }) }
         org.robolectric.shadows.ShadowContentResolver.registerProviderInternal("media", library)
         library.rows += de.luma.gallery.data.TrashRepositoryTest.Row(1); library.rows += de.luma.gallery.data.TrashRepositoryTest.Row(2)
-        compose.setContent { GalleryApp(vm) }
+        compose.setContent { if (shown.value) GalleryApp(vm) }
         loaded()
         compose.onNodeWithContentDescription("Alben").performClick()
         compose.onNodeWithText("Papierkorb").performClick()

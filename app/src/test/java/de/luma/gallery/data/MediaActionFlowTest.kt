@@ -97,6 +97,27 @@ class MediaActionFlowTest {
         assertTrue(vm.lastMediaActionSucceeded)
     }
 
+    // Zwischen zwei Android-Fragen holt eine andere App ein Foto zurück: der nächste Schritt darf es nicht mehr nennen
+    @Test fun everyFurtherStepOnlyDeletesWhatIsStillInTheTrash() = runBlocking {
+        await { !vm.state.value.settingsLoading && !vm.state.value.loading }
+        val many = (1L..4500L).map { item.copy(id = "content://media/external/images/media/$it", uri = Uri.parse("content://media/external/images/media/$it")) }
+        many.indices.forEach { provider.rows += TrashRepositoryTest.Row(it + 1L) }
+        fun lastUris() = provider.requests.last().second.getParcelable<android.content.ClipData>("clip_data")!!.let { c -> (0 until c.itemCount).map { c.getItemAt(it).uri } }
+        assertNotNull(vm.prepareMediaAction(MediaAction.DELETE, many, trashed = true))
+        provider.rows[2500].trashed = false
+        assertTrue(vm.recheckRest(true)); await { vm.stepChecked.value == 1L }
+        assertNotNull(vm.confirmMediaAction(true)); assertFalse(many[2500].uri in lastUris()); assertEquals(2000, lastUris().size)
+        // Ohne Antwort der Mediathek bleibt es bei dem, was schon bestätigt ist
+        provider.failQueries = true
+        assertTrue(vm.recheckRest(true)); await { vm.stepChecked.value == 2L }
+        assertNull(vm.confirmMediaAction(true))
+        assertEquals(4000, vm.lastActionItems.size); assertFalse(many[2500] in vm.lastActionItems); assertEquals(2, provider.requests.size)
+        provider.failQueries = false
+        // Aus der Galerie gelöscht: dort gibt es nichts nachzusehen
+        assertNotNull(vm.prepareMediaAction(MediaAction.DELETE, many)); assertFalse(vm.recheckRest(true)); vm.completeMediaAction(false)
+        assertNotNull(vm.prepareMediaAction(MediaAction.DELETE, many, trashed = true)); assertFalse(vm.recheckRest(false)); vm.completeMediaAction(false)
+    }
+
     // Android nimmt höchstens 2000 Medien je Anfrage: mehr läuft in Schritten, und ein Abbruch meldet nur, was schon erledigt ist
     @Test fun aHugeTrashIsHandledInSeveralSystemRequests() = runBlocking {
         await { !vm.state.value.settingsLoading && !vm.state.value.loading }

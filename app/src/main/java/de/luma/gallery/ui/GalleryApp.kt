@@ -402,7 +402,8 @@ fun GalleryApp(vm: GalleryViewModel) {
         val origin = runningOrigin
         val done = vm.lastActionItems
         val partial = pending != null && done.isNotEmpty() && done.size < pending.items.size
-        if (partial) { runningIds = done.map { it.id }; runningBytes = done.sumOf { it.size.coerceAtLeast(0) } }
+        // Auch ohne Abbruch weniger: vor einem Folgeschritt anderswo zurückgeholt
+        if (partial || pending != null && done.isNotEmpty() && done.size < runningIds.size) { runningIds = done.map { it.id }; runningBytes = done.sumOf { it.size.coerceAtLeast(0) } }
         val ok = partial || mediaActionSucceeded(confirmed, vm.lastMediaActionSucceeded, pending != null, runningIds.isNotEmpty())
         afterMediaAction(ok, pending?.action == MediaAction.RESTORE, partial)
         if (ok && pending != null) reportMediaAction(pending.action, done, origin, partial)
@@ -410,13 +411,18 @@ fun GalleryApp(vm: GalleryViewModel) {
         runningCount = 0; runningOthers = 0
     }
     lateinit var continueMediaAction: (android.content.IntentSender) -> Unit
-    val trashLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
+    fun nextMediaStep(confirmed: Boolean) {
         val pending = vm.state.value.pendingMediaAction
-        val confirmed = result.resultCode == Activity.RESULT_OK
         val next = vm.confirmMediaAction(confirmed)
         if (next != null) continueMediaAction(next)
         else finishMediaAction(pending, confirmed)
     }
+    val trashLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
+        val confirmed = result.resultCode == Activity.RESULT_OK
+        if (!vm.recheckRest(confirmed)) nextMediaStep(confirmed)
+    }
+    val stepChecked by vm.stepChecked.collectAsStateWithLifecycle()
+    LaunchedEffect(stepChecked) { if (stepChecked > vm.handledStep) { vm.handledStep = stepChecked; nextMediaStep(true) } }
     continueMediaAction = { sender -> try { trashLauncher.launch(IntentSenderRequest.Builder(sender).build()) } catch (_: Exception) {
         val pending = vm.state.value.pendingMediaAction
         vm.completeMediaAction(success = false, launchFailed = true); finishMediaAction(pending, false) } }
@@ -1044,12 +1050,13 @@ fun GalleryApp(vm: GalleryViewModel) {
                             // Papierkorb: was während der Rückfrage anderswo zurückgeholt wurde, nicht mitlöschen
                             else->if(request.trashed && pending.action==MediaAction.DELETE) vm.stillTrashed(confirmedItems) else confirmedItems
                         }
+                        if(request.trashed && items!=null && items.isEmpty()) {vm.refreshTrash();uiScope.launch {snackbar.showSnackbar(strings.getString(R.string.trash_already_gone))}}
                         if(items!=null && items.isNotEmpty()) {
                             val busy=vm.state.value.exporting || vm.state.value.pendingMediaAction!=null
                             // Läuft schon eine Aktion, gehören Herkunft und IDs ihr; die neue wird ohnehin abgelehnt (Hinweis kommt vom ViewModel)
                             if(!busy) {runningOrigin=origin;runningCount=items.size;runningIds=items.map {it.id};runningBytes=items.sumOf {it.size.coerceAtLeast(0)}}
                             val started=if(Build.VERSION.SDK_INT==29 && pending.action==MediaAction.DELETE) vm.startLegacyDelete(items)
-                            else vm.prepareMediaAction(pending.action, items)?.let { sender ->
+                            else vm.prepareMediaAction(pending.action, items, request.trashed)?.let { sender ->
                                 try { trashLauncher.launch(IntentSenderRequest.Builder(sender).build()) }
                                 catch (_: Exception) { vm.completeMediaAction(success = false, launchFailed = true)
                                     // Verschieben: Journal behalten und fragen („Originale behalten?“ oder zurück zum erneuten Versuch), statt still eine Kopie daraus zu machen
@@ -1067,6 +1074,7 @@ fun GalleryApp(vm: GalleryViewModel) {
                             // Drehen oder Verlassen bricht die Tresor-Prüfung ab: sagen, dass die Originale noch da sind
                             if(origin==ActionOrigin.VAULT) vm.interruptedNotice.value=strings.getString(R.string.vault_check_interrupted)
                             if(origin==ActionOrigin.DUPLICATES) vm.interruptedNotice.value=strings.getString(R.string.duplicate_check_interrupted)
+                            if(request.trashed && vm.state.value.pendingMediaAction==null) vm.interruptedNotice.value=strings.getString(R.string.trash_check_interrupted)
                             finishMove=false;throw e
                         }
                         // Eine gescheiterte Prüfung darf aus dem Verschieben nicht still ein Kopieren machen: Journal behalten und fragen
