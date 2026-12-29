@@ -354,6 +354,18 @@ class TrashUiTest {
         compose.onNodeWithText("Alle wiederherstellen").assertIsNotEnabled()
     }
 
+    // Hinblättern: das fehlende Vorschaubild eines Videos sagt nichts darüber, ob es sich abspielen lässt
+    @Test fun aVideoWithoutPreviewIsNotCalledUnavailable() {
+        compose.setContent { MaterialTheme { TrashViewer(listOf(photo.copy(size = 2), video.copy(size = 1)).map { TrashMedia(it) }, photo.id, TrashSort.LARGEST, false, false, false, {}) { _, _ -> } } }
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("Dieses Medium lässt sich nicht anzeigen.").fetchSemanticsNodes().size == 1 }
+        // Halb hinübergezogen und gehalten: beide Seiten sind zu sehen, das Video hat noch keinen Player
+        compose.onNodeWithTag("trash_pager").performTouchInput { down(center); repeat(8) { moveBy(androidx.compose.ui.geometry.Offset(-width / 20f, 0f)) } }
+        val end = System.currentTimeMillis() + 1_500
+        while (System.currentTimeMillis() < end) { compose.waitForIdle(); Thread.sleep(50) }
+        compose.onAllNodesWithText("Dieses Medium lässt sich nicht anzeigen.").assertCountEquals(1)
+        compose.onNodeWithTag("trash_pager").performTouchInput { up() }
+    }
+
     @Test fun overdueAndSelectedMediaWaitForAFreshListToo() {
         val item = GalleryMedia("content://media/external/images/media/8", Uri.parse("content://media/external/images/media/8"), "alt.jpg", "A", 0)
         de.luma.gallery.data.TrashRetention(compose.activity).record(listOf(item), 1, System.currentTimeMillis() - 2 * 86_400_000L)
