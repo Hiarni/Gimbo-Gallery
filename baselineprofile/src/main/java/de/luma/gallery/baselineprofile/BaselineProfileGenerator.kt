@@ -4,6 +4,7 @@ import androidx.benchmark.macro.junit4.BaselineProfileRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.Direction
+import androidx.test.uiautomator.StaleObjectException
 import androidx.test.uiautomator.Until
 import org.junit.Rule
 import org.junit.Test
@@ -21,13 +22,18 @@ class BaselineProfileGenerator {
         startActivityAndWait()
         // Ersteinrichtung der Berechtigungen überspringen, falls sie erscheint
         device.wait(Until.findObject(By.text(java.util.regex.Pattern.compile("Later|Später|Close|Schließen"))), 2_000)?.click()
-        val grid = device.wait(Until.findObject(By.desc(java.util.regex.Pattern.compile("Media grid|Medienraster"))), 10_000) ?: return@collect
-        grid.setGestureMargin(device.displayWidth / 5)
-        repeat(3) { grid.fling(Direction.DOWN); device.waitForIdle() }
-        repeat(3) { grid.fling(Direction.UP); device.waitForIdle() }
-        grid.children.firstOrNull { it.contentDescription?.endsWith(".jpg") == true || it.contentDescription?.endsWith(".png") == true }?.let {
-            it.click(); device.waitForIdle(); device.pressBack(); device.waitForIdle()
+        val media = By.desc(java.util.regex.Pattern.compile("Media grid|Medienraster"))
+        device.wait(Until.findObject(media), 10_000) ?: return@collect
+        // Vor jedem Wischen neu suchen: beim Nachladen der Bibliothek entsteht das Raster neu, ein gemerktes Element wäre veraltet
+        for (direction in List(3) { Direction.DOWN } + List(3) { Direction.UP }) {
+            try { device.findObject(media)?.run { setGestureMargin(device.displayWidth / 5); fling(direction) } } catch (_: StaleObjectException) { }
+            device.waitForIdle()
         }
+        try {
+            device.findObject(media)?.children?.firstOrNull { it.contentDescription?.endsWith(".jpg") == true || it.contentDescription?.endsWith(".png") == true }?.let {
+                it.click(); device.waitForIdle(); device.pressBack(); device.waitForIdle()
+            }
+        } catch (_: StaleObjectException) { }
         for (tab in listOf("Albums|Alben", "Sort out|Aussortieren", "Photos|Fotos")) {
             device.findObject(By.text(java.util.regex.Pattern.compile(tab)))?.click()
             device.waitForIdle()
