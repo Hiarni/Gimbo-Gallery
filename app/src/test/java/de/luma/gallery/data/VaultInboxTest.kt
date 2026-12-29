@@ -17,8 +17,8 @@ import java.io.File
 @Config(sdk = [29])
 class VaultInboxTest {
     private val app get() = RuntimeEnvironment.getApplication()
-    private val week = 7 * 86_400_000L
-    private fun copy(name: String, age: Long) = File(VaultInbox.folder(app).apply { mkdirs() }, name).apply { writeBytes(byteArrayOf(1)); setLastModified(System.currentTimeMillis() - age) }
+    // Nie älter als der Start der App: die räumt hier wirklich auf, nebenher, und nähme ältere Dateien mit
+    private fun copy(name: String, age: Long = 0) = File(VaultInbox.folder(app).apply { mkdirs() }, name).apply { writeBytes(byteArrayOf(1)); setLastModified(System.currentTimeMillis() - age) }
     // Gleicher Aufbau wie FileProvider.getUriForFile, ohne dessen Pfadprüfung (scheitert unter Windows)
     private fun uri(file: File) = Uri.parse("content://${app.packageName}.project-sources/vault_inbox/${file.name}")
     @After fun cleanup() { VaultInbox.folder(app).deleteRecursively() }
@@ -95,7 +95,7 @@ class VaultInboxTest {
 
     // Tresor schließen: wartet ein Import, der gerade nicht lesbar ist (gesperrt), bleiben die geteilten Kopien; sonst wären sie die einzigen
     @Test fun closingTheVaultKeepsSharedCopiesWhileAPausedImportCannotBeRead() {
-        val shared = copy("p.jpg", 0)
+        val shared = copy("p.jpg")
         val vault = File(app.filesDir, "gimbo-vault").apply { mkdirs() }
         val pending = File(vault, "pending").apply { writeBytes(byteArrayOf(1)) }
         try {
@@ -112,7 +112,7 @@ class VaultInboxTest {
         TestPlatform.resetFileProvider(app)
         org.robolectric.shadows.ShadowContentResolver.registerProviderInternal("share.test", Shared().apply { attachInfo(app, android.content.pm.ProviderInfo().apply { authority = "share.test" }) })
         val fresh = VaultInbox.file(app, VaultInbox.receive(app, listOf(Uri.parse("content://share.test/good"))).single().uri)!!.apply { setLastModified(1_000) }
-        val needed = copy("a.jpg", 2 * week); val stale = copy("b.jpg", 0)
+        val needed = copy("a.jpg"); val stale = copy("b.jpg")
         val task = JSONObject().put("operation", "IMPORT").put("media", JSONArray()
             .put(JSONObject().put("id", "x").put("source", RecipeJson.media(GalleryMedia("vault-inbox:a.jpg", uri(needed), "a.jpg", "", 0, isImported = true))))
             .put(JSONObject().put("id", "y").put("source", RecipeJson.media(GalleryMedia("other", Uri.parse("content://media/external/images/media/1"), "o.jpg", "", 0)))))
@@ -126,8 +126,8 @@ class VaultInboxTest {
 
     // Aus der Übersicht gewischt, bevor der Import begann: die unverschlüsselte Kopie muss beim nächsten Start weg
     @Test fun theAppStartRemovesLeftoversUnlessAnImportIsPending() {
-        val start = System.currentTimeMillis() - 5_000
-        val old = copy("a.jpg", 60_000); val arriving = copy("b.jpg", 0)
+        val start = System.currentTimeMillis() + 60_000
+        val old = copy("a.jpg"); val arriving = copy("b.jpg", -120_000)
         val vault = File(app.filesDir, "gimbo-vault").apply { mkdirs() }; val pending = File(vault, "pending").apply { writeText("x") }
         try { VaultInbox.cleanup(app, start); assertTrue(old.exists()) } finally { pending.delete() }
         VaultInbox.cleanup(app, start); assertFalse(old.exists()); assertTrue(arriving.exists())
