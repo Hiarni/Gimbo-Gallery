@@ -49,6 +49,12 @@ class SafeReplacementTest {
         replacement.replace(ExportRequest.read(task.json()));assertArrayEquals(after,provider.file.readBytes())
         assertEquals(nextDraft,GalleryRepository(app).loadRecipe("original"));assertFalse(replacement.phase(task.id)=="WRITING")
     }
+    // Das Raster fragt nach der Meldung zuerst noch mit dem alten Stand an: dann darf keine alte Kachel mehr da sein
+    @Test fun theOldTileIsGoneBeforeTheGridIsTold()=runBlocking {
+        val tile=TileCache.of(app).file("1","1-1",300,300).apply {parentFile!!.mkdirs();writeText("x")}
+        var there:Boolean?=null
+        SafeReplacement(app).replace(task,onCommitted={there=tile.exists()});assertEquals(false,there)
+    }
     // Sind Projekte schon auf die private Kopie umgeleitet, läuft das Überschreiben zu Ende: sonst zeigten sie für immer auf eine versteckte Kopie
     @Test fun cancellingAfterProjectsWereRedirectedStillFinishesTheOverwrite()=runBlocking {
         val recipe=VideoRecipe(0,5000,overlays=listOf(VideoOverlay("overlay",imageUri=task.items.single().uri.toString(),startMs=0,endMs=1000)))

@@ -11,6 +11,7 @@ import coil.request.SuccessResult
 import coil.size.Size
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -33,6 +34,7 @@ class TileCacheTest {
     private val folder get() = File(context.cacheDir, "tiles-test")
     private val media = Uri.parse("content://media/external/images/media/42")
     private fun bitmap(color: Int = Color.RED, size: Int = 300) = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888).apply { eraseColor(color); setHasAlpha(false) }
+    private fun noise(alpha: Boolean) = kotlin.random.Random(1).let { random -> Bitmap.createBitmap(IntArray(90_000) { random.nextInt() or (0xFF shl 24) }, 300, 300, Bitmap.Config.ARGB_8888).copy(Bitmap.Config.ARGB_8888, true).apply { setHasAlpha(alpha) } }
     private fun tile(color: Int, stamp: String) = TileCache.of(context).file("42", stamp, 300, 300).also { TileCache.of(context).store(it, bitmap(color)) }
 
     @Before fun clean() { TileCache.of(context).keepOnly(emptySet()) }
@@ -52,7 +54,8 @@ class TileCacheTest {
     @Test fun damagedTilesAreDroppedInsteadOfShown() {
         val cache = TileCache(folder); val file = cache.file("42", "1-1", 300, 300)
         for (alpha in listOf(false, true)) {
-            fun fresh(): ByteArray { cache.store(file, bitmap().apply { setHasAlpha(alpha) }); assertNotNull(cache.find("42", "1-1", 300, 300)); return file.readBytes() }
+            // Verrauscht: ein einfarbiges Bild ist so klein, dass schon der Decoder jede halbe Datei ablehnt
+            fun fresh(): ByteArray { cache.store(file, noise(alpha)); assertNotNull(cache.find("42", "1-1", 300, 300)); return file.readBytes() }
             for (damage in listOf<(ByteArray) -> ByteArray>({ ByteArray(0) }, { it.copyOf(it.size / 2) }, { ByteArray(it.size) }, { it.copyOf(it.size / 2) + ByteArray(it.size - it.size / 2) })) {
                 file.writeBytes(damage(fresh()))
                 assertNull(cache.find("42", "1-1", 300, 300)); assertFalse(file.exists())
@@ -60,11 +63,30 @@ class TileCacheTest {
         }
     }
 
+    @Test fun transparencySurvives() {
+        val cache = TileCache(folder); cache.store(cache.file("42", "1-1", 300, 300), Bitmap.createBitmap(300, 300, Bitmap.Config.ARGB_8888))
+        assertEquals(0, Color.alpha(cache.find("42", "1-1", 300, 300)!!.getPixel(150, 150)))
+    }
+
+    // Videos behalten die Miniatur von Android
+    @Test fun videosGetNoTile() {
+        val video = Uri.parse("content://media/external/video/media/42")
+        assertFalse((MediaThumbnailFetcher.Factory(context).create(video, Options(context, size = Size(300, 300), diskCacheKey = "1-1"), coil.ImageLoader(context)) as MediaThumbnailFetcher).sharp)
+    }
+
     @Test fun removedMediaLoseTheirTiles() {
         val cache = TileCache(folder); val kept = cache.file("4", "1-1", 300, 300); val gone = cache.file("42", "1-1", 300, 300)
         cache.store(kept, bitmap()); cache.store(gone, bitmap())
-        cache.keepOnly(setOf("4"))
-        assertTrue(kept.exists()); assertFalse(gone.exists())
+        val edited = cache.file("4", "2-1", 300, 300); cache.store(edited, bitmap())
+        cache.keepOnly(setOf("4-2-1"))
+        assertTrue(edited.exists()); assertFalse(gone.exists()); assertFalse("alte Fassung", kept.exists())
+        cache.store(gone, bitmap()); cache.remove(setOf("4"))
+        assertFalse(edited.exists()); assertTrue(gone.exists())
+    }
+
+    @Test fun libraryAndGridUseTheSameName() {
+        val item = de.luma.gallery.model.GalleryMedia("x", media, "a.jpg", "", 0, dateModified = 7, size = 9)
+        assertEquals(TileCache.key(item), TileCache(folder).file("42", TileCache.stamp(item), 300, 300).name.substringBeforeLast('-'))
     }
 
     @Test fun oldestTilesGoWhenTheLimitIsReached() {
@@ -96,19 +118,22 @@ class TileCacheTest {
         assertFalse(plain.source.metadata is TileTarget); plain.source.close()
     }
 
+    private fun loader() = coil.ImageLoader.Builder(context).components { add(MediaThumbnailFetcher.Factory(context)); add(TileDecoder.Factory()) }.diskCache(null).build()
+    private fun bitmap(result: SuccessResult) = (result.drawable as android.graphics.drawable.BitmapDrawable).bitmap
+    private suspend fun load(loader: coil.ImageLoader, stamp: String, memoryKey: String? = null): SuccessResult = coroutineScope {
+        // Zuschnitt und Genauigkeit wie AsyncImage in der App
+        val request = ImageRequest.Builder(context).data(media).size(300).scale(coil.size.Scale.FILL).precision(coil.size.Precision.INEXACT).allowHardware(false).diskCacheKey(stamp).memoryCacheKey(memoryKey).build()
+        val job = async(Dispatchers.IO) { loader.execute(request) }
+        // Coil liefert über den Haupt-Thread aus, den dieser Test belegt
+        withTimeout(15_000) { while (!job.isCompleted) { org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle(); delay(10) } }
+        job.await() as SuccessResult
+    }
+
     // Zweites Anzeigen ohne Original, nach dem Bearbeiten wieder daraus
     @Test fun theOriginalIsReadOncePerState() = runBlocking {
         val provider = Provider().install()
-        suspend fun load(stamp: String): Bitmap {
-            // Neuer Lader = leerer Arbeitsspeicher, wie nach einem Neustart
-            val loader = coil.ImageLoader.Builder(context).components { add(MediaThumbnailFetcher.Factory(context)); add(TileDecoder.Factory()) }.diskCache(null).build()
-            val request = ImageRequest.Builder(context).data(media).size(300).allowHardware(false).diskCacheKey(stamp).build()
-            val job = async(Dispatchers.IO) { loader.execute(request) }
-            // Coil liefert über den Haupt-Thread aus, den dieser Test belegt
-            withTimeout(15_000) { while (!job.isCompleted) { org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle(); delay(10) } }
-            val result = job.await(); loader.shutdown()
-            return ((result as SuccessResult).drawable as android.graphics.drawable.BitmapDrawable).bitmap
-        }
+        // Neuer Lader = leerer Arbeitsspeicher, wie nach einem Neustart
+        suspend fun load(stamp: String): Bitmap { val loader = loader(); return try { bitmap(load(loader, stamp)) } finally { loader.shutdown() } }
         val first = load("100-2000"); assertEquals(1, provider.opened)
         val second = load("100-2000"); assertEquals("aus der Ablage", 1, provider.opened)
         assertEquals(first.width, second.width); assertEquals(first.height, second.height)
@@ -119,9 +144,37 @@ class TileCacheTest {
         load("200-2100"); assertEquals("wieder abgelegt", 3, provider.opened)
     }
 
-    private inner class Provider : android.content.ContentProvider() {
+    // Bilder, die ihre Kachel nicht füllen, müssen beim Zurückscrollen trotzdem aus dem Arbeitsspeicher kommen
+    @Test fun smallPhotosStayInMemory() = runBlocking {
+        Provider(100).install()
+        loader().let { load(it, "1-1"); it.shutdown() }
+        val restarted = loader()
+        assertEquals(coil.decode.DataSource.DISK, load(restarted, "1-1", "key").dataSource)
+        assertEquals(coil.decode.DataSource.MEMORY_CACHE, load(restarted, "1-1", "key").dataSource); restarted.shutdown()
+    }
+
+    // Hochkant aufgenommen: Coil dreht das Bild in eine neue Bitmap mit Alphakanal
+    @Test fun rotatedPhotosAreStoredAsJpeg() = runBlocking {
+        Provider(1200, orientation = 6).install()
+        loader().let { load(it, "1-1"); it.shutdown() }
+        assertEquals(0xFF.toByte(), TileCache.of(context).file("42", "1-1", 300, 300).readBytes()[0])
+    }
+
+    // „Cache leeren“ bei laufender App: der Zähler darf neue Kacheln nicht gleich wieder entfernen
+    @Test fun aFolderClearedFromOutsideFillsUpAgain() {
+        val single = TileCache(folder).let { it.store(it.file("0", "1-1", 300, 300), bitmap()); it.file("0", "1-1", 300, 300).length() }
+        folder.deleteRecursively()
+        val cache = TileCache(folder, single * 5)
+        (1..5).forEach { cache.store(cache.file("$it", "1-1", 300, 300), bitmap()) }
+        folder.deleteRecursively()
+        (6..8).forEach { cache.store(cache.file("$it", "1-1", 300, 300), bitmap()) }
+        assertEquals(3, folder.list()!!.size)
+    }
+
+    private inner class Provider(private val edge: Int = 1200, private val orientation: Int = 1) : android.content.ContentProvider() {
         var opened = 0
-        private val source by lazy { File(context!!.cacheDir, "original.jpg").apply { outputStream().use { bitmap(Color.BLUE, 1200).compress(Bitmap.CompressFormat.JPEG, 90, it) } } }
+        private val source by lazy { File(context!!.cacheDir, "original.jpg").apply { outputStream().use { bitmap(Color.BLUE, edge).compress(Bitmap.CompressFormat.JPEG, 90, it) }
+            if (orientation != 1) androidx.exifinterface.media.ExifInterface(this).run { setAttribute(androidx.exifinterface.media.ExifInterface.TAG_ORIENTATION, "$orientation"); saveAttributes() } } }
         fun install() = apply { attachInfo(this@TileCacheTest.context, ProviderInfo().apply { authority = "media" }); org.robolectric.shadows.ShadowContentResolver.registerProviderInternal("media", this) }
         override fun onCreate() = true
         override fun getType(uri: Uri) = "image/jpeg"

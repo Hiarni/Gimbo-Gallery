@@ -40,7 +40,7 @@ import de.luma.gallery.model.GalleryMedia
 internal fun albumThumbnailRequest(media: GalleryMedia, revision: Long, crossfade: Boolean = false): ImageRequest {
     val context = LocalContext.current
     return remember(media.uri, media.dateModified, media.size, revision, crossfade) {
-        ImageRequest.Builder(context).data(media.uri).memoryCacheKey("${media.uri}:$revision:${media.dateModified}:${media.size}").diskCacheKey("${media.dateModified}-${media.size}").crossfade(crossfade).build()
+        ImageRequest.Builder(context).data(media.uri).memoryCacheKey("${media.uri}:$revision:${media.dateModified}:${media.size}").diskCacheKey(de.luma.gallery.data.TileCache.stamp(media)).crossfade(crossfade).build()
     }
 }
 

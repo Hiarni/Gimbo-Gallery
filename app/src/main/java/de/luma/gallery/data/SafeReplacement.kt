@@ -114,6 +114,8 @@ internal class SafeReplacement(private val context:Context,private val clearDraf
                 requireMessage(hash(item.uri)==editedHash,R.string.copy_verify_failed)
                 clearDraft(item.id)
                 write(journal,saved.put("phase","DONE"))
+                // Vor der Meldung: das Raster fragt noch mit dem alten Stand an und bekäme sonst das alte Bild
+                item.uri.lastPathSegment?.let { TileCache.of(context).remove(setOf(it)) }
                 onCommitted()
                 resolver.notifyChange(item.uri,null)
             } catch(e:Throwable) {

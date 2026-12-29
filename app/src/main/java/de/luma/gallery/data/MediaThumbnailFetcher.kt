@@ -24,7 +24,8 @@ class MediaThumbnailFetcher internal constructor(private val context: Context, p
     private val tile: TileTarget? = null) : Fetcher {
     override suspend fun fetch(): FetchResult {
         // Fertige Kachel: ohne Rückfrage bei Android und ohne das Original anzufassen
-        tile?.find()?.let { return DrawableResult(BitmapDrawable(context.resources, it), isSampled = true, dataSource = DataSource.DISK) }
+        // Füllt sie das Ziel nicht, war schon das Original kleiner: als „verkleinert“ gemeldet, verwürfe Coil sie im Arbeitsspeicher jedes Mal
+        tile?.find()?.let { return DrawableResult(BitmapDrawable(context.resources, it), isSampled = it.width >= width - 1 && it.height >= height - 1, dataSource = DataSource.DISK) }
         if (sharp && fromOriginal(context.contentResolver.getType(uri))) return original(tile)
         // Abbrechbar: beim schnellen Scrollen soll Android keine Miniaturen für längst überflogene Kacheln mehr erzeugen
         // Ein Wächter löst das Signal beim Abbrechen aus; invokeOnCompletion käme erst, wenn der blockierte Aufruf ohnehin fertig ist

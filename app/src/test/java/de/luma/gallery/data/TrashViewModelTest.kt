@@ -93,10 +93,9 @@ class TrashViewModelTest {
     // Gelöscht oder in den Tresor verschoben: auch die abgelegte Kachel darf nicht liegen bleiben
     @Test fun tilesOfVanishedPhotosAreRemovedWithTheLibrary() = runBlocking {
         val tiles = TileCache.of(RuntimeEnvironment.getApplication())
-        val kept = tiles.file("1", "1-1", 300, 300); val gone = tiles.file("2", "1-1", 300, 300)
         provider.rows += TrashRepositoryTest.Row(1, trashed = false); provider.rows += TrashRepositoryTest.Row(2, trashed = false)
         vm.refresh(); await { vm.state.value.media.size == 2 && !vm.state.value.loading }
-        kept.parentFile!!.mkdirs(); kept.writeText("x"); gone.writeText("x")
+        val (gone, kept) = vm.state.value.media.sortedByDescending { it.uri.lastPathSegment }.map { tiles.file(it.uri.lastPathSegment!!, TileCache.stamp(it), 300, 300).apply { parentFile!!.mkdirs(); writeText("x") } }
         try {
             provider.rows.removeAll { it.id == 2L }
             vm.refresh(); await { vm.state.value.media.size == 1 && !gone.exists() }
@@ -110,6 +109,20 @@ class TrashViewModelTest {
                 provider.rows += TrashRepositoryTest.Row(4, trashed = false); vm.refresh(); await { vm.state.value.media.size == 3 }
             } finally { release.countDown(); holder.join() }
         } finally { tiles.keepOnly(emptySet()) }
+    }
+
+    // „Öffnen mit“ beendet sich direkt nach dem Löschen, das Neuladen kommt dann nicht mehr dazu
+    @Test fun deletingRemovesTheTileEvenIfTheScreenCloses() = runBlocking {
+        provider.rows += TrashRepositoryTest.Row(1, trashed = false); provider.rows += TrashRepositoryTest.Row(2, trashed = false)
+        vm.refresh(); await { vm.state.value.media.size == 2 && !vm.state.value.loading }
+        val (gone, kept) = listOf("2", "1").map { TileCache.of(RuntimeEnvironment.getApplication()).file(it, "1-1", 300, 300).apply { parentFile!!.mkdirs(); writeText("x") } }
+        val gate = java.util.concurrent.CountDownLatch(1)
+        try {
+            assertNotNull(vm.prepareMediaAction(MediaAction.TRASH, vm.state.value.media.filter { it.uri.lastPathSegment == "2" }))
+            // Das Neuladen hängt fest: nur der eigene Auftrag kann aufräumen
+            provider.gate = gate
+            vm.completeMediaAction(true); await { !gone.exists() }; assertTrue(kept.exists())
+        } finally { gate.countDown(); provider.gate = null; TileCache.of(RuntimeEnvironment.getApplication()).keepOnly(emptySet()) }
     }
 
     // Alles gelöscht oder Zugriff entzogen, während die App zu war: die leere Bibliothek ist kein „unverändert“

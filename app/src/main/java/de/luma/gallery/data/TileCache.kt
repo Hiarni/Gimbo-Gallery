@@ -12,6 +12,7 @@ import coil.decode.Decoder
 import coil.decode.ImageSource
 import coil.fetch.SourceResult
 import coil.request.Options
+import de.luma.gallery.model.GalleryMedia
 import java.io.File
 
 /**
@@ -33,7 +34,7 @@ internal class TileCache(private val folder: File, limit: Long? = null) {
             val used = file.lastModified()
             if (used == 0L) continue
             val bytes = try { file.readBytes() } catch (_: java.io.IOException) { continue }
-            val bitmap = if (complete(bytes)) BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inPreferredConfig = config }) else null
+            val bitmap = if (complete(bytes)) BitmapFactory.decodeByteArray(bytes, 0, bytes.size - END.size, BitmapFactory.Options().apply { inPreferredConfig = config }) else null
             // Defekt, etwa nach leerem Akku beim Schreiben: weg damit, das Original liefert eine neue
             if (bitmap == null) { file.delete(); continue }
             if (now - used > 86_400_000L) file.setLastModified(now)
@@ -42,25 +43,23 @@ internal class TileCache(private val folder: File, limit: Long? = null) {
         return null
     }
 
-    // Abgeschnittene Dateien dekodiert Android ohne Fehler, der Rest bliebe grau: JPEG endet mit FF D9, WebP nennt seine Länge
-    private fun complete(bytes: ByteArray): Boolean {
-        val size = bytes.size
-        if (size < 12) return false
-        if (bytes[0] == 0xFF.toByte()) return bytes[size - 2] == 0xFF.toByte() && bytes[size - 1] == 0xD9.toByte()
-        return size == 8 + (4..7).sumOf { (bytes[it].toInt() and 0xFF) shl (8 * (it - 4)) }
-    }
+    // Abgeschnittene oder hinten leere Dateien dekodiert Android ohne Fehler, der Rest bliebe grau: nur mit unserer Endmarke ist sie vollständig
+    private fun complete(bytes: ByteArray) = bytes.size > END.size && bytes.copyOfRange(bytes.size - END.size, bytes.size).contentEquals(END)
 
     /** Erst vollständig schreiben, dann umbenennen: ein Abbruch hinterlässt keine halbe Kachel. */
     fun store(file: File, bitmap: Bitmap) {
         val part = try { folder.mkdirs(); File.createTempFile("part", null, folder) } catch (_: java.io.IOException) { return }
         try {
             val format = if (!bitmap.hasAlpha()) Bitmap.CompressFormat.JPEG else if (Build.VERSION.SDK_INT >= 30) Bitmap.CompressFormat.WEBP_LOSSY else @Suppress("DEPRECATION") Bitmap.CompressFormat.WEBP
-            if (part.outputStream().use { bitmap.compress(format, QUALITY, it) } && part.renameTo(file)) grown(file.length())
+            if (part.outputStream().use { out -> bitmap.compress(format, QUALITY, out).also { out.write(END) } } && part.renameTo(file)) grown(file.length())
         } catch (_: java.io.IOException) { } finally { part.delete() }
     }
 
     @Synchronized private fun grown(added: Long) {
-        if (bytes < 0) bytes = entries().sumOf { it.length() } else bytes += added
+        if (bytes >= 0) bytes += added
+        if (bytes in 0..limit) return
+        // Nachzählen: Android oder „Cache leeren“ können den Ordner bei laufender App geleert haben
+        bytes = entries().sumOf { it.length() }
         if (bytes <= limit) return
         // Auf 80 % kürzen, sonst liefe das Aufräumen danach bei jeder neuen Kachel
         entries().map { Triple(it, it.lastModified(), it.length()) }.sortedBy { it.second }.forEach { (file, _, size) ->
@@ -69,9 +68,15 @@ internal class TileCache(private val folder: File, limit: Long? = null) {
         }
     }
 
-    /** Kacheln von Medien entfernen, die nicht mehr in der Bibliothek stehen: gelöscht, im Papierkorb, im Tresor oder ohne Zugriff. */
-    @Synchronized fun keepOnly(ids: Set<String>) {
-        entries().forEach { if (it.name.substringBefore('-') !in ids) it.delete() }
+    /** Nur Kacheln der Bibliothek im jetzigen Stand ([key]) behalten: Gelöschtes, Papierkorb, Tresor, ohne Zugriff und alte Fassungen gehen. */
+    @Synchronized fun keepOnly(keys: Set<String>) {
+        entries().forEach { if (it.name.substringBeforeLast('-') !in keys) it.delete() }
+        bytes = -1L
+    }
+
+    /** Sofort alle Kacheln dieser Medien entfernen, ohne auf das nächste Laden der Bibliothek zu warten. */
+    @Synchronized fun remove(ids: Set<String>) {
+        entries().forEach { if (it.name.substringBefore('-') in ids) it.delete() }
         bytes = -1L
     }
 
@@ -79,6 +84,9 @@ internal class TileCache(private val folder: File, limit: Long? = null) {
 
     companion object {
         private const val QUALITY = 92
+        private val END = "gimbo".toByteArray()
+        fun stamp(media: GalleryMedia) = "${media.dateModified}-${media.size}"
+        fun key(media: GalleryMedia) = "${media.uri.lastPathSegment}-${stamp(media)}"
         fun of(context: Context) = shared ?: synchronized(this) { shared ?: TileCache(File(context.cacheDir, "gimbo-tiles")).also { shared = it } }
         @Volatile private var shared: TileCache? = null
     }
@@ -91,10 +99,12 @@ internal class TileTarget(val cache: TileCache, val id: String, val stamp: Strin
 }
 
 /** Dekodiert wie Coil selbst und legt die fertige Kachel zusätzlich ab. */
-internal class TileDecoder(private val decoder: Decoder, private val target: TileTarget, private val options: Options) : Decoder {
+internal class TileDecoder(private val decoder: Decoder, private val target: TileTarget, private val options: Options, private val opaque: Boolean) : Decoder {
     override suspend fun decode(): DecodeResult? {
         val result = decoder.decode() ?: return null
         val bitmap = (result.drawable as? BitmapDrawable)?.bitmap ?: return result
+        // Gedrehte Fotos zeichnet Coil in eine Bitmap mit Alphakanal; als WebP dauerte das Ablegen ein Mehrfaches
+        if (opaque) bitmap.setHasAlpha(false)
         target.store(bitmap)
         if (options.config != Bitmap.Config.HARDWARE) return result
         val hardware = bitmap.copy(Bitmap.Config.HARDWARE, false) ?: return result
@@ -107,7 +117,7 @@ internal class TileDecoder(private val decoder: Decoder, private val target: Til
             val target = result.source.metadata as? TileTarget ?: return null
             // Zum Ablegen im Arbeitsspeicher dekodieren: aus dem Grafikspeicher müsste das Bild erst zurückgelesen werden
             val software = if (options.config == Bitmap.Config.HARDWARE) options.copy(config = Bitmap.Config.ARGB_8888) else options
-            return TileDecoder(standard.create(result, software, imageLoader), target, options)
+            return TileDecoder(standard.create(result, software, imageLoader), target, options, result.mimeType == "image/jpeg")
         }
     }
 }

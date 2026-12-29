@@ -509,7 +509,7 @@ class GalleryViewModel @JvmOverloads constructor(application: Application,
                     // Eigener Auftrag: als Teil des Ladens ginge ein Neuladen während des Aufräumens verloren. Auch nach dem ersten Laden,
                     // sonst blieben Kacheln liegen, wenn inzwischen alles gelöscht oder der Zugriff entzogen ist
                     if (!unchanged || previous.isEmpty()) viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) { de.luma.gallery.data.TileCache.of(getApplication())
-                        .keepOnly(library.mapNotNullTo(HashSet()) { it.uri.lastPathSegment }) }
+                        .keepOnly(library.mapTo(HashSet(), de.luma.gallery.data.TileCache::key)) }
                     if (state.value.media !== previous) { searchTable = null; sortedLibrary.keepOnly(state.value.media) }
                     forgetMissingAssignments(library)
                 } catch (error: Exception) {
@@ -667,6 +667,11 @@ class GalleryViewModel @JvmOverloads constructor(application: Application,
                 else trashRetention.forget(done)
             }
             if(pending.action==MediaAction.TRASH && done.size<pending.items.size) trashRetention.forget(pending.items.drop(done.size))
+        }
+        // Eigener Auftrag: „Öffnen mit“ schließt sich nach dem Löschen und bricht das Neuladen samt Aufräumen ab
+        val gone = legacyDeleted.keys + if (pending?.action == MediaAction.TRASH || pending?.action == MediaAction.DELETE) done.map { it.id } else emptyList()
+        if (gone.isNotEmpty()) kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+            de.luma.gallery.data.TileCache.of(getApplication()).remove(gone.mapTo(HashSet()) { it.substringAfterLast('/') })
         }
         refresh()
         if (launchFailed) mutableMessages.tryEmit(strings.getString(R.string.android_confirmation_failed))
