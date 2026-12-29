@@ -68,7 +68,6 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import coil.compose.AsyncImage
-import coil.request.ImageRequest
 import de.luma.gallery.GalleryViewModel
 import de.luma.gallery.model.*
 import java.text.SimpleDateFormat
@@ -1315,7 +1314,7 @@ internal fun MediaGrid(media: List<GalleryMedia>, columns: Int, favorites: Set<S
                     .onPlaced { tile[0] = it }
                     .clickable(onClick = { ViewerLaunch.bounds = tile[0]?.takeIf { it.isAttached }?.boundsInRoot(); onOpen(item) })
                     .semantics { selected = item.id in selection; onLongClick {onSelect(item);true} }) {
-                    AsyncImage(ImageRequest.Builder(LocalContext.current).data(item.uri).memoryCacheKey("${item.uri}:$revision:${item.dateModified}:${item.size}").crossfade(animate).build(),
+                    AsyncImage(albumThumbnailRequest(item, revision, animate),
                         item.name, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, onError = { thumbnailFailed=true }, onSuccess={thumbnailFailed=false})
                     if (item.id in favorites) Icon(LumaIcons.Favorite, strings.getString(R.string.favorite), Modifier.align(Alignment.TopEnd).padding(8.dp).size(16.dp), tint = Color.White)
                     if(thumbnailFailed) Icon(if(item.isVideo) LumaIcons.PlayArrow else LumaIcons.PhotoLibrary, strings.getString(R.string.preview_unavailable), Modifier.align(Alignment.Center).size(36.dp),tint=MaterialTheme.colorScheme.onSurfaceVariant)

@@ -90,6 +90,36 @@ class TrashViewModelTest {
         } finally { gate.countDown(); provider.gate = null }
     }
 
+    // Gelöscht oder in den Tresor verschoben: auch die abgelegte Kachel darf nicht liegen bleiben
+    @Test fun tilesOfVanishedPhotosAreRemovedWithTheLibrary() = runBlocking {
+        val tiles = TileCache.of(RuntimeEnvironment.getApplication())
+        val kept = tiles.file("1", "1-1", 300, 300); val gone = tiles.file("2", "1-1", 300, 300)
+        provider.rows += TrashRepositoryTest.Row(1, trashed = false); provider.rows += TrashRepositoryTest.Row(2, trashed = false)
+        vm.refresh(); await { vm.state.value.media.size == 2 && !vm.state.value.loading }
+        kept.parentFile!!.mkdirs(); kept.writeText("x"); gone.writeText("x")
+        try {
+            provider.rows.removeAll { it.id == 2L }
+            vm.refresh(); await { vm.state.value.media.size == 1 && !gone.exists() }
+            assertTrue(kept.exists())
+            // Aufräumen hängt noch: ein Neuladen in dieser Zeit darf nicht verloren gehen
+            val held = java.util.concurrent.CountDownLatch(1); val release = java.util.concurrent.CountDownLatch(1)
+            val holder = kotlin.concurrent.thread { synchronized(tiles) { held.countDown(); release.await(20, java.util.concurrent.TimeUnit.SECONDS) } }
+            try {
+                held.await()
+                provider.rows += TrashRepositoryTest.Row(3, trashed = false); vm.refresh(); await { vm.state.value.media.size == 2 && !vm.state.value.loading }
+                provider.rows += TrashRepositoryTest.Row(4, trashed = false); vm.refresh(); await { vm.state.value.media.size == 3 }
+            } finally { release.countDown(); holder.join() }
+        } finally { tiles.keepOnly(emptySet()) }
+    }
+
+    // Alles gelöscht oder Zugriff entzogen, während die App zu war: die leere Bibliothek ist kein „unverändert“
+    @Test fun anEmptyLibraryRemovesAllTiles() = runBlocking {
+        await { !vm.state.value.loading }
+        val gone = TileCache.of(RuntimeEnvironment.getApplication()).file("2", "1-1", 300, 300)
+        gone.parentFile!!.mkdirs(); gone.writeText("x")
+        vm.refresh(); await { !gone.exists() }
+    }
+
     // Aussortieren mit „Favorit“ auf ein schon favorisiertes Foto: favoriteAll schaltet um, die Marke darf den Favoriten nicht entfernen
     @Test fun reviewFavoritesNeverRemoveExistingFavorites() {
         vm.favoriteAll(setOf("a"))

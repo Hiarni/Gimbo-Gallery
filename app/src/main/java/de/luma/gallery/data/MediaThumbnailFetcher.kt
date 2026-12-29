@@ -20,9 +20,12 @@ import okio.buffer
 import okio.source
 
 /** Kleine Vorschaubilder aus dem Miniaturen-Speicher von Android statt das ganze Foto zu dekodieren. */
-class MediaThumbnailFetcher(private val context: Context, private val uri: Uri, private val width: Int, private val height: Int, internal val sharp: Boolean = false) : Fetcher {
+class MediaThumbnailFetcher internal constructor(private val context: Context, private val uri: Uri, private val width: Int, private val height: Int, internal val sharp: Boolean = false,
+    private val tile: TileTarget? = null) : Fetcher {
     override suspend fun fetch(): FetchResult {
-        if (sharp && fromOriginal(context.contentResolver.getType(uri))) return original()
+        // Fertige Kachel: ohne Rückfrage bei Android und ohne das Original anzufassen
+        tile?.find()?.let { return DrawableResult(BitmapDrawable(context.resources, it), isSampled = true, dataSource = DataSource.DISK) }
+        if (sharp && fromOriginal(context.contentResolver.getType(uri))) return original(tile)
         // Abbrechbar: beim schnellen Scrollen soll Android keine Miniaturen für längst überflogene Kacheln mehr erzeugen
         // Ein Wächter löst das Signal beim Abbrechen aus; invokeOnCompletion käme erst, wenn der blockierte Aufruf ohnehin fertig ist
         val signal = android.os.CancellationSignal()
@@ -36,10 +39,10 @@ class MediaThumbnailFetcher(private val context: Context, private val uri: Uri, 
         return original()
     }
 
-    private fun original(): FetchResult {
+    private fun original(target: TileTarget? = null): FetchResult {
         val stream = checkNotNull(context.contentResolver.openInputStream(uri)) { "stream" }
         // Mit der URI als Herkunft liest der Video-Decoder direkt aus der Datei statt das ganze Video in den Cache zu kopieren
-        return SourceResult(ImageSource(stream.source().buffer(), context, coil.decode.ContentMetadata(uri)), context.contentResolver.getType(uri), DataSource.DISK)
+        return SourceResult(ImageSource(stream.source().buffer(), context, target ?: coil.decode.ContentMetadata(uri)), context.contentResolver.getType(uri), DataSource.DISK)
     }
 
     class Factory(private val context: Context) : Fetcher.Factory<Uri> {
@@ -49,7 +52,11 @@ class MediaThumbnailFetcher(private val context: Context, private val uri: Uri, 
             if (!options.parameters.isEmpty()) return null
             val video = data.pathSegments.contains("video")
             val size = thumbnailSize(options.size.width, options.size.height) ?: return null
-            return MediaThumbnailFetcher(context, data, size.first, size.second, !video && maxOf(size.first, size.second) > PHOTO_LIMIT)
+            val sharp = !video && maxOf(size.first, size.second) > PHOTO_LIMIT
+            // Nur mit Stand des Fotos (Änderungszeit und Größe): sonst bliebe nach dem Bearbeiten die alte Kachel stehen
+            val stamp = options.diskCacheKey.takeIf { sharp && options.diskCachePolicy.readEnabled }
+            val tile = stamp?.let { TileTarget(TileCache.of(context), data.lastPathSegment.orEmpty(), it, size.first, size.second, options.config) }
+            return MediaThumbnailFetcher(context, data, size.first, size.second, sharp, tile)
         }
     }
 

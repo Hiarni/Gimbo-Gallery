@@ -10,7 +10,7 @@ import kotlinx.coroutines.launch
 class LumaApplication: Application(), coil.ImageLoaderFactory, androidx.work.Configuration.Provider {
     override val workManagerConfiguration: androidx.work.Configuration get() = androidx.work.Configuration.Builder().build()
     override fun newImageLoader(): coil.ImageLoader = coil.ImageLoader.Builder(this)
-        .components { add(de.luma.gallery.data.MediaThumbnailFetcher.Factory(this@LumaApplication)); add(coil.decode.VideoFrameDecoder.Factory()) }.build()
+        .components { add(de.luma.gallery.data.MediaThumbnailFetcher.Factory(this@LumaApplication)); add(de.luma.gallery.data.TileDecoder.Factory()); add(coil.decode.VideoFrameDecoder.Factory()) }.build()
     override fun onCreate() {
         super.onCreate()
         de.luma.gallery.localization.AppLanguage.attach(this)

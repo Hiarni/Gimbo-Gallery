@@ -506,6 +506,10 @@ class GalleryViewModel @JvmOverloads constructor(application: Application,
                     if (!unchanged) prepareSort(state.value.settings, library)
                     mutableState.update { val same = unchanged && it.media === previous; it.copy(media = if(same) it.media else library, importedReferences=repository.importedReferences(), favorites = repository.favorites(), archived = repository.archived(),loading = false, libraryRevision = it.libraryRevision + if(same) 0 else 1) }
                     // Neue Liste: die Suchtabelle der alten hielte sonst die ganze vorige Bibliothek im Speicher
+                    // Eigener Auftrag: als Teil des Ladens ginge ein Neuladen während des Aufräumens verloren. Auch nach dem ersten Laden,
+                    // sonst blieben Kacheln liegen, wenn inzwischen alles gelöscht oder der Zugriff entzogen ist
+                    if (!unchanged || previous.isEmpty()) viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) { de.luma.gallery.data.TileCache.of(getApplication())
+                        .keepOnly(library.mapNotNullTo(HashSet()) { it.uri.lastPathSegment }) }
                     if (state.value.media !== previous) { searchTable = null; sortedLibrary.keepOnly(state.value.media) }
                     forgetMissingAssignments(library)
                 } catch (error: Exception) {
