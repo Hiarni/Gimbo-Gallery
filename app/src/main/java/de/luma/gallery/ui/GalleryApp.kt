@@ -422,7 +422,7 @@ fun GalleryApp(vm: GalleryViewModel) {
         if (!vm.recheckRest(confirmed)) nextMediaStep(confirmed)
     }
     val stepChecked by vm.stepChecked.collectAsStateWithLifecycle()
-    LaunchedEffect(stepChecked) { if (stepChecked > vm.handledStep) { vm.handledStep = stepChecked; nextMediaStep(true) } }
+    LaunchedEffect(stepChecked) { if (stepChecked > vm.handledStep) { vm.handledStep = stepChecked; nextMediaStep(vm.stepAllowed) } }
     continueMediaAction = { sender -> try { trashLauncher.launch(IntentSenderRequest.Builder(sender).build()) } catch (_: Exception) {
         val pending = vm.state.value.pendingMediaAction
         vm.completeMediaAction(success = false, launchFailed = true); finishMediaAction(pending, false) } }

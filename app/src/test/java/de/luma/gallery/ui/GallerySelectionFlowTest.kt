@@ -400,7 +400,7 @@ class GallerySelectionFlowTest {
 
     @Config(sdk = [35], qualifiers = "de")
     @Test fun itIsSaidWhenEverythingWasRestoredElsewhere() = confirmingAfterAChange({ it.rows.forEach { row -> row.trashed = false } }) { library ->
-        wait { compose.onAllNodesWithText("Die Auswahl liegt nicht mehr im Papierkorb", substring = true).fetchSemanticsNodes().isNotEmpty() }
+        wait { compose.onAllNodesWithText("Die Auswahl ist im Papierkorb nicht mehr zu finden", substring = true).fetchSemanticsNodes().isNotEmpty() }
         wait { vm.state.value.trash.isEmpty() }
         assertNull(vm.state.value.pendingMediaAction); assertTrue(library.requests.isEmpty())
     }
@@ -417,6 +417,46 @@ class GallerySelectionFlowTest {
             wait { compose.onAllNodesWithText("Die Prüfung des Papierkorbs wurde unterbrochen", substring = true).fetchSemanticsNodes().isNotEmpty() }
             assertNull(vm.state.value.pendingMediaAction); assertTrue(library.requests.isEmpty())
         }
+    }
+
+    // Mehr als eine Android-Frage: vor der zweiten wird über die Oberfläche neu geprüft
+    @Config(sdk = [35], qualifiers = "de")
+    @Test fun aSecondStepSkipsWhatWasRestoredInBetween() = emptyingAHugeTrash({ library, last -> library.rows.first { "${it.id}.jpg" == last }.trashed = false }) { library, answer ->
+        wait { library.requests.size == 2 }
+        assertEquals(2, library.requests.last().second.getParcelable<android.content.ClipData>("clip_data")!!.itemCount)
+        answer()
+        wait { compose.onAllNodesWithText("2002 Medien endgültig gelöscht", substring = true).fetchSemanticsNodes().isNotEmpty() }
+        assertNull(vm.state.value.pendingMediaAction)
+    }
+
+    @Config(sdk = [35], qualifiers = "de")
+    @Test fun aFailedCheckBeforeTheSecondStepKeepsTheRest() = emptyingAHugeTrash({ library, _ -> library.failQueries = true }) { library, _ ->
+        wait { compose.onAllNodes(hasText("2000 Medien endgültig gelöscht", substring = true) and hasText("Der Rest ist unverändert.", substring = true)).fetchSemanticsNodes().isNotEmpty() }
+        assertNull(vm.state.value.pendingMediaAction); assertEquals(1, library.requests.size)
+    }
+
+    private fun emptyingAHugeTrash(between: (de.luma.gallery.data.TrashRepositoryTest.TestMediaProvider, String) -> Unit, check: (de.luma.gallery.data.TrashRepositoryTest.TestMediaProvider, () -> Unit) -> Unit) {
+        val app = RuntimeEnvironment.getApplication()
+        val library = de.luma.gallery.data.TrashRepositoryTest.TestMediaProvider().apply { attachInfo(app, android.content.pm.ProviderInfo().apply { authority = "media" }) }
+        org.robolectric.shadows.ShadowContentResolver.registerProviderInternal("media", library)
+        (1L..2003L).forEach { library.rows += de.luma.gallery.data.TrashRepositoryTest.Row(it) }
+        var asked = -1
+        val registry = object : androidx.activity.result.ActivityResultRegistry() {
+            override fun <I, O> onLaunch(requestCode: Int, contract: androidx.activity.result.contract.ActivityResultContract<I, O>, input: I, options: androidx.core.app.ActivityOptionsCompat?) { asked = requestCode }
+        }
+        val owner = object : androidx.activity.result.ActivityResultRegistryOwner { override val activityResultRegistry = registry }
+        fun answer() { wait { asked >= 0 }; val code = asked; asked = -1; compose.runOnIdle { registry.dispatchResult(code, android.app.Activity.RESULT_OK, null) } }
+        compose.setContent { androidx.compose.runtime.CompositionLocalProvider(androidx.activity.compose.LocalActivityResultRegistryOwner provides owner) { GalleryApp(vm) } }
+        loaded()
+        compose.onNodeWithContentDescription("Alben").performClick()
+        compose.onNodeWithText("Papierkorb").performClick()
+        wait { vm.state.value.trash.size == 2003 && !vm.state.value.trashLoading }
+        compose.onNodeWithContentDescription("Mehr").performClick(); compose.onNodeWithText("Papierkorb leeren").performClick()
+        compose.onNodeWithText("2003 endgültig löschen").performClick()
+        wait { library.requests.size == 1 }
+        between(library, vm.state.value.pendingMediaAction!!.items.last().name)
+        answer()
+        check(library, ::answer)
     }
 
     // Prozessende bei offener Standort-Abfrage: die geteilten Dateien sind fort, die Antwort darf nicht ins Leere gehen

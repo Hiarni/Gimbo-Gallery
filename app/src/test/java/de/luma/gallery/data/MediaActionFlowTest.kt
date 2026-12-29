@@ -110,7 +110,7 @@ class MediaActionFlowTest {
         // Ohne Antwort der Mediathek bleibt es bei dem, was schon bestätigt ist
         provider.failQueries = true
         assertTrue(vm.recheckRest(true)); await { vm.stepChecked.value == 2L }
-        assertNull(vm.confirmMediaAction(true))
+        assertFalse(vm.stepAllowed); assertNull(vm.confirmMediaAction(vm.stepAllowed))
         assertEquals(4000, vm.lastActionItems.size); assertFalse(many[2500] in vm.lastActionItems); assertEquals(2, provider.requests.size)
         provider.failQueries = false
         // Aus der Galerie gelöscht: dort gibt es nichts nachzusehen

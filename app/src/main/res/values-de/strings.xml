@@ -912,7 +912,7 @@
     <string name="backup_restore_device_storage">Dieses Archiv enthält zu viele Fotos und Videos für diesen Ordner. Aus Ordnern außerhalb des Gerätespeichers kann die Galerie nur eine begrenzte Zahl von Dateien zeigen (noch frei: %1$d). Wähle stattdessen einen Ordner im Gerätespeicher.</string>
     <string name="vault_check_interrupted">Die Prüfung wurde unterbrochen. Die Originale sind noch in der Galerie.</string>
     <string name="trash_check_interrupted">Die Prüfung des Papierkorbs wurde unterbrochen. Es wurde nichts gelöscht.</string>
-    <string name="trash_already_gone">Nichts gelöscht: Die Auswahl liegt nicht mehr im Papierkorb.</string>
+    <string name="trash_already_gone">Nichts gelöscht: Die Auswahl ist im Papierkorb nicht mehr zu finden.</string>
     <string name="duplicate_check_interrupted">Die Prüfung der Duplikate wurde unterbrochen. Es wurde nichts gelöscht.</string>
     <string name="update_unsigned">Das neue Update trägt keine gültige Gimbo-Signatur und wird nicht installiert.</string>
     <string name="update_wait_for_tasks">Erst installieren, wenn Export, Kopieren, Sicherung oder Tresor fertig sind: das Update würde sie abbrechen.</string>

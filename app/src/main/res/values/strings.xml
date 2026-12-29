@@ -921,7 +921,7 @@
     <string name="backup_restore_device_storage">This archive has too many photos and videos for this folder. From folders outside device storage the gallery can only show a limited number of files (still free: %1$d). Choose a folder on device storage instead.</string>
     <string name="vault_check_interrupted">The check was interrupted. The originals are still in the gallery.</string>
     <string name="trash_check_interrupted">The trash check was interrupted. Nothing was deleted.</string>
-    <string name="trash_already_gone">Nothing deleted: the selection is no longer in the trash.</string>
+    <string name="trash_already_gone">Nothing deleted: the selection can no longer be found in the trash.</string>
     <string name="duplicate_check_interrupted">The duplicate check was interrupted. Nothing was deleted.</string>
     <string name="update_unsigned">The new update has no valid Gimbo signature and will not be installed.</string>
     <string name="update_wait_for_tasks">Install once the export, copy, backup or vault task has finished; the update would interrupt it.</string>

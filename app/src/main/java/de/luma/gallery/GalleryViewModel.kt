@@ -117,6 +117,7 @@ class GalleryViewModel @JvmOverloads constructor(application: Application,
     // Zählt hoch, wenn vor dem nächsten Schritt nachgesehen ist, was noch im Papierkorb liegt; im ViewModel, damit Drehen nichts abbricht
     val stepChecked = MutableStateFlow(0L)
     var handledStep = 0L
+    var stepAllowed = true; private set
     private var libraryVisible = true
     var lastMediaActionSucceeded = false
         private set
@@ -625,10 +626,15 @@ class GalleryViewModel @JvmOverloads constructor(application: Application,
         val asked = actionDone + SYSTEM_REQUEST_LIMIT
         if (!confirmed || !actionFromTrash || pending == null || asked >= pending.items.size) return false
         viewModelScope.launch {
-            // Ohne Antwort bleibt es bei dem, was schon bestätigt ist
-            val rest = try { stillTrashed(pending.items.drop(asked)) }
-                catch (error: Exception) { if (error is CancellationException) throw error; mutableMessages.emit(error.userMessage(strings, R.string.trash_load_failed)); emptyList() }
-            mutableState.update { it.copy(pendingMediaAction = pending.copy(items = pending.items.take(asked) + rest)) }
+            stepAllowed = try {
+                val rest = stillTrashed(pending.items.drop(asked))
+                mutableState.update { it.copy(pendingMediaAction = pending.copy(items = pending.items.take(asked) + rest)) }
+                true
+            } catch (error: Exception) {
+                if (error is CancellationException) throw error
+                // Ohne Antwort endet es hier wie bei einer Ablehnung: das Bestätigte zählt, der Rest bleibt
+                actionDone = asked; false
+            }
             stepChecked.update { it + 1 }
         }
         return true
