@@ -341,9 +341,9 @@ private fun <T> ChoiceChips(title: String, options: List<T>, selected: T, enable
 @Composable
 internal fun <T> GestureChoice(title: String, icon: ImageVector, options: List<T>, selected: T, enabled: Boolean, label: (T) -> String, onSelect: (T) -> Unit) {
     var menu by remember { mutableStateOf(false) }
-    // Passt beides nicht nebeneinander (schmal, große Schrift, lange Auswahl), rutscht der Knopf unter den Titel
-    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        Row(Modifier.heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically) {
+    // Der Titel darf umbrechen; erst wenn sein längstes Wort nicht mehr passt (schmal, große Schrift, lange Auswahl), rutscht der Knopf darunter
+    FlowRow(Modifier.fillMaxWidth()) {
+        Row(Modifier.weight(1f).heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(icon, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(title, Modifier.padding(horizontal = 12.dp), style = MaterialTheme.typography.bodyLarge)
         }

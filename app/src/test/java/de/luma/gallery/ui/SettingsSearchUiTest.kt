@@ -77,6 +77,15 @@ class SettingsSearchUiTest {
         compose.onNodeWithText("Archivieren / zurückholen").assertIsDisplayed()
     }
 
+    // Normale Handybreite: der Knopf bleibt wie bei den Nachbarn neben dem Titel
+    @Test fun aGestureChoiceStaysBesideItsTitleOnANormalPhone() {
+        compose.setContent { MaterialTheme { androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.width(343.dp)) {
+            GestureChoice("Nach links wischen", LumaIcons.ArrowBack, listOf("Löschen vormerken"), "Löschen vormerken", true, { it }) {} } } }
+        val title = compose.onNodeWithText("Nach links wischen").getUnclippedBoundsInRoot()
+        val button = compose.onNodeWithText("Löschen vormerken").getUnclippedBoundsInRoot()
+        assertTrue("$title $button", button.left >= title.right && button.top < title.bottom)
+    }
+
     @Test fun trashAsksForItsGroupAndLandsOnIt() {
         compose.runOnIdle { settingsRequest.value = "trash" }
         compose.setContent { MaterialTheme { SettingsScreen(GalleryState(settings = AppSettings(), settingsReady = true), {}, {}, {}, {}) } }
