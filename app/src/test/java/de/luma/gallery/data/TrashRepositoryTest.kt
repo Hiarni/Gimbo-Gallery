@@ -160,9 +160,10 @@ class TrashRepositoryTest {
 
     class TestMediaProvider : ContentProvider() {
         val rows = mutableListOf<Row>()
-        val args = mutableListOf<Bundle>()
-        val cursors = mutableListOf<MatrixCursor>()
-        val requests = mutableListOf<Pair<String, Bundle>>()
+        // Fotos und Videos werden gleichzeitig abgefragt: ungeschützte Listen werfen dabei gelegentlich, und das Laden gilt als gescheitert
+        val args = java.util.concurrent.CopyOnWriteArrayList<Bundle>()
+        val cursors = java.util.concurrent.CopyOnWriteArrayList<MatrixCursor>()
+        val requests = java.util.concurrent.CopyOnWriteArrayList<Pair<String, Bundle>>()
         var denyImages = false; var denyVideos = false; var failQueries = false; var nullCursor = false
         var directMutations = 0
         @Volatile var gate: java.util.concurrent.CountDownLatch? = null
