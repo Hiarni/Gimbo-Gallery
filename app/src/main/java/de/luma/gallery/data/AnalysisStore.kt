@@ -82,6 +82,10 @@ internal class AnalysisStore(context:Context):AutoCloseable {
     fun transition(task:AnalysisTask,status:AnalysisStatus,error:String?=null):Boolean = writableDatabase.update("jobs",ContentValues().apply {
         put("status",status.name);put("error",error)
     },"id=? AND status=?",arrayOf(task.id,task.status.name))==1
+    // Ohne vorher gelesenen Status: der Dienst kann ihn im selben Moment wechseln, und die Pause ginge verloren
+    fun pause(kind:AnalysisKind) {
+        writableDatabase.update("jobs",ContentValues().apply {put("status",AnalysisStatus.PAUSED.name);putNull("error")},"kind=? AND status IN (?,?)",arrayOf(kind.name,AnalysisStatus.QUEUED.name,AnalysisStatus.RUNNING.name))
+    }
     fun progress(task:AnalysisTask,comparing:Boolean,done:Int,total:Int) {
         writableDatabase.update("jobs",ContentValues().apply {put("comparing",if(comparing) 1 else 0);put("done",done);put("total",total)},
             "id=? AND status IN (?,?)",arrayOf(task.id,AnalysisStatus.QUEUED.name,AnalysisStatus.RUNNING.name))
@@ -110,12 +114,17 @@ internal class AnalysisStore(context:Context):AutoCloseable {
         val key=printKey(media) ?: return
         writableDatabase.insertWithOnConflict("prints",null,ContentValues().apply {put("phase",phase);put("key",key);put("value",value.toString())},SQLiteDatabase.CONFLICT_REPLACE)
     }
-    private fun prunePrints(task:AnalysisTask) {
-        val current=sources(task).mapNotNullTo(HashSet(),::printKey)
-        val gone=readableDatabase.rawQuery("SELECT DISTINCT key FROM prints",null).use {c->buildList {while(c.moveToNext()) c.getString(0).let {if(it !in current) add(it)}}}
-        gone.forEach {writableDatabase.delete("prints","key=?",arrayOf(it))}
+    private fun deletePrint(key:String) {writableDatabase.delete("prints","phase IN ('hash','hash-original','visual') AND key=?",arrayOf(key))}
+    // Überholte Stände fallen weg. Fotos, die diese Suche nicht kennt, sind vielleicht nur ausgeblendet (Speicherkarte, Archiv, Teilzugriff):
+    // ihre Werte gehen erst, wenn sich sehr viele davon angesammelt haben
+    private fun prunePrints(task:AnalysisTask,spare:Int=5000) {
+        val current=sources(task).mapNotNullTo(HashSet(),::printKey);val uris=current.mapTo(HashSet()) {it.substringBeforeLast('|')}
+        val others=readableDatabase.rawQuery("SELECT DISTINCT key FROM prints",null).use {c->buildList {while(c.moveToNext()) c.getString(0).let {if(it !in current) add(it)}}}
+        val (stale,unknown)=others.partition {it.substringBeforeLast('|') in uris}
+        stale.forEach(::deletePrint)
+        if(unknown.size>maxOf(spare,current.size)) unknown.forEach(::deletePrint)
     }
-    fun forgetPrints() {writableDatabase.delete("prints",null,null)}
+    fun forgetPrints(media:Collection<GalleryMedia>)=transaction {media.mapNotNull(::printKey).forEach(::deletePrint)}
     fun checkpoints(task:AnalysisTask)=object:DuplicateScanner.Checkpoints {
         private fun phase(original:Boolean)=if(original) "hash-original" else "hash"
         override fun file(media:GalleryMedia,original:Boolean):Pair<Boolean,DuplicateFile?> {
@@ -142,6 +151,7 @@ internal class AnalysisStore(context:Context):AutoCloseable {
                 writableDatabase.delete("checkpoints","job=? AND phase='visual' AND key=?",arrayOf(task.id,media.uri.toString()))
             } else saveCheckpoint(task,"visual",media.uri.toString(),value)
         }
+        override fun release(media:GalleryMedia) {writableDatabase.delete("checkpoints","job=? AND phase='visual' AND key=?",arrayOf(task.id,media.uri.toString()))}
         override fun suspects():Set<String> = readableDatabase.query("checkpoints",arrayOf("key"),"job=? AND phase='visual' AND value LIKE ?",arrayOf(task.id,"%\"busy\":\"many\"%"),null,null,null).use {c->
             buildSet {while(c.moveToNext()) add(c.getString(0))}
         }

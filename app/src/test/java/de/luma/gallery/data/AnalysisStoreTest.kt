@@ -38,17 +38,20 @@ class AnalysisStoreTest {
             val task=store.create(AnalysisKind.DUPLICATES,media)
             store.transition(task,AnalysisStatus.RUNNING)
             try {DuplicateScanner.scan(context,media,false,store.checkpoints(task)) {comparing,done,total->
-                store.progress(task,comparing,done,total);if(done==2) throw CancellationException("Process stopped")
+                // Mehrere Dateien laufen gleichzeitig: nach dem Ende meldet keine mehr etwas
+                if(done<=2) store.progress(task,comparing,done,total);if(done>=2) throw CancellationException("Process stopped")
             };fail()} catch(_:CancellationException) {}
             task
         }
-        File(folder,"first.png").delete()
+        // Gelöscht wird, was schon gemerkt ist; welche der beiden zuerst fertig war, ist offen
+        val gone=AnalysisStore(context).use {store->media.first {it.id!="third.png" && store.checkpoints(task).file(it,false).first}.id};val rest=if(gone=="first.png") "second.png" else "first.png"
+        File(folder,gone).delete()
         AnalysisStore(context).use {store->
             assertEquals(2,store.task(task.kind)!!.done)
             val report=DuplicateScanner.scan(context,store.sources(task),false,store.checkpoints(task)) {_,_,_->}
             assertEquals(3,report.checked);assertEquals(0,report.unavailable)
             store.complete(task,report)
-            assertTrue(runCatching {DuplicateScanner.verify(context,report,setOf("second.png"))}.isFailure)
+            assertTrue(runCatching {DuplicateScanner.verify(context,report,setOf(rest))}.isFailure)
         }
         AnalysisStore(context).use {store->
             val restored=store.snapshot(task.kind)
@@ -79,12 +82,14 @@ class AnalysisStoreTest {
             assertTrue(second.file(dated[0],false).first);assertEquals(DuplicateScanner.hash(context,dated[0],false).first,second.file(dated[0],false).second!!.sha256)
             assertNotNull(second.visual(dated[2]).second)
             assertFalse(second.file(dated[0].copy(dateModified=51),false).first);assertFalse(second.visual(dated[2].copy(orientation=90)).first)
-            // Gelöschte Fotos verschwinden mit der nächsten fertigen Suche aus dem Speicher
-            val third=store.create(AnalysisKind.DUPLICATES,dated.take(2),true)
+            // Was eine Suche nicht kennt, ist vielleicht nur ausgeblendet (Speicherkarte, Archiv) und bleibt gemerkt; überholte Stände fallen weg
+            val edited=dated[1].copy(dateModified=51)
+            val third=store.create(AnalysisKind.DUPLICATES,listOf(dated[0],edited),true)
             store.complete(third,DuplicateScanner.scan(context,store.sources(third),true,store.checkpoints(third)) {_,_,_->})
             val fourth=store.checkpoints(store.create(AnalysisKind.DUPLICATES,dated,true))
-            assertFalse(fourth.visual(dated[2]).first);assertTrue(fourth.file(dated[0],false).first)
-            store.forgetPrints();assertFalse(fourth.file(dated[0],false).first)
+            assertTrue(fourth.visual(dated[2]).first);assertTrue(fourth.file(dated[0],false).first)
+            assertTrue(fourth.file(edited,false).first);assertFalse(fourth.file(dated[1],false).first)
+            store.forgetPrints(listOf(dated[0]));assertFalse(fourth.file(dated[0],false).first);assertTrue(fourth.file(edited,false).first)
         }
     }
     // Absturz mit mehreren Bildern in Arbeit: alle kommen noch einmal dran, übersprungen wird nur, was allein abstürzt
@@ -98,6 +103,15 @@ class AnalysisStoreTest {
             assertEquals(true to null,checkpoints.visual(media[0]));assertEquals(setOf(media[2].uri.toString()),checkpoints.suspects())
         }
     }
+    // Der Dienst wechselt den Status gerade von „wartet“ auf „läuft“: die Pause gilt trotzdem
+    @Test fun aPauseHoldsWhateverTheWorkerJustDid() {
+        AnalysisStore(context).use {store->
+            val task=store.create(AnalysisKind.DUPLICATES,media,true)
+            assertTrue(store.transition(task,AnalysisStatus.RUNNING));store.pause(AnalysisKind.DUPLICATES)
+            assertEquals(AnalysisStatus.PAUSED,store.task(AnalysisKind.DUPLICATES)!!.status)
+            assertFalse(store.transition(task,AnalysisStatus.RUNNING))
+        }
+    }
     @Test fun theDatabaseOfTheFirstVersionIsUpgradedWithoutLosingTheTask() {
         AnalysisStore(context).use {it.create(AnalysisKind.DUPLICATES,media,true)}
         val path=context.getDatabasePath("gimbo-analysis.db").path
@@ -105,7 +119,7 @@ class AnalysisStoreTest {
         android.database.sqlite.SQLiteDatabase.openDatabase(path,null,android.database.sqlite.SQLiteDatabase.OPEN_READWRITE).use {it.execSQL("DROP TABLE prints");it.version=1}
         AnalysisStore(context).use {store->
             assertEquals(media.map {it.id},store.sources(store.task(AnalysisKind.DUPLICATES)!!).map {it.id})
-            store.forgetPrints()
+            store.forgetPrints(media)
         }
     }
     // Pause mitten im Bild: die Vormerkung „ohne Ergebnis“ verschwindet, das Foto wird beim Fortsetzen erneut ausgewertet

@@ -841,6 +841,7 @@
     <string name="duplicates_similar_hint">Mögliche Treffer, keine nachgewiesen identischen Dateien. Vergleiche die Fotos vor dem Markieren.</string>
     <string name="duplicates_mark_file">%1$s zum Entfernen markieren</string>
     <string name="duplicates_changed">Dateien oder Zugriffsrechte haben sich geändert. Vor dem Entfernen erneut prüfen.</string>
+    <string name="duplicates_source_missing">Fotozugriff oder Speicherkarte fehlt. Die Prüfung wartet und lässt sich danach fortsetzen.</string>
     <string name="library_shortcuts">Schnellzugriff</string>
     <string name="review_stamp_keep">Bleibt!</string>
     <string name="review_stamp_remove">Weg damit</string>

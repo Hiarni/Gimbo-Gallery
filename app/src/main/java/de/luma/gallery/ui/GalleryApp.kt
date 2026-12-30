@@ -374,7 +374,8 @@ fun GalleryApp(vm: GalleryViewModel) {
             selection=selection-ids
             if(openedId!=null && openedId in ids) {openedId=null;editing=false;vm.closeEditor()}
             if(origin==ActionOrigin.DUPLICATES && ids.isEmpty()) vm.resetDuplicateResults()
-            else if(origin==ActionOrigin.DUPLICATES || vm.state.value.duplicateReport!=null) vm.removeDuplicateMembers(ids)
+            // Im Papierkorb bleibt der Eintrag im Ergebnis, die Seite blendet ihn aus: „Rückgängig“ bringt sonst nur die Fotos zurück, nicht die Gruppen
+            else if((origin==ActionOrigin.DUPLICATES || vm.state.value.duplicateReport!=null) && (state.settings.trashDays==0 || Build.VERSION.SDK_INT<30)) vm.removeDuplicateMembers(ids)
             duplicateSelection=duplicateSelection-ids;duplicatePreviewIds=duplicatePreviewIds?.minus(ids)
         }
         // Teilweise gelöscht: nur das Gelöschte zählen, der Entwurf bleibt ohne die gelöschten Dateien zum Fortsetzen

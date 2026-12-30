@@ -906,7 +906,7 @@ class GalleryViewModel @JvmOverloads constructor(application: Application,
             val items=de.luma.gallery.data.DuplicateScanner.verify(getApplication(),report,ids)
             require(items.all {de.luma.gallery.model.canManageMedia(it)})
             items
-        } catch(e:Exception) {if(e is CancellationException) throw e;runCatching {de.luma.gallery.data.AnalysisController.forgetPrints(getApplication())};mutableState.update {it.copy(duplicateError=strings.getString(R.string.duplicates_changed))};mutableMessages.emit(strings.getString(R.string.duplicates_changed));null}
+        } catch(e:Exception) {if(e is CancellationException) throw e;(e as? de.luma.gallery.data.DuplicateScanner.ChangedException)?.let {runCatching {de.luma.gallery.data.AnalysisController.forgetPrints(getApplication(),it.media)}};mutableState.update {it.copy(duplicateError=strings.getString(R.string.duplicates_changed))};mutableMessages.emit(strings.getString(R.string.duplicates_changed));null}
     }
 
     fun exportPhoto(item: GalleryMedia, recipe: PhotoRecipe, options: PhotoExportOptions) = exportPhotos(listOf(item), recipe, options)

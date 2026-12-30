@@ -39,11 +39,13 @@ private const val LONG = 3
 @Composable
 private fun FastScroller(state: ScrollableState, first: () -> Int, total: () -> Int, visible: () -> Int, more: () -> Boolean, scrollTo: suspend (Int) -> Unit,
     modifier: Modifier, always: Boolean, description: String, label: (Int) -> String?) {
-    val long by remember(state) { derivedStateOf { total() > visible().coerceAtLeast(1) * LONG } }
-    if (!long) return
-    val scope = rememberCoroutineScope()
     var dragging by remember { mutableStateOf(false) }
     var held by remember { mutableStateOf(false) }
+    // Wie viele Einträge zu sehen sind, schwankt mit ihrer Höhe: einmal da, bleibt der Griff bis deutlich unter der Grenze, sonst verschwände er unter dem Finger
+    val before = remember(state) { booleanArrayOf(false) }
+    val long by remember(state) { derivedStateOf { (held || dragging || total() > visible().coerceAtLeast(1) * (if (before[0]) LONG - 1 else LONG)).also { before[0] = it } } }
+    if (!long) return
+    val scope = rememberCoroutineScope()
     var fraction by remember { mutableFloatStateOf(0f) }
     val shown = always || dragging || held || state.isScrollInProgress
     // Bleibt nach dem Scrollen 3 s stehen, damit man ihn in Ruhe greifen kann; ein aufgelegter Finger hält ihn sichtbar
@@ -80,8 +82,8 @@ private fun FastScroller(state: ScrollableState, first: () -> Int, total: () -> 
                 if (text != null) Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.primaryContainer, shadowElevation = 4.dp, modifier = Modifier.padding(end = 8.dp)) {
                     Text(text, Modifier.padding(horizontal = 14.dp, vertical = 8.dp), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onPrimaryContainer, maxLines = 1)
                 }
-                // Großer Greifbereich, schmale sichtbare Lasche
-                Box(Modifier.size(width = 48.dp, height = 64.dp), contentAlignment = Alignment.CenterEnd) {
+                // Etwas breiter als die sichtbare Lasche; mehr nähme den Knöpfen am Zeilenende die Tipps weg
+                Box(Modifier.size(width = 32.dp, height = 64.dp), contentAlignment = Alignment.CenterEnd) {
                     Surface(shape = RoundedCornerShape(topStart = 24.dp, bottomStart = 24.dp), color = MaterialTheme.colorScheme.primary, modifier = Modifier.size(width = if (dragging) 30.dp else 24.dp, height = 48.dp)) {
                         Box(contentAlignment = Alignment.Center) { Icon(LumaIcons.UnfoldMore, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onPrimary) }
                     }

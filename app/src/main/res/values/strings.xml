@@ -850,6 +850,7 @@
     <string name="duplicates_similar_hint">Possible matches, not proven identical files. Compare the photos before selecting anything.</string>
     <string name="duplicates_mark_file">Mark %1$s for removal</string>
     <string name="duplicates_changed">Files or permissions changed. Scan again before removing files.</string>
+    <string name="duplicates_source_missing">Photo access or the memory card is missing. The scan is on hold and can be resumed afterwards.</string>
     <string name="library_shortcuts">Quick access</string>
     <string name="review_stamp_keep">Keep it!</string>
     <string name="review_stamp_remove">Let it go</string>

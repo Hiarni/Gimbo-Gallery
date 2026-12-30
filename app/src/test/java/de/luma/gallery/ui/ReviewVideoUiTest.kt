@@ -81,6 +81,28 @@ class ReviewVideoUiTest {
         compose.runOnIdle { assertEquals(59_500L, players.single().currentPosition) }
         compose.onNodeWithText("0 von 2").assertExists(); assertEquals(1, players.size)
     }
+    // Ein Daumen zieht nie genau waagerecht: auch schräg begonnen spult der Regler, und die Karte bleibt liegen
+    @Test fun aSlantedDragOnTheSeekBarNeverSwipesTheCard() {
+        length = 60_000
+        open()
+        compose.onNodeWithTag("review_video_seek").performTouchInput { down(centerLeft + Offset(width * .2f, 0f)) }
+        compose.waitForIdle()
+        compose.onNodeWithTag("review_video_seek").performTouchInput {
+            repeat(10) { moveBy(Offset(viewConfiguration.touchSlop * .2f, viewConfiguration.touchSlop * .08f)) }
+            moveBy(Offset(width * .4f, 0f)); up()
+        }
+        compose.onNodeWithText("0 von 2").assertExists()
+        compose.runOnIdle { assertTrue("${players.single().currentPosition}", players.single().currentPosition > 20_000L) }
+        // Danach lässt sich die Karte wieder wischen
+        compose.onNodeWithTag("review_card").performTouchInput { swipeLeft() }
+        compose.onNodeWithText("1 von 2").assertExists()
+    }
+    @Test fun draggingToTheEndDoesNotRestartTheVideo() {
+        length = 60_000
+        open()
+        compose.onNodeWithTag("review_video_seek").performTouchInput { down(center); moveBy(Offset(width * .2f, 0f)); moveBy(Offset(width.toFloat(), 0f)); up() }
+        compose.runOnIdle { assertEquals(59_500L, players.single().currentPosition) }
+    }
     @Test fun soundIsOnByDefaultAndTheHeaderToggleSavesTheChoice() {
         val settings = AppSettings(reviewPlayful = false, thumbnailAnimations = false)
         assertTrue(settings.reviewSound)

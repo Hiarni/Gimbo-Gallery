@@ -66,13 +66,13 @@ class DuplicateScannerTest {
     }
     // Kopie A landet während der Suche im Papierkorb: B ist dann die letzte lebende Kopie
     @Test @Config(sdk=[35]) fun aCopyInTheTrashNeverCountsAsTheKeptOne():Unit=runBlocking {
-        val context=RuntimeEnvironment.getApplication();val trashed=mutableSetOf("1")
+        val context=RuntimeEnvironment.getApplication();val trashed=mutableSetOf("1");var missing:String?=null;var changed:String?=null
         val provider=object:android.content.ContentProvider() {
             override fun onCreate()=true
             override fun query(uri:Uri,projection:Array<out String>?,args:android.os.Bundle?,signal:android.os.CancellationSignal?)=
                 android.database.MatrixCursor(projection!!).apply {addRow(arrayOf(if(uri.lastPathSegment in trashed) 1 else 0))}
             override fun query(uri:Uri,projection:Array<out String>?,selection:String?,selectionArgs:Array<out String>?,sortOrder:String?)=query(uri,projection,null,null)
-            override fun openFile(uri:Uri,mode:String)=android.os.ParcelFileDescriptor.open(files[0],android.os.ParcelFileDescriptor.MODE_READ_ONLY)
+            override fun openFile(uri:Uri,mode:String)=if(uri.lastPathSegment==missing) throw java.io.FileNotFoundException() else android.os.ParcelFileDescriptor.open(files[if(uri.lastPathSegment==changed) 2 else 0],android.os.ParcelFileDescriptor.MODE_READ_ONLY)
             override fun getType(uri:Uri):String?=null
             override fun insert(uri:Uri,values:android.content.ContentValues?):Uri?=null
             override fun delete(uri:Uri,selection:String?,selectionArgs:Array<out String>?)=0
@@ -88,6 +88,20 @@ class DuplicateScannerTest {
         val three=DuplicateScanner.scan(context,copies,false) {_,_,_->}
         assertEquals(listOf(copies[1]),DuplicateScanner.verify(context,three,setOf("2")))
         trashed.clear();assertEquals(listOf(copies[1]),DuplicateScanner.verify(context,pair,setOf("2")))
+        // Die erste behaltene Kopie ist anderswo gelöscht, eine weitere passt noch
+        missing="1";assertEquals(listOf(copies[2]),DuplicateScanner.verify(context,three,setOf("3")))
+        assertTrue(runCatching {DuplicateScanner.verify(context,pair,setOf("2"))}.isFailure)
+        missing=null
+        // Nur die geänderte Datei wird genannt, damit nur ihr Prüfwert verfällt
+        changed="2"
+        assertEquals(listOf(copies[1]),(runCatching {DuplicateScanner.verify(context,pair,setOf("2"))}.exceptionOrNull() as DuplicateScanner.ChangedException).media)
+        changed=null
+        // Ohne Fotozugriff scheitert jedes Lesen: die Suche hält an, statt lauter unlesbare Fotos als Ergebnis zu speichern
+        missing="1";assertEquals(de.luma.gallery.R.string.duplicates_source_missing,(runCatching {DuplicateScanner.scan(context,copies,false) {_,_,_->}}.exceptionOrNull() as de.luma.gallery.localization.ResourceFailure).messageRes)
+        org.robolectric.Shadows.shadowOf(context).grantPermissions(android.Manifest.permission.READ_MEDIA_IMAGES)
+        assertEquals(1,DuplicateScanner.scan(context,copies,false) {_,_,_->}.unavailable)
+        val onCard=copies.map {it.copy(folder="1234-abcd/DCIM/")}
+        assertTrue(runCatching {DuplicateScanner.scan(context,onCard,false) {_,_,_->}}.isFailure)
     }
     @Test fun undecodablePreviewsAreCountedPerFileAndTheHashModeIsRecorded():Unit=runBlocking {
         val context=RuntimeEnvironment.getApplication()
@@ -156,6 +170,7 @@ class DuplicateScannerTest {
             override fun visual(media:GalleryMedia)=("fertig ${media.id}" in log) to null
             override fun begin(media:GalleryMedia,alone:Boolean) {log+=(if(alone) "allein" else "beginnt")+" ${media.id}"}
             override fun saveVisual(media:GalleryMedia,visual:DuplicateScanner.Visual?) {assertNotNull(visual);log+="fertig ${media.id}"}
+            override fun release(media:GalleryMedia) {}
             override fun suspects()=setOf(this@DuplicateScannerTest.media[3].uri.toString())
         }
         DuplicateScanner.scan(RuntimeEnvironment.getApplication(),media,true,checkpoints) {_,_,_->}
@@ -188,6 +203,7 @@ class DuplicateScannerTest {
             override fun visual(media:GalleryMedia)=(media.id in stored) to null
             override fun begin(media:GalleryMedia,alone:Boolean) {}
             override fun saveVisual(media:GalleryMedia,visual:DuplicateScanner.Visual?) {saved+=media.id}
+            override fun release(media:GalleryMedia) {}
             override fun suspects()=emptySet<String>()
         }.counting(budget)
         // Zwischenstände nachladen kostet Zeit, aber keine Scheibe

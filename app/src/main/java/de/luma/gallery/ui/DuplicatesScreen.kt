@@ -45,9 +45,17 @@ internal fun sharpestExtras(groups:List<DuplicateGroup>,scores:Map<String,Double
     group.files.filter {scores[it.media.id]!=null}.sortedByDescending {scores[it.media.id]}.drop(1).map {it.media.id}
 }.take(MEDIA_ACTION_LIMIT).toSet()
 
-/** Gültige Markierungen plus alle überzähligen identischen Kopien, die der Nutzer nicht ausdrücklich behalten will; je Gruppe bleibt immer eine Datei. */
-internal fun DuplicateReport.withExtras(selection:Set<String>,spared:Collection<String>,favorites:Set<String>):Set<String> {
-    val result=groups.flatMapTo(LinkedHashSet()) {group->group.files.map {it.media.id}.filter {it in selection}}
+/** Gültige Markierungen, mit „fill“ auch alle überzähligen identischen Kopien, die der Nutzer nicht ausdrücklich behalten will; je Gruppe bleibt immer eine Datei. */
+internal fun DuplicateReport.withExtras(selection:Set<String>,spared:Collection<String>,favorites:Set<String>,fill:Boolean=true):Set<String> {
+    val result=groups.flatMapTo(LinkedHashSet()) {group->
+        val order=ranked(group,favorites).map {it.media.id};val marked=order.filter {it in selection};val best=order.first()
+        // Die bleibende Datei ist weg (in der Großansicht gelöscht): dann bleibt die beste der übrigen
+        if(marked.size==order.size) marked-best
+        // Seit dem Vormerken Favorit geworden: tauschen, außer die andere wurde ausdrücklich behalten
+        else if(group.kind==DuplicateKind.EXACT && best in favorites && best in selection) order.firstOrNull {it !in selection && it !in spared}?.let {marked-best+it} ?: marked
+        else marked
+    }
+    if(!fill) return result
     val left=groups.filter {it.kind==DuplicateKind.EXACT}.flatMap {group->val count=intArrayOf(group.files.count {it.media.id !in result});group.files.map {it.media.id to count}}.toMap()
     for(file in exactExtras(favorites)) {
         val id=file.media.id
@@ -64,6 +72,7 @@ internal fun folderPath(media:GalleryMedia,full:Boolean=false):String {
     return if(parts.isEmpty()) media.album else (if(parts.size<=3 || full) parts else listOf(parts.first(),"…",parts.last())).joinToString(" › ")
 }
 
+private const val ALL="all"
 private class TileRow(val number:Int,val group:DuplicateGroup,val files:List<DuplicateFile>,val first:Boolean,val last:Boolean)
 
 @Composable
@@ -79,60 +88,67 @@ fun DuplicatesScreen(state:GalleryState,selection:Set<String>,onSelection:(Set<S
     var filter by rememberSaveable {mutableStateOf<DuplicateKind?>(null)}
     // Vom Nutzer behaltene Kopien: sie werden nach dem nächsten Löschen nicht wieder von selbst markiert
     var spared by rememberIdList(boundedTransferIds) {emptyList()}
-    val report=state.duplicateReport.takeIf {!scanning}
+    // Aus: „Auswahl aufheben“ gilt, bis der Nutzer die Kopien wieder markieren lässt; „spared“ kennt nur die gezeigten
+    var automatic by rememberSaveable {mutableStateOf(true)}
+    // Eine leere oder nicht lesbare Mediathek sagt nichts darüber, was es noch gibt
+    val known=state.media.isNotEmpty() && state.error==null
+    val report=remember(state.duplicateReport,scanning,known,state.media) {state.duplicateReport?.takeIf {!scanning}?.let {if(known) it.living(state.media) else it}}
     val groups=remember(report,filter) {report?.groups.orEmpty().filter {filter==null || it.kind==filter}}
-    // Ergebnisse früherer Versionen kennen nur den Albumnamen: der Ordner kommt dann aus der Mediathek
-    val folders=remember(report,state.media) {report?.groups.orEmpty().flatMapTo(HashSet()) {group->group.files.map {it.media.id}}.let {ids->state.media.filter {it.id in ids}.associate {it.id to it.folder}}}
     val extras=remember(report,state.favorites) {report?.exactExtras(state.favorites).orEmpty()}
     // Entfernt wird nur, was der Filter zeigt: Ausgeblendete Markierungen bleiben erhalten und gelten wieder unter „Alle“
     val shown=remember(selection,groups) {groups.flatMap {it.files}.filter {it.media.id in selection}}
     val shownIds=remember(shown) {shown.mapTo(LinkedHashSet()) {it.media.id}}
-    val currentReport by rememberUpdatedState(report)
     val currentSelection by rememberUpdatedState(selection)
     // Nach einem Prozessende lädt das Ergebnis erst: bis dahin sagt es nichts über die Markierungen
-    LaunchedEffect(report) {if(report!=null) onSelection(report.withExtras(selection,spared,state.favorites))}
+    LaunchedEffect(report) {if(report!=null) {
+        onSelection(report.withExtras(selection,spared,state.favorites,automatic))
+        if(report.groups.none {it.kind==filter}) filter=null
+    }}
     fun unmark(ids:Set<String>) {spared=(spared+ids).distinct();onSelection(selection-ids)}
     // Zurück nimmt zuerst eigene Markierungen zurück; die vorgemerkten identischen Kopien halten nicht auf, sie sind beim nächsten Öffnen wieder da
     val own=remember(shownIds,extras) {shownIds-extras.map {it.media.id}.toSet()}
     androidx.activity.compose.BackHandler(own.isNotEmpty()) {unmark(own)}
     val scope=rememberCoroutineScope()
-    var measuring by remember {mutableStateOf<String?>(null)}
+    // Gesichert: nach der Großansicht oder dem Drehen läuft die Messung weiter, schon Gemessenes ist sofort da
+    var measuring by rememberSaveable {mutableStateOf<String?>(null)}
     // Je Gruppe das schärfste Foto behalten; gleicher Inhalt hat gleiche Schärfe und wird nur einmal gemessen
-    fun keepSharpest(key:String,chosen:List<DuplicateGroup>) {
-        measuring=key
-        scope.launch {
-            try {
-                val files=chosen.flatMap {it.files};val gate=Semaphore(4)
-                val scores=coroutineScope {files.distinctBy {it.sha256}.map {file->async {gate.withPermit {file.sha256 to Sharpness.cachedScore(context,file.media)}}}.awaitAll().toMap()}
-                // Neu markiert wird nur in diesen Gruppen; die neuen zuerst, sonst fielen sie an der Obergrenze weg
-                if(currentReport===report) onSelection((sharpestExtras(chosen,files.associate {it.media.id to scores[it.sha256]})+(currentSelection-files.map {it.media.id}.toSet())).take(MEDIA_ACTION_LIMIT).toSet())
-            } finally {measuring=null}
-        }
+    LaunchedEffect(measuring,report) {
+        val key=measuring ?: return@LaunchedEffect;if(report==null) return@LaunchedEffect
+        val chosen=report.groups.filter {it.kind==DuplicateKind.SIMILAR && (key==ALL || it.id==key)}
+        val files=chosen.flatMap {it.files};val gate=Semaphore(4)
+        val scores=coroutineScope {files.distinctBy {it.sha256}.map {file->async {gate.withPermit {file.sha256 to Sharpness.cachedScore(context,file.media)}}}.awaitAll().toMap()}
+        // Neu markiert wird nur in diesen Gruppen; die neuen zuerst, sonst fielen sie an der Obergrenze weg
+        onSelection((sharpestExtras(chosen,files.associate {it.media.id to scores[it.sha256]})+(currentSelection-files.map {it.media.id}.toSet())).take(MEDIA_ACTION_LIMIT).toSet())
+        measuring=null
     }
     fun toggle(group:DuplicateGroup,id:String) {
         val marked=group.files.map {it.media.id}.filter {it in selection}
         when {
             id in selection->unmark(setOf(id))
-            group.files.size-marked.size>1->if(selection.size<MEDIA_ACTION_LIMIT) {spared=spared-id;onSelection(selection+id)}
+            group.files.size-marked.size>1->{
+                // An der Obergrenze weicht eine nur vorgemerkte Kopie; sie ist nach dem Löschen wieder dabei
+                val room=if(selection.size<MEDIA_ACTION_LIMIT) emptySet() else setOfNotNull(extras.lastOrNull {it.media.id in selection && it.media.id !in marked}?.media?.id)
+                if(selection.size-room.size<MEDIA_ACTION_LIMIT) {spared=spared-id;onSelection(selection-room+id)}
+            }
             // Die letzte bleibende Datei angetippt: tauschen, damit immer eine übrig ist
             else->{spared=spared-id+marked.first();onSelection(selection-marked.first()+id)}
         }
     }
     // Nach einem Prozessende kommt die Antwort vor der Bibliothek: eine leere Suche löschte nur das alte Ergebnis
     val scan=rememberWithNotifications {if(state.media.isNotEmpty()) onScan(similar,archived)}
-    val startScan={options=false;spared=emptyList();onSelection(emptySet());scan()}
+    val startScan={options=false;filter=null;automatic=true;spared=emptyList();onSelection(emptySet());scan()}
     val canScan=!checking && !scanning && state.media.any {!it.isVideo && !it.isImported && canManageMedia(it)}
     val largeText=LocalDensity.current.fontScale>1.3f
     val list=rememberLazyListState()
-    // Die Liste hält ihre Stelle, wenn darüber etwas dazukommt: ohne Rollen klappten die Optionen unsichtbar auf
-    LaunchedEffect(options,scanning) {if(options || scanning) list.scrollToItem(0)}
+    LaunchedEffect(scanning) {if(scanning) list.scrollToItem(0)}
     Column(Modifier.fillMaxSize().safeDrawingPadding()) {
         Row(Modifier.fillMaxWidth().padding(horizontal=8.dp),verticalAlignment=Alignment.CenterVertically) {
             IconButton(onClick=onBack) {Icon(LumaIcons.ArrowBack,strings.getString(R.string.back))}
             Text(strings.getString(R.string.duplicates_short),Modifier.weight(1f),style=MaterialTheme.typography.titleLarge)
             if(report!=null) {
                 IconButton(onClick=startScan,enabled=canScan) {Icon(LumaIcons.Refresh,strings.getString(R.string.duplicates_rescan))}
-                IconButton(onClick={options=!options}) {Icon(LumaIcons.Tune,strings.getString(R.string.duplicates_options),tint=if(options) MaterialTheme.colorScheme.primary else LocalContentColor.current)}
+                // Die Liste hält ihre Stelle, wenn darüber etwas dazukommt: ohne Rollen klappten die Optionen unsichtbar auf
+                IconButton(onClick={options=!options;if(options) scope.launch {withFrameNanos {};list.scrollToItem(0)}}) {Icon(LumaIcons.Tune,strings.getString(R.string.duplicates_options),tint=if(options) MaterialTheme.colorScheme.primary else LocalContentColor.current)}
             }
         }
         BoxWithConstraints(Modifier.weight(1f)) {
@@ -182,14 +198,14 @@ fun DuplicatesScreen(state:GalleryState,selection:Set<String>,onSelection:(Set<S
                         item {FilterChip(filter==null,{filter=null},{Text("${strings.getString(R.string.all)} ${report.groups.size}")})}
                         items(DuplicateKind.entries) {kind->FilterChip(filter==kind,{filter=kind},{Text("${strings.getString(kind.labelRes)} ${report.groups.count {it.kind==kind}}")})}
                     }
-                    if(filter!=DuplicateKind.SIMILAR && selection.size<MEDIA_ACTION_LIMIT && extras.any {it.media.id !in selection && it.media.id in spared}) TextButton(onClick={spared=emptyList();onSelection(report.withExtras(selection,emptyList(),state.favorites))},enabled=!checking) {Text(strings.getString(R.string.duplicates_select_extras))}
+                    if(filter!=DuplicateKind.SIMILAR && selection.size<MEDIA_ACTION_LIMIT && extras.any {it.media.id !in selection && (!automatic || it.media.id in spared)}) TextButton(onClick={automatic=true;spared=emptyList();onSelection(report.withExtras(selection,emptyList(),state.favorites))},enabled=!checking) {Text(strings.getString(R.string.duplicates_select_extras))}
                 }
             }
             val firstSimilar=rows.indexOfFirst {it.group.kind==DuplicateKind.SIMILAR}
             itemsIndexed(rows,key={_,row->"row:${row.group.id}:${row.files.first().media.id}"}) {index,row->
                 if(index==firstSimilar) Column(Modifier.padding(start=4.dp,end=4.dp,top=12.dp)) {
                     Text(strings.getString(R.string.duplicates_similar_hint),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
-                    if(groups.count {it.kind==DuplicateKind.SIMILAR}>1) TextButton(onClick={keepSharpest("all",groups.filter {it.kind==DuplicateKind.SIMILAR})},enabled=!checking && measuring==null) {Busy(measuring=="all");Text(strings.getString(R.string.duplicates_keep_sharpest_all))}
+                    if(groups.count {it.kind==DuplicateKind.SIMILAR}>1) TextButton(onClick={measuring=ALL},enabled=!checking && measuring==null) {Busy(measuring==ALL);Text(strings.getString(R.string.duplicates_keep_sharpest_all))}
                 }
                 // Jede Bildreihe ist ein eigener Listeneintrag, sonst bremste eine Gruppe mit Hunderten Fotos; zusammen sehen sie wie eine Karte aus
                 Surface(Modifier.padding(top=if(row.first) 12.dp else 0.dp),shape=RoundedCornerShape(topStart=if(row.first) 24.dp else 0.dp,topEnd=if(row.first) 24.dp else 0.dp,bottomStart=if(row.last) 24.dp else 0.dp,bottomEnd=if(row.last) 24.dp else 0.dp),
@@ -200,13 +216,12 @@ fun DuplicatesScreen(state:GalleryState,selection:Set<String>,onSelection:(Set<S
                             Text(if(exact) row.group.files.first().media.name else strings.getQuantityString(R.plurals.duplicates_similar_count,row.group.files.size,row.group.files.size),
                                 Modifier.weight(1f),style=MaterialTheme.typography.titleSmall,maxLines=1,overflow=TextOverflow.MiddleEllipsis)
                             if(exact) Text("${row.group.files.size} × ${android.text.format.Formatter.formatShortFileSize(context,row.group.files.first().bytes)}",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
-                            else TextButton(onClick={keepSharpest(row.group.id,listOf(row.group))},enabled=!checking && measuring==null) {Busy(measuring==row.group.id);Text(strings.getString(R.string.duplicates_keep_sharpest))}
+                            else TextButton(onClick={measuring=row.group.id},enabled=!checking && measuring==null) {Busy(measuring==row.group.id);Text(strings.getString(R.string.duplicates_keep_sharpest))}
                         }
                         // Kürzt der Weg zwei verschiedene Ordner auf denselben Text, stehen sie ganz da
-                        val placed=remember(row.group,folders) {row.group.files.associate {it.media.id to it.media.copy(folder=folders[it.media.id] ?: it.media.folder)}}
-                        val full=remember(placed) {placed.values.distinctBy {it.folder}.let {all->all.distinctBy {folderPath(it)}.size<all.size}}
+                        val full=remember(row.group) {row.group.files.map {it.media}.distinctBy {it.folder}.let {all->all.distinctBy {folderPath(it)}.size<all.size}}
                         Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                            row.files.forEach {file->DuplicateTile(row.group,file,placed.getValue(file.media.id),file.media.id in selection,!checking,full,state.thumbnailRevision,Modifier.weight(1f),{onPreview(row.group,file.media)}) {toggle(row.group,file.media.id)}}
+                            row.files.forEach {file->DuplicateTile(row.group,file,file.media,file.media.id in selection,!checking,full,state.thumbnailRevision,Modifier.weight(1f),{onPreview(row.group,file.media)}) {toggle(row.group,file.media.id)}}
                             repeat((if(phone && row.group.files.size==2) 2 else columns)-row.files.size) {Spacer(Modifier.weight(1f))}
                         }
                     }
@@ -222,7 +237,7 @@ fun DuplicatesScreen(state:GalleryState,selection:Set<String>,onSelection:(Set<S
                     Text(android.text.format.Formatter.formatShortFileSize(context,shown.sumOf {it.bytes}),style=MaterialTheme.typography.bodySmall)
                 }}
                 val buttons:@Composable RowScope.()->Unit={
-                    IconButton(onClick={unmark(shownIds)},enabled=!checking) {Icon(LumaIcons.Close,strings.getString(R.string.clear_selection))}
+                    IconButton(onClick={if(extras.any {it.media.id in shownIds}) automatic=false;unmark(shownIds)},enabled=!checking) {Icon(LumaIcons.Close,strings.getString(R.string.clear_selection))}
                     Button(onClick={onRemove(shownIds)},enabled=!checking) {Text(strings.getString(if(trash) R.string.move_to_trash else R.string.permanently_delete))}
                 }
                 if(largeText) {text(Modifier);Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.End,verticalAlignment=Alignment.CenterVertically,content=buttons)}

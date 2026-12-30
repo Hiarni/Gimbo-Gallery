@@ -50,7 +50,7 @@ object AnalysisController {
         changed()
     }}
     suspend fun pause(context:Context,kind:AnalysisKind)=mutex.withLock {withContext(Dispatchers.IO) {
-        AnalysisStore(context).use {store->store.task(kind)?.takeIf {it.active}?.let {store.transition(it,AnalysisStatus.PAUSED)}}
+        AnalysisStore(context).use {it.pause(kind)}
         WorkManager.getInstance(context).cancelUniqueWork(name(kind)).result.get()
         changed()
     }}
@@ -61,8 +61,8 @@ object AnalysisController {
     suspend fun removeDuplicateMembers(context:Context,ids:Set<String>)=mutex.withLock {withContext(Dispatchers.IO) {
         if(AnalysisStore(context).use {it.removeMembers(AnalysisKind.DUPLICATES,ids)}) {revision.incrementAndGet();changed()}
     }}
-    /** Gemerkte Prüfwerte verwerfen: eine Datei hat sich trotz gleicher Größe und Änderungszeit geändert. */
-    suspend fun forgetPrints(context:Context)=withContext(Dispatchers.IO) {AnalysisStore(context).use {it.forgetPrints()}}
+    /** Gemerkte Prüfwerte verwerfen: diese Dateien haben sich trotz gleicher Größe und Änderungszeit geändert. */
+    suspend fun forgetPrints(context:Context,media:List<GalleryMedia>)=withContext(Dispatchers.IO) {AnalysisStore(context).use {it.forgetPrints(media)}}
     internal fun continueLater(context:Context,task:AnalysisTask)=enqueue(context,task,ExistingWorkPolicy.APPEND_OR_REPLACE)
     fun observe(context:Context,kind:AnalysisKind):Flow<AnalysisSnapshot> {
         var last:AnalysisSnapshot?=null
@@ -125,7 +125,7 @@ class AnalysisWorker(context:Context,params:WorkerParameters):CoroutineWorker(co
         AnalysisStore(applicationContext).use {store->
             val initial=store.task(kind) ?: return@withContext Result.success()
             if(initial.id!=inputData.getString("task") || !initial.active) return@withContext Result.success()
-            store.transition(initial,AnalysisStatus.RUNNING)
+            if(!store.transition(initial,AnalysisStatus.RUNNING)) return@withContext Result.success()
             var task=store.task(kind) ?: return@withContext Result.success()
             AnalysisController.changed()
             val budget=SliceBudget(SLICE)
@@ -133,7 +133,7 @@ class AnalysisWorker(context:Context,params:WorkerParameters):CoroutineWorker(co
             fun progress(comparing:Boolean,done:Int,total:Int) {
                 if(budget.exceeded) throw AnalysisYield()
                 if(task.comparing && !comparing) return
-                val completed=if(task.comparing==comparing) maxOf(task.done,done) else done
+                val completed=(if(task.comparing==comparing) maxOf(task.done,done) else done).coerceAtMost(total)
                 val phase=task.comparing!=comparing
                 task=task.copy(comparing=comparing,done=completed,total=total)
                 // Höchstens alle 250 ms in die Datenbank (vorher je Foto ein Schreibvorgang); Fortsetzen nutzt ohnehin die Zwischenstände

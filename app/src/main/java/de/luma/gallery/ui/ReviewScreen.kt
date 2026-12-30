@@ -269,6 +269,7 @@ private fun ReviewPhotoDeck(item:GalleryMedia?,next:GalleryMedia?,settings:AppSe
     val scope=rememberCoroutineScope()
     var drag by remember {mutableStateOf(Offset.Zero)}
     var dragging by remember {mutableStateOf(false)}
+    var seeking by remember {mutableStateOf(false)}
     var exiting by remember {mutableStateOf(false)}
     var flying by remember {mutableStateOf(false)}
     var crossed by remember {mutableStateOf(false)}
@@ -323,8 +324,8 @@ private fun ReviewPhotoDeck(item:GalleryMedia?,next:GalleryMedia?,settings:AppSe
             customActions=(if(item==null) listOf(ReviewAction.SKIP) else ReviewAction.entries).map {choice->
                 CustomAccessibilityAction(strings.getString(choice.cardLabelRes(series!=null))) {if(updatedBusy || exiting) false else {exiting=true;updatedChoose(choice);true}}
             }
-        }.pointerInput(settings.reviewGestures,settings.reviewLeft,settings.reviewRight,settings.reviewUp,width,height,item==null) {
-            if(settings.reviewGestures) detectDragGestures(onDragStart={
+        }.pointerInput(settings.reviewGestures,settings.reviewLeft,settings.reviewRight,settings.reviewUp,width,height,item==null,seeking) {
+            if(settings.reviewGestures && !seeking) detectDragGestures(onDragStart={
                 if(!updatedBusy && !exiting) {
                     // Greift man die zurückfedernde Karte, geht es von ihrer jetzigen Lage aus weiter
                     returning?.cancel();returning=null
@@ -365,7 +366,7 @@ private fun ReviewPhotoDeck(item:GalleryMedia?,next:GalleryMedia?,settings:AppSe
                 // Unscharfer Hintergrund aus einer kleinen Fassung des Fotos füllt die Ränder, das Foto selbst bleibt ganz sichtbar
                 if(item!=null && !item.isVideo && android.os.Build.VERSION.SDK_INT>=31) AsyncImage(coil.request.ImageRequest.Builder(context).data(item.uri).size(160).build(),null,
                     Modifier.fillMaxSize().blur(48.dp),contentScale=ContentScale.Crop,alpha=.55f)
-                if(item?.isVideo==true) ReviewVideoPreview(item,settings.autoPlayVideos,!blocked && !busy && !dragging && !exiting,videoMuted)
+                if(item?.isVideo==true) ReviewVideoPreview(item,settings.autoPlayVideos,!blocked && !busy && !dragging && !exiting,videoMuted) {seeking=it && !dragging}
                 else if(item!=null) AsyncImage(item.uri,item.name,Modifier.fillMaxSize(),contentScale=ContentScale.Fit,onError={previewFailed=true},onSuccess={previewFailed=false})
                 if(item==null || previewFailed && item.isVideo.not()) Column(Modifier.padding(24.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(8.dp)) {
                     Icon(if(item?.isVideo==true) LumaIcons.PlayArrow else LumaIcons.PhotoLibrary,null,Modifier.size(40.dp),tint=MaterialTheme.colorScheme.onSurfaceVariant)

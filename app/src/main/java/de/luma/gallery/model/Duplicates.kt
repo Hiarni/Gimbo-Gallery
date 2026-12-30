@@ -16,8 +16,19 @@ data class DuplicateReport(val groups:List<DuplicateGroup>,val checked:Int,val u
         return all.filter {it.media.id in ids}
     }
     /** Überzählige identische Kopien; es bleibt der Favorit, sonst die Datei am besten Ort, sonst die älteste. */
-    fun exactExtras(favorites:Set<String> = emptySet()):List<DuplicateFile> = groups.filter {it.kind==DuplicateKind.EXACT}.flatMap {group->
-        group.files.sortedWith(compareByDescending<DuplicateFile> {it.media.id in favorites}.thenBy {place(it.media.folder)}.thenBy {it.media.timestamp}.thenBy {it.media.id}).drop(1)
+    fun exactExtras(favorites:Set<String> = emptySet()):List<DuplicateFile> = groups.filter {it.kind==DuplicateKind.EXACT}.flatMap {ranked(it,favorites).drop(1)}
+    /** Vorne steht, was bleiben soll. */
+    internal fun ranked(group:DuplicateGroup,favorites:Set<String>):List<DuplicateFile> =
+        group.files.sortedWith(compareByDescending<DuplicateFile> {it.media.id in favorites}.thenBy {place(it.media.folder)}.thenBy {it.media.timestamp}.thenBy {it.media.id})
+    /** Nur was die Mediathek noch zeigt, mit dem Ordner von dort: Ergebnisse früherer Versionen kennen nur den Albumnamen. Was im Papierkorb liegt, kommt mit „Rückgängig“ von selbst wieder. */
+    fun living(library:List<GalleryMedia>):DuplicateReport {
+        val ids=groups.flatMapTo(HashSet()) {group->group.files.map {it.media.id}}
+        val folders=library.filter {it.id in ids}.associate {it.id to it.folder}
+        return copy(groups=groups.mapNotNull {group->
+            val files=group.files.mapNotNull {file->folders[file.media.id]?.let {file.copy(media=file.media.copy(folder=it))}}
+            if(files.size<2) null else DuplicateGroup(if(files.any {it.media.id==group.id}) group.id else files.first().media.id,
+                if(files.size<group.files.size && files.map {it.sha256}.distinct().size==1) DuplicateKind.EXACT else group.kind,files)
+        })
     }
     // Android/media ist der Ordner, den Messenger heute benutzen: dort gelöscht, fehlte das Bild im Chat. Der alte WhatsApp-Ordner daneben ist nur ein Rest
     private fun place(folder:String)=folder.substringAfter('/').let {when {it.startsWith("DCIM/")->0;it.startsWith("Android/media/")->1;it.startsWith("Download")->3;else->2}}

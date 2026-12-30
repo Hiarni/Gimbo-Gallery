@@ -32,8 +32,20 @@ object DuplicateScanner {
         /** Vor dem Dekodieren vormerken; „alone“: kein anderes Bild ist gleichzeitig in Arbeit. */
         fun begin(media:GalleryMedia,alone:Boolean)
         fun saveVisual(media:GalleryMedia,visual:Visual?)
+        /** Vormerkung ohne Ergebnis zurücknehmen. */
+        fun release(media:GalleryMedia)
         /** URIs der Bilder, die beim letzten Absturz gerade in Arbeit waren. */
         fun suspects():Set<String>
+    }
+    /** Dateien, deren Inhalt nicht mehr zum Prüfwert passt. */
+    internal class ChangedException(val media:List<GalleryMedia>):Exception()
+    // Ohne Fotozugriff oder ohne Speicherkarte scheitert jedes Lesen: das sagt nichts über die Fotos und darf nicht als Ergebnis gelten
+    private fun requireSource(context:Context,media:GalleryMedia) {
+        if(media.uri.authority!=android.provider.MediaStore.AUTHORITY) return
+        val allowed=de.luma.gallery.ui.PermissionSetup.mediaPermissions().any {ContextCompat.checkSelfPermission(context,it)==PackageManager.PERMISSION_GRANTED}
+        val volume=media.folder.substringBefore('/',"")
+        val mounted=volume.isEmpty() || runCatching {android.provider.MediaStore.getExternalVolumeNames(context)}.getOrNull()?.contains(volume)!=false
+        de.luma.gallery.localization.requireMessage(allowed && mounted,de.luma.gallery.R.string.duplicates_source_missing)
     }
     private class Entry(val media:GalleryMedia,var file:DuplicateFile?)
     private fun workers(context:Context):Int {
@@ -60,7 +72,7 @@ object DuplicateScanner {
             val cached=checkpoints?.file(item,original)
             if(cached?.first==true) return cached.second
             val checked=try {val (digest,size)=hash(context,item,original);DuplicateFile(item,digest,size)}
-            catch(e:Exception) {if(e is CancellationException) throw e;null}
+            catch(e:Exception) {if(e is CancellationException) throw e;requireSource(context,item);null}
             checkpoints?.saveFile(item,checked,original)
             return checked
         }
@@ -81,7 +93,10 @@ object DuplicateScanner {
                 val checked=try {
                     val image=PhotoEngine.decode(context,item.uri,96)
                     try {fingerprint(image)} finally {image.recycle()}
-                } catch(_:Exception) {null}
+                } catch(_:Exception) {
+                    try {requireSource(context,item)} catch(e:Exception) {checkpoints?.release(item);throw e}
+                    null
+                }
                 checkpoints?.saveVisual(item,checked)
                 return checked
             }
@@ -126,8 +141,16 @@ object DuplicateScanner {
         val selected=report.safeSelection(ids)
         // Eine Kopie im Papierkorb bleibt lesbar, läuft aber ab: behalten zählt nur, was außerhalb liegt
         val repository=GalleryRepository(context)
-        val keepers=report.groups.filter {group->group.files.any {it.media.id in ids}}.map {group->group.files.first {it.media.id !in ids && !repository.isTrashed(it.media)}}
-        inParallel(selected+keepers,workers(context)) {file->require(hash(context,file.media,report.original).first==file.sha256)}
+        val changed=java.util.Collections.synchronizedList(mutableListOf<GalleryMedia>())
+        suspend fun unchanged(file:DuplicateFile)=(hash(context,file.media,report.original).first==file.sha256).also {if(!it) changed+=file.media}
+        val touched=report.groups.filter {group->group.files.any {it.media.id in ids}}
+        val whole=inParallel(selected,workers(context)) {unchanged(it)}.all {it}
+        // Inzwischen anderswo gelöscht: dann zählt das nächste noch vorhandene Exemplar der Gruppe
+        val kept=inParallel(touched,workers(context)) {group->group.files.filter {it.media.id !in ids}.any {file->
+            try {!repository.isTrashed(file.media) && unchanged(file)} catch(e:Exception) {if(e is CancellationException) throw e;false}
+        }}.all {it}
+        if(changed.isNotEmpty() && !(whole && kept)) throw ChangedException(changed.toList())
+        require(whole && kept)
         selected.map {it.media}
     }
     // Perceptual hash (DCT of a 32×32 grey image) plus a 9×8 colour thumbnail; both are box-averaged so small previews do not alias.

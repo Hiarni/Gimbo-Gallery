@@ -2,6 +2,10 @@ package de.luma.gallery.ui
 
 import android.content.Context
 import android.os.Looper
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -36,15 +40,15 @@ internal val LocalReviewVideoPlayerFactory = staticCompositionLocalOf<(Context) 
 }
 
 @Composable
-internal fun ReviewVideoPreview(item: GalleryMedia, autoPlay: Boolean, enabled: Boolean, muted: Boolean) {
+internal fun ReviewVideoPreview(item: GalleryMedia, autoPlay: Boolean, enabled: Boolean, muted: Boolean, onSeekTouch: (Boolean) -> Unit = {}) {
     VideoPreview(item.uri, {}) { onFailure ->
-        ReviewVideoSession(item, autoPlay, enabled, muted, onFailure)
+        ReviewVideoSession(item, autoPlay, enabled, muted, onSeekTouch, onFailure)
     }
 }
 
 @androidx.annotation.OptIn(UnstableApi::class)
 @Composable
-private fun ReviewVideoSession(item: GalleryMedia, autoPlay: Boolean, enabled: Boolean, muted: Boolean,
+private fun ReviewVideoSession(item: GalleryMedia, autoPlay: Boolean, enabled: Boolean, muted: Boolean, onSeekTouch: (Boolean) -> Unit,
     onFailure: (Exception) -> Unit) {
     val strings = appStrings()
     val context = LocalContext.current
@@ -113,12 +117,11 @@ private fun ReviewVideoSession(item: GalleryMedia, autoPlay: Boolean, enabled: B
     var scrubbing by remember { mutableStateOf(false) }
     LaunchedEffect(enabled) { if (!enabled) scrubbing = false }
     LaunchedEffect(player, scrubbing) { videoPreviewOperation(currentFailure) { (player as? ExoPlayer)?.setScrubbingModeEnabled(scrubbing) } }
+    // Knapp vor dem Ende bleiben: die Vorschau läuft in Schleife und spränge sonst an den Anfang
     fun seek(to: Long) {
-        position = to.coerceIn(0, duration)
+        position = to.coerceIn(0, (duration - 500).coerceAtLeast(0))
         videoPreviewOperation(currentFailure) { player.seekTo(position) }
     }
-    // Knapp vor dem Ende bleiben: die Vorschau läuft in Schleife und spränge sonst an den Anfang
-    fun jump(by: Long) = seek((position + by).coerceIn(0, (duration - 500).coerceAtLeast(0)))
     // Fortschritt nur abfragen, solange das Video wirklich läuft
     LaunchedEffect(player, active, requestedPlaying, scrubbing) {
         if (active && requestedPlaying && !scrubbing) while (isActive) {
@@ -138,17 +141,22 @@ private fun ReviewVideoSession(item: GalleryMedia, autoPlay: Boolean, enabled: B
             shape = RoundedCornerShape(24.dp), color = Color.Black.copy(alpha = .68f), contentColor = Color.White) {
             Column(Modifier.padding(horizontal = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = { jump(-10_000) }, enabled = enabled && duration > 0) { Icon(LumaIcons.Back10, strings.getString(R.string.video_back_10)) }
+                    IconButton(onClick = { seek(position - 10_000) }, enabled = enabled && duration > 0) { Icon(LumaIcons.Back10, strings.getString(R.string.video_back_10)) }
                     IconButton(onClick = { requestedPlaying = !requestedPlaying }, enabled = enabled,
                         modifier = Modifier.testTag("review_video_toggle")) {
                         Icon(if (requestedPlaying) LumaIcons.Stop else LumaIcons.PlayArrow,
                             strings.getString(if (requestedPlaying) R.string.video_pause else R.string.video_play), Modifier.size(30.dp))
                     }
-                    IconButton(onClick = { jump(10_000) }, enabled = enabled && duration > 0) { Icon(LumaIcons.Forward10, strings.getString(R.string.video_forward_10)) }
+                    IconButton(onClick = { seek(position + 10_000) }, enabled = enabled && duration > 0) { Icon(LumaIcons.Forward10, strings.getString(R.string.video_forward_10)) }
                 }
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                val seekTouch by rememberUpdatedState(onSeekTouch)
+                DisposableEffect(Unit) { onDispose { seekTouch(false) } }
+                // Schräg gezogen nähme sonst die Karte darunter die Bewegung zuerst an: sie pausiert, solange hier ein Finger liegt
+                Row(Modifier.pointerInput(Unit) { awaitEachGesture {
+                    awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial); seekTouch(true)
+                    try { do { val event = awaitPointerEvent(PointerEventPass.Final) } while (event.changes.any { it.pressed }) } finally { seekTouch(false) }
+                } }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(durationLabel(position), style = MaterialTheme.typography.labelMedium, maxLines = 1)
-                    // Der Regler nimmt waagerechtes Ziehen selbst an, die Karte darunter wischt dabei nicht mit
                     Slider(if (duration > 0) (position.toFloat() / duration).coerceIn(0f, 1f) else 0f, { scrubbing = true; seek((it * duration).toLong()) },
                         Modifier.weight(1f).height(40.dp).testTag("review_video_seek").semantics { contentDescription = strings.getString(R.string.video_position) },
                         enabled = enabled && duration > 0, onValueChangeFinished = { scrubbing = false },
