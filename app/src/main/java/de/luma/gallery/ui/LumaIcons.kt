@@ -77,5 +77,9 @@ object LumaIcons {
     val MotionPhoto get() = Icons.Rounded.MotionPhotosOn
     val Star get() = Icons.Rounded.Star
     val Frame get() = Icons.Rounded.AddAPhoto
+    val UnfoldMore get() = Icons.Rounded.UnfoldMore
+    val Back10 get() = Icons.Rounded.Replay10
+    val Forward10 get() = Icons.Rounded.Forward10
+    val Enlarge get() = Icons.Rounded.OpenInFull
     val Save get() = Icons.Rounded.Save
 }

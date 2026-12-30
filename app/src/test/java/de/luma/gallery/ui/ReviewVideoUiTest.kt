@@ -32,7 +32,8 @@ class ReviewVideoUiTest {
     private lateinit var file: File
     private val players = mutableListOf<ReviewTestPlayer>()
     private val saved = mutableListOf<Boolean>()
-    private val video get() = GalleryMedia("video", Uri.fromFile(file), "Video.mp4", "Camera", 0, true, 3000)
+    private val video get() = GalleryMedia("video", Uri.fromFile(file), "Video.mp4", "Camera", 0, true, length)
+    private var length = 3000L
     @Before fun source() {
         file = File.createTempFile("review-video-", ".mp4", RuntimeEnvironment.getApplication().cacheDir)
         File("src/androidTest/assets/fixture.mp4").copyTo(file, overwrite = true)
@@ -64,6 +65,21 @@ class ReviewVideoUiTest {
                 else if (view is ViewGroup) (0 until view.childCount).firstNotNullOfOrNull { playerView(view.getChildAt(it)) } else null
             assertTrue(playerView(compose.activity.window.decorView)!!.videoSurfaceView is TextureView)
         }
+    }
+    // Vor- und zurückspulen, ohne dass die Karte mitwischt oder eine Entscheidung fällt
+    @Test fun videoCanBeScrubbedAndSkippedWithoutSwipingTheCard() {
+        length = 60_000
+        open()
+        compose.onNodeWithContentDescription("10 Sekunden vor").performClick()
+        compose.runOnIdle { assertEquals(10_000L, players.single().currentPosition) }
+        compose.onNodeWithTag("review_video_seek").performTouchInput { down(centerLeft + Offset(width * .2f, 0f)); moveBy(Offset(width * .2f, 0f)); moveBy(Offset(width * .3f, 0f)); up() }
+        compose.runOnIdle { assertTrue("${players.single().currentPosition}", players.single().currentPosition in 30_000L..50_000L) }
+        val reached = players.single().currentPosition
+        compose.onNodeWithContentDescription("10 Sekunden zurück").performClick()
+        compose.runOnIdle { assertEquals(reached - 10_000, players.single().currentPosition) }
+        repeat(5) { compose.onNodeWithContentDescription("10 Sekunden vor").performClick() }
+        compose.runOnIdle { assertEquals(59_500L, players.single().currentPosition) }
+        compose.onNodeWithText("0 von 2").assertExists(); assertEquals(1, players.size)
     }
     @Test fun soundIsOnByDefaultAndTheHeaderToggleSavesTheChoice() {
         val settings = AppSettings(reviewPlayful = false, thumbnailAnimations = false)
@@ -126,11 +142,12 @@ class ReviewVideoUiTest {
         compose.onNodeWithTag("review_video_toggle").assertDoesNotExist()
         compose.runOnIdle { assertEquals(2, players.size); assertTrue(players.last().wasReleased) }
     }
-    private class ReviewTestPlayer : SimpleBasePlayer(Looper.getMainLooper()) {
+    private inner class ReviewTestPlayer : SimpleBasePlayer(Looper.getMainLooper()) {
         var source: MediaItem? = null
         var wasReleased = false
         var audioFocus = false
         private var wanted = false
+        private var at = 0L
         private var ready = Player.STATE_IDLE
         private var sound = 1f
         private var repeat = Player.REPEAT_MODE_OFF
@@ -139,11 +156,12 @@ class ReviewVideoUiTest {
             .setAvailableCommands(Player.Commands.Builder().addAll(Player.COMMAND_SET_MEDIA_ITEM, Player.COMMAND_CHANGE_MEDIA_ITEMS,
                 Player.COMMAND_PREPARE, Player.COMMAND_PLAY_PAUSE, Player.COMMAND_SET_VOLUME, Player.COMMAND_GET_VOLUME,
                 Player.COMMAND_SET_REPEAT_MODE, Player.COMMAND_SET_AUDIO_ATTRIBUTES, Player.COMMAND_GET_CURRENT_MEDIA_ITEM,
-                Player.COMMAND_GET_TIMELINE, Player.COMMAND_RELEASE).build())
-            .setPlaylist(source?.let { listOf(MediaItemData.Builder("video").setMediaItem(it).setDurationUs(3_000_000).build()) }.orEmpty())
-            .setPlayWhenReady(wanted, Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST).setPlaybackState(ready)
+                Player.COMMAND_GET_TIMELINE, Player.COMMAND_RELEASE, Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM).build())
+            .setPlaylist(source?.let { listOf(MediaItemData.Builder("video").setMediaItem(it).setDurationUs(length * 1000).build()) }.orEmpty())
+            .setContentPositionMs(at).setPlayWhenReady(wanted, Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST).setPlaybackState(ready)
             .setVolume(sound).setRepeatMode(repeat).setPlayerError(failure).build()
         override fun handleSetMediaItems(items: List<MediaItem>, startIndex: Int, startPositionMs: Long) = Futures.immediateVoidFuture().also { source = items.first() }
+        override fun handleSeek(mediaItemIndex: Int, positionMs: Long, seekCommand: Int) = Futures.immediateVoidFuture().also { at = positionMs }
         override fun handlePrepare() = Futures.immediateVoidFuture().also { ready = Player.STATE_READY }
         override fun handleSetPlayWhenReady(playWhenReady: Boolean) = Futures.immediateVoidFuture().also { wanted = playWhenReady }
         override fun handleSetVolume(volume: Float, volumeOperationType: Int) = Futures.immediateVoidFuture().also { sound = volume }

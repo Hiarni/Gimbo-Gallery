@@ -4,7 +4,7 @@ import android.content.Context
 import android.os.Looper
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -14,7 +14,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.*
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -110,9 +109,19 @@ private fun ReviewVideoSession(item: GalleryMedia, autoPlay: Boolean, enabled: B
             player.volume = if (muted) 0f else 1f
         }
     }
+    // Beim Ziehen springt ExoPlayer nur zu schnell darstellbaren Bildern und hält die Wiedergabe an, bis der Finger loslässt
+    var scrubbing by remember { mutableStateOf(false) }
+    LaunchedEffect(enabled) { if (!enabled) scrubbing = false }
+    LaunchedEffect(player, scrubbing) { videoPreviewOperation(currentFailure) { (player as? ExoPlayer)?.setScrubbingModeEnabled(scrubbing) } }
+    fun seek(to: Long) {
+        position = to.coerceIn(0, duration)
+        videoPreviewOperation(currentFailure) { player.seekTo(position) }
+    }
+    // Knapp vor dem Ende bleiben: die Vorschau läuft in Schleife und spränge sonst an den Anfang
+    fun jump(by: Long) = seek((position + by).coerceIn(0, (duration - 500).coerceAtLeast(0)))
     // Fortschritt nur abfragen, solange das Video wirklich läuft
-    LaunchedEffect(player, active, requestedPlaying) {
-        if (active && requestedPlaying) while (isActive) {
+    LaunchedEffect(player, active, requestedPlaying, scrubbing) {
+        if (active && requestedPlaying && !scrubbing) while (isActive) {
             if (!videoPreviewOperation(currentFailure) {
                 position = player.currentPosition.coerceAtLeast(0)
                 player.duration.takeIf { it > 0 }?.let { duration = it }
@@ -123,24 +132,30 @@ private fun ReviewVideoSession(item: GalleryMedia, autoPlay: Boolean, enabled: B
     Box(Modifier.fillMaxSize().testTag("review_video")) {
         VideoPreviewSurface(player, showControls = false, textureSurface = true, onFailure = currentFailure)
         if (buffering && requestedPlaying && active) CircularProgressIndicator(Modifier.align(Alignment.Center).size(32.dp), color = Color.White)
-        Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(96.dp)
+        Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(140.dp)
             .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = .7f)))))
-        Surface(Modifier.align(Alignment.BottomCenter).padding(12.dp).widthIn(max = 300.dp).fillMaxWidth(),
-            shape = CircleShape, color = Color.Black.copy(alpha = .68f), contentColor = Color.White) {
-            Column(Modifier.padding(horizontal = 6.dp, vertical = 2.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+        Surface(Modifier.align(Alignment.BottomCenter).padding(12.dp).widthIn(max = 420.dp).fillMaxWidth(),
+            shape = RoundedCornerShape(24.dp), color = Color.Black.copy(alpha = .68f), contentColor = Color.White) {
+            Column(Modifier.padding(horizontal = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = { jump(-10_000) }, enabled = enabled && duration > 0) { Icon(LumaIcons.Back10, strings.getString(R.string.video_back_10)) }
                     IconButton(onClick = { requestedPlaying = !requestedPlaying }, enabled = enabled,
                         modifier = Modifier.testTag("review_video_toggle")) {
                         Icon(if (requestedPlaying) LumaIcons.Stop else LumaIcons.PlayArrow,
-                            strings.getString(if (requestedPlaying) R.string.video_pause else R.string.video_play))
+                            strings.getString(if (requestedPlaying) R.string.video_pause else R.string.video_play), Modifier.size(30.dp))
                     }
-                    Text("${durationLabel(position)} / ${durationLabel(duration)}", Modifier.weight(1f).padding(start = 4.dp, end = 14.dp),
-                        style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    if (muted) Icon(LumaIcons.VolumeOff, null, Modifier.padding(end = 12.dp).size(18.dp), tint = Color.White.copy(alpha = .7f))
+                    IconButton(onClick = { jump(10_000) }, enabled = enabled && duration > 0) { Icon(LumaIcons.Forward10, strings.getString(R.string.video_forward_10)) }
                 }
-                LinearProgressIndicator(progress = { if (duration > 0) (position.toFloat() / duration).coerceIn(0f, 1f) else 0f },
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp).height(2.dp).clearAndSetSemantics {},
-                    color = Color.White.copy(alpha = .85f), trackColor = Color.White.copy(alpha = .2f))
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(durationLabel(position), style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                    // Der Regler nimmt waagerechtes Ziehen selbst an, die Karte darunter wischt dabei nicht mit
+                    Slider(if (duration > 0) (position.toFloat() / duration).coerceIn(0f, 1f) else 0f, { scrubbing = true; seek((it * duration).toLong()) },
+                        Modifier.weight(1f).height(40.dp).testTag("review_video_seek").semantics { contentDescription = strings.getString(R.string.video_position) },
+                        enabled = enabled && duration > 0, onValueChangeFinished = { scrubbing = false },
+                        colors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = Color.White, inactiveTrackColor = Color.White.copy(alpha = .3f),
+                            disabledThumbColor = Color.White.copy(alpha = .4f), disabledActiveTrackColor = Color.White.copy(alpha = .4f), disabledInactiveTrackColor = Color.White.copy(alpha = .2f)))
+                    Text(durationLabel(duration), style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                }
             }
         }
     }

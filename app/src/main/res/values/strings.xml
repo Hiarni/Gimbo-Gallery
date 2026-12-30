@@ -806,9 +806,9 @@
     <string name="mood_monochrome">Monochrome</string>
     <string name="screenshots_hint">Automatically recognized by folder and filename. Original folders stay unchanged.</string>
     <string name="duplicates_title">Find duplicates</string>
-    <string name="duplicates_exact">Identical files</string>
-    <string name="duplicates_similar">Similar photos</string>
-    <string name="duplicates_hint">Scan device photos locally, including screenshots. Imported references are excluded. No files are selected or changed automatically.</string>
+    <string name="duplicates_exact">Identical</string>
+    <string name="duplicates_similar">Similar</string>
+    <string name="duplicates_hint">Scan device photos locally, including screenshots. Imported references are excluded. Extra identical copies are marked afterwards, nothing is deleted until you confirm.</string>
     <string name="duplicates_include_similar">Also look for visually similar photos</string>
     <string name="duplicates_include_archive">Include archived photos</string>
     <string name="duplicates_scan">Start scan</string>
@@ -825,11 +825,24 @@
     <string name="duplicates_unreadable">%1$d not fully readable</string>
     <string name="duplicates_settings_changed">Changed settings apply when you start a new scan.</string>
     <string name="duplicates_none">No matching duplicates found.</string>
+    <string name="duplicates_free">%1$s can be freed</string>
+    <string name="duplicates_rescan">Scan again</string>
+    <string name="duplicates_options">Scan options</string>
+    <string name="duplicates_stays">Stays</string>
+    <string name="duplicates_enlarge">View %1$s in full</string>
+    <string name="duplicates_limit">At most %1$d at a time, the rest is marked afterwards.</string>
+    <string name="duplicates_keep_sharpest_all">Keep the best one in all similar groups</string>
+    <plurals name="duplicates_marked">
+        <item quantity="one">%1$d marked</item>
+        <item quantity="other">%1$d marked</item>
+    </plurals>
+    <plurals name="duplicates_similar_count">
+        <item quantity="one">%1$d similar photo</item>
+        <item quantity="other">%1$d similar photos</item>
+    </plurals>
     <string name="duplicates_select_extras">Select extra identical copies</string>
     <string name="duplicates_similar_hint">Possible matches, not proven identical files. Compare the photos before selecting anything.</string>
-    <string name="duplicates_kept">This file stays</string>
     <string name="duplicates_mark_file">Mark %1$s for removal</string>
-    <string name="duplicates_review_title">Review removal</string>
     <string name="duplicates_changed">Files or permissions changed. Scan again before removing files.</string>
     <string name="library_shortcuts">Quick access</string>
     <string name="review_stamp_keep">Keep it!</string>
@@ -911,6 +924,9 @@
     <string name="review_skip_bubble_3">On we go!</string>
     <string name="video_play">Play video</string>
     <string name="video_pause">Pause video</string>
+    <string name="video_back_10">Back 10 seconds</string>
+    <string name="video_forward_10">Forward 10 seconds</string>
+    <string name="video_position">Position in the video</string>
     <string name="video_sound_on">Turn sound on</string>
     <string name="video_sound_off">Turn sound off</string>
     <string name="open_source_licenses">Open-source licenses</string>
@@ -1007,6 +1023,7 @@
     </plurals>
     <string name="system_colors">System colors</string>
     <string name="date_scrubber">Jump to date</string>
+    <string name="fast_scroller">Scroll quickly</string>
     <string name="scrubber_always">Always show the date handle</string>
     <string name="scrubber_always_hint">The handle on the right edge of the photo overview stays visible instead of only while scrolling</string>
     <string name="review_tab">Sort out</string>
@@ -1073,7 +1090,7 @@
     <string name="file_tools_folder">Folder</string>
     <string name="file_tools_empty_title">This folder is empty</string>
     <string name="file_tools_empty_hint">Create a folder here or choose another one.</string>
-    <string name="duplicates_keep_sharpest">Keep the sharpest</string>
+    <string name="duplicates_keep_sharpest">Keep the best</string>
 
     <string name="slideshow">Slideshow</string>
 

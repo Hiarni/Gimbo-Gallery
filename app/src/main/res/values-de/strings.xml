@@ -797,9 +797,9 @@
     <string name="mood_monochrome">Monochrom</string>
     <string name="screenshots_hint">Automatisch anhand von Ordner- und Dateinamen erkannt. Originalordner bleiben erhalten.</string>
     <string name="duplicates_title">Duplikate finden</string>
-    <string name="duplicates_exact">Identische Dateien</string>
-    <string name="duplicates_similar">Ähnliche Fotos</string>
-    <string name="duplicates_hint">Prüft Gerätefotos lokal, auch Screenshots. Importverweise werden ausgelassen. Dateien werden weder automatisch ausgewählt noch verändert.</string>
+    <string name="duplicates_exact">Identisch</string>
+    <string name="duplicates_similar">Ähnlich</string>
+    <string name="duplicates_hint">Prüft Gerätefotos lokal, auch Screenshots. Importverweise werden ausgelassen. Überzählige identische Kopien sind danach vorgemerkt, gelöscht wird erst nach deiner Bestätigung.</string>
     <string name="duplicates_include_similar">Auch optisch ähnliche Fotos suchen</string>
     <string name="duplicates_include_archive">Archivierte Fotos einbeziehen</string>
     <string name="duplicates_scan">Prüfung starten</string>
@@ -816,11 +816,24 @@
     <string name="duplicates_unreadable">%1$d nicht vollständig lesbar</string>
     <string name="duplicates_settings_changed">Geänderte Einstellungen gelten, sobald du eine neue Prüfung startest.</string>
     <string name="duplicates_none">Keine passenden Duplikate gefunden.</string>
+    <string name="duplicates_free">%1$s frei möglich</string>
+    <string name="duplicates_rescan">Neu suchen</string>
+    <string name="duplicates_options">Suchoptionen</string>
+    <string name="duplicates_stays">Bleibt</string>
+    <string name="duplicates_enlarge">%1$s groß ansehen</string>
+    <string name="duplicates_limit">Höchstens %1$d auf einmal, die übrigen sind danach vorgemerkt.</string>
+    <string name="duplicates_keep_sharpest_all">In allen ähnlichen Gruppen das beste behalten</string>
+    <plurals name="duplicates_marked">
+        <item quantity="one">%1$d markiert</item>
+        <item quantity="other">%1$d markiert</item>
+    </plurals>
+    <plurals name="duplicates_similar_count">
+        <item quantity="one">%1$d ähnliches Foto</item>
+        <item quantity="other">%1$d ähnliche Fotos</item>
+    </plurals>
     <string name="duplicates_select_extras">Zusätzliche identische Kopien markieren</string>
     <string name="duplicates_similar_hint">Mögliche Treffer, keine nachgewiesen identischen Dateien. Vergleiche die Fotos vor dem Markieren.</string>
-    <string name="duplicates_kept">Diese Datei bleibt erhalten</string>
     <string name="duplicates_mark_file">%1$s zum Entfernen markieren</string>
-    <string name="duplicates_review_title">Entfernen prüfen</string>
     <string name="duplicates_changed">Dateien oder Zugriffsrechte haben sich geändert. Vor dem Entfernen erneut prüfen.</string>
     <string name="library_shortcuts">Schnellzugriff</string>
     <string name="review_stamp_keep">Bleibt!</string>
@@ -902,6 +915,9 @@
     <string name="review_skip_bubble_3">Weiter geht’s!</string>
     <string name="video_play">Video abspielen</string>
     <string name="video_pause">Video pausieren</string>
+    <string name="video_back_10">10 Sekunden zurück</string>
+    <string name="video_forward_10">10 Sekunden vor</string>
+    <string name="video_position">Stelle im Video</string>
     <string name="video_sound_on">Ton einschalten</string>
     <string name="video_sound_off">Ton ausschalten</string>
     <string name="open_source_licenses">Open-Source-Lizenzen</string>
@@ -998,6 +1014,7 @@
     </plurals>
     <string name="system_colors">Systemfarben</string>
     <string name="date_scrubber">Zu Datum springen</string>
+    <string name="fast_scroller">Schnell durchblättern</string>
     <string name="scrubber_always">Datums-Ziehgriff immer zeigen</string>
     <string name="scrubber_always_hint">Der Griff am rechten Rand der Fotoübersicht bleibt sichtbar, statt nur beim Scrollen zu erscheinen</string>
     <string name="review_tab">Aussortieren</string>
@@ -1064,7 +1081,7 @@
     <string name="file_tools_folder">Ordner</string>
     <string name="file_tools_empty_title">Dieser Ordner ist leer</string>
     <string name="file_tools_empty_hint">Lege hier einen Ordner an oder wähle einen anderen.</string>
-    <string name="duplicates_keep_sharpest">Bestes Foto behalten</string>
+    <string name="duplicates_keep_sharpest">Bestes behalten</string>
 
     <string name="slideshow">Diashow</string>
 
