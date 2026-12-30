@@ -111,7 +111,7 @@ internal class CaptureDates(private val context: Context,
                     now == null -> asCopy(R.string.overwrite_restored_as_copy)
                     now == before || now == saved.getString("after") -> Unit
                     // Inzwischen anderswo bearbeitet: die neue Fassung bleibt
-                    !damaged(uri, original, File(dir, EDITED)) -> asCopy(R.string.capture_date_original_copied)
+                    !halfWritten(context, uri, false, original, File(dir, EDITED)) -> asCopy(R.string.capture_date_original_copied)
                     else -> try { write(original, uri); check(hash(uri) == before) } catch (_: SecurityException) { asCopy(R.string.overwrite_restored_without_access) } // Nach einem Neustart fehlt die Freigabe
                 }
                 discard(dir)
@@ -119,13 +119,6 @@ internal class CaptureDates(private val context: Context,
         }
         Recovery(message, open)
     } }
-    /** Abgebrochen geschrieben: ein Anfangsstück einer der beiden Fassungen oder gar kein Bild mehr. */
-    private fun damaged(uri: Uri, vararg versions: File): Boolean {
-        fun open() = resolver.openInputStream(MediaStore.setRequireOriginal(uri)) ?: throw java.io.IOException()
-        if (open().use { input -> android.graphics.BitmapFactory.Options().run { inJustDecodeBounds = true; android.graphics.BitmapFactory.decodeStream(input, null, this); outWidth <= 0 } }) return true
-        return versions.any { version -> version.exists() && open().buffered().use { input -> version.inputStream().buffered().use { other ->
-            var same = true; while (same) { val byte = input.read(); if (byte < 0) break; same = byte == other.read() }; same } } }
-    }
     private fun listed(uri: Uri): Boolean? = resolver.query(uri, arrayOf(MediaStore.MediaColumns._ID), null, null, null)?.use { it.count > 0 }
     // Eintrag zuerst: bricht das Löschen ab, gilt der Rest als unbenutzt
     private fun discard(dir: File) { AtomicFile(File(dir, JOURNAL)).delete(); dir.deleteRecursively() }
@@ -220,4 +213,14 @@ internal class CaptureDates(private val context: Context,
             return items.sortedWith(compareBy<GalleryMedia> { it.timestamp }.then(if (newestFirst) ties.reversed() else ties)).withIndex().associate { (index, item) -> item to first + index * 1000L }
         }
     }
+}
+
+/** Abgebrochen geschrieben: ein Anfangsstück einer der Fassungen oder gar kein Bild oder Video mehr. Sonst hat eine andere App die Datei seither gespeichert. */
+internal fun halfWritten(context: Context, uri: Uri, video: Boolean, vararg versions: File): Boolean {
+    fun open() = context.contentResolver.openInputStream(MediaStore.setRequireOriginal(uri)) ?: throw java.io.IOException()
+    val readable = if (video) android.media.MediaMetadataRetriever().let { probe -> try { probe.setDataSource(context, uri); probe.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_HAS_VIDEO) == "yes" }
+        catch (_: RuntimeException) { false } finally { probe.release() } }
+        else open().use { input -> android.graphics.BitmapFactory.Options().run { inJustDecodeBounds = true; android.graphics.BitmapFactory.decodeStream(input, null, this); outWidth > 0 } }
+    return !readable || versions.any { version -> version.exists() && open().buffered().use { input -> version.inputStream().buffered().use { other ->
+        var same = true; while (same) { val byte = input.read(); if (byte < 0) break; same = byte == other.read() }; same } } }
 }

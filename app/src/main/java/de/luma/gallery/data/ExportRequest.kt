@@ -11,7 +11,9 @@ import java.util.UUID
 data class ExportRequest(val id: String = UUID.randomUUID().toString(), val items: List<GalleryMedia>,
     val photo: PhotoRecipe? = null, val video: VideoRecipe? = null, val options: PhotoExportOptions = PhotoExportOptions(), val completed: Int = 0, val overwrite:Boolean=false, val collage:CollageSpec?=null,
     // Im Stapel übersprungene Bilder (unlesbar, Karte entfernt): zählen für die Abschlussmeldung, auch über ein Fortsetzen hinweg
-    val skipped:Int=0) {
+    val skipped:Int=0,
+    // Überschreiben: Stand des Entwurfs beim Start. Weicht er beim Fortsetzen ab, wurde inzwischen weiter bearbeitet
+    val draft:String?=null) {
     val outputCount:Int get()=if(collage!=null) 1 else items.size
     fun outputName(index:Int)="${OUTPUT_PREFIX}_${id}_$index"
     init {
@@ -21,7 +23,7 @@ data class ExportRequest(val id: String = UUID.randomUUID().toString(), val item
     }
     fun json(): String = JSONObject().put("version", 1).put("id", id).put("items", JSONArray(items.map(RecipeJson::media)))
         .put("photo", photo?.let(RecipeJson::photo)).put("video", video?.let(RecipeJson::video)).put("completed", completed).put("skipped", skipped)
-        .put("collage",collage?.let(CollageEngine::json)).put("overwrite",overwrite).put("format", options.format.name).put("edge", options.maxEdge).put("quality", options.quality).put("metadata", options.metadata.name).toString()
+        .put("collage",collage?.let(CollageEngine::json)).put("overwrite",overwrite).put("format", options.format.name).put("edge", options.maxEdge).put("quality", options.quality).put("metadata", options.metadata.name).put("draft",draft).toString()
     companion object {
         // Dateiname der Ergebnisse; sie werden über ihn nach einem Abbruch wiedergefunden
         const val OUTPUT_PREFIX = "Gimbo-Galerie"
@@ -32,7 +34,7 @@ data class ExportRequest(val id: String = UUID.randomUUID().toString(), val item
             return ExportRequest(json.getString("id"), (0 until media.length()).map { RecipeJson.readMedia(media.getJSONObject(it)) },
                 if (json.has("photo")) RecipeJson.readPhoto(json.getString("photo")) else null,
                 if (json.has("video")) RecipeJson.readVideo(json.getString("video")) else null,
-                PhotoExportOptions(PhotoFormat.valueOf(json.getString("format")), json.getInt("edge"), json.getInt("quality"), MetadataMode.valueOf(json.optString("metadata", "NONE"))), json.getInt("completed"),json.optBoolean("overwrite",false),if(json.has("collage")) CollageEngine.read(json.getString("collage")) else null,skipped=json.optInt("skipped",0))
+                PhotoExportOptions(PhotoFormat.valueOf(json.getString("format")), json.getInt("edge"), json.getInt("quality"), MetadataMode.valueOf(json.optString("metadata", "NONE"))), json.getInt("completed"),json.optBoolean("overwrite",false),if(json.has("collage")) CollageEngine.read(json.getString("collage")) else null,skipped=json.optInt("skipped",0),draft=json.optString("draft").ifEmpty {null})
         }
     }
 }

@@ -165,9 +165,9 @@ class SafeReplacementTest {
         assertTrue(runCatching {SafeReplacement(app).replace(task)}.isFailure)
         assertTrue(SafeReplacement(app).phase(task.id)=="WRITING")
         provider.deleted=true
-        var noAccess:Boolean?=null
-        SafeReplacement(app,mountedVolumes={setOf("external_primary")}).recover(task.id) {noAccess=it}
-        assertEquals(false,noAccess)
+        var why:SafeReplacement.Restored?=null
+        SafeReplacement(app,mountedVolumes={setOf("external_primary")}).recover(task.id) {why=it}
+        assertEquals(SafeReplacement.Restored.GONE,why)
         assertFalse(SafeReplacement(app).phase(task.id)=="WRITING")
         val values=provider.inserted.single()
         assertEquals("Pictures/Gimbo Galerie",values.getAsString(android.provider.MediaStore.MediaColumns.RELATIVE_PATH))
@@ -198,9 +198,9 @@ class SafeReplacementTest {
         provider.denyWrites=true
         assertTrue(runCatching {SafeReplacement(app).recover(task.id)}.isFailure)
         // Die Meldung muss sagen, dass die unvollständige Datei noch da ist, nicht dass sie gelöscht wurde
-        var noAccess:Boolean?=null
-        assertNotNull(SafeReplacement(app).recover(task.id,force=true) {noAccess=it})
-        assertEquals(true,noAccess)
+        var why:SafeReplacement.Restored?=null
+        assertNotNull(SafeReplacement(app).recover(task.id,force=true) {why=it})
+        assertEquals(SafeReplacement.Restored.ACCESS,why)
         assertArrayEquals(before,provider.created.values.single().readBytes())
         assertFalse(SafeReplacement(app).phase(task.id)=="WRITING")
     }
@@ -267,8 +267,11 @@ class SafeReplacementTest {
         assertTrue(runCatching {SafeReplacement(app,mountedVolumes={setOf("external_primary")}).recover(task.id)}.isFailure)
         assertTrue(SafeReplacement(app).phase(task.id)=="WRITING");assertTrue(provider.inserted.isEmpty())
         // Ausdrücklich verworfen (Karte kommt nie wieder): das Original nicht unsichtbar liegen lassen
-        SafeReplacement(app,mountedVolumes={setOf("external_primary")}).recover(task.id,force=true)
+        var why:SafeReplacement.Restored?=null
+        SafeReplacement(app,mountedVolumes={setOf("external_primary")}).recover(task.id,force=true) {why=it}
         assertFalse(SafeReplacement(app).phase(task.id)=="WRITING");assertEquals(1,provider.inserted.size)
+        // Die halbe Datei liegt noch auf der Karte: nicht „gelöscht“ melden
+        assertEquals(SafeReplacement.Restored.CARD,why)
     }
     @Test fun overwriteOfAFileDeletedDuringTheWriteSaysTheOriginalCameBackAsCopy()=runBlocking {
         provider.deleteOnWrite=true
@@ -286,12 +289,87 @@ class SafeReplacementTest {
         SafeReplacement(app,mountedVolumes={setOf("external_primary")}).recover(task.id,force=true)
         assertEquals(1,provider.inserted.size)
     }
+    private fun jpeg(color:Int)=java.io.ByteArrayOutputStream().also {out->Bitmap.createBitmap(30,30,Bitmap.Config.ARGB_8888).apply {eraseColor(color)}.compress(Bitmap.CompressFormat.JPEG,90,out)}.toByteArray()
+    private suspend fun failure()=runCatching {SafeReplacement(app,mountedVolumes={setOf("external_primary")}).replace(task)}.exceptionOrNull().let {(it as? de.luma.gallery.localization.ResourceFailure)?.messageRes}
+    // Nach dem Abbruch hat eine andere App die Datei bearbeitet und gespeichert: ihre Fassung bleibt, das Original kommt als neue Datei dazu
+    @Test fun anInterruptedOverwriteNeverReplacesAVersionSavedElsewhereSince()=runBlocking {
+        val before=provider.file.readBytes();provider.failWrites=2
+        assertTrue(runCatching {SafeReplacement(app).replace(task)}.isFailure)
+        val newer=jpeg(Color.RED);provider.file.writeBytes(newer)
+        assertEquals(de.luma.gallery.R.string.overwrite_restored_newer,failure())
+        assertArrayEquals(newer,provider.file.readBytes());assertArrayEquals(before,provider.created.values.single().readBytes())
+        assertEquals(de.luma.gallery.R.string.overwrite_restored_newer,failure());assertEquals(1,provider.inserted.size)
+    }
+    // Ein Bruchstück des Ergebnisses ist keine fremde Fassung, auch wenn der Kopf schon lesbar ist
+    @Test fun aHalfWrittenResultIsStillReplacedByTheOriginal()=runBlocking {
+        val before=provider.file.readBytes();provider.failWrites=2
+        assertTrue(runCatching {SafeReplacement(app).replace(task)}.isFailure)
+        val edited=File(app.filesDir,"luma-replacement-${task.id}").listFiles {f->f.name.startsWith("edited.")}!!.single().readBytes()
+        provider.file.writeBytes(edited.copyOf(edited.size-20))
+        assertNull(SafeReplacement(app).recover(task.id));assertArrayEquals(before,provider.file.readBytes());assertTrue(provider.inserted.isEmpty())
+    }
+    @Test fun resumingAfterTheFileWasDeletedBringsTheOriginalBackAtOnce()=runBlocking {
+        val before=provider.file.readBytes();provider.failWrites=2
+        assertTrue(runCatching {SafeReplacement(app).replace(task)}.isFailure)
+        provider.deleted=true
+        assertEquals(de.luma.gallery.R.string.overwrite_restored_as_copy,failure())
+        assertArrayEquals(before,provider.created.values.single().readBytes())
+    }
+    // Nach dem Fehler weiter bearbeitet: weder das alte Rezept einbrennen noch den neuen Entwurf löschen
+    @Test fun aRetryWithAnOldRecipeKeepsTheNewerDraftAndTheFile()=runBlocking {
+        val repository=GalleryRepository(app);val before=provider.file.readBytes()
+        repository.saveRecipe("original",task.photo!!);task=task.copy(draft=SafeReplacement(app).draftMark("original"))
+        assertEquals(task,ExportRequest.read(task.json()))
+        provider.failWrites=2;assertNull(failure());assertEquals("WRITING",SafeReplacement(app).phase(task.id))
+        val next=PhotoRecipe(quarterTurns=1,saturation=.5f);repository.saveRecipe("original",next)
+        assertEquals(de.luma.gallery.R.string.overwrite_edit_changed,failure())
+        assertArrayEquals(before,provider.file.readBytes());assertEquals(next,repository.loadRecipe("original"))
+        repository.clearDraft("original")
+    }
+    @Test fun aSourceChangedWhileRenderingEndsTheTaskWithAClearMessage()=runBlocking {
+        val newer=jpeg(Color.GREEN);var reads=0
+        provider.onRead={if(++reads==2) provider.file.writeBytes(newer)}
+        val message=failure();provider.onRead=null
+        assertEquals(de.luma.gallery.R.string.overwrite_source_changed,message);assertTrue(message in SafeReplacement.finalFailures)
+        assertArrayEquals(newer,provider.file.readBytes())
+    }
+    // Ohne Zeitzone gälte für Android nach dem Überschreiben die Aufnahmezeit nicht mehr
+    @Test fun aPhotoWithoutTimeZoneKeepsItsDate()=runBlocking {
+        val exif=androidx.exifinterface.media.ExifInterface(provider.file.path)
+        exif.setAttribute(androidx.exifinterface.media.ExifInterface.TAG_DATETIME_ORIGINAL,"2019:07:14 15:20:00");exif.saveAttributes()
+        provider.taken=java.time.Instant.parse("2019-07-14T13:20:00Z").toEpochMilli()
+        SafeReplacement(app).replace(task)
+        val after=androidx.exifinterface.media.ExifInterface(provider.file.path)
+        assertEquals("2019:07:14 15:20:00",after.getAttribute(androidx.exifinterface.media.ExifInterface.TAG_DATETIME_ORIGINAL))
+        assertEquals("+02:00",after.getAttribute(androidx.exifinterface.media.ExifInterface.TAG_OFFSET_TIME_ORIGINAL))
+        assertEquals("-03:30",SafeReplacement.zone("2019:07:14 15:20:00",java.time.Instant.parse("2019-07-14T18:50:01Z").toEpochMilli()))
+        assertEquals("+00:00",SafeReplacement.zone("2019:07:14 15:20:00",java.time.Instant.parse("2019-07-14T15:20:00Z").toEpochMilli()))
+        // Von Hand gesetztes Datum ohne Bezug zum EXIF: nichts erfinden
+        assertNull(SafeReplacement.zone("2019:07:14 15:20:00",java.time.Instant.parse("2021-01-01T00:00:00Z").toEpochMilli()))
+    }
+    @Test fun anAnimatedPngIsNotReplacedByAStillImage()=runBlocking {
+        val still=java.io.ByteArrayOutputStream().also {out->Bitmap.createBitmap(4,4,Bitmap.Config.ARGB_8888).compress(Bitmap.CompressFormat.PNG,100,out)}.toByteArray()
+        // Hinter den Kopf (8 Zeichen Kennung, 25 Zeichen IHDR) den Animationsblock setzen
+        val control=java.nio.ByteBuffer.allocate(20).putInt(8).putInt(0x6163544c).putInt(2).putInt(0).putInt(0x799f8a60.toInt()).array()
+        provider.file.writeBytes(still);assertFalse(SafeReplacement.animatedPng(provider.file))
+        provider.file.writeBytes(still.copyOf(33)+control+still.copyOfRange(33,still.size));assertTrue(SafeReplacement.animatedPng(provider.file))
+        provider.mime="image/png";task=task.copy(options=task.options.copy(format=PhotoFormat.PNG))
+        assertEquals(de.luma.gallery.R.string.overwrite_full_quality_hint,failure());assertEquals(0,provider.writes)
+    }
+    // Ansichten, die nur nach der Adresse fragen, dürfen nach dem Überschreiben nicht das alte Bild zeigen
+    @Test fun theOldPictureLeavesTheMemoryCache()=runBlocking {
+        val cache=coil.Coil.imageLoader(app).memoryCache!!;val key=coil.memory.MemoryCache.Key(task.items.single().uri.toString())
+        cache[key]=coil.memory.MemoryCache.Value(Bitmap.createBitmap(2,2,Bitmap.Config.ARGB_8888))
+        SafeReplacement(app).replace(task);assertNull(cache[key])
+    }
     class WritableProvider:ContentProvider() {
         lateinit var file:File;var onRead:(()->Unit)?=null;var onProbe:(()->Unit)?=null;var writes=0;var failNextWrite=false;var failWrites=0;var deleted=false;var deleteOnWrite=false;var denyWrites=false;var volume:String?="external_primary"
         val inserted=mutableListOf<ContentValues>();val created=linkedMapOf<String,File>()
         override fun onCreate()=true
         var mime="image/jpeg"
-        override fun getType(uri:Uri)=mime
+        // Wie auf Geräten: eine gelöschte oder ausgeblendete Datei hat keinen Typ
+        override fun getType(uri:Uri)=mime.takeIf {!deleted || uri.path in created}
+        var taken:Long?=null
         override fun openFile(uri:Uri,mode:String):ParcelFileDescriptor {
             created[uri.path]?.let {return ParcelFileDescriptor.open(it,if(mode.contains('w')) ParcelFileDescriptor.MODE_READ_WRITE or ParcelFileDescriptor.MODE_TRUNCATE else ParcelFileDescriptor.MODE_READ_ONLY)}
             if(deleted) throw java.io.FileNotFoundException(uri.toString())
@@ -308,10 +386,10 @@ class SafeReplacementTest {
             return ParcelFileDescriptor.open(file,if(mode.contains('w')) ParcelFileDescriptor.MODE_READ_WRITE or ParcelFileDescriptor.MODE_TRUNCATE else ParcelFileDescriptor.MODE_READ_ONLY)
         }
         override fun query(uri:Uri,projection:Array<out String>?,selection:String?,args:Array<out String>?,order:String?):Cursor=
-            android.database.MatrixCursor(arrayOf("_id","is_pending","volume_name")).apply {
-                if(uri.path=="/external/images/media/1" && !deleted) addRow(arrayOf<Any?>(1,0,volume))
+            android.database.MatrixCursor(arrayOf("_id","is_pending","volume_name","datetaken")).apply {
+                if(uri.path=="/external/images/media/1" && !deleted) addRow(arrayOf<Any?>(1,0,volume,taken))
                 // Nachschlagen nach Name: schon angelegte Kopien gelten als fertig
-                if(selection!=null) inserted.forEachIndexed {index,values->if(values.getAsString("_display_name")==args?.getOrNull(0) && values.getAsString("relative_path")+"/"==args.getOrNull(1)) addRow(arrayOf<Any>(100+index,0,"external_primary"))}
+                if(selection!=null) inserted.forEachIndexed {index,values->if(values.getAsString("_display_name")==args?.getOrNull(0) && values.getAsString("relative_path")+"/"==args.getOrNull(1)) addRow(arrayOf<Any?>(100+index,0,"external_primary",null))}
             }
         override fun insert(uri:Uri,values:ContentValues?):Uri {
             inserted+=ContentValues(values);val result=uri.buildUpon().appendPath((99+inserted.size).toString()).build()

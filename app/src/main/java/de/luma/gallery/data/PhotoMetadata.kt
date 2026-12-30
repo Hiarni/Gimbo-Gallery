@@ -51,6 +51,26 @@ object PhotoMetadata {
                 ExifInterface.TAG_FOCAL_LENGTH to R.string.camera_focal).mapNotNull { (key, label) -> exif.getAttribute(key)?.let { label to it } }
         }
     }
+    // ExifInterface schreibt Texte nur als ASCII: Bewertung, Stichwörter und 360°-Angaben deshalb unverändert als eigener Abschnitt nach den EXIF-Daten
+    private fun carryXmp(context: Context, source: GalleryMedia, original: ExifInterface, file: java.io.File, width: Int, height: Int) {
+        val xmp = original.getAttributeBytes(ExifInterface.TAG_XMP)?.toString(Charsets.UTF_8)?.takeIf { it.isNotBlank() } ?: return
+        val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        context.contentResolver.openInputStream(source.uri)?.use { android.graphics.BitmapFactory.decodeStream(it, null, bounds) }
+        val sameFrame = original.rotationDegrees == 0 && bounds.outWidth == width && bounds.outHeight == height
+        val text = "http://ns.adobe.com/xap/1.0/\u0000".toByteArray(Charsets.US_ASCII) + xmpFor(xmp, sameFrame).toByteArray(Charsets.UTF_8)
+        val bytes = file.readBytes()
+        fun at(index: Int) = bytes[index].toInt() and 0xff
+        if (text.size > 65533 || bytes.size < 6 || at(0) != 0xff || at(1) != 0xd8) return
+        val start = if (at(2) == 0xff && at(3) == 0xe1) 4 + (at(4) shl 8 or at(5)) else 2
+        val length = text.size + 2
+        file.outputStream().use { it.write(bytes, 0, start); it.write(byteArrayOf(0xff.toByte(), 0xe1.toByte(), (length shr 8).toByte(), length.toByte())); it.write(text); it.write(bytes, start, bytes.size - start) }
+    }
+    /** Was nur zum alten Bild passt, fällt weg: Lage und Maße, eingebettete Vorschauen und nach einem Zuschnitt die Panorama-Angaben. */
+    internal fun xmpFor(xmp: String, sameFrame: Boolean): String {
+        val names = "tiff:Orientation|tiff:ImageWidth|tiff:ImageLength|exif:PixelXDimension|exif:PixelYDimension|xmpNote:HasExtendedXMP" + if (sameFrame) "" else "|GPano:\\w+"
+        return xmp.replace(Regex("\\s(?:$names)\\s*=\\s*(?:\"[^\"]*\"|'[^']*')"), "").replace(Regex("<($names)(?:\\s[^>]*)?>[^<]*</\\1>"), "")
+            .replace(Regex("<xmp:Thumbnails(?:\\s[^>]*)?>.*?</xmp:Thumbnails>", RegexOption.DOT_MATCHES_ALL), "")
+    }
     fun copy(context: Context, source: GalleryMedia, destination: Uri, mode: MetadataMode, width: Int, height: Int, preserveAll: Boolean = false) {
         if (mode == MetadataMode.NONE) return
         val original = read(context, source, mode == MetadataMode.CAMERA_AND_LOCATION)
@@ -66,6 +86,7 @@ object PhotoMetadata {
             edited.setAttribute(ExifInterface.TAG_PIXEL_Y_DIMENSION, height.toString())
             edited.setAttribute(ExifInterface.TAG_COLOR_SPACE, "1")
             edited.saveAttributes()
+            if (preserveAll) carryXmp(context, source, original, temp, width, height)
             context.contentResolver.openOutputStream(destination, "wt")?.use { output -> temp.inputStream().use { it.copyTo(output) } } ?: throw java.io.IOException()
         } finally { temp.delete() }
     }

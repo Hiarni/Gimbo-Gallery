@@ -56,6 +56,28 @@ class PhotoMetadataHostTest {
             assertArrayEquals(doubleArrayOf(52.52, 13.405), overwrite.latLong, .00001)
         } finally { files.forEach { it.delete() } }
     }
+    // Bewertung und Stichwörter aus Lightroom oder digiKam stehen im XMP und bleiben beim Überschreiben, was nur zum alten Bild passt nicht
+    @Test fun overwritingKeepsRatingAndKeywordsButNotTheOldFrame() {
+        val context = RuntimeEnvironment.getApplication()
+        val files = List(2) { File.createTempFile("metadata_", ".jpg", context.cacheDir) }
+        try {
+            val bitmap = Bitmap.createBitmap(40, 20, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.GREEN) }
+            try { files.forEach { file -> file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.JPEG, 95, it) } } } finally { bitmap.recycle() }
+            val xmp = """<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF><rdf:Description xmp:Rating="5" tiff:Orientation="6" GPano:ProjectionType="equirectangular"><tiff:ImageWidth>40</tiff:ImageWidth><xmp:Thumbnails><rdf:Alt><rdf:li>x</rdf:li></rdf:Alt></xmp:Thumbnails><dc:subject><rdf:Bag><rdf:li>Müller</rdf:li></rdf:Bag></dc:subject></rdf:Description></rdf:RDF></x:xmpmeta>"""
+            val bytes = files[0].readBytes(); val body = "http://ns.adobe.com/xap/1.0/\u0000".toByteArray() + xmp.toByteArray()
+            files[0].writeBytes(bytes.copyOf(2) + byteArrayOf(0xff.toByte(), 0xe1.toByte(), ((body.size + 2) shr 8).toByte(), (body.size + 2).toByte()) + body + bytes.copyOfRange(2, bytes.size))
+            val source = GalleryMedia("photo", Uri.fromFile(files[0]), "Original.jpg", "", 0)
+            fun carried(width: Int, height: Int): String { PhotoMetadata.copy(context, source, Uri.fromFile(files[1]), MetadataMode.CAMERA_AND_LOCATION, width, height, preserveAll = true)
+                return ExifInterface(files[1].path).getAttributeBytes(ExifInterface.TAG_XMP)!!.toString(Charsets.UTF_8) }
+            val cropped = carried(20, 20)
+            assertTrue("xmp:Rating=\"5\"" in cropped); assertTrue("<rdf:li>Müller</rdf:li>" in cropped)
+            for (gone in listOf("tiff:Orientation", "tiff:ImageWidth", "GPano", "Thumbnails")) assertFalse(gone, gone in cropped)
+            assertEquals(40, android.graphics.BitmapFactory.decodeFile(files[1].path).width)
+            // Ein späteres Ändern des Aufnahmedatums lässt den Abschnitt stehen
+            ExifInterface(files[1].path).apply { setAttribute(ExifInterface.TAG_OFFSET_TIME_ORIGINAL, "+02:00"); saveAttributes() }
+            assertTrue("Müller" in ExifInterface(files[1].path).getAttributeBytes(ExifInterface.TAG_XMP)!!.toString(Charsets.UTF_8))
+        } finally { files.forEach { it.delete() } }
+    }
     @Test fun revokedMediaLocationPermissionStopsGpsCopyBeforeTouchingTheDestination() {
         val context = RuntimeEnvironment.getApplication()
         org.robolectric.Shadows.shadowOf(context).denyPermissions(android.Manifest.permission.ACCESS_MEDIA_LOCATION)

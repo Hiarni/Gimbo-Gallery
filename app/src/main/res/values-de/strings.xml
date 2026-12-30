@@ -694,6 +694,10 @@
     <string name="overwrite_format_hint">Überschreiben benötigt das Originalformat: JPEG, PNG oder MP4. Andere Formate bitte als Kopie speichern.</string>
     <string name="overwrite_restored_without_access">Ohne Schreibrecht ließ sich das Original nicht zurückschreiben. Es liegt jetzt als neue Datei im Ordner „Gimbo Galerie“, bitte die unvollständige Datei löschen.</string>
     <string name="overwrite_restored_as_copy">Die Datei wurde während des Ersetzens gelöscht. Ihr Original wurde als neue Datei im Ordner „Gimbo Galerie“ gespeichert.</string>
+    <string name="overwrite_restored_card_missing">Die Datei war nicht erreichbar, vermutlich fehlt die Speicherkarte. Ihr Original liegt jetzt als neue Datei im Ordner „Gimbo Galerie“. Taucht die unvollständige Datei wieder auf, bitte löschen.</string>
+    <string name="overwrite_restored_newer">Das Ersetzen war unterbrochen, die Datei wurde danach anderswo bearbeitet. Diese neue Fassung bleibt, das frühere Original liegt als neue Datei im Ordner „Gimbo Galerie“.</string>
+    <string name="overwrite_source_changed">Die Datei wurde inzwischen anderswo geändert. Es wurde nichts ersetzt.</string>
+    <string name="overwrite_edit_changed">Du hast inzwischen weiter bearbeitet. Es wurde nichts ersetzt, bitte das Original erneut überschreiben.</string>
     <string name="overwrite_full_quality_hint">Dieses Original lässt sich nicht verlustfrei überschreiben (sehr große Auflösung oder Bitrate, HDR, Motion Photo oder erweiterter Farbraum). Bitte als Kopie speichern.</string>
     <string name="overwrite_keeps_original">Beim Überschreiben bleiben die volle Auflösung und die Fotodaten (Datum, Ort, Kamera) erhalten. Größe und Metadaten gelten nur für Kopien.</string>
     <string name="overwrite_permission_hint">Schreib- oder Metadatenzugriff wurde nicht gewährt. Dein Original ist unverändert; erlaube den Zugriff oder speichere eine Kopie.</string>

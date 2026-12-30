@@ -53,8 +53,9 @@ object ExportController {
         val pending = try { read(context) != null } catch (error: Exception) { if (error is kotlinx.coroutines.CancellationException) throw error; true }
         if (pending) update(state.value.copy(interrupted = true))
         requireMessage(!pending, R.string.export_already_pending)
-        write(context, request)
-        launch(context, request)
+        val task = if (request.overwrite) request.copy(draft = SafeReplacement(context).draftMark(request.items.single().id)) else request
+        write(context, task)
+        launch(context, task)
     }
     suspend fun resume(context: Context) = mutex.withLock {
         requireMessage(!state.value.running, R.string.export_already_pending)
@@ -73,15 +74,15 @@ object ExportController {
     suspend fun discard(context: Context): Int? = mutex.withLock {
         requireMessage(!state.value.running, R.string.export_already_pending)
         val task = try { read(context) } catch (error: Exception) { if (error is kotlinx.coroutines.CancellationException) throw error; null }
-        var noAccess = false
-        val restoredAs = if (task?.overwrite == true) SafeReplacement(context).recover(task.id, force = true) { noAccess = it }.also { SafeReplacement(context).cleanup(task.id) }
-            else if (task == null) SafeReplacement(context).recoverAll { if (it) noAccess = true } else null
+        var why = SafeReplacement.Restored.GONE
+        val restoredAs = if (task?.overwrite == true) SafeReplacement(context).recover(task.id, force = true) { why = it }.also { SafeReplacement(context).cleanup(task.id) }
+            else if (task == null) SafeReplacement(context).recoverAll { if (it != SafeReplacement.Restored.GONE) why = it } else null
         // Halb geschriebene Ausgaben der offenen Bilder nicht eine Woche lang liegen lassen; exportExists löscht unfertige Einträge
         if (task != null && !task.overwrite) runCatching { val repository = GalleryRepository(context); val video = task.video != null
             for (index in task.completed until task.outputCount) repository.exportExists(video, "${task.outputName(index)}.${if (video) "mp4" else task.options.format.extension}") }
         TaskRecovery.automatic(context,"export",false)
         remove(context); update(state.value.copy(interrupted = false, completed = 0, total = 0, pendingOverwrite = null))
-        if (restoredAs == null) null else if (noAccess) R.string.overwrite_restored_without_access else R.string.overwrite_restored_as_copy
+        if (restoredAs == null) null else why.message
     }
     fun cancel(context: Context) {
         TaskRecovery.automatic(context,"export",false)

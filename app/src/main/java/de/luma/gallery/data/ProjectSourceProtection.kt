@@ -12,19 +12,20 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.withLock
 
-internal class ProjectSourceProtection(private val context:Context,private val database:ProjectDatabase=ProjectDatabase.get(context)) {
+internal class ProjectSourceProtection(private val context:Context,private val database:ProjectDatabase=ProjectDatabase.get(context),
+    private val mediaOf:(Uri)->Uri?={runCatching {android.provider.MediaStore.getMediaUri(context,it)}.getOrNull()}) {
     // Die Sicherung liegt zwischen Kopie und Transaktion noch ohne Verweis: das Aufräumen beim Start darf sie dann nicht löschen
     private companion object {val files=kotlinx.coroutines.sync.Mutex()}
     private val folder get()=File(context.filesDir,"luma-project-sources")
     private fun uri(file:File)=androidx.core.content.FileProvider.getUriForFile(context,"${context.packageName}.project-sources",file).toString()
     private val prefs get()=context.getSharedPreferences("luma",0)
     // Alte Adresse → neue Adresse und neue ID
-    private fun redirect(value:Any?,targets:Map<String,Pair<String,String>>):Boolean {
+    private fun redirect(value:Any?,targets:(String)->Pair<String,String>?):Boolean {
         var changed=false
         when(value) {
             is JSONObject -> value.keys().asSequence().toList().forEach {key->
                 val child=value.opt(key)
-                val target=if(key=="uri" || key=="image") targets[child] else null
+                val target=if(key=="uri" || key=="image") (child as? String)?.let(targets) else null
                 if(target!=null) {
                     val (to,id)=target
                     value.put(key,to)
@@ -36,20 +37,35 @@ internal class ProjectSourceProtection(private val context:Context,private val d
         }
         return changed
     }
+    // Dieselbe Datei heißt je nach Herkunft anders: „external“ oder „external_primary“, aus der Dateiauswahl eine Dokument-Adresse.
+    // Die Nummer in der Bibliothek ist überall dieselbe
+    private fun mediaId(value:String):String? {
+        val uri=Uri.parse(value)
+        val media=when(uri.authority) {
+            android.provider.MediaStore.AUTHORITY -> uri
+            "com.android.externalstorage.documents","com.android.providers.media.documents" -> mediaOf(uri)
+            else -> null
+        } ?: return null
+        val path=media.pathSegments
+        return media.lastPathSegment?.takeIf {id->path.size>=3 && path[0]!="internal" && path[1] in listOf("images","video","file","downloads") && id.all(Char::isDigit)}
+    }
     // originalHash: schon bekannter Hash des Originals (SafeReplacement), spart einen ganzen Lesedurchgang
     // true, wenn Projekte oder Entwürfe umgeleitet wurden
     suspend fun protect(item:GalleryMedia,original:File,taskId:String,originalHash:String?=null):Boolean=withContext(Dispatchers.IO) {files.withLock {
         val backup=File(folder,"$taskId.${original.extension}")
-        val target=uri(backup);val id="protected:$taskId";val targets=mapOf(item.uri.toString() to (target to id))
+        val target=uri(backup);val id="protected:$taskId";val own=mediaId(item.uri.toString())
+        val known=HashMap<String,Boolean>()
+        fun same(value:String)=known.getOrPut(value) {value==item.uri.toString() || own!=null && mediaId(value)==own}
+        val targets={value:String->if(same(value)) target to id else null}
         suspend fun pending():Pair<List<ProjectEntity>,List<Pair<String,String>>> {
             val rows=database.projects().all()
             val changed=rows.mapNotNull {row->
                 val recipe=JSONObject(row.recipeJson)
                 val embedded=redirect(recipe,targets)
-                if(row.sourceUri!=item.uri.toString() && !embedded) null else row.copy(
-                    sourceId=if(row.sourceUri==item.uri.toString()) id else row.sourceId,
-                    sourceUri=if(row.sourceUri==item.uri.toString()) target else row.sourceUri,
-                    isDemo=if(row.sourceUri==item.uri.toString()) false else row.isDemo,
+                if(!same(row.sourceUri) && !embedded) null else row.copy(
+                    sourceId=if(same(row.sourceUri)) id else row.sourceId,
+                    sourceUri=if(same(row.sourceUri)) target else row.sourceUri,
+                    isDemo=if(same(row.sourceUri)) false else row.isDemo,
                     recipeJson=recipe.toString())
             }
             val drafts=prefs.all.entries.filter {it.key.startsWith("videoRecipe:") && it.key!="videoRecipe:${item.id}"}.mapNotNull {(key,value)->
@@ -79,7 +95,7 @@ internal class ProjectSourceProtection(private val context:Context,private val d
     // Der gerade offene Editor zieht mit: neue Sitzung mit den neuen Adressen, null wenn ihn der Umzug nicht betrifft
     internal fun moved(session:de.luma.gallery.model.EditorSession,moved:Map<String,String>):de.luma.gallery.model.EditorSession? {
         val recipe=(session.photo?.let(RecipeJson::photo) ?: session.video?.let(RecipeJson::video))?.let(::JSONObject)
-        val embedded=recipe!=null && redirect(recipe,moved.mapValues {it.value to it.value});val source=moved[session.source.id]
+        val embedded=recipe!=null && redirect(recipe) {old->moved[old]?.let {it to it}};val source=moved[session.source.id]
         if(!embedded && source==null) return null
         return session.copy(token=java.util.UUID.randomUUID().toString(),source=source?.let {session.source.copy(id=it,uri=Uri.parse(it))} ?: session.source,
             photo=session.photo?.let {if(embedded) RecipeJson.readPhoto(recipe.toString()) else it},video=session.video?.let {if(embedded) RecipeJson.readVideo(recipe.toString()) else it})
@@ -91,7 +107,7 @@ internal class ProjectSourceProtection(private val context:Context,private val d
         if(guard==null) write() else guard(write)
     }}
     private suspend fun rewrite(moved:Map<String,String>) {
-        val targets=moved.mapValues {it.value to it.value}
+        val targets={old:String->moved[old]?.let {it to it}}
         database.withTransaction {
             database.projects().all().forEach {row->
                 // Ein unlesbares Rezept darf den Umzug aller anderen Projekte nicht aufhalten

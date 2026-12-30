@@ -72,6 +72,8 @@ class ExportService : Service() {
                 ExportController.markServiceRunning()
                 val task = requireNotNull(ExportController.read(this@ExportService))
                 request = task
+                // Von Android neu gestartet: die Oberfläche weiß sonst nicht, dass ein Original ersetzt wird, und ließe den Editor mit der alten Fassung offen
+                if(task.overwrite) task.items.single().let {item->ExportController.update(ExportController.state.value.copy(overwriting=true,overwritingSourceId=item.id,pendingOverwrite=item.uri))}
                 val repository = GalleryRepository(this@ExportService)
                 for (index in task.completed until task.outputCount) {
                     ensureActive()
@@ -122,16 +124,18 @@ class ExportService : Service() {
                     } else {
                         // Ein Prozessende traf das Original halb geschrieben, und der Abbruch kommt vor dem Zurückspielen: erst wiederherstellen,
                         // die Sicherung ist die einzige ganze Fassung. Ohne gelesenen Auftrag oder bei einem Fehler bleibt er fortsetzbar
-                        val safe=task!=null && (!task.overwrite || try {restoredAsCopy=SafeReplacement(this@ExportService).recover(task.id)!=null;true} catch(e:Exception) {false})
-                        canceled=(cancelRequested || restoredAsCopy) && safe;message=strings.getString(if(restoredAsCopy) R.string.overwrite_restored_as_copy else if(canceled) R.string.export_canceled else R.string.export_interrupted)}
+                        var why=SafeReplacement.Restored.GONE
+                        val safe=task!=null && (!task.overwrite || try {restoredAsCopy=SafeReplacement(this@ExportService).recover(task.id) {why=it}!=null;true} catch(e:Exception) {false})
+                        canceled=(cancelRequested || restoredAsCopy) && safe;message=strings.getString(if(restoredAsCopy) why.message else if(canceled) R.string.export_canceled else R.string.export_interrupted)}
                 }
                 if(!success) throw error
             }
             catch (error: Exception) {
                 TaskRecovery.automatic(this@ExportService,"export",false); message = error.userMessage(strings, R.string.export_failed)
                 // Verlustfreies Überschreiben unmöglich oder die Datei samt Original schon anders gesichert: endgültig beenden, sonst blockiert der Auftrag das empfohlene „als Kopie speichern“
-                if (request?.overwrite == true && (error as? de.luma.gallery.localization.ResourceFailure)?.messageRes in listOf(R.string.overwrite_full_quality_hint, R.string.overwrite_restored_as_copy)) canceled = true
-                restoredAsCopy = (error as? de.luma.gallery.localization.ResourceFailure)?.messageRes == R.string.overwrite_restored_as_copy
+                val reason = (error as? de.luma.gallery.localization.ResourceFailure)?.messageRes
+                if (request?.overwrite == true && reason in SafeReplacement.finalFailures) canceled = true
+                restoredAsCopy = canceled && reason != R.string.overwrite_full_quality_hint
             }
             catch (error: VirtualMachineError) { TaskRecovery.automatic(this@ExportService,"export",false); message = strings.getString(R.string.image_memory_limit) }
             finally {
