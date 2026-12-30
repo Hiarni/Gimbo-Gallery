@@ -100,8 +100,9 @@ class CloudBackupWorker(context:Context,params:WorkerParameters):CoroutineWorker
 }
 class TrashReminderWorker(context:Context,params:WorkerParameters):CoroutineWorker(context,params) {
     override suspend fun doWork():Result {
-        if(android.os.Build.VERSION.SDK_INT<30) return Result.success()
         val context=applicationContext
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {TileCache.of(context).removeVanished(context)}
+        if(android.os.Build.VERSION.SDK_INT<30) return Result.success()
         return try {
             val due=TrashRetention(context).due(TrashRepository(context).load().items)
             if(due.isNotEmpty()) {

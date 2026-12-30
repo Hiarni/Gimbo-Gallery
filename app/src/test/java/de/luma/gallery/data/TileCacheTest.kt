@@ -166,6 +166,32 @@ class TileCacheTest {
         repeat(2) { loader().let { loader -> assertEquals(0, Color.alpha(bitmap(load(loader, "1-1")).getPixel(150, 150))); loader.shutdown() } }
     }
 
+    // Gelöscht oder überschrieben, während das Original noch gelesen wird: die Kachel käme sonst nach dem Aufräumen wieder dazu
+    @Test fun aPhotoThatVanishesWhileLoadingLeavesNoTile() = runBlocking {
+        val provider = Provider().install(); val cache = TileCache.of(context); val file = cache.file("42", "1-1", 300, 300)
+        for ((change, stays) in listOf<Pair<() -> Unit, Boolean>>({ cache.remove(setOf("42")) } to false, { cache.keepOnly(setOf("42-2-1")) } to false, { cache.keepOnly(setOf("42-1-1")); cache.remove(setOf("4")) } to true)) {
+            provider.onOpen = change
+            loader().let { load(it, "1-1"); it.shutdown() }
+            assertEquals(stays, file.exists())
+        }
+        // Zurückgeholt: beim nächsten Anzeigen wird wieder abgelegt
+        cache.remove(setOf("42")); provider.onOpen = {}
+        loader().let { load(it, "1-1"); it.shutdown() }; assertTrue(file.exists())
+    }
+
+    // Galerie geschlossen, Foto in einer Dateiverwaltung gelöscht: der tägliche Auftrag räumt auf
+    @Test @Config(sdk = [29, 35]) fun theDailyRunRemovesTilesOfPhotosDeletedElsewhere() = runBlocking {
+        val library = TrashRepositoryTest.TestMediaProvider().apply { attachInfo(this@TileCacheTest.context, ProviderInfo().apply { authority = "media" }) }
+        org.robolectric.shadows.ShadowContentResolver.registerProviderInternal("media", library)
+        library.rows += TrashRepositoryTest.Row(1, trashed = false); library.rows += TrashRepositoryTest.Row(2)
+        val cache = TileCache.of(context); val (kept, trashed, gone) = listOf("1", "2", "3").map { id -> cache.file(id, "1-1", 300, 300).also { cache.store(it, bitmap()) } }
+        suspend fun run() = androidx.work.testing.TestListenableWorkerBuilder<TrashReminderWorker>(context).build().doWork()
+        library.nullCursor = true; run(); assertTrue("ohne Antwort bleibt alles", kept.exists() && trashed.exists() && gone.exists())
+        library.nullCursor = false; library.failQueries = true; run(); assertTrue(gone.exists())
+        library.failQueries = false; assertEquals(androidx.work.ListenableWorker.Result.success(), run())
+        assertTrue(kept.exists()); assertFalse("im Papierkorb", trashed.exists()); assertFalse("gelöscht", gone.exists())
+    }
+
     // „Cache leeren“ bei laufender App: der Zähler darf neue Kacheln nicht gleich wieder entfernen
     @Test fun aFolderClearedFromOutsideFillsUpAgain() {
         val single = TileCache(folder).let { it.store(it.file("0", "1-1", 300, 300), bitmap()); it.file("0", "1-1", 300, 300).length() }
@@ -179,12 +205,13 @@ class TileCacheTest {
 
     private inner class Provider(private val edge: Int = 1200, private val orientation: Int = 1, private val png: Boolean = false) : android.content.ContentProvider() {
         var opened = 0
+        var onOpen: () -> Unit = {}
         private val source by lazy { File(context!!.cacheDir, "original.jpg").apply { outputStream().use { if (png) Bitmap.createBitmap(edge, edge, Bitmap.Config.ARGB_8888).compress(Bitmap.CompressFormat.PNG, 100, it) else bitmap(Color.BLUE, edge).compress(Bitmap.CompressFormat.JPEG, 90, it) }
             if (orientation != 1) androidx.exifinterface.media.ExifInterface(this).run { setAttribute(androidx.exifinterface.media.ExifInterface.TAG_ORIENTATION, "$orientation"); saveAttributes() } } }
         fun install() = apply { attachInfo(this@TileCacheTest.context, ProviderInfo().apply { authority = "media" }); org.robolectric.shadows.ShadowContentResolver.registerProviderInternal("media", this) }
         override fun onCreate() = true
         override fun getType(uri: Uri) = "image/jpeg"
-        override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor { opened++; return ParcelFileDescriptor.open(source, ParcelFileDescriptor.MODE_READ_ONLY) }
+        override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor { opened++; onOpen(); return ParcelFileDescriptor.open(source, ParcelFileDescriptor.MODE_READ_ONLY) }
         override fun query(u: Uri, p: Array<out String>?, s: String?, a: Array<out String>?, o: String?) = null
         override fun insert(u: Uri, v: android.content.ContentValues?) = null
         override fun delete(u: Uri, s: String?, a: Array<out String>?) = 0

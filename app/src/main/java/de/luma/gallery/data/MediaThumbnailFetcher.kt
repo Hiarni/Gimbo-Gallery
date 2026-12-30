@@ -41,6 +41,7 @@ class MediaThumbnailFetcher internal constructor(private val context: Context, p
     }
 
     private fun original(target: TileTarget? = null): FetchResult {
+        target?.begin()
         val stream = checkNotNull(context.contentResolver.openInputStream(uri)) { "stream" }
         // Mit der URI als Herkunft liest der Video-Decoder direkt aus der Datei statt das ganze Video in den Cache zu kopieren
         return SourceResult(ImageSource(stream.source().buffer(), context, target ?: coil.decode.ContentMetadata(uri)), context.contentResolver.getType(uri), DataSource.DISK)

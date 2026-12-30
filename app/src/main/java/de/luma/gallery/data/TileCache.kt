@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.drawable.BitmapDrawable
 import android.os.Build
+import android.provider.MediaStore
 import coil.ImageLoader
 import coil.decode.BitmapFactoryDecoder
 import coil.decode.DecodeResult
@@ -23,6 +24,8 @@ import java.io.File
 internal class TileCache(private val folder: File, limit: Long? = null) {
     private val limit by lazy { limit ?: (folder.parentFile!!.usableSpace / 50).coerceIn(20L shl 20, 200L shl 20) }
     private var bytes = -1L
+    // Kacheln, deren Original gerade gelesen wird; schwach gehalten, abgebrochene verschwinden von selbst
+    private val loading = java.util.Collections.newSetFromMap(java.util.WeakHashMap<TileTarget, Boolean>())
 
     fun file(id: String, stamp: String, width: Int, height: Int) = File(folder, "$id-$stamp-${width}x$height")
 
@@ -47,13 +50,19 @@ internal class TileCache(private val folder: File, limit: Long? = null) {
     private fun complete(bytes: ByteArray) = bytes.size > END.size && bytes.copyOfRange(bytes.size - END.size, bytes.size).contentEquals(END)
 
     /** Erst vollständig schreiben, dann umbenennen: ein Abbruch hinterlässt keine halbe Kachel. */
-    fun store(file: File, bitmap: Bitmap) {
+    fun store(file: File, bitmap: Bitmap, target: TileTarget? = null) {
         val part = try { folder.mkdirs(); File.createTempFile("part", null, folder) } catch (_: java.io.IOException) { return }
         try {
             val format = if (!bitmap.hasAlpha()) Bitmap.CompressFormat.JPEG else if (Build.VERSION.SDK_INT >= 30) Bitmap.CompressFormat.WEBP_LOSSY else @Suppress("DEPRECATION") Bitmap.CompressFormat.WEBP
-            if (part.outputStream().use { out -> bitmap.compress(format, QUALITY, out).also { out.write(END) } } && part.renameTo(file)) grown(file.length())
+            if (part.outputStream().use { out -> bitmap.compress(format, QUALITY, out).also { out.write(END) } } && place(part, file, target)) grown(file.length())
         } catch (_: java.io.IOException) { } finally { part.delete() }
     }
+
+    fun begin(target: TileTarget) { synchronized(loading) { loading += target } }
+
+    // Verschwindet ein Foto, während es noch dekodiert wird, käme seine Kachel sonst nach dem Aufräumen wieder dazu
+    private fun place(part: File, file: File, target: TileTarget?) = synchronized(loading) { target?.gone != true && part.renameTo(file) }
+    private fun drop(gone: (TileTarget) -> Boolean) = synchronized(loading) { loading.forEach { if (gone(it)) it.gone = true } }
 
     @Synchronized private fun grown(added: Long) {
         if (bytes >= 0) bytes += added
@@ -70,14 +79,28 @@ internal class TileCache(private val folder: File, limit: Long? = null) {
 
     /** Nur Kacheln der Bibliothek im jetzigen Stand ([key]) behalten: Gelöschtes, Papierkorb, Tresor, ohne Zugriff und alte Fassungen gehen. */
     @Synchronized fun keepOnly(keys: Set<String>) {
+        drop { "${it.id}-${it.stamp}" !in keys }
         entries().forEach { if (it.name.substringBeforeLast('-') !in keys) it.delete() }
         bytes = -1L
     }
 
     /** Sofort alle Kacheln dieser Medien entfernen, ohne auf das nächste Laden der Bibliothek zu warten. */
     @Synchronized fun remove(ids: Set<String>) {
+        drop { it.id in ids }
         entries().forEach { if (it.name.substringBefore('-') in ids) it.delete() }
         bytes = -1L
+    }
+
+    /** Bei geschlossener Galerie anderswo Gelöschtes entfernen. Läuft im täglichen Papierkorb-Auftrag mit und weckt das Gerät nicht zusätzlich. */
+    fun removeVanished(context: Context) {
+        val ids = entries().mapTo(HashSet()) { it.name.substringBefore('-') }
+        if (ids.isEmpty()) return
+        val selection = if (Build.VERSION.SDK_INT >= 30) "is_pending = 0 AND is_trashed = 0" else "is_pending = 0"
+        // Ohne Antwort der Mediathek nichts auf Verdacht löschen
+        try {
+            (context.contentResolver.query(mediaCollection(false), arrayOf(MediaStore.MediaColumns._ID), selection, null, null) ?: return).use { while (it.moveToNext()) ids -= it.getString(0) }
+        } catch (_: RuntimeException) { return }
+        if (ids.isNotEmpty()) remove(ids)
     }
 
     private fun entries() = folder.listFiles().orEmpty()
@@ -96,8 +119,11 @@ internal class TileCache(private val folder: File, limit: Long? = null) {
 
 /** Kennzeichnet ein Original, dessen Kachel nach dem Dekodieren abgelegt werden soll. */
 internal class TileTarget(val cache: TileCache, val id: String, val stamp: String, val width: Int, val height: Int, private val config: Bitmap.Config) : ImageSource.Metadata() {
+    /** Foto inzwischen gelöscht oder geändert: nicht mehr ablegen. */
+    var gone = false
+    fun begin() = cache.begin(this)
     fun find() = cache.find(id, stamp, width, height, config)
-    fun store(bitmap: Bitmap) = cache.store(cache.file(id, stamp, width, height), bitmap)
+    fun store(bitmap: Bitmap) = cache.store(cache.file(id, stamp, width, height), bitmap, this)
 }
 
 /** Dekodiert wie Coil selbst und legt die fertige Kachel zusätzlich ab. */
