@@ -38,7 +38,8 @@ data class BackupReview(val projects: List<EditorProject>, val albums: List<Virt
         val byId = library.associateBy { it.id }; val byFile = library.groupBy { it.name to it.size }
         // Der Wert ändert sich auch mit Systemupdates: stimmt das meiste samt Nummer überein, ist es trotzdem dieselbe Mediathek
         val files = known + sources().filter { isLibraryId(it.id) }.associate { it.id to KnownMedia(it.name, it.size) }
-        val own = if (files.isEmpty()) sameDevice(here) else files.count { (id, file) -> byId[id]?.let { it.name == file.name && it.size == file.size } == true } * 2 > files.size
+        // Ohne Namen gesichert (zu groß, ohne Zugriff): dann entscheidet das Gerät
+        val own = (known.isEmpty() && sameDevice(here)) || files.count { (id, file) -> byId[id]?.let { it.name == file.name && it.size == file.size } == true } * 2 > files.size
         val missing = mutableSetOf<String>()
         fun find(id: String, file: KnownMedia?): String? {
             if (!isLibraryId(id)) return id

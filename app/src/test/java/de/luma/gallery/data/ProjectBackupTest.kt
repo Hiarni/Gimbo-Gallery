@@ -125,6 +125,8 @@ class ProjectBackupTest {
     @Test fun aBackupWithoutNamesIsKeptOnTheSameDeviceOnly() {
         val review = BackupReview(emptyList(), listOf(VirtualAlbum("a", "Trip", setOf(photo(1, "a.jpg", 1).id), 1, 1)), setOf(photo(2, "b.jpg", 2).id), store = "v1|phone-a")
         assertEquals(review to 0, review.onDevice("v2|phone-a", listOf(photo(1, "a.jpg", 1))))
+        val project = review.copy(projects = listOf(EditorProject("p", "P", photo(9, "deleted.jpg", 9), PhotoRecipe(), null, 1, 1)))
+        assertEquals(project to 0, project.onDevice("v2|phone-a", listOf(photo(1, "a.jpg", 1))))
         val (there, missing) = review.onDevice("v1|phone-b", listOf(photo(1, "foreign.jpg", 1)))
         assertEquals(2, missing); assertTrue(there.albums.single().mediaIds.isEmpty() && there.favorites.isEmpty())
         val context = RuntimeEnvironment.getApplication(); android.provider.Settings.Secure.putString(context.contentResolver, android.provider.Settings.Secure.ANDROID_ID, "0123456789abcdef")

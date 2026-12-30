@@ -58,7 +58,7 @@ internal class SafeReplacement(private val context:Context,private val clearDraf
             if(now.has("restoredAs")) messageError(Restored.entries.firstOrNull {it.name==now.optString("restoredWhy")}?.message ?: R.string.overwrite_restored_as_copy)
             // Noch nichts ersetzt und die Datei ist fort: es gibt nichts fortzusetzen. Auf einer gezogenen Karte ist sie nur ausgeblendet
             requireMessage(!de.luma.gallery.ui.PermissionSetup.anyMedia(context) || mountedVolumes()?.contains(saved.optString("volume"))!=true || runCatching {listed(item.uri)}.getOrNull()!=false,R.string.overwrite_source_missing)
-            requireMessage(hash(item.uri)==saved.getString("originalHash"),R.string.overwrite_source_changed)
+            requireMessage(!saved.has("originalHash") || hash(item.uri)==saved.getString("originalHash"),R.string.overwrite_source_changed)
         }
         // Nach einem Fehler weiter bearbeitet: das alte Rezept einzubrennen verwürfe die neuen Schritte
         requireMessage(task.draft==null || task.draft==draftMark(item.id),R.string.overwrite_edit_changed)
@@ -77,6 +77,8 @@ internal class SafeReplacement(private val context:Context,private val clearDraf
             } finally {probe.release()}
         } else null
         requireMessage(context.filesDir.usableSpace > (item.size.coerceAtLeast(16_000_000)*3),R.string.storage_unavailable)
+        // Vor der langen Kopie: fehlt die Datei beim Fortsetzen, sagt der Speicherort, ob sie gelöscht oder nur die Karte gezogen ist
+        write(journal,JSONObject().put("uri",item.uri.toString()).put("phase","COPYING").put("volume",volume(item.uri)))
         // Sicherungskopie auf den Datenträger zwingen, bevor das Original mit "wt" gekürzt wird
         resolver.openInputStream(android.provider.MediaStore.setRequireOriginal(item.uri))?.use {input->java.io.FileOutputStream(old).use {input.copyTo(it);it.fd.sync()}} ?: throw java.io.IOException()
         val originalHash=sha256Hex(old)
