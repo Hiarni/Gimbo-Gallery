@@ -44,6 +44,8 @@ internal class ProjectSourceProtection(private val context:Context,private val d
         val media=when(uri.authority) {
             android.provider.MediaStore.AUTHORITY -> uri
             "com.android.externalstorage.documents","com.android.providers.media.documents" -> mediaOf(uri)
+            // „Downloads“ im Dateiwähler: getMediaUri kennt sie nicht, die Nummer steht aber in der Adresse
+            "com.android.providers.downloads.documents" -> uri.lastPathSegment?.removePrefix("msf:")?.takeIf {uri.lastPathSegment!=it && it.all(Char::isDigit)}?.let {Uri.parse("content://media/external/file/$it")}
             else -> null
         } ?: return null
         val path=media.pathSegments

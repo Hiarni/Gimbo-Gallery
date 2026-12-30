@@ -59,12 +59,13 @@ class ProjectSourceProtectionTest {
         val document="content://com.android.externalstorage.documents/document/primary%3ADCIM%2FPhoto.jpg";val other="content://com.android.externalstorage.documents/document/primary%3ADCIM%2FOther.jpg"
         fun overlay(id:String,uri:String)=VideoOverlay(id,imageUri=uri,startMs=0,endMs=1000)
         val video=GalleryMedia("video",Uri.parse("content://media/external/video/media/2"),"Video.mp4","Camera",0,true,5000)
-        val id=repository.save(video,"Composition",video=VideoRecipe(0,5000,overlays=listOf(overlay("a",document),overlay("b","content://media/external_primary/images/media/1"),overlay("c",other))))
+        val id=repository.save(video,"Composition",video=VideoRecipe(0,5000,overlays=listOf(overlay("a",document),overlay("b","content://media/external_primary/images/media/1"),overlay("c",other),overlay("d","content://com.android.providers.downloads.documents/document/msf%3A1"),overlay("e","content://com.android.providers.downloads.documents/document/msf%3A9"))))
         val single=repository.save(photo().copy(id=document,uri=Uri.parse(document)),"Foto",photo=PhotoRecipe(quarterTurns=1))
         val protection=ProjectSourceProtection(app,database) {uri->Uri.parse("content://media/external_primary/file/${if(uri.toString()==document) 1 else 3}")}
         assertTrue(protection.protect(photo(),original,UUID.randomUUID().toString()))
         val overlays=repository.find(id)!!.video!!.overlays.map {it.imageUri!!}
         assertEquals(listOf("${app.packageName}.project-sources","${app.packageName}.project-sources"),overlays.take(2).map {Uri.parse(it).authority});assertEquals(other,overlays[2])
+        assertEquals("${app.packageName}.project-sources",Uri.parse(overlays[3]).authority);assertEquals("com.android.providers.downloads.documents",Uri.parse(overlays[4]).authority)
         assertEquals("${app.packageName}.project-sources",repository.find(single)!!.source.uri.authority)
     }
     // Verschoben: die Datei hat eine neue ID, Projekt, eingebettete Bilder und begonnene Bearbeitungen finden sie dort wieder
