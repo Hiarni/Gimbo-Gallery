@@ -506,11 +506,26 @@ open class GalleryOperationsTest {
         cloud.choose(tree);assertNull(prefs.getString("root",null));assertTrue(cloud.records().isEmpty())
         cloud.synchronize();assertEquals(2,cloud.records().size)
     }
+    // Andere App dreht nur über die Orientierung und behält Änderungszeit und Größe: die alte Kachel zählt nicht mehr
+    @Test fun aRotationWithTheSameDateAndSizeNeedsANewTile()=runBlocking {
+        suspend fun photo()=GalleryRepository(app).loadLibrary().single {it.id==media(1).id}
+        originals.modified[1]=100;val before=photo();assertEquals("100-3",TileCache.stamp(before))
+        originals.turned[1]=90;val turned=photo()
+        assertEquals(before.dateModified to before.size,turned.dateModified to turned.size)
+        assertNotEquals("Bibliothek gilt als geändert",before,turned);assertNotEquals(TileCache.key(before),TileCache.key(turned))
+        val folder=File(app.cacheDir,"tiles-turned");val cache=TileCache(folder)
+        try {
+            val old=cache.file("1",TileCache.stamp(before),300,300).apply {parentFile!!.mkdirs();writeText("x")}
+            assertNull(cache.find("1",TileCache.stamp(turned),300,300))
+            cache.keepOnly(setOf(TileCache.key(turned)));assertFalse(old.exists())
+        } finally {folder.deleteRecursively()}
+    }
     class OriginalProvider:ContentProvider() {
         val files=linkedMapOf<Long,File>()
         val located=linkedMapOf<Long,File>()
         val trashed=mutableSetOf<Long>()
         val modified=mutableMapOf<Long,Long>()
+        val turned=mutableMapOf<Long,Int>()
         val broken=mutableSetOf<Long>()
         // Dokument-ID → MediaStore-ID, für MediaStore.getMediaUri
         val documents=mutableMapOf<String,Long>()
@@ -541,7 +556,7 @@ open class GalleryOperationsTest {
             val id=uri.lastPathSegment?.toLongOrNull()
             files.filterKeys {id==null || it==id}.forEach { (key,file)->cursor.addRow(columns.map {column->when(column) {
                 "_id"->key;"_display_name"->(names[key] ?: "Photo-$key.jpg");"_size"->file.length();"date_added"->1000L;"datetaken"->(if(key in untaken) 0L else 1000000L);
-                "relative_path"->(paths[key] ?: "Pictures/Camera/");"bucket_display_name"->"Camera";"date_modified"->(modified[key] ?: 0L);"volume_name"->"external_primary";else->0L
+                "relative_path"->(paths[key] ?: "Pictures/Camera/");"bucket_display_name"->"Camera";"date_modified"->(modified[key] ?: 0L);"volume_name"->"external_primary";"orientation"->(turned[key] ?: 0);else->0L
             }}) }
             return cursor
         }

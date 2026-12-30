@@ -216,7 +216,7 @@ internal fun MediaViewer(item: GalleryMedia, state: GalleryState, onBack: () -> 
             } else Box(Modifier.fillMaxSize().graphicsLayer {
                 scaleX = zoom; scaleY = zoom; translationX = offset.x; translationY = offset.y
             }) {
-                AsyncImage(coil.request.ImageRequest.Builder(context).data(item.uri).memoryCacheKey("${item.uri}:viewer:${state.thumbnailRevision}:${item.dateModified}:${item.size}").build(), item.name,
+                AsyncImage(coil.request.ImageRequest.Builder(context).data(item.uri).memoryCacheKey("${item.uri}:viewer:${state.thumbnailRevision}:${de.luma.gallery.data.TileCache.stamp(item)}").build(), item.name,
                     Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
                 // Nie größer als das Original, nicht im Speicher-Cache, damit die Vorschaubilder dort bleiben
                 if (detailed) AsyncImage(coil.request.ImageRequest.Builder(context).data(item.uri).size(detailSize)

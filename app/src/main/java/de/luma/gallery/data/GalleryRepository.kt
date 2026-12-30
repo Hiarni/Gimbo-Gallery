@@ -80,6 +80,8 @@ class GalleryRepository internal constructor(private val context: Context, priva
             val modifiedColumn = projection.lastIndex
             projection += MediaStore.MediaColumns.VOLUME_NAME
             val volumeColumn = projection.lastIndex
+            if (!video) projection += MediaStore.Images.Media.ORIENTATION
+            val orientationColumn = projection.lastIndex
             val selection = if (Build.VERSION.SDK_INT >= 30) "is_pending = 0 AND is_trashed = 0" else "is_pending = 0"
 
             try {
@@ -114,7 +116,8 @@ class GalleryRepository internal constructor(private val context: Context, priva
                             items += MovedDates.apply(GalleryMedia(uri.toString(), uri, cursor.getString(1) ?: strings.getString(R.string.unnamed),
                                 cursor.getString(6) ?: strings.getString(R.string.pictures), taken, video,
                                 if (video) cursor.getLong(7) else 0, cursor.getLong(3), dateModified = cursor.getLong(modifiedColumn),
-                                folder = "${cursor.getString(volumeColumn).orEmpty()}/${cursor.getString(4).orEmpty()}", takenKnown = takenKnown), dates)
+                                folder = "${cursor.getString(volumeColumn).orEmpty()}/${cursor.getString(4).orEmpty()}", takenKnown = takenKnown,
+                                orientation = if (video) 0 else cursor.getInt(orientationColumn)), dates)
                         }
                     }
 

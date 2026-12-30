@@ -20,6 +20,8 @@ data class GalleryMedia(
     val folder: String = album,
     // false, wenn die Zeit nur aus date_added stammt (sekundengenau beim Einlesen vergeben, keine echte Aufnahmezeit)
     val takenKnown: Boolean = true,
+    // Drehung des Fotos in Grad laut Mediathek
+    val orientation: Int = 0,
 ) {
     // Einmal je Medium: Alben, Aussortieren und Filter fragen es für die ganze Bibliothek ab
     val isScreenshot: Boolean by lazy(LazyThreadSafetyMode.PUBLICATION) { screenshotMatch(this) }

@@ -85,7 +85,9 @@ internal class TileCache(private val folder: File, limit: Long? = null) {
     companion object {
         private const val QUALITY = 92
         private val END = "gimbo".toByteArray()
-        fun stamp(media: GalleryMedia) = "${media.dateModified}-${media.size}"
+        // Mit Drehung: manche Apps drehen nur über die Orientierung und behalten Änderungszeit und Größe. Die Generation der Mediathek
+        // änderte sich auch bei jeder anderen Kleinigkeit, etwa einem Favoriten, und verwürfe die Kachel umsonst
+        fun stamp(media: GalleryMedia) = "${media.dateModified}-${media.size}" + if (media.orientation == 0) "" else "-${media.orientation}"
         fun key(media: GalleryMedia) = "${media.uri.lastPathSegment}-${stamp(media)}"
         fun of(context: Context) = shared ?: synchronized(this) { shared ?: TileCache(File(context.cacheDir, "gimbo-tiles")).also { shared = it } }
         @Volatile private var shared: TileCache? = null
