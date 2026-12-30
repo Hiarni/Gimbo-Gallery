@@ -38,6 +38,9 @@ jobs:
       - name: Build debug APK
         id: build
         run: ./gradlew assembleDebug --console=plain
+      # Die Android-Nachbildung für die Tests ist über 100 MB groß; Maven Central antwortet darauf gelegentlich mit "429 Too Many Requests"
+      - name: Download test runtime
+        run: ./gradlew :app:prepareRobolectricSdk --console=plain || for i in 1 2 3; do sleep 90; ./gradlew :app:prepareRobolectricSdk --refresh-dependencies --console=plain && exit 0; done
       - name: Run unit and UI tests
         run: ./gradlew testDebugUnitTest --console=plain
       - name: Run Android lint
