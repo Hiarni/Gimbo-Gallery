@@ -15,7 +15,7 @@ class AlbumRepository(private val database: ProjectDatabase, private val now: ()
     val albums = dao.observeAll().map { rows -> rows.map { it.toAlbum() } }.flowOn(Dispatchers.Default)
     suspend fun find(id: String): VirtualAlbum? = dao.find(id)?.toAlbum()
 
-    suspend fun create(name: String, mediaIds: Set<String> = emptySet(),restoredId:String?=null): String = database.withTransaction {
+    suspend fun create(name: String, mediaIds: Set<String> = emptySet(),restoredId:String?=null,times:Pair<Long,Long>?=null): String = database.withTransaction {
         val clean = albumName(name)
         val key = albumNameKey(clean)
         requireMessage(dao.idByName(key) == null, R.string.album_duplicate)
@@ -23,7 +23,7 @@ class AlbumRepository(private val database: ProjectDatabase, private val now: ()
         requireMessage(dao.albumCount() < MAX_ALBUMS, R.string.album_limit_albums)
         val id = restoredId ?: UUID.randomUUID().toString()
         val time = now()
-        dao.insert(AlbumEntity(id, clean, key, time, time))
+        dao.insert(AlbumEntity(id, clean, key, times?.first?.takeIf { it > 0 } ?: time, times?.second?.takeIf { it > 0 } ?: time))
         // Nur prüfen, wenn etwas hinzukommt: ein Altbestand über der Grenze soll leere Alben nicht sperren
         if (mediaIds.isNotEmpty()) { dao.add(mediaIds.map { AlbumMemberEntity(id, it, time) }); checkMembers() }
         id

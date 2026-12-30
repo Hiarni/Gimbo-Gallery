@@ -62,6 +62,11 @@ class GalleryRepository internal constructor(private val context: Context, priva
     fun archived(): Set<String> = marks.getStringSet("archived", emptySet())!!.toSet()
     fun saveArchived(value: Set<String>) { marks.edit { putStringSet("archived", value) }; de.luma.gallery.widget.refreshWidgets(context) }
     fun favorites(): Set<String> = marks.getStringSet("favorites", emptySet())!!.toSet()
+    /** Aus einer Sicherung: zu den vorhandenen dazu. */
+    fun addMarks(favorites: Set<String>, archived: Set<String>) {
+        if (favorites.isNotEmpty()) saveFavorites(favorites() + favorites)
+        if (archived.isNotEmpty()) saveArchived(archived() + archived)
+    }
     fun saveFavorites(value: Set<String>) { marks.edit { putStringSet("favorites", value) } }
 
     suspend fun loadLibrary(): List<GalleryMedia> = withContext(Dispatchers.IO) {

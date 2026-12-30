@@ -17,15 +17,59 @@ import org.json.JSONObject
 import java.util.UUID
 
 
-data class BackupReview(val projects: List<EditorProject>, val albums: List<VirtualAlbum>)
+data class KnownMedia(val name: String, val size: Long)
+
+/** store: welche Mediathek die Kennungen vergeben hat; known: Name und Größe dazu, denn auf einem anderen Gerät gehört dieselbe Kennung zu einem fremden Foto */
+data class BackupReview(val projects: List<EditorProject>, val albums: List<VirtualAlbum>, val favorites: Set<String> = emptySet(), val archived: Set<String> = emptySet(),
+    val store: String? = null, val known: Map<String, KnownMedia> = emptyMap()) {
+    private fun ids() = projects.flatMap { p -> listOf(p.source.id) + p.video?.extraClips.orEmpty().map { it.source.id } } + albums.flatMap { it.mediaIds } + favorites + archived
+    /** Von einem anderen Gerät (oder nach dem Zurücksetzen): ohne vollen Zugriff ließe sich nicht zuordnen, was hier wozu gehört. */
+    fun needsLibrary(here: String?) = store != null && store != here && ids().any(::isLibraryId)
+
+    /** Einträge den Dateien dieses Geräts zuordnen; zweiter Wert: wie viele hier fehlen und deshalb wegfallen oder neu verknüpft werden müssen. */
+    fun onDevice(here: String?, library: List<GalleryMedia>): Pair<BackupReview, Int> {
+        if ((store != null && store == here) || (store == null && library.isEmpty())) return this to 0
+        val byId = library.associateBy { it.id }; val byFile = library.groupBy { it.name to it.size }
+        val missing = mutableSetOf<String>()
+        fun find(id: String, file: KnownMedia?): String? {
+            if (!isLibraryId(id)) return id
+            // Sicherung einer älteren Version: zu Alben fehlen die Angaben, der Eintrag bleibt wie bisher
+            if (file == null) return if (store == null) id else null.also { missing += id }
+            val same = byId[id]
+            if (same != null && same.name == file.name && same.size == file.size) return id
+            byFile[file.name to file.size]?.takeIf { file.size > 0 }?.let { return it.first().id }
+            // Auf demselben Gerät bearbeitet oder umbenannt
+            if (same != null && (same.name == file.name || (file.size > 0 && same.size == file.size))) return id
+            return if (same == null && store == null) id else null.also { missing += id }
+        }
+        fun source(media: GalleryMedia): GalleryMedia {
+            val id = find(media.id, KnownMedia(media.name, media.size))
+            if (id == media.id) return media
+            // Kein Verweis auf ein fremdes Foto: das Projekt meldet die fehlende Quelle und lässt sich neu verknüpfen
+            val found = id?.let(byId::get)?.takeIf { it.isVideo == media.isVideo } ?: return "content://gimbo.missing/${UUID.nameUUIDFromBytes(media.id.toByteArray())}".let { media.copy(id = it, uri = it.toUri()) }
+            return media.copy(id = found.id, uri = found.uri, album = found.album)
+        }
+        fun marks(ids: Set<String>) = ids.mapNotNullTo(LinkedHashSet()) { find(it, known[it]) }
+        return copy(projects = projects.map { p -> p.copy(source = source(p.source), video = p.video?.let { v -> v.copy(extraClips = v.extraClips.map { it.copy(source = source(it.source)) }) }) },
+            albums = albums.map { it.copy(mediaIds = marks(it.mediaIds)) }, favorites = marks(favorites), archived = marks(archived)) to missing.size
+    }
+    companion object {
+        fun isLibraryId(id: String) = id.startsWith("content://${android.provider.MediaStore.AUTHORITY}/")
+        // Android vergibt sie mit jeder neu angelegten Mediathek neu
+        fun store(context: Context): String? = runCatching { android.provider.MediaStore.getVersion(context) }.getOrNull()?.takeIf { it.isNotBlank() }
+    }
+}
 
 class ProjectBackup(private val database: ProjectDatabase) {
-    suspend fun snapshot(): String = database.withTransaction {
+    suspend fun snapshot(library: List<GalleryMedia> = emptyList(), favorites: Set<String> = emptySet(), archived: Set<String> = emptySet(), store: String? = null): String = database.withTransaction {
         val projects = ProjectRepository(database).projects.first(); val albums = AlbumRepository(database).albums.first()
         // Bestände aus der Zeit vor den Grenzen: den Grund nennen statt „Sicherung ungültig“
         requireMessage(projects.size <= ProjectRepository.MAX_PROJECTS, R.string.project_limit)
         requireMessage(albums.size <= AlbumRepository.MAX_ALBUMS, R.string.album_limit_albums)
-        encode(BackupReview(projects, albums)).also {
+        val marked = albums.flatMapTo(HashSet()) { it.mediaIds } + favorites + archived
+        val full = BackupReview(projects, albums, favorites, archived, store, library.filter { it.id in marked }.associate { it.id to KnownMedia(it.name, it.size) })
+        // Zu groß: lieber ohne die Angaben für andere Geräte sichern als gar nicht
+        (encode(full).takeIf { it.toByteArray(Charsets.UTF_8).size <= MAX_BYTES } ?: encode(full.copy(store = null, known = emptyMap()))).also {
             // Eigene Meldung: „Sicherung ungültig“ ließe nicht erkennen, dass alte Projekte oder Alben weg müssen
             requireMessage(it.toByteArray(Charsets.UTF_8).size <= MAX_BYTES, R.string.backup_projects_too_large)
             decode(it)
@@ -39,7 +83,7 @@ class ProjectBackup(private val database: ProjectDatabase) {
         for ((index,project) in checked.projects.withIndex()) {
             currentCoroutineContext().ensureActive()
             val id=token?.let {UUID.nameUUIDFromBytes("$it:project:$index".toByteArray()).toString()}
-            if(id==null || database.projects().find(id)==null) projects.save(project.source, project.name, project.photo, project.video,restoredId=id)
+            if(id==null || database.projects().find(id)==null) projects.save(project.source, project.name, project.photo, project.video,restoredId=id,times=project.createdAt to project.updatedAt)
         }
         val albums = AlbumRepository(database)
         for ((index,album) in checked.albums.withIndex()) {
@@ -50,7 +94,7 @@ class ProjectBackup(private val database: ProjectDatabase) {
             while (database.albums().idByName(albumNameKey(name)) != null) {
                 name = album.name.take(70) + " (${suffix++})"
             }
-            albums.create(name, album.mediaIds,restoredId=id)
+            albums.create(name, album.mediaIds,restoredId=id,times=album.createdAt to album.updatedAt)
         }
     }
 
@@ -86,12 +130,14 @@ class ProjectBackup(private val database: ProjectDatabase) {
     companion object {
         const val MAX_BYTES = 8 * 1024 * 1024
         fun encode(review: BackupReview): String = JSONObject().put("format", "luma-projects").put("version", 1)
-            .put("projects", JSONArray(review.projects.map { p -> JSONObject().put("name", p.name)
+            .put("projects", JSONArray(review.projects.map { p -> JSONObject().put("name", p.name).put("created", p.createdAt).put("updated", p.updatedAt)
                 .put("source", JSONObject().put("id", p.source.id).put("uri", p.source.uri.toString()).put("name", p.source.name)
                     .put("album", p.source.album).put("timestamp", p.source.timestamp).put("video", p.source.isVideo)
                     .put("duration", p.source.durationMs).put("size", p.source.size).put("demo", p.source.isDemo))
                 .put("recipe", if (p.source.isVideo) RecipeJson.video(requireNotNull(p.video)) else RecipeJson.photo(requireNotNull(p.photo))) }))
-            .put("albums", JSONArray(review.albums.map { a -> JSONObject().put("name", a.name).put("members", JSONArray(a.mediaIds.toList())) })).toString()
+            .put("albums", JSONArray(review.albums.map { a -> JSONObject().put("name", a.name).put("created", a.createdAt).put("updated", a.updatedAt).put("members", JSONArray(a.mediaIds.toList())) }))
+            .put("favorites", JSONArray(review.favorites.toList())).put("archived", JSONArray(review.archived.toList())).putOpt("store", review.store)
+            .put("known", JSONObject().apply { review.known.forEach { (id, file) -> put(id, JSONArray(listOf(file.name, file.size))) } }).toString()
 
         fun decode(value: String): BackupReview {
             requireMessage(value.toByteArray(Charsets.UTF_8).size <= MAX_BYTES, R.string.backup_invalid)
@@ -100,6 +146,9 @@ class ProjectBackup(private val database: ProjectDatabase) {
             val projects = json.getJSONArray("projects"); val albums = json.getJSONArray("albums")
             requireMessage(projects.length() <= ProjectRepository.MAX_PROJECTS && albums.length() <= AlbumRepository.MAX_ALBUMS, R.string.backup_invalid)
             var totalMembers = 0
+            fun mark(id: String) = id.also { requireMessage(it.isNotBlank() && it.length <= 4096, R.string.backup_invalid) }
+            fun marks(key: String) = json.optJSONArray(key)?.let { a -> (0 until a.length()).mapTo(LinkedHashSet()) { mark(a.getString(it)) } }.orEmpty()
+            val known = json.optJSONObject("known")?.let { all -> all.keys().asSequence().associate { id -> all.getJSONArray(id).let { mark(id) to KnownMedia(it.getString(0), it.getLong(1)) } } }.orEmpty()
             return BackupReview((0 until projects.length()).map { index ->
                 val p = projects.getJSONObject(index); val s = p.getJSONObject("source")
                 val uri = s.getString("uri").toUri()
@@ -114,16 +163,14 @@ class ProjectBackup(private val database: ProjectDatabase) {
                 requireMessage(video == null || video.isValid(source.durationMs), R.string.backup_invalid)
                 // Zusatzclips ebenso (Musik und Overlays lassen ohnehin nur content:// zu)
                 requireMessage(video?.extraClips.orEmpty().all { it.source.uri.scheme == "content" }, R.string.backup_invalid)
-                EditorProject(UUID.randomUUID().toString(), projectName(p.getString("name")), source, photo, video, 0, 0)
+                EditorProject(UUID.randomUUID().toString(), projectName(p.getString("name")), source, photo, video, p.optLong("created"), p.optLong("updated"))
             }, (0 until albums.length()).map { index ->
                 val a = albums.getJSONObject(index); val members = a.getJSONArray("members")
                 totalMembers += members.length()
                 requireMessage(totalMembers <= AlbumRepository.MAX_MEMBERS, R.string.backup_invalid)
-                val ids = (0 until members.length()).map { members.getString(it).also { id ->
-                    requireMessage(id.isNotBlank() && id.length <= 4096, R.string.backup_invalid)
-                } }.toSet()
-                VirtualAlbum(UUID.randomUUID().toString(), albumName(a.getString("name")), ids, 0, 0)
-            })
+                val ids = (0 until members.length()).map { mark(members.getString(it)) }.toSet()
+                VirtualAlbum(UUID.randomUUID().toString(), albumName(a.getString("name")), ids, a.optLong("created"), a.optLong("updated"))
+            }, marks("favorites"), marks("archived"), json.optString("store").takeIf { it.isNotBlank() }, known)
         }
     }
 }

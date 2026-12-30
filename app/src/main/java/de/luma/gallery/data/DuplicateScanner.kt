@@ -42,10 +42,9 @@ object DuplicateScanner {
     // Ohne Fotozugriff oder ohne Speicherkarte scheitert jedes Lesen: das sagt nichts über die Fotos und darf nicht als Ergebnis gelten
     private fun requireSource(context:Context,media:GalleryMedia) {
         if(media.uri.authority!=android.provider.MediaStore.AUTHORITY) return
-        val allowed=de.luma.gallery.ui.PermissionSetup.mediaPermissions().any {ContextCompat.checkSelfPermission(context,it)==PackageManager.PERMISSION_GRANTED}
         val volume=media.folder.substringBefore('/',"")
         val mounted=volume.isEmpty() || runCatching {android.provider.MediaStore.getExternalVolumeNames(context)}.getOrNull()?.contains(volume)!=false
-        de.luma.gallery.localization.requireMessage(allowed && mounted,de.luma.gallery.R.string.duplicates_source_missing)
+        de.luma.gallery.localization.requireMessage(de.luma.gallery.ui.PermissionSetup.anyMedia(context) && mounted,de.luma.gallery.R.string.duplicates_source_missing)
     }
     private class Entry(val media:GalleryMedia,var file:DuplicateFile?)
     private fun workers(context:Context):Int {

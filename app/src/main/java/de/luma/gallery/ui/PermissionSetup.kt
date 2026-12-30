@@ -40,6 +40,8 @@ object PermissionSetup {
     private fun granted(ctx: Context, p: String) = ContextCompat.checkSelfPermission(ctx, p) == PackageManager.PERMISSION_GRANTED
     // Teilzugriff (nur ausgewählte Fotos) zählt nicht als voller Zugriff
     fun media(ctx: Context) = mediaPermissions().filter { it != Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED }.all { granted(ctx, it) }
+    /** Auch Teilzugriff. */
+    fun anyMedia(ctx: Context) = mediaPermissions().any { granted(ctx, it) }
     fun location(ctx: Context) = granted(ctx, Manifest.permission.ACCESS_MEDIA_LOCATION)
     fun notifications(ctx: Context) = Build.VERSION.SDK_INT < 33 || granted(ctx, Manifest.permission.POST_NOTIFICATIONS)
     // Ab Android 12: Löschen, Papierkorb und Überschreiben ohne Systemdialog bei jedem Mal

@@ -75,6 +75,25 @@ class MediaArchiveTest {
         val projects=ProjectRepository(database).projects.first();assertEquals(2,projects.size);assertTrue(projects.any{it.source.uri==restored.single() && it.photo!!.exposure==.5f})
         assertTrue(AlbumRepository(database).albums.first().any{it.name=="Album (2)" && it.mediaIds==setOf(restored.single().toString())})
     }
+    @Test fun favouritesAndArchivedItemsPointToTheRestoredCopies()=runBlocking {
+        val gallery=GalleryRepository(context);gallery.saveFavorites(setOf("before"));gallery.saveArchived(emptySet())
+        try {
+            val target=DocumentsContract.createDocument(context.contentResolver,uri("target"),"application/zip","Backup.zip")!!
+            archive.write(target,listOf(source),ProjectBackup(database).snapshot(favorites=setOf(source.id,"gone"),archived=setOf(source.id)))
+            val copy=restore(read(target)).single().toString()
+            assertEquals(setOf("before",copy),gallery.favorites());assertEquals(setOf(copy),gallery.archived())
+        } finally {gallery.saveFavorites(emptySet());gallery.saveArchived(emptySet())}
+    }
+    // Nach dem Projekt gekürzt: die Datei ist kürzer, als das Projekt sie kennt
+    @Test fun aVideoTrimmedAfterItsProjectDoesNotBlockTheRestore()=runBlocking {
+        val record=provider.records.getValue("source");val video=source.copy(name="Clip.mp4",isVideo=true,durationMs=60_000)
+        ProjectRepository(database).save(video,"Film",video=VideoRecipe(0,60_000));AlbumRepository(database).create("Album",setOf(video.id))
+        val target=DocumentsContract.createDocument(context.contentResolver,uri("target"),"application/zip","Backup.zip")!!
+        archive.write(target,listOf(video.copy(durationMs=30_000)))
+        restore(read(target))
+        assertEquals(listOf(60_000L,60_000L),ProjectRepository(database).projects.first().map {it.source.durationMs});assertEquals(2,AlbumRepository(database).albums.first().size)
+        assertTrue(record.file!!.isFile)
+    }
     @Test fun corruptedMediaOrBadManifestAreRejectedBeforeCreatingCopies()=runBlocking {
         val file=save();val corrupt=mutate(file){name,bytes->name to if(name.startsWith("media/"))byteArrayOf(9)else bytes}
         val before=provider.records.keys.toSet();assertTrue(runCatching{archive.validate(corrupt)}.isFailure);assertEquals(before,provider.records.keys.toSet())

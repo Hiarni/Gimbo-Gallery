@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import android.provider.DocumentsContract
 import de.luma.gallery.R
+import de.luma.gallery.localization.messageError
 import de.luma.gallery.localization.requireMessage
 import de.luma.gallery.model.*
 import kotlinx.coroutines.*
@@ -17,7 +18,7 @@ data class ArchiveReview(val file: File, val backup: BackupReview, val media: Li
     val totalBytes get() = media.sumOf { it.bytes }
 }
 
-data class ArchiveWriteResult(val skipped: Int = 0, val projectsSkipped: Int = 0)
+data class ArchiveWriteResult(val skipped: Int = 0, val projectsSkipped: Int = 0, val withoutLocation: Boolean = false)
 internal fun archiveReferences(project: EditorProject): List<String> = listOf(project.source.uri.toString()) + project.video?.extraClips.orEmpty().map { it.source.uri.toString() } +
     listOfNotNull(project.video?.music?.uri) + project.video?.audioTracks.orEmpty().map { it.music.uri } + project.video?.overlays.orEmpty().mapNotNull { it.imageUri }
 internal fun libraryUri(media: Uri?, mime: String): Uri? {
@@ -32,6 +33,11 @@ class MediaArchive(private val context: Context, private val backups: ProjectBac
     private val resolver = context.contentResolver
     suspend fun write(uri: Uri, library: List<GalleryMedia>,snapshot:String?=null,progress:(Int,Int)->Unit={_,_->}): ArchiveWriteResult = withContext(Dispatchers.IO) {
         try { writeArchive(uri,library,snapshot,progress) }
+        catch (e: IOException) {
+            withContext(NonCancellable) { runCatching { resolver.openOutputStream(uri, "wt")?.close() } }
+            if (generateSequence<Throwable>(e) { it.cause }.any { (it as? android.system.ErrnoException)?.errno == android.system.OsConstants.EFBIG || it.message.orEmpty().contains("EFBIG") }) messageError(R.string.archive_file_limit)
+            throw e
+        }
         // Ziel behalten, aber leeren: der Auftrag schreibt beim Fortsetzen wieder in dieselbe, vom Nutzer gewählte Datei
         catch (e: Throwable) { withContext(NonCancellable) { runCatching { resolver.openOutputStream(uri, "wt")?.close() } }; throw e }
     }
@@ -89,7 +95,7 @@ class MediaArchive(private val context: Context, private val backups: ProjectBac
             zip.putNextEntry(ZipEntry("manifest.json"))
             val manifest = LimitedOutput(zip, MAX_MANIFEST.toLong())
             manifest.write("{\"format\":\"luma-media\",\"version\":1,\"backup\":".toByteArray())
-            manifest.write(ProjectBackup.encode(BackupReview(kept, review.albums)).toByteArray())
+            manifest.write(ProjectBackup.encode(review.copy(projects = kept)).toByteArray())
             manifest.write(",\"media\":[".toByteArray())
             entries.forEachIndexed { i, e -> ensureActive(); if (i > 0) manifest.write(','.code)
                 manifest.write(JSONObject().put("source", RecipeJson.media(e.source)).put("entry", e.entry).put("mime", e.mime).put("bytes", e.bytes).put("sha256", e.hash).toString().toByteArray()) }
@@ -99,7 +105,7 @@ class MediaArchive(private val context: Context, private val backups: ProjectBac
             zip.closeEntry()
             kept.size
         } } ?: throw IOException()
-        ArchiveWriteResult(skipped, review.projects.size - projects)
+        ArchiveWriteResult(skipped, review.projects.size - projects, !OriginalStreams.located(context) && entries.any { OriginalStreams.eligible(it.source.uri) })
     }
     private class LimitedOutput(private val output: OutputStream, private val limit: Long) : OutputStream() {
         private var written = 0L
@@ -174,6 +180,7 @@ class MediaArchive(private val context: Context, private val backups: ProjectBac
         val remapped = linkedMapOf<String, GalleryMedia>()
         val ids = mutableMapOf<String, String>()
         val imports = mutableListOf<GalleryMedia>()
+        val dates = mutableMapOf<String, Pair<Long, String>>()
         var group = folder
         var groupFiles = emptyMap<String, Uri>()
         val reservedNames = mutableSetOf<String>()
@@ -204,6 +211,8 @@ class MediaArchive(private val context: Context, private val backups: ProjectBac
                 val indexed = if (m.mime.startsWith("image/") || m.mime.startsWith("video/")) libraryUri(runCatching { android.provider.MediaStore.getMediaUri(context, target) }.getOrNull(), m.mime) else null
                 val restored = m.source.copy(id = (indexed ?: target).toString(), uri = indexed ?: target, name = tools.describe(target).name, size = m.bytes, isDemo = false, isImported = if (indexed != null) false else m.source.isImported)
                 if (indexed == null && (m.mime.startsWith("image/") || m.mime.startsWith("video/"))) imports += restored
+                // Ohne Aufnahmezeit in der Datei zählte sonst der Tag der Wiederherstellung
+                else if (indexed != null && m.source.timestamp > 0) keptDate(context, restored.id, m.source.timestamp, restored.name)?.let { dates[restored.id] = it }
                 reservedNames += restored.name.lowercase(java.util.Locale.ROOT)
                 remapped[m.source.uri.toString()] = restored; ids[m.source.id] = restored.id
                 progress(index+1,checked.media.size)
@@ -212,8 +221,11 @@ class MediaArchive(private val context: Context, private val backups: ProjectBac
                 throw e
             }
         } }
-        val projects = checked.backup.projects.map { p -> p.copy(source = remapped.getValue(p.source.uri.toString()),
-            video = p.video?.let { v -> v.copy(extraClips = v.extraClips.map { it.copy(source = remapped.getValue(it.source.uri.toString())) },
+        MovedDates(context).record(dates)
+        // Die Länge bleibt, wie das Projekt sie kennt: eine inzwischen gekürzte Datei ließe sonst alle Projekte und Alben scheitern
+        fun moved(source: GalleryMedia) = remapped.getValue(source.uri.toString()).copy(durationMs = source.durationMs)
+        val projects = checked.backup.projects.map { p -> p.copy(source = moved(p.source),
+            video = p.video?.let { v -> v.copy(extraClips = v.extraClips.map { it.copy(source = moved(it.source)) },
                 music = v.music?.let { it.copy(uri = remapped.getValue(it.uri).uri.toString()) },
                 audioTracks = v.audioTracks.map { t -> t.copy(music = t.music.copy(uri = remapped.getValue(t.music.uri).uri.toString())) },
                 overlays = v.overlays.map { o -> o.copy(imageUri = o.imageUri?.let { remapped.getValue(it).uri.toString() }) }) }) }
@@ -221,10 +233,12 @@ class MediaArchive(private val context: Context, private val backups: ProjectBac
             val sources = listOf(project.source) + project.video?.extraClips.orEmpty().map { it.source }
             for (source in sources) ids.putIfAbsent(source.id, remapped.getValue(source.uri.toString()).id)
         }
-        val albums = checked.backup.albums.map { a -> a.copy(mediaIds = a.mediaIds.mapNotNull { ids[it] ?: remapped[it]?.id }.toSet()) }
+        fun marks(all: Set<String>) = all.mapNotNull { ids[it] ?: remapped[it]?.id }.toSet()
+        val albums = checked.backup.albums.map { a -> a.copy(mediaIds = marks(a.mediaIds)) }
         val uris = checked.media.filter { it.mime.startsWith("image/") || it.mime.startsWith("video/") }.map { remapped.getValue(it.source.uri.toString()).uri }
         if (imports.isNotEmpty()) GalleryRepository(context).registerGranted(imports.map { it.uri }, imports.associateBy { it.uri })
         backups.restore(BackupReview(projects, albums),journal.id)
+        GalleryRepository(context).addMarks(marks(checked.backup.favorites), marks(checked.backup.archived))
         uris
     }
     // Nur Speicher auf dem Gerät: bei Cloud-Anbietern ist der Dateideskriptor oft eine Pipe ohne aussagekräftigen Platz

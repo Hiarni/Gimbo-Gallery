@@ -223,7 +223,8 @@ class TrashViewModelTest {
         assertEquals(setOf("new-2"), prefs.getStringSet("archived", null))
         assertEquals(setOf("new-1", "new-2", "keep"), albums.find(first)!!.mediaIds)
         assertEquals(setOf("new-1"), albums.find(second)!!.mediaIds)
-        assertEquals(mapOf("album" to "new-1", "other" to "keep"), vm.state.value.settings.albumCovers)
+        // Beide Schreibvorgänge der Einstellungen laufen noch: es zählt, was am Ende gilt
+        await { vm.state.value.settings.albumCovers == mapOf("album" to "new-1", "other" to "keep") }
     }
 
     // Verschoben, während ein Projekt offen ist: der Editor arbeitet mit der neuen Adresse weiter und speichert ins Projekt

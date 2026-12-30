@@ -92,6 +92,49 @@ class ProjectBackupTest {
             assertEquals(de.luma.gallery.R.string.project_limit,limitOf(runCatching {ProjectBackup(database).snapshot()}.exceptionOrNull()))
         } finally {database.close()}
     }
+    private fun photo(id: Int, name: String, size: Long) = "content://media/external/images/media/$id".let { GalleryMedia(it, Uri.parse(it), name, "Camera", 0, size = size) }
+    private fun trip(vararg media: GalleryMedia, store: String? = "phone-a") = BackupReview(listOf(EditorProject("p", "Project", media.first(), PhotoRecipe(), null, 5, 9)),
+        listOf(VirtualAlbum("a", "Trip", media.map { it.id }.toSet(), 3, 4)), setOf(media.first().id), setOf(media.last().id), store, if (store == null) emptyMap() else media.associate { it.id to KnownMedia(it.name, it.size) })
+    // Anderes Handy: dieselbe Nummer ist dort ein fremdes Foto
+    @Test fun aBackupFromAnotherDeviceFindsItsFilesByNameAndSizeAndNeverTakesForeignOnes() {
+        val beach = photo(1234, "beach.jpg", 100); val lost = photo(1235, "lost.jpg", 200)
+        val review = ProjectBackup.decode(ProjectBackup.encode(trip(beach, lost)))
+        val foreign = listOf(photo(1234, "passport.jpg", 7), photo(1235, "other.jpg", 8), photo(20, "beach.jpg", 100))
+        assertTrue(review.needsLibrary("phone-b")); assertFalse(review.needsLibrary("phone-a"))
+        val (here, missing) = review.onDevice("phone-b", foreign)
+        assertEquals(1, missing); assertEquals(setOf(foreign[2].id), here.albums.single().mediaIds); assertEquals(setOf(foreign[2].id), here.favorites); assertTrue(here.archived.isEmpty())
+        assertEquals(foreign[2].uri, here.projects.single().source.uri)
+        // Fehlt die Quelle, zeigt das Projekt auf nichts statt auf das fremde Foto
+        val gone = trip(lost).onDevice("phone-b", foreign).first.projects.single().source
+        assertEquals("gimbo.missing", gone.uri.authority); assertEquals("lost.jpg", gone.name)
+        assertTrue(trip(beach).onDevice("phone-b", emptyList()).first.albums.single().mediaIds.isEmpty())
+    }
+    @Test fun aBackupFromTheSameLibraryStaysAsItIs() {
+        val review = trip(photo(1, "a.jpg", 1), photo(2, "b.jpg", 2))
+        assertEquals(review to 0, review.onDevice("phone-a", listOf(photo(1, "renamed-and-edited.jpg", 99))))
+    }
+    // Ältere Sicherungen nennen nur bei Projekten Name und Größe
+    @Test fun anOlderBackupProtectsProjectsAndKeepsAlbumEntries() {
+        val a = photo(1, "a.jpg", 1); val absent = photo(2, "b.jpg", 2)
+        assertEquals("gimbo.missing", trip(a, store = null).onDevice("x", listOf(photo(1, "foreign.jpg", 50))).first.projects.single().source.uri.authority)
+        assertEquals(absent, trip(absent, store = null).onDevice("x", listOf(a)).first.projects.single().source)
+        assertEquals(setOf(a.id), trip(a, store = null).onDevice("x", listOf(photo(1, "foreign.jpg", 50))).first.albums.single().mediaIds)
+        val old = ProjectBackup.decode("""{"format":"luma-projects","version":1,"projects":[],"albums":[{"name":"Trip","members":["${a.id}"]}]}""")
+        assertNull(old.store); assertTrue(old.favorites.isEmpty() && old.known.isEmpty()); assertEquals(setOf(a.id), old.albums.single().mediaIds)
+    }
+    @Test fun marksAndDatesTravelWithTheBackup() = runBlocking {
+        val database = Room.inMemoryDatabaseBuilder(RuntimeEnvironment.getApplication(), ProjectDatabase::class.java).build()
+        try {
+            var now = 100L; val source = photo(1, "a.jpg", 1)
+            val projects = ProjectRepository(database) { now }; AlbumRepository(database) { now }.create("Trip", setOf(source.id))
+            projects.save(source, "First", PhotoRecipe()); now = 200; projects.save(source, "Second", PhotoRecipe())
+            val review = ProjectBackup.decode(ProjectBackup(database).snapshot(listOf(source, photo(2, "unused.jpg", 2)), setOf(source.id), setOf("x"), "phone-a"))
+            assertEquals(setOf(source.id), review.favorites); assertEquals(setOf("x"), review.archived); assertEquals(mapOf(source.id to KnownMedia("a.jpg", 1)), review.known)
+            projects.projects.first().forEach { projects.delete(it.id) }; ProjectBackup(database).restore(review)
+            assertEquals(listOf("Second" to 200L, "First" to 100L), projects.projects.first().map { it.name to it.updatedAt })
+            assertEquals(listOf(100L, 100L), AlbumRepository(database).albums.first().map { it.createdAt })
+        } finally { database.close() }
+    }
     @Test fun retryAfterCommittedRestoreDoesNotDuplicateProjectsOrAlbums() = runBlocking {
         val database=Room.inMemoryDatabaseBuilder(RuntimeEnvironment.getApplication(),ProjectDatabase::class.java).build()
         try {

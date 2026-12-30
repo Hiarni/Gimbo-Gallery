@@ -371,7 +371,7 @@
     <string name="backup_title">Projektsicherung</string>
     <string name="backup_save">Projektsicherung speichern</string>
     <string name="backup_open">Projektsicherung wiederherstellen</string>
-    <string name="backup_hint">Enthält Projekte, Bearbeitungen und virtuelle Alben. Originaldateien sind nicht enthalten. Bewahre sie separat auf; fehlende Quellen lassen sich neu verknüpfen.</string>
+    <string name="backup_hint">Enthält Projekte, virtuelle Alben, Favoriten und was archiviert ist. Originaldateien, Einstellungen und nicht gespeicherte Bearbeitungen sind nicht enthalten. Bewahre sie separat auf; fehlende Quellen lassen sich neu verknüpfen.</string>
     <string name="backup_invalid">Diese Sicherung ist ungültig, zu groß oder stammt aus einer nicht unterstützten Version.</string>
     <string name="backup_saved">Projektsicherung gespeichert</string>
     <string name="backup_restored">Projekte und Alben hinzugefügt. Vorhandene Einträge bleiben erhalten.</string>
@@ -523,11 +523,22 @@
     <string name="transfer_discard">Auftrag verwerfen</string>
     <string name="transfer_discard_hint">Beim Verwerfen bleiben vorhandene Kopien und verbleibende Originale erhalten. Im Ziel können unvollständige Dateien liegen.</string>
     <string name="archive_title">Medienarchiv wiederherstellen</string>
-    <string name="archive_review">%1$d Originaldateien, %2$d Projekte, %3$d Alben. Wähle einen beschreibbaren Zielordner für neue Zugriffsrechte. Vorhandene Dateien bleiben erhalten. Geprüfte Kopien bleiben bei einer Unterbrechung bestehen.</string>
+    <string name="archive_review">%1$d Originaldateien, %2$d Projekte, %3$d Alben. Wähle einen beschreibbaren Zielordner für neue Zugriffsrechte. Vorhandene Dateien bleiben erhalten; was noch auf dem Gerät ist, liegt danach doppelt vor. Geprüfte Kopien bleiben bei einer Unterbrechung bestehen.</string>
     <string name="archive_destination">Wiederherstellungsordner wählen</string>
-    <string name="archive_hint">Medienarchive enthalten die zugängliche Galerie und Projektquellen einschließlich Musik. Sie können groß werden. Zum Wiederherstellen wird Platz für das Archiv und die Medienkopien benötigt. Android-Zugriffsrechte werden über die Ordnerauswahl neu erteilt.</string>
+    <string name="archive_hint">Medienarchive enthalten die zugängliche Galerie, Projekte samt Quellen und Musik, Alben, Favoriten und was archiviert ist, aber keine Einstellungen und keine nicht gespeicherten Bearbeitungen. Sie können groß werden. Zum Wiederherstellen wird Platz für das Archiv und die Medienkopien benötigt. Android-Zugriffsrechte werden über die Ordnerauswahl neu erteilt.</string>
     <string name="archive_save">Originalmedien und Projekte sichern</string>
     <string name="archive_open">Medienarchiv öffnen</string>
+    <string name="archive_without_location">Ohne Standort-Zugriff fehlt in den gesicherten Dateien der Aufnahmeort. Erlaube ihn unter Einstellungen → Datenschutz → Berechtigungen und sichere erneut.</string>
+    <string name="archive_file_limit">Das Ziel nimmt keine so große Datei an (Karten und Sticks mit FAT32 höchstens 4 GB). Wähle einen anderen Speicherort.</string>
+    <string name="backup_restore_access">Diese Sicherung stammt von einem anderen Gerät. Erlaube zuerst den Zugriff auf alle Fotos und Videos, damit die Galerie die passenden Dateien findet, und setze dann fort.</string>
+    <plurals name="backup_not_here">
+        <item quantity="one">%1$d Foto oder Video daraus gibt es hier nicht; in Alben fehlt es, Projekte lassen sich neu verknüpfen.</item>
+        <item quantity="other">%1$d Fotos und Videos daraus gibt es hier nicht; in Alben fehlen sie, Projekte lassen sich neu verknüpfen.</item>
+    </plurals>
+    <plurals name="backup_inside_only">
+        <item quantity="one">Das Original zu %1$d Projekt liegt nur noch in der App. Sichere es zusätzlich mit dem Medienarchiv.</item>
+        <item quantity="other">Die Originale zu %1$d Projekten liegen nur noch in der App. Sichere sie zusätzlich mit dem Medienarchiv.</item>
+    </plurals>
     <string name="mask_freehand">Freihand</string>
     <string name="mask_brush">Auswahlpinsel</string>
     <string name="mask_luminance">Helligkeit</string>

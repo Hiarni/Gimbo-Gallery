@@ -387,6 +387,7 @@ class GalleryViewModel @JvmOverloads constructor(application: Application,
     fun saveMediaArchive(uri:Uri) = backupTask {
         val library=state.first {!it.loading}
         requireMessage(library.error==null,R.string.media_load_failed)
+        requireMessage(library.media.isNotEmpty() || de.luma.gallery.ui.PermissionSetup.anyMedia(getApplication()),R.string.cloud_access_missing)
         de.luma.gallery.data.BackupController.start(getApplication(),de.luma.gallery.data.BackupOperation.ARCHIVE_WRITE,uri,library.media)
     }
     fun readMediaArchive(uri:Uri) = backupTask {de.luma.gallery.data.BackupController.start(getApplication(),de.luma.gallery.data.BackupOperation.ARCHIVE_READ,uri)}

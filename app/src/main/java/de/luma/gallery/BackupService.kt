@@ -64,6 +64,7 @@ class BackupService:Service() {
                     val progress:(Int,Int)->Unit={done,total->BackupController.update(BackupController.state.value.copy(done=done,total=total))
                         val now=android.os.SystemClock.elapsedRealtime();if(now-shown>=500 || done>=total) {shown=now;runCatching {getSystemService(NotificationManager::class.java).notify(2015,notice())}}}
                     var written:ArchiveWriteResult?=null
+                    val notes=mutableListOf<String>()
                     when(operation) {
                         BackupOperation.ARCHIVE_WRITE->{val sources=request.getJSONArray("media");written=archive.write(requireNotNull(uri),(0 until sources.length()).map {RecipeJson.readMedia(sources.getJSONObject(it))},request.getString("backup"),progress)}
                         BackupOperation.ARCHIVE_READ->{archive.read(requireNotNull(uri),BackupController.archiveFile(this@BackupService,id));request.put("status","REVIEW")}
@@ -73,9 +74,19 @@ class BackupService:Service() {
 
                         }
                         BackupOperation.PROJECT_WRITE->{val bytes=request.getString("backup").toByteArray(Charsets.UTF_8);require(bytes.size<=ProjectBackup.MAX_BYTES)
-                            contentResolver.openOutputStream(requireNotNull(uri),"wt")?.use {it.write(bytes)} ?: error("Destination unavailable")}
+                            contentResolver.openOutputStream(requireNotNull(uri),"wt")?.use {it.write(bytes)} ?: error("Destination unavailable")
+                            // Gesichert ist schon: der Hinweis darf das nicht mehr scheitern lassen
+                            val inside=runCatching {ProjectBackup.decode(request.getString("backup")).projects.count {it.source.uri.authority=="$packageName.project-sources"}}.getOrDefault(0)
+                            if(inside>0) notes+=strings.getQuantityString(R.plurals.backup_inside_only,inside,inside)}
                         BackupOperation.PROJECT_READ->{request.put("backup",ProjectBackup.encode(backup.read(this@BackupService,requireNotNull(uri))));request.put("status","REVIEW")}
-                        BackupOperation.PROJECT_RESTORE->backup.restore(ProjectBackup.decode(request.getString("backup")),id)
+                        BackupOperation.PROJECT_RESTORE->{
+                            val review=ProjectBackup.decode(request.getString("backup"));val gallery=GalleryRepository(this@BackupService);val store=BackupReview.store(this@BackupService)
+                            val access=de.luma.gallery.ui.PermissionSetup.media(this@BackupService)
+                            de.luma.gallery.localization.requireMessage(access || !review.needsLibrary(store),R.string.backup_restore_access)
+                            val (here,missing)=if(access) review.onDevice(store,gallery.loadLibrary()) else review to 0
+                            backup.restore(here,id);gallery.addMarks(here.favorites,here.archived)
+                            if(missing>0) notes+=strings.getQuantityString(R.plurals.backup_not_here,missing,missing)
+                        }
                     }
                     // Fertig: die Medienliste nicht im Journal lassen, das bei jeder Rückkehr in die App gelesen wird
                     if(request.getString("status")!="REVIEW") {request.put("status","COMPLETE");request.remove("media");request.remove("backup")}
@@ -92,6 +103,9 @@ class BackupService:Service() {
                             BackupOperation.ARCHIVE_WRITE->R.string.archive_saved;else->R.string.backup_saved})
                         written?.takeIf {it.skipped>0}?.let {result->message=strings.getQuantityString(R.plurals.backup_saved_skipped,result.skipped,result.skipped)+
                             (if(result.projectsSkipped>0) " "+strings.getQuantityString(R.plurals.backup_projects_skipped,result.projectsSkipped,result.projectsSkipped) else "")}
+                        if(written?.withoutLocation==true) notes+=strings.getString(R.string.archive_without_location)
+                        if(operation==BackupOperation.ARCHIVE_WRITE && !de.luma.gallery.ui.PermissionSetup.media(this@BackupService)) notes+=strings.getString(R.string.limited_access_hint)
+                        message=(listOfNotNull(message)+notes).joinToString(" ")
                     }
                 }
             } catch(e:CancellationException) {

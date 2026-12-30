@@ -380,7 +380,7 @@
     <string name="backup_title">Project backup</string>
     <string name="backup_save">Save project backup</string>
     <string name="backup_open">Restore project backup</string>
-    <string name="backup_hint">Includes projects, edits and virtual albums. Original media are not included. Keep them separately; missing sources can be linked again.</string>
+    <string name="backup_hint">Includes projects, virtual albums, favorites and archived items. Original media, settings and unsaved edits are not included. Keep them separately; missing sources can be linked again.</string>
     <string name="backup_invalid">This backup is invalid, too large or from an unsupported version.</string>
     <string name="backup_saved">Project backup saved</string>
     <string name="backup_restored">Projects and albums added. Existing entries were preserved.</string>
@@ -532,11 +532,22 @@
     <string name="transfer_discard">Forget task</string>
     <string name="transfer_discard_hint">Forgetting the task keeps existing copies and remaining originals. Partial files may remain in the destination.</string>
     <string name="archive_title">Restore media archive</string>
-    <string name="archive_review">%1$d original files, %2$d projects, %3$d albums. Select a writable destination folder to grant new access. Existing files are preserved. Verified copies remain if interrupted.</string>
+    <string name="archive_review">%1$d original files, %2$d projects, %3$d albums. Select a writable destination folder to grant new access. Existing files are preserved; anything still on the device will exist twice afterwards. Verified copies remain if interrupted.</string>
     <string name="archive_destination">Choose restore folder</string>
-    <string name="archive_hint">Media archives include the accessible gallery and project sources, including music. They can be large. Restoration needs free space for the archive and the copied media. Android permissions are granted again through the folder picker.</string>
+    <string name="archive_hint">Media archives include the accessible gallery, projects with their sources and music, albums, favorites and archived items, but no settings and no unsaved edits. They can be large. Restoration needs free space for the archive and the copied media. Android permissions are granted again through the folder picker.</string>
     <string name="archive_save">Back up original media and projects</string>
     <string name="archive_open">Open media archive</string>
+    <string name="archive_without_location">Without location access, the saved files lack where they were taken. Allow it under Settings → Privacy → Permissions and save again.</string>
+    <string name="archive_file_limit">The destination does not accept a file this large (cards and drives with FAT32: 4 GB at most). Choose another location.</string>
+    <string name="backup_restore_access">This backup comes from another device. First allow access to all photos and videos so the gallery can find the matching files, then resume.</string>
+    <plurals name="backup_not_here">
+        <item quantity="one">%1$d photo or video from it is not on this device; albums omit it, projects can be linked again.</item>
+        <item quantity="other">%1$d photos and videos from it are not on this device; albums omit them, projects can be linked again.</item>
+    </plurals>
+    <plurals name="backup_inside_only">
+        <item quantity="one">The original of %1$d project now exists only inside the app. Save it with the media archive as well.</item>
+        <item quantity="other">The originals of %1$d projects now exist only inside the app. Save them with the media archive as well.</item>
+    </plurals>
     <string name="mask_freehand">Lasso</string>
     <string name="mask_brush">Selection brush</string>
     <string name="mask_luminance">Luminance</string>

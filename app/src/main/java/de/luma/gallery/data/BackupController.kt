@@ -84,7 +84,11 @@ object BackupController {
         }
         withContext(Dispatchers.IO) {
             val previous=runCatching {read(context)}.getOrNull()
-            val snapshot=if(operation in listOf(BackupOperation.ARCHIVE_WRITE,BackupOperation.PROJECT_WRITE)) ProjectBackup(ProjectDatabase.get(context)).snapshot() else review?.let(ProjectBackup::encode)
+            val snapshot=if(operation in listOf(BackupOperation.ARCHIVE_WRITE,BackupOperation.PROJECT_WRITE)) GalleryRepository(context).let {gallery->
+                // Im Archiv stehen Name und Größe schon bei den Medien
+                val library=if(operation==BackupOperation.PROJECT_WRITE) try {gallery.loadLibrary()} catch(e:Exception) {if(e is kotlinx.coroutines.CancellationException) throw e;emptyList()} else emptyList()
+                ProjectBackup(ProjectDatabase.get(context)).snapshot(library,gallery.favorites(),gallery.archived(),BackupReview.store(context).takeIf {library.isNotEmpty()})
+            } else review?.let(ProjectBackup::encode)
             val preexisting=uri!=null && operation in listOf(BackupOperation.ARCHIVE_WRITE,BackupOperation.PROJECT_WRITE) && existingBytes(context,uri)>0
             val task=JSONObject().put("id",UUID.randomUUID().toString()).put("operation",operation.name).put("uri",uri?.toString())
                 .put("media",JSONArray(media.map(RecipeJson::media))).put("backup",snapshot).put("source",archive?.file?.name).put("status","RUNNING").put("preexisting",preexisting)

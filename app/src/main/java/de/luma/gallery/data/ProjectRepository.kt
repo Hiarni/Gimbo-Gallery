@@ -17,7 +17,7 @@ class ProjectRepository(internal val database: ProjectDatabase, private val now:
     suspend fun find(id: String): EditorProject? = dao.find(id)?.toProject()
 
     suspend fun save(source: GalleryMedia, name: String, photo: PhotoRecipe? = null,
-        video: VideoRecipe? = null, id: String? = null, restoredId:String?=null): String = database.withTransaction {
+        video: VideoRecipe? = null, id: String? = null, restoredId:String?=null,times:Pair<Long,Long>?=null): String = database.withTransaction {
         val cleanName = projectName(name)
         val recipe = encoded(source, photo, video)
         if (id == null) {
@@ -26,7 +26,7 @@ class ProjectRepository(internal val database: ProjectDatabase, private val now:
             val newId = restoredId ?: UUID.randomUUID().toString()
             val time = now()
             dao.insert(ProjectEntity(newId, cleanName, source.id, source.uri.toString(), source.name, source.album,
-                source.timestamp, source.isVideo, source.durationMs, source.size, source.isDemo, recipe, time, time))
+                source.timestamp, source.isVideo, source.durationMs, source.size, source.isDemo, recipe, times?.first?.takeIf { it > 0 } ?: time, times?.second?.takeIf { it > 0 } ?: time))
             newId
         } else {
             val existing = dao.find(id) ?: messageError(R.string.project_missing)
