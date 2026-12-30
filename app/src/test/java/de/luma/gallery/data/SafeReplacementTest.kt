@@ -308,12 +308,16 @@ class SafeReplacementTest {
         assertEquals(de.luma.gallery.R.string.overwrite_location_needed,failure());assertEquals("WRITING",SafeReplacement(app).phase(task.id))
         var why:SafeReplacement.Restored?=null
         assertNotNull(SafeReplacement(app).recover(task.id,force=true) {why=it})
-        assertEquals(SafeReplacement.Restored.ACCESS,why);assertArrayEquals(before,provider.created.values.single().readBytes());assertEquals("RESTORED",SafeReplacement(app).phase(task.id))
+        assertEquals(SafeReplacement.Restored.UNSEEN,why);assertArrayEquals(before,provider.created.values.single().readBytes());assertEquals("RESTORED",SafeReplacement(app).phase(task.id))
     }
     // Vor dem Ersetzen anderswo gelöscht: es gibt nichts fortzusetzen, der Auftrag endet
     @Test fun aFileDeletedBeforeItWasReplacedEndsTheTask()=runBlocking {
         org.robolectric.Shadows.shadowOf(app).grantPermissions(android.Manifest.permission.READ_EXTERNAL_STORAGE,android.Manifest.permission.READ_MEDIA_IMAGES)
-        provider.deleted=true
+        var reads=0;provider.onRead={if(++reads==2) provider.deleted=true}
+        assertTrue(runCatching {SafeReplacement(app).replace(task)}.isFailure);provider.onRead=null
+        // Karte gezogen: nur ausgeblendet, der Auftrag bleibt
+        val pulled=runCatching {SafeReplacement(app,mountedVolumes={emptySet()}).replace(task)}.exceptionOrNull()
+        assertFalse((pulled as? de.luma.gallery.localization.ResourceFailure)?.messageRes in SafeReplacement.finalFailures)
         val message=failure();assertEquals(de.luma.gallery.R.string.overwrite_source_missing,message);assertTrue(message in SafeReplacement.finalFailures)
     }
     // Ein Bruchstück des Ergebnisses ist keine fremde Fassung, auch wenn der Kopf schon lesbar ist

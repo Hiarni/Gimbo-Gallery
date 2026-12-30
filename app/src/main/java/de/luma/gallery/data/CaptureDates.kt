@@ -115,7 +115,7 @@ internal class CaptureDates(private val context: Context,
                     else -> try { write(original, uri); check(hash(uri) == before) } catch (_: SecurityException) { asCopy(R.string.overwrite_restored_without_access) } // Nach einem Neustart fehlt die Freigabe
                 }
                 discard(dir)
-            } catch (error: Exception) { if (error is CancellationException) throw error; open = true }
+            } catch (error: Exception) { if (error is CancellationException) throw error; open = true; if (error is UnsupportedOperationException) message = R.string.capture_date_original_sealed }
         }
         Recovery(message, open)
     } }

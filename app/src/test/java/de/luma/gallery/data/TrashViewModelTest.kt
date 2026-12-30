@@ -164,7 +164,7 @@ class TrashViewModelTest {
             restarted.saveMediaArchive(Uri.parse("content://luma.test.docs/document/Backup.zip"))
             delay(100); assertNull(BackupController.read(app)); gate.countDown()
             await { BackupController.read(app)?.optString("operation") == BackupOperation.ARCHIVE_WRITE.name }
-            assertEquals(1, BackupController.read(app)!!.getJSONArray("media").length())
+            assertEquals(1, BackupController.read(app)!!.getJSONArray("media").length()); assertFalse(BackupController.read(app)!!.getBoolean("limited"))
         } finally {
             gate.countDown(); provider.gate = null
             TestPlatform.clearViewModels(fresh, restarted)
@@ -186,7 +186,10 @@ class TrashViewModelTest {
             bare.saveMediaArchive(Uri.parse("content://luma.test.docs/document/Backup.zip"))
             await { app.getString(de.luma.gallery.R.string.cloud_access_missing) in shown }
             assertNull(BackupController.read(app))
-        } finally { job.cancel(); TestPlatform.clearViewModels(fresh, bare) }
+            // Projekte lassen sich auch so sichern, der Auftrag merkt sich aber den fehlenden Zugriff
+            bare.saveBackup(Uri.parse("content://luma.test.docs/document/Backup.json"))
+            await { BackupController.read(app)?.optBoolean("limited") == true }
+        } finally { job.cancel(); BackupController.update(BackupSnapshot()); java.io.File(app.filesDir, "gimbo-backup-task.json").delete(); TestPlatform.clearViewModels(fresh, bare) }
     }
     // Prozessende im Ordnerwähler: die Prüfung steht nur im Journal, die Wahl des Nutzers darf trotzdem nicht ins Leere gehen
     @Test fun aRestoreChosenBeforeTheReviewIsReloadedStillStarts() = runBlocking {

@@ -143,8 +143,8 @@ fun DuplicatesScreen(state:GalleryState,selection:Set<String>,onSelection:(Set<S
         }
     }
     // Nach einem Prozessende kommt die Antwort vor der Bibliothek: eine leere Suche löschte nur das alte Ergebnis
-    val scan=rememberWithNotifications {if(state.media.isNotEmpty()) onScan(similar,archived)}
-    val startScan={options=false;filter=null;measuring=null;automatic=true;spared=emptyList();onSelection(emptySet());scan()}
+    val scan=rememberWithNotifications {measuring=null;if(state.media.isNotEmpty()) onScan(similar,archived)}
+    val startScan={options=false;filter=null;automatic=true;spared=emptyList();onSelection(emptySet());scan()}
     val canScan=!checking && !scanning && state.media.any {!it.isVideo && !it.isImported && canManageMedia(it)}
     val largeText=LocalDensity.current.fontScale>1.3f
     val list=rememberLazyListState()
@@ -245,7 +245,7 @@ fun DuplicatesScreen(state:GalleryState,selection:Set<String>,onSelection:(Set<S
                     Text(android.text.format.Formatter.formatShortFileSize(context,shown.sumOf {it.bytes}),style=MaterialTheme.typography.bodySmall)
                 }}
                 val buttons:@Composable RowScope.()->Unit={
-                    IconButton(onClick={if(extras.any {it.media.id in shownIds}) automatic=false;unmark(shownIds)},enabled=!checking) {Icon(LumaIcons.Close,strings.getString(R.string.clear_selection))}
+                    IconButton(onClick={if(extras.any {it.media.id in shownIds}) automatic=false;if(measuring!=null) decided=decided+shownIds;unmark(shownIds)},enabled=!checking) {Icon(LumaIcons.Close,strings.getString(R.string.clear_selection))}
                     Button(onClick={onRemove(shownIds)},enabled=!checking) {Text(strings.getString(if(trash) R.string.move_to_trash else R.string.permanently_delete))}
                 }
                 if(largeText) {text(Modifier);Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.End,verticalAlignment=Alignment.CenterVertically,content=buttons)}

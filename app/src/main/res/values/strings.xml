@@ -718,6 +718,8 @@
     <string name="overwrite_restored_as_copy">The file was deleted while it was being replaced. Its original was saved again as a new file in the Gimbo Galerie folder.</string>
     <string name="overwrite_restored_card_missing">The file could not be reached, the memory card is probably missing. Its original is now a new file in the Gimbo Galerie folder. If the incomplete file shows up again, please delete it.</string>
     <string name="overwrite_restored_newer">Replacing was interrupted and the file has been edited elsewhere since. That newer version stays, the earlier original is now a new file in the Gimbo Galerie folder.</string>
+    <string name="overwrite_restored_unseen">Without location access it wasn\'t possible to tell whether the file is complete or has been edited elsewhere since. It stays as it is, the earlier original is now a new file in the Gimbo Galerie folder. Please compare both before deleting one.</string>
+    <string name="capture_date_original_sealed">An original is kept safe, but location access is needed to write it back because the photo contains a location. Allow it under Settings → Privacy → Permissions and restart the app.</string>
     <string name="overwrite_source_changed">The file has been changed elsewhere in the meantime. Nothing was replaced.</string>
     <string name="overwrite_edit_changed">You kept editing in the meantime. Nothing was replaced, please overwrite the original again.</string>
     <string name="overwrite_full_quality_hint">This original cannot be overwritten without loss (very high resolution or bitrate, HDR, motion photo or wide color gamut). Please save a copy instead.</string>

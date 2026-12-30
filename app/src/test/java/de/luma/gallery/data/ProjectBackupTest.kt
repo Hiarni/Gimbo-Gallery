@@ -121,6 +121,15 @@ class ProjectBackupTest {
         // Anderes Gerät: derselbe Name unter derselben Nummer genügt nicht
         assertTrue(trip(photo(3, "image.jpg", 3)).onDevice("phone-b", listOf(photo(3, "image.jpg", 30))).first.favorites.isEmpty())
     }
+    // Ohne Namen (zu groß oder ohne Zugriff gesichert) und ohne Projekte entscheidet allein das Gerät
+    @Test fun aBackupWithoutNamesIsKeptOnTheSameDeviceOnly() {
+        val review = BackupReview(emptyList(), listOf(VirtualAlbum("a", "Trip", setOf(photo(1, "a.jpg", 1).id), 1, 1)), setOf(photo(2, "b.jpg", 2).id), store = "v1|phone-a")
+        assertEquals(review to 0, review.onDevice("v2|phone-a", listOf(photo(1, "a.jpg", 1))))
+        val (there, missing) = review.onDevice("v1|phone-b", listOf(photo(1, "foreign.jpg", 1)))
+        assertEquals(2, missing); assertTrue(there.albums.single().mediaIds.isEmpty() && there.favorites.isEmpty())
+        val context = RuntimeEnvironment.getApplication(); android.provider.Settings.Secure.putString(context.contentResolver, android.provider.Settings.Secure.ANDROID_ID, "0123456789abcdef")
+        val store = BackupReview.store(context); assertFalse("0123456789abcdef" in store); assertEquals(24, store.substringAfter('|').length)
+    }
     @Test fun overlaysNeverShowForeignPhotos() {
         val clip = GalleryMedia("content://media/external/video/media/9", Uri.parse("content://media/external/video/media/9"), "v.mp4", "Camera", 0, true, 5000, size = 9)
         val logo = photo(1, "logo.png", 5); val recipe = VideoRecipe(0, 5000, overlays = listOf(VideoOverlay("o", imageUri = logo.id, startMs = 0, endMs = 1000)))
@@ -142,7 +151,10 @@ class ProjectBackupTest {
     @Test fun anOlderBackupProtectsProjectsAndKeepsAlbumEntries() {
         val a = photo(1, "a.jpg", 1); val absent = photo(2, "b.jpg", 2)
         assertEquals("gimbo.missing", trip(a, store = null).onDevice("x", listOf(photo(1, "foreign.jpg", 50))).first.projects.single().source.uri.authority)
-        assertEquals(absent, trip(absent, store = null).onDevice("x", listOf(a)).first.projects.single().source)
+        // Fehlt sie hier, könnte ihre Nummer später ein neues Foto bekommen; auf demselben Gerät (das meiste stimmt) bleibt sie, etwa für die Karte
+        assertEquals("gimbo.missing", trip(absent, store = null).onDevice("x", listOf(a)).first.projects.single().source.uri.authority)
+        val more = photo(3, "c.jpg", 3); val stock = trip(absent, store = null).let { it.copy(projects = it.projects + listOf(a, more).map { m -> EditorProject(m.name, m.name, m, PhotoRecipe(), null, 1, 1) }) }
+        assertEquals(stock to 0, stock.onDevice("x", listOf(a, more)))
         assertEquals(setOf(a.id), trip(a, store = null).onDevice("x", listOf(photo(1, "foreign.jpg", 50))).first.albums.single().mediaIds)
         val old = ProjectBackup.decode("""{"format":"luma-projects","version":1,"projects":[],"albums":[{"name":"Trip","members":["${a.id}"]}]}""")
         assertTrue(old.needsLibrary("x")); assertNull(old.store); assertTrue(old.favorites.isEmpty() && old.known.isEmpty()); assertEquals(setOf(a.id), old.albums.single().mediaIds)

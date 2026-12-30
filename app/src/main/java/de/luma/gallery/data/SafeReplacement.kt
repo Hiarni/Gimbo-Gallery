@@ -56,13 +56,12 @@ internal class SafeReplacement(private val context:Context,private val clearDraf
             // Das Original liegt schon als neue Datei vor: nichts mehr zu ersetzen
             val now=journal.readJson()
             if(now.has("restoredAs")) messageError(Restored.entries.firstOrNull {it.name==now.optString("restoredWhy")}?.message ?: R.string.overwrite_restored_as_copy)
-            requireMessage(!de.luma.gallery.ui.PermissionSetup.anyMedia(context) || runCatching {listed(item.uri)}.getOrNull()!=false,R.string.overwrite_source_missing)
+            // Noch nichts ersetzt und die Datei ist fort: es gibt nichts fortzusetzen. Auf einer gezogenen Karte ist sie nur ausgeblendet
+            requireMessage(!de.luma.gallery.ui.PermissionSetup.anyMedia(context) || mountedVolumes()?.contains(saved.optString("volume"))!=true || runCatching {listed(item.uri)}.getOrNull()!=false,R.string.overwrite_source_missing)
             requireMessage(hash(item.uri)==saved.getString("originalHash"),R.string.overwrite_source_changed)
         }
         // Nach einem Fehler weiter bearbeitet: das alte Rezept einzubrennen verwürfe die neuen Schritte
         requireMessage(task.draft==null || task.draft==draftMark(item.id),R.string.overwrite_edit_changed)
-        // Noch nichts ersetzt und die Datei ist fort: es gibt nichts fortzusetzen
-        requireMessage(!de.luma.gallery.ui.PermissionSetup.anyMedia(context) || runCatching {listed(item.uri)}.getOrNull()!=false,R.string.overwrite_source_missing)
         // Erst nach dem Wiederherstellen: eine gelöschte Datei hat keinen Typ mehr
         val mime=resolver.getType(item.uri)
         requireMessage(if(item.isVideo) mime=="video/mp4" else mime==task.options.format.mime,R.string.overwrite_format_hint)
@@ -81,7 +80,7 @@ internal class SafeReplacement(private val context:Context,private val clearDraf
         // Sicherungskopie auf den Datenträger zwingen, bevor das Original mit "wt" gekürzt wird
         resolver.openInputStream(android.provider.MediaStore.setRequireOriginal(item.uri))?.use {input->java.io.FileOutputStream(old).use {input.copyTo(it);it.fd.sync()}} ?: throw java.io.IOException()
         val originalHash=sha256Hex(old)
-        write(journal,JSONObject().put("uri",item.uri.toString()).put("original",old.name).put("originalHash",originalHash).put("phase","PREPARING"))
+        write(journal,JSONObject().put("uri",item.uri.toString()).put("original",old.name).put("originalHash",originalHash).put("phase","PREPARING").put("volume",volume(item.uri)))
         val source=item.copy(uri=Uri.fromFile(old),isDemo=false)
         if(task.photo!=null) {
             val options=overwriteOptions(task.options,old)
@@ -175,7 +174,7 @@ internal class SafeReplacement(private val context:Context,private val clearDraf
         if(sealed && !force) messageError(R.string.overwrite_location_needed)
         // Weder Original noch Ergebnis noch ein Bruchstück davon: seither anderswo bearbeitet, diese Fassung bleibt
         val newer=now!=null && now!=saved.getString("originalHash") && now!=saved.optString("editedHash") && !halfWritten(context,uri,video,original,edited)
-        val target=if(now==saved.getString("originalHash")) uri else if(sealed) asCopy(Restored.ACCESS) else if(newer) asCopy(Restored.NEWER) else try {copy(original,uri);uri} catch(e:Exception) {
+        val target=if(now==saved.getString("originalHash")) uri else if(sealed) asCopy(Restored.UNSEEN) else if(newer) asCopy(Restored.NEWER) else try {copy(original,uri);uri} catch(e:Exception) {
             // Die halb geschriebene Datei wurde inzwischen gelöscht: das Original als neue Datei zurückbringen, sonst bliebe die Aufgabe für immer offen.
             // Liegt sie auf einer gerade nicht eingesteckten Karte, blendet MediaStore sie nur aus: dann warten statt doppelt anlegen.
             // Fehlt nach einem Neustart das Schreibrecht, sichert nur das ausdrückliche Verwerfen das Original als Kopie
@@ -220,7 +219,9 @@ internal class SafeReplacement(private val context:Context,private val clearDraf
     /** Warum das Original nach einem Abbruch als neue Datei zurückkam. */
     internal enum class Restored(val message:Int) {
         GONE(R.string.overwrite_restored_as_copy),ACCESS(R.string.overwrite_restored_without_access),
-        CARD(R.string.overwrite_restored_card_missing),NEWER(R.string.overwrite_restored_newer)
+        CARD(R.string.overwrite_restored_card_missing),NEWER(R.string.overwrite_restored_newer),
+        // Unbekannt, was an der alten Stelle liegt: nie zum Löschen auffordern
+        UNSEEN(R.string.overwrite_restored_unseen)
     }
     companion object {
         // Danach gibt es nichts fortzusetzen: der Auftrag endet, sonst sperrte er jeden weiteren Export

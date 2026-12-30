@@ -25,6 +25,7 @@ data class BackupReview(val projects: List<EditorProject>, val albums: List<Virt
     private fun sources() = projects.flatMap { p -> listOf(p.source) + p.video?.extraClips.orEmpty().map { it.source } }
     private fun overlays() = projects.flatMap { p -> p.video?.overlays.orEmpty().mapNotNull { it.imageUri } }
     private fun ids() = sources().map { it.id } + overlays() + albums.flatMap { it.mediaIds } + favorites + archived
+    private fun sameDevice(here: String?) = store?.substringAfter('|', "").orEmpty().let { it.isNotEmpty() && it == here?.substringAfter('|', "") }
     val usesLibrary get() = ids().any(::isLibraryId)
     /** Vielleicht von einem anderen Gerät (ältere Sicherungen sagen es nicht): ohne vollen Zugriff ließe sich nicht zuordnen, was hier wozu gehört. */
     fun needsLibrary(here: String?) = (store == null || store != here) && usesLibrary
@@ -37,12 +38,12 @@ data class BackupReview(val projects: List<EditorProject>, val albums: List<Virt
         val byId = library.associateBy { it.id }; val byFile = library.groupBy { it.name to it.size }
         // Der Wert ändert sich auch mit Systemupdates: stimmt das meiste samt Nummer überein, ist es trotzdem dieselbe Mediathek
         val files = known + sources().filter { isLibraryId(it.id) }.associate { it.id to KnownMedia(it.name, it.size) }
-        val own = store == null || files.count { (id, file) -> byId[id]?.let { it.name == file.name && it.size == file.size } == true } * 2 > files.size
+        val own = if (files.isEmpty()) sameDevice(here) else files.count { (id, file) -> byId[id]?.let { it.name == file.name && it.size == file.size } == true } * 2 > files.size
         val missing = mutableSetOf<String>()
         fun find(id: String, file: KnownMedia?): String? {
             if (!isLibraryId(id)) return id
             // Ältere Sicherung, oder beim Sichern nicht erreichbar (Karte, Papierkorb): der Eintrag bleibt wie bisher
-            if (file == null) return if (own) id else null.also { missing += id }
+            if (file == null) return if (own || store == null) id else null.also { missing += id }
             val same = byId[id]
             if (same != null && same.name == file.name && same.size == file.size) return id
             byFile[file.name to file.size]?.takeIf { file.size > 0 }?.let { return it.first().id }
@@ -65,8 +66,13 @@ data class BackupReview(val projects: List<EditorProject>, val albums: List<Virt
     }
     companion object {
         fun isLibraryId(id: String) = id.startsWith("content://${android.provider.MediaStore.AUTHORITY}/")
-        // Android vergibt sie mit jeder neu angelegten Mediathek neu
-        fun store(context: Context): String? = runCatching { android.provider.MediaStore.getVersion(context) }.getOrNull()?.takeIf { it.isNotBlank() }
+        /** Version der Mediathek und dahinter das Gerät (nur als Prüfsumme): die Version ändert sich auch mit Systemupdates, das Gerät erst beim Zurücksetzen. */
+        @android.annotation.SuppressLint("HardwareIds")
+        fun store(context: Context): String {
+            val version = runCatching { android.provider.MediaStore.getVersion(context) }.getOrNull().orEmpty().replace("|", "")
+            val device = android.provider.Settings.Secure.getString(context.contentResolver, android.provider.Settings.Secure.ANDROID_ID).orEmpty()
+            return "$version|" + if (device.isEmpty()) "" else java.security.MessageDigest.getInstance("SHA-256").digest("gimbo-gallery:$device".toByteArray()).take(12).joinToString("") { "%02x".format(it) }
+        }
     }
 }
 

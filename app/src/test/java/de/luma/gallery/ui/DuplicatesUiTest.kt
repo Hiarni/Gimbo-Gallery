@@ -148,6 +148,11 @@ class DuplicatesUiTest {
         compose.runOnIdle {assertTrue(page.selected.isEmpty());page.gate.complete(Unit)}
         compose.waitUntil(5000) {page.selected.isNotEmpty()};compose.runOnIdle {assertEquals(setOf("t-0"),page.selected)}
     }
+    @Test fun clearingTheSelectionWhileMeasuringCounts() {
+        val page=Measured();compose.runOnIdle {page.selected=setOf("s-0")}
+        compose.onNodeWithContentDescription("Auswahl aufheben").performClick();compose.runOnIdle {assertTrue(page.selected.isEmpty());page.gate.complete(Unit)}
+        compose.waitUntil(5000) {page.selected.isNotEmpty()};compose.runOnIdle {assertEquals(setOf("t-0"),page.selected)}
+    }
     // Abgebrochen heißt abgebrochen: später darf nicht von selbst Ähnliches markiert werden
     @Test fun goingBackCancelsTheMeasurementFirst() {
         val page=Measured();compose.onNodeWithText(best).assertIsNotEnabled()

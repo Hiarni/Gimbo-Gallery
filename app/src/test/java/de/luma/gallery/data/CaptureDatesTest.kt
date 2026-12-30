@@ -85,6 +85,14 @@ class CaptureDatesTest {
         assertEquals(1, provider.file.length()); assertEquals(1, folder.list()!!.size)
         assertEquals(CaptureDates.Recovery(), CaptureDates(app).recover()); assertArrayEquals(before, provider.file.readBytes()); assertTrue(folder.list().orEmpty().isEmpty())
     }
+    // Standort-Zugriff inzwischen entzogen: das gesicherte Original wartet, und die Meldung nennt den Grund
+    @Test fun withoutLocationAccessTheOriginalWaitsWithAReason() = runBlocking {
+        val before = provider.file.readBytes(); provider.failWrites = 2
+        assertThrows(java.io.IOException::class.java) { runBlocking { CaptureDates(app).set(photo(), millis("2001-07-08T09:10:11")) } }
+        provider.sealed = true
+        assertEquals(CaptureDates.Recovery(R.string.capture_date_original_sealed, open = true), CaptureDates(app).recover())
+        provider.sealed = false; assertEquals(CaptureDates.Recovery(), CaptureDates(app).recover()); assertArrayEquals(before, provider.file.readBytes())
+    }
     @Test fun withoutWriteAccessTheOriginalComesBackAsACopy() = runBlocking {
         val before = provider.file.readBytes(); provider.failWrites = 2
         assertThrows(java.io.IOException::class.java) { runBlocking { CaptureDates(app).set(photo(), millis("2001-07-08T09:10:11")) } }

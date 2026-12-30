@@ -709,6 +709,8 @@
     <string name="overwrite_restored_as_copy">Die Datei wurde während des Ersetzens gelöscht. Ihr Original wurde als neue Datei im Ordner „Gimbo Galerie“ gespeichert.</string>
     <string name="overwrite_restored_card_missing">Die Datei war nicht erreichbar, vermutlich fehlt die Speicherkarte. Ihr Original liegt jetzt als neue Datei im Ordner „Gimbo Galerie“. Taucht die unvollständige Datei wieder auf, bitte löschen.</string>
     <string name="overwrite_restored_newer">Das Ersetzen war unterbrochen, die Datei wurde danach anderswo bearbeitet. Diese neue Fassung bleibt, das frühere Original liegt als neue Datei im Ordner „Gimbo Galerie“.</string>
+    <string name="overwrite_restored_unseen">Ohne Standort-Zugriff war nicht zu erkennen, ob die Datei vollständig ist oder inzwischen anderswo bearbeitet wurde. Sie bleibt, wie sie ist, das frühere Original liegt als neue Datei im Ordner „Gimbo Galerie“. Bitte vergleiche beide, bevor du eine löschst.</string>
+    <string name="capture_date_original_sealed">Ein Original ist gesichert, zum Zurückschreiben fehlt der Standort-Zugriff, weil im Foto ein Ort gespeichert ist. Erlaube ihn unter Einstellungen → Datenschutz → Berechtigungen und starte die App neu.</string>
     <string name="overwrite_source_changed">Die Datei wurde inzwischen anderswo geändert. Es wurde nichts ersetzt.</string>
     <string name="overwrite_edit_changed">Du hast inzwischen weiter bearbeitet. Es wurde nichts ersetzt, bitte das Original erneut überschreiben.</string>
     <string name="overwrite_full_quality_hint">Dieses Original lässt sich nicht verlustfrei überschreiben (sehr große Auflösung oder Bitrate, HDR, Motion Photo oder erweiterter Farbraum). Bitte als Kopie speichern.</string>
