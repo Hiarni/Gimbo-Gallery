@@ -256,6 +256,18 @@ open class GalleryOperationsTest {
             assertFalse(TransferController.state.value.interrupted);assertEquals(both,TransferController.state.value.moveSources.map {it.id}.toSet())
         } finally {TransferController.update(before)}
     }
+    // Nach einem Prozessende sind Tausende offen und eine Quelle vielleicht nicht abfragbar (Karte gezogen): die übrigen zählen trotzdem alle
+    @Test fun everyDeletedOriginalIsRememberedHoweverLongTheLookupTakes()=runBlocking {
+        val root=DocumentsContract.buildTreeDocumentUri("luma.test.docs","root");fun uri(id:String)=DocumentsContract.buildDocumentUriUsingTree(root,id).toString()
+        app.getSharedPreferences("gimbo-moved",0).edit().clear().commit()
+        val nodes=(1L..50L).map {originals.documents["copy-$it"]=100+it;TransferNode(uri("gone-$it"),0,"$it.jpg","image/jpeg",0,uri("copy-$it"),removed=true,media=media(it).id)}
+        val unknown=TransferNode("content://luma.gone/document/x",0,"x.jpg","image/jpeg",0,uri("copy-1"),deleting=true,media=media(99).id)
+        originals.onLookup={org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofMillis(100))}
+        try {
+            assertTrue(ResumableTransfer(app) {}.remember(TransferTask(uri("root"),uri("target"),true,(listOf(unknown)+nodes).toMutableList())))
+            assertEquals((1L..50L).associate {media(it).id to media(100+it).id},MovedMedia(app).pending())
+        } finally {originals.onLookup=null;app.getSharedPreferences("gimbo-moved",0).edit().clear().commit()}
+    }
     // Ordner verschieben, Prozessende beim Löschen, dann verwerfen: die Zuordnung der schon gelöschten Originale bleibt
     @Test fun discardingAFolderMoveRemembersAlreadyDeletedOriginals()=runBlocking {
         val root=DocumentsContract.buildTreeDocumentUri("luma.test.docs","root");fun uri(id:String)=DocumentsContract.buildDocumentUriUsingTree(root,id).toString()
@@ -579,12 +591,13 @@ open class GalleryOperationsTest {
         val turned=mutableMapOf<Long,Int>()
         val broken=mutableSetOf<Long>()
         // Dokument-ID → MediaStore-ID, für MediaStore.getMediaUri
-        val documents=mutableMapOf<String,Long>()
+        val documents=mutableMapOf<String,Long>();var onLookup:(()->Unit)?=null
         var newDocuments:Long?=null // ID, unter der neu angelegte Dokumente in der Bibliothek stehen
         val names=mutableMapOf<Long,String>()
         val paths=mutableMapOf<Long,String>()
         override fun call(method:String,arg:String?,extras:android.os.Bundle?):android.os.Bundle? {
             @Suppress("DEPRECATION") val uri=extras?.getParcelable<Uri>("uri") ?: return null
+            onLookup?.invoke()
             return android.os.Bundle().apply {(documents[DocumentsContract.getDocumentId(uri)] ?: newDocuments?.takeIf {DocumentsContract.getDocumentId(uri).startsWith("new-")})?.let {putParcelable("uri",uri(it))}}
         }
         val untaken=mutableSetOf<Long>() // ohne Aufnahmezeit

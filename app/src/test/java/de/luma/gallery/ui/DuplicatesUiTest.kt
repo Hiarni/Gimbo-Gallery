@@ -123,6 +123,45 @@ class DuplicatesUiTest {
         compose.onNodeWithText("Ähnlich 1").performClick();tile("s-1.jpg").performScrollTo().performClick()
         compose.runOnIdle {assertTrue("s-1" in selected);assertEquals(MEDIA_ACTION_LIMIT,selected.size)}
     }
+    // Das Ergebnis kommt aus der Datenbank vor der Mediathek: ohne Favoriten würde der Favorit selbst vorgemerkt
+    @Test fun aFavouriteIsNeverMarkedBeforeTheLibraryIsKnown() {
+        val report=DuplicateReport(listOf(copies("a",DuplicateKind.EXACT,2)),2,0);var selected by mutableStateOf(emptySet<String>())
+        var state by mutableStateOf(GalleryState(duplicateReport=report,loading=true))
+        compose.setContent {LumaTheme(AppSettings()) {DuplicatesScreen(state,selected,{selected=it},{},{_,_->},{},{},{_,_->},{})}}
+        compose.runOnIdle {assertTrue(selected.isEmpty());state=library(report).copy(favorites=setOf("a-1"))}
+        compose.runOnIdle {assertEquals(setOf("a-0"),selected)}
+    }
+    private val best="In allen ähnlichen Gruppen das beste behalten"
+    private val lookalikes get()=DuplicateReport(listOf(copies("s",DuplicateKind.SIMILAR,2),copies("t",DuplicateKind.SIMILAR,2)),4,0)
+    // Misst erst, wenn „gate“ offen ist; das zweite Foto jeder Gruppe ist schärfer
+    private inner class Measured {
+        val gate=kotlinx.coroutines.CompletableDeferred<Unit>();var state by mutableStateOf(library(lookalikes));var selected by mutableStateOf(emptySet<String>())
+        init {
+            compose.setContent {LumaTheme(AppSettings()) {DuplicatesScreen(state,selected,{selected=it},{},{_,_->},{},{},{_,_->},{},
+                score={_,media->gate.await();if(media.id.endsWith("-0")) 1.0 else 90.0})}}
+            compose.onNodeWithText(best).performScrollTo().performClick();compose.waitForIdle()
+        }
+    }
+    @Test fun keepingTheBestLeavesAloneWhatWasDecidedMeanwhile() {
+        val page=Measured()
+        tile("s-0.jpg").performScrollTo().performClick();tile("s-0.jpg").performClick()
+        compose.runOnIdle {assertTrue(page.selected.isEmpty());page.gate.complete(Unit)}
+        compose.waitUntil(5000) {page.selected.isNotEmpty()};compose.runOnIdle {assertEquals(setOf("t-0"),page.selected)}
+    }
+    // Abgebrochen heißt abgebrochen: später darf nicht von selbst Ähnliches markiert werden
+    @Test fun goingBackCancelsTheMeasurementFirst() {
+        val page=Measured();compose.onNodeWithText(best).assertIsNotEnabled()
+        compose.runOnUiThread {compose.activity.onBackPressedDispatcher.onBackPressed()}
+        compose.runOnIdle {assertFalse(compose.activity.isFinishing);page.gate.complete(Unit)}
+        compose.onNodeWithText(best).assertIsEnabled();compose.runOnIdle {assertTrue(page.selected.isEmpty())}
+    }
+    @Test fun aNewScanCancelsTheMeasurement() {
+        val page=Measured()
+        compose.onNodeWithContentDescription("Neu suchen").performClick()
+        compose.runOnIdle {page.state=page.state.copy(duplicateReport=null)}
+        compose.runOnIdle {page.state=library(lookalikes);page.gate.complete(Unit)}
+        compose.onNodeWithText(best).assertIsEnabled();compose.runOnIdle {assertTrue(page.selected.isEmpty())}
+    }
     @Test fun aFilterWithoutResultsIsDropped() {
         var state by mutableStateOf(library(mixed()));var selected by mutableStateOf(emptySet<String>())
         compose.setContent {LumaTheme(AppSettings()) {DuplicatesScreen(state,selected,{selected=it},{},{_,_->},{},{},{_,_->},{})}}

@@ -36,7 +36,8 @@ internal class ResumableTransfer(private val context: Context, private val check
     }
     // Vor dem Verwerfen: schon gelöschte Originale kennt nur noch der Auftrag, auch die beim Prozessende eben gelöschte
     internal suspend fun remember(task: TransferTask): Boolean = withContext(Dispatchers.IO) { runCatching {
-        task.nodes.forEach { if (it.deleting && !it.removed && it.media != null && tools.find(Uri.parse(it.source)) == null) it.removed = true }
+        // Nicht abfragbar (Karte gezogen) heißt unbekannt, die sicher gelöschten zählen trotzdem
+        task.nodes.forEach { node -> if (node.deleting && !node.removed && node.media != null && runCatching { tools.find(Uri.parse(node.source)) == null }.getOrDefault(false)) node.removed = true }
         record(task)
     }.getOrDefault(false) }
     private val moved = HashMap<String, String>()
@@ -48,14 +49,15 @@ internal class ResumableTransfer(private val context: Context, private val check
         return true
     }
     // Das meiste ist schon beim Löschen zugeordnet. Eben geschriebene Kopien liest Android kurz verzögert ein; Ziele außerhalb der Bibliothek
-    // (Cloud) bekommen nie eine ID: deshalb höchstens zwei Sekunden, so lange lässt sich nicht pausieren
+    // (Cloud) bekommen nie eine ID: deshalb jede einmal und dann höchstens zwei Sekunden lang erneut, so lange lässt sich nicht pausieren
     private suspend fun movedIds(task: TransferTask): Map<String, String> {
         val open = task.nodes.filter { it.removed && it.media != null && it.media !in moved }.toMutableList()
+        open.removeAll(::resolve)
         val end = android.os.SystemClock.elapsedRealtime() + 2000
         while (open.isNotEmpty()) {
-            open.removeAll { android.os.SystemClock.elapsedRealtime() < end && resolve(it) }
-            if (open.isEmpty() || android.os.SystemClock.elapsedRealtime() + 400 >= end) break
+            if (android.os.SystemClock.elapsedRealtime() + 400 >= end) break
             delay(400)
+            open.removeAll { android.os.SystemClock.elapsedRealtime() < end && resolve(it) }
         }
         return moved
     }

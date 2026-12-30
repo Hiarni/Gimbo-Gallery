@@ -300,6 +300,22 @@ class SafeReplacementTest {
         assertArrayEquals(newer,provider.file.readBytes());assertArrayEquals(before,provider.created.values.single().readBytes())
         assertEquals(de.luma.gallery.R.string.overwrite_restored_newer,failure());assertEquals(1,provider.inserted.size)
     }
+    // Standort-Freigabe nach dem Abbruch entzogen: Android gibt ein Foto mit Ort nicht mehr im Original heraus
+    @Test fun withoutLocationAccessTheTaskSaysSoAndCanStillBeDiscarded()=runBlocking {
+        val before=provider.file.readBytes();provider.failWrites=2
+        assertTrue(runCatching {SafeReplacement(app).replace(task)}.isFailure)
+        provider.sealed=true
+        assertEquals(de.luma.gallery.R.string.overwrite_location_needed,failure());assertEquals("WRITING",SafeReplacement(app).phase(task.id))
+        var why:SafeReplacement.Restored?=null
+        assertNotNull(SafeReplacement(app).recover(task.id,force=true) {why=it})
+        assertEquals(SafeReplacement.Restored.ACCESS,why);assertArrayEquals(before,provider.created.values.single().readBytes());assertEquals("RESTORED",SafeReplacement(app).phase(task.id))
+    }
+    // Vor dem Ersetzen anderswo gelöscht: es gibt nichts fortzusetzen, der Auftrag endet
+    @Test fun aFileDeletedBeforeItWasReplacedEndsTheTask()=runBlocking {
+        org.robolectric.Shadows.shadowOf(app).grantPermissions(android.Manifest.permission.READ_EXTERNAL_STORAGE,android.Manifest.permission.READ_MEDIA_IMAGES)
+        provider.deleted=true
+        val message=failure();assertEquals(de.luma.gallery.R.string.overwrite_source_missing,message);assertTrue(message in SafeReplacement.finalFailures)
+    }
     // Ein Bruchstück des Ergebnisses ist keine fremde Fassung, auch wenn der Kopf schon lesbar ist
     @Test fun aHalfWrittenResultIsStillReplacedByTheOriginal()=runBlocking {
         val before=provider.file.readBytes();provider.failWrites=2
@@ -369,10 +385,11 @@ class SafeReplacementTest {
         var mime="image/jpeg"
         // Wie auf Geräten: eine gelöschte oder ausgeblendete Datei hat keinen Typ
         override fun getType(uri:Uri)=mime.takeIf {!deleted || uri.path in created}
-        var taken:Long?=null
+        var taken:Long?=null;var sealed=false
         override fun openFile(uri:Uri,mode:String):ParcelFileDescriptor {
             created[uri.path]?.let {return ParcelFileDescriptor.open(it,if(mode.contains('w')) ParcelFileDescriptor.MODE_READ_WRITE or ParcelFileDescriptor.MODE_TRUNCATE else ParcelFileDescriptor.MODE_READ_ONLY)}
             if(deleted) throw java.io.FileNotFoundException(uri.toString())
+            if(sealed && uri.path !in created && uri.getQueryParameter("requireOriginal")=="1") throw UnsupportedOperationException()
             if(denyWrites && mode.contains('w')) throw SecurityException("No write access")
             // Nur Probe auf Schreibrecht, schreibt nichts
             if(mode=="rw") onProbe?.invoke()

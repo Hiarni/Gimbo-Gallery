@@ -62,8 +62,7 @@ class TransferService : Service() {
                     skipped = task.nodes.count { it.skipped && !it.directory }
                     withContext(Dispatchers.IO) { journal.delete(); releaseTransferTarget(this@TransferService, task) }
                 }
-                success = true; message = if (TransferController.state.value.moveSources.isNotEmpty()) strings.getString(R.string.transfer_originals_waiting) else if (skipped > 0) strings.getQuantityString(R.plurals.transfer_skipped, skipped, skipped) else strings.getString(R.string.file_action_done)
-                if (unchanged > 0) message += (if (skipped > 0) " " else ". ") + strings.getQuantityString(R.plurals.transfer_unchanged, unchanged, unchanged)
+                success = true; message = doneMessage(strings, TransferController.state.value.moveSources.isNotEmpty(), skipped, unchanged)
             } catch (e: CancellationException) { throw e }
             catch (e: Exception) { TaskRecovery.automatic(this@TransferService,"transfer",false); message = e.userMessage(strings, R.string.file_action_failed) }
             catch (e:OutOfMemoryError) {TaskRecovery.automatic(this@TransferService,"transfer",false);message=strings.getString(R.string.image_memory_limit)}
@@ -80,5 +79,10 @@ class TransferService : Service() {
     }
     override fun onTimeout(startId: Int, fgsType: Int) { TaskRecovery.automatic(this,"transfer",false); job?.cancel(); stopSelf() }
     override fun onDestroy() { scope.cancel(); wake.release(); super.onDestroy() }
-    companion object { const val START = "de.luma.gallery.TRANSFER"; const val CANCEL = "de.luma.gallery.PAUSE_TRANSFER"; private const val CHANNEL = "luma-transfers"; private const val NOTICE = 2002 }
+    companion object {
+        internal fun doneMessage(strings: android.content.res.Resources, waiting: Boolean, skipped: Int, unchanged: Int) = listOfNotNull(
+            if (waiting) strings.getString(R.string.transfer_originals_waiting) else strings.getString(R.string.file_action_done) + (if (skipped > 0 || unchanged > 0) "." else ""),
+            if (skipped > 0) strings.getQuantityString(R.plurals.transfer_skipped, skipped, skipped) else null,
+            if (unchanged > 0) strings.getQuantityString(R.plurals.transfer_unchanged, unchanged, unchanged) else null).joinToString(" ")
+        const val START = "de.luma.gallery.TRANSFER"; const val CANCEL = "de.luma.gallery.PAUSE_TRANSFER"; private const val CHANNEL = "luma-transfers"; private const val NOTICE = 2002 }
 }

@@ -713,6 +713,8 @@
     <string name="overwrite_review">Replace “%1$s” with the edited version? A local recovery copy protects interrupted writes. Once replacing begins it cannot be cancelled.</string>
     <string name="overwrite_format_hint">Overwriting requires the original file format: JPEG, PNG or MP4. Use a copy for other formats.</string>
     <string name="overwrite_restored_without_access">Without write access the original couldn\'t be written back. It is now a new file in the Gimbo Galerie folder; please delete the incomplete file.</string>
+    <string name="overwrite_source_missing">The original no longer exists and cannot be overwritten.</string>
+    <string name="overwrite_location_needed">Location access is needed to finish, because the photo contains a location. Allow it under Settings → Privacy → Permissions, then resume.</string>
     <string name="overwrite_restored_as_copy">The file was deleted while it was being replaced. Its original was saved again as a new file in the Gimbo Galerie folder.</string>
     <string name="overwrite_restored_card_missing">The file could not be reached, the memory card is probably missing. Its original is now a new file in the Gimbo Galerie folder. If the incomplete file shows up again, please delete it.</string>
     <string name="overwrite_restored_newer">Replacing was interrupted and the file has been edited elsewhere since. That newer version stays, the earlier original is now a new file in the Gimbo Galerie folder.</string>
@@ -978,8 +980,8 @@
         <item quantity="other">%1$d files were already in that folder.</item>
     </plurals>
     <plurals name="transfer_skipped">
-        <item quantity="one">Done. %1$d file no longer existed and was skipped.</item>
-        <item quantity="other">Done. %1$d files no longer existed and were skipped.</item>
+        <item quantity="one">%1$d file no longer existed and was skipped.</item>
+        <item quantity="other">%1$d files no longer existed and were skipped.</item>
     </plurals>
     <string name="pick_title">Choose media</string>
     <string name="pick_wrong_type">That doesn\'t match what the other app asked for</string>

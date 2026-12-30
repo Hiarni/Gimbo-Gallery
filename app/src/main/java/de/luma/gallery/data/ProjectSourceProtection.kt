@@ -62,13 +62,14 @@ internal class ProjectSourceProtection(private val context:Context,private val d
         suspend fun pending():Pair<List<ProjectEntity>,List<Pair<String,String>>> {
             val rows=database.projects().all()
             val changed=rows.mapNotNull {row->
-                val recipe=JSONObject(row.recipeJson)
-                val embedded=redirect(recipe,targets)
+                // Ein unlesbares Rezept darf das Überschreiben nicht aufhalten
+                val recipe=runCatching {JSONObject(row.recipeJson)}.getOrNull()
+                val embedded=recipe!=null && redirect(recipe,targets)
                 if(!same(row.sourceUri) && !embedded) null else row.copy(
                     sourceId=if(same(row.sourceUri)) id else row.sourceId,
                     sourceUri=if(same(row.sourceUri)) target else row.sourceUri,
                     isDemo=if(same(row.sourceUri)) false else row.isDemo,
-                    recipeJson=recipe.toString())
+                    recipeJson=if(embedded) recipe.toString() else row.recipeJson)
             }
             val drafts=prefs.all.entries.filter {it.key.startsWith("videoRecipe:") && it.key!="videoRecipe:${item.id}"}.mapNotNull {(key,value)->
                 val json=runCatching {JSONObject(value as String)}.getOrNull() ?: return@mapNotNull null

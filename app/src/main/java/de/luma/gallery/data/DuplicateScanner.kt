@@ -136,7 +136,7 @@ object DuplicateScanner {
             identity(file)?.let(seen::add) ?: true
         }}
     }
-    suspend fun verify(context:Context,report:DuplicateReport,ids:Set<String>):List<GalleryMedia> = withContext(Dispatchers.IO) {
+    suspend fun verify(context:Context,report:DuplicateReport,ids:Set<String>,identity:(DuplicateFile)->Pair<Long,Long>?={identity(context,it.media)}):List<GalleryMedia> = withContext(Dispatchers.IO) {
         val selected=report.safeSelection(ids)
         // Eine Kopie im Papierkorb bleibt lesbar, läuft aber ab: behalten zählt nur, was außerhalb liegt
         val repository=GalleryRepository(context)
@@ -145,8 +145,11 @@ object DuplicateScanner {
         val touched=report.groups.filter {group->group.files.any {it.media.id in ids}}
         val whole=inParallel(selected,workers(context)) {unchanged(it)}.all {it}
         // Inzwischen anderswo gelöscht: dann zählt das nächste noch vorhandene Exemplar der Gruppe
-        val kept=inParallel(touched,workers(context)) {group->group.files.filter {it.media.id !in ids}.any {file->
-            try {!repository.isTrashed(file.media) && unchanged(file)} catch(e:Exception) {if(e is CancellationException) throw e;false}
+        val kept=inParallel(touched,workers(context)) {group->
+            // Zwei Einträge auf dieselbe Datei sind keine zwei Exemplare
+            val leaving=group.files.filter {it.media.id in ids}.mapNotNull(identity).toSet()
+            group.files.filter {it.media.id !in ids}.any {file->
+            try {!repository.isTrashed(file.media) && identity(file).let {it==null || it !in leaving} && unchanged(file)} catch(e:Exception) {if(e is CancellationException) throw e;false}
         }}.all {it}
         if(changed.isNotEmpty() && !(whole && kept)) throw ChangedException(changed.toList())
         require(whole && kept)

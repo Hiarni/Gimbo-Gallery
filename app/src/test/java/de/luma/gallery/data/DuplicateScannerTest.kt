@@ -88,6 +88,8 @@ class DuplicateScannerTest {
         val three=DuplicateScanner.scan(context,copies,false) {_,_,_->}
         assertEquals(listOf(copies[1]),DuplicateScanner.verify(context,three,setOf("2")))
         trashed.clear();assertEquals(listOf(copies[1]),DuplicateScanner.verify(context,pair,setOf("2")))
+        // Zwei Einträge der Mediathek auf dieselbe Datei: das wäre das einzige Exemplar
+        assertTrue(runCatching {DuplicateScanner.verify(context,pair,setOf("2")) {1L to 7L}}.isFailure)
         // Die erste behaltene Kopie ist anderswo gelöscht, eine weitere passt noch
         missing="1";assertEquals(listOf(copies[2]),DuplicateScanner.verify(context,three,setOf("3")))
         assertTrue(runCatching {DuplicateScanner.verify(context,pair,setOf("2"))}.isFailure)

@@ -68,6 +68,13 @@ class ProjectSourceProtectionTest {
         assertEquals("${app.packageName}.project-sources",Uri.parse(overlays[3]).authority);assertEquals("com.android.providers.downloads.documents",Uri.parse(overlays[4]).authority)
         assertEquals("${app.packageName}.project-sources",repository.find(single)!!.source.uri.authority)
     }
+    @Test fun anUnreadableRecipeDoesNotStopTheOverwrite()=runBlocking {
+        val other=photo().copy(id="x",uri=Uri.parse("content://media/external/images/media/5"))
+        val broken=repository.save(other,"Broken",photo=PhotoRecipe());val good=repository.save(photo(),"Good",photo=PhotoRecipe())
+        database.projects().let {dao->dao.replace(dao.find(broken)!!.copy(recipeJson="{"))}
+        assertTrue(ProjectSourceProtection(app,database).protect(photo(),original,UUID.randomUUID().toString()))
+        assertEquals("{",database.projects().find(broken)!!.recipeJson);assertEquals("${app.packageName}.project-sources",repository.find(good)!!.source.uri.authority)
+    }
     // Verschoben: die Datei hat eine neue ID, Projekt, eingebettete Bilder und begonnene Bearbeitungen finden sie dort wieder
     @Test fun projectsAndDraftsFollowMovedMedia()=runBlocking {
         val old="content://media/external/images/media/1";val new="content://media/external/images/media/7"

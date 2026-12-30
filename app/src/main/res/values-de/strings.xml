@@ -704,6 +704,8 @@
     <string name="overwrite_review">„%1$s“ durch die bearbeitete Version ersetzen? Eine lokale Sicherung schützt bei unterbrochenen Schreibvorgängen. Nach Beginn des Ersetzens ist kein Abbruch möglich.</string>
     <string name="overwrite_format_hint">Überschreiben benötigt das Originalformat: JPEG, PNG oder MP4. Andere Formate bitte als Kopie speichern.</string>
     <string name="overwrite_restored_without_access">Ohne Schreibrecht ließ sich das Original nicht zurückschreiben. Es liegt jetzt als neue Datei im Ordner „Gimbo Galerie“, bitte die unvollständige Datei löschen.</string>
+    <string name="overwrite_source_missing">Das Original ist nicht mehr vorhanden und kann nicht überschrieben werden.</string>
+    <string name="overwrite_location_needed">Zum Fertigstellen fehlt der Standort-Zugriff, weil im Foto ein Ort gespeichert ist. Erlaube ihn unter Einstellungen → Datenschutz → Berechtigungen und setze dann fort.</string>
     <string name="overwrite_restored_as_copy">Die Datei wurde während des Ersetzens gelöscht. Ihr Original wurde als neue Datei im Ordner „Gimbo Galerie“ gespeichert.</string>
     <string name="overwrite_restored_card_missing">Die Datei war nicht erreichbar, vermutlich fehlt die Speicherkarte. Ihr Original liegt jetzt als neue Datei im Ordner „Gimbo Galerie“. Taucht die unvollständige Datei wieder auf, bitte löschen.</string>
     <string name="overwrite_restored_newer">Das Ersetzen war unterbrochen, die Datei wurde danach anderswo bearbeitet. Diese neue Fassung bleibt, das frühere Original liegt als neue Datei im Ordner „Gimbo Galerie“.</string>
@@ -969,8 +971,8 @@
         <item quantity="other">%1$d Dateien lagen schon in diesem Ordner.</item>
     </plurals>
     <plurals name="transfer_skipped">
-        <item quantity="one">Fertig. %1$d Datei war nicht mehr vorhanden und wurde übersprungen.</item>
-        <item quantity="other">Fertig. %1$d Dateien waren nicht mehr vorhanden und wurden übersprungen.</item>
+        <item quantity="one">%1$d Datei war nicht mehr vorhanden und wurde übersprungen.</item>
+        <item quantity="other">%1$d Dateien waren nicht mehr vorhanden und wurden übersprungen.</item>
     </plurals>
     <string name="pick_title">Medien auswählen</string>
     <string name="pick_wrong_type">Das passt nicht zur Anfrage der anderen App</string>
