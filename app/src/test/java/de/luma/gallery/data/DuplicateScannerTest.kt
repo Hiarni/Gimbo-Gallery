@@ -36,7 +36,7 @@ class DuplicateScannerTest {
         val report=DuplicateScanner.scan(RuntimeEnvironment.getApplication(),media+media.first(),false) {_,_,_->}
         assertEquals(4,report.checked);assertEquals(1,report.groups.size);assertEquals(DuplicateKind.EXACT,report.groups.single().kind)
         assertEquals(setOf("a.png","b.png"),report.groups.single().files.map {it.media.id}.toSet())
-        assertEquals(setOf("b.png"),report.exactExtras())
+        assertEquals(listOf("b.png"),report.exactExtras().map {it.media.id})
         val unread=GalleryMedia("gone.png",Uri.fromFile(File(folder,"gone.png")),"gone.png","Camera",0,size=1)
         val skipped=DuplicateScanner.scan(RuntimeEnvironment.getApplication(),media+unread,false) {_,_,_->}
         assertEquals(5,skipped.checked);assertEquals(0,skipped.unavailable)
@@ -149,32 +149,52 @@ class DuplicateScannerTest {
     }
     // Ein Absturz im nativen Decoder beendet den Prozess ohne Ausnahme: der Zwischenstand muss schon vor dem Dekodieren stehen
     @Test fun eachPreviewIsMarkedBeforeItIsDecoded():Unit=runBlocking {
-        val saved=mutableListOf<Pair<String,Boolean>>()
+        val log=java.util.Collections.synchronizedList(mutableListOf<String>())
         val checkpoints=object:DuplicateScanner.Checkpoints {
             override fun file(media:GalleryMedia,original:Boolean)=false to null
             override fun saveFile(media:GalleryMedia,file:DuplicateFile?,original:Boolean) {}
-            override fun visual(digest:String)=false to null
-            override fun saveVisual(digest:String,visual:DuplicateScanner.Visual?) {saved+=digest to (visual!=null)}
+            override fun visual(media:GalleryMedia)=("fertig ${media.id}" in log) to null
+            override fun begin(media:GalleryMedia,alone:Boolean) {log+=(if(alone) "allein" else "beginnt")+" ${media.id}"}
+            override fun saveVisual(media:GalleryMedia,visual:DuplicateScanner.Visual?) {assertNotNull(visual);log+="fertig ${media.id}"}
+            override fun suspects()=setOf(this@DuplicateScannerTest.media[3].uri.toString())
         }
-        DuplicateScanner.scan(RuntimeEnvironment.getApplication(),media.take(1),true,checkpoints) {_,_,_->}
-        assertEquals(listOf(false,true),saved.map {it.second})
-        assertEquals(1,saved.map {it.first}.distinct().size)
+        DuplicateScanner.scan(RuntimeEnvironment.getApplication(),media,true,checkpoints) {_,_,_->}
+        // Was beim letzten Absturz in Arbeit war, kommt zuerst und ganz allein
+        assertEquals(listOf("allein d.png","fertig d.png"),log.take(2))
+        listOf("a.png","c.jpg").forEach {assertTrue(log.toString(),log.indexOf("beginnt $it") in 0 until log.indexOf("fertig $it"))}
+        assertEquals(6,log.size)
+    }
+    // Zwei Einträge der Mediathek für dieselbe Datei: das „Duplikat“ zu löschen nähme das einzige Exemplar
+    @Test fun theSameFileUnderTwoEntriesIsNoDuplicate() {
+        fun file(id:String,hash:String)=DuplicateFile(GalleryMedia(id,Uri.parse("content://media/$id"),"$id.jpg","Camera",0),hash,10)
+        val files=listOf(file("a","1"),file("b","1"),file("c","1"),file("d","2"),file("e","1"))
+        val inode=mapOf("a" to 7L,"b" to 7L,"c" to 8L,"d" to 7L)
+        assertEquals(listOf("a","c","e","d"),DuplicateScanner.separateFiles(files) {file->inode[file.media.id]?.let {1L to it}}.map {it.media.id})
+    }
+    @Test fun theFavoriteThenTheBestPlacedCopyIsKept() {
+        fun file(id:String,folder:String)=DuplicateFile(GalleryMedia(id,Uri.parse("content://media/$id"),"$id.jpg","Camera",0,folder="external_primary/$folder"),"same",10)
+        val report=DuplicateReport(listOf(DuplicateGroup("g",DuplicateKind.EXACT,listOf(file("a","Download/"),file("b","WhatsApp/Media/WhatsApp Images/"),
+            file("c","Android/media/com.whatsapp/WhatsApp/Media/WhatsApp Images/")))),3,0)
+        assertEquals(listOf("b","a"),report.exactExtras().map {it.media.id})
+        assertEquals(listOf("c","b"),report.exactExtras(setOf("a")).map {it.media.id})
     }
     @Test fun timeSliceStartsWithTheFirstItemThatIsNotStoredYet() {
         var now=0L;val budget=SliceBudget(1000) {now}
-        val stored=setOf("a.png","digest-a")
+        val stored=setOf("a.png","c.jpg")
         val saved=mutableListOf<String>()
         val checkpoints=object:DuplicateScanner.Checkpoints {
             override fun file(media:GalleryMedia,original:Boolean)=(media.id in stored) to null
             override fun saveFile(media:GalleryMedia,file:DuplicateFile?,original:Boolean) {saved+=media.id}
-            override fun visual(digest:String)=(digest in stored) to null
-            override fun saveVisual(digest:String,visual:DuplicateScanner.Visual?) {saved+=digest}
+            override fun visual(media:GalleryMedia)=(media.id in stored) to null
+            override fun begin(media:GalleryMedia,alone:Boolean) {}
+            override fun saveVisual(media:GalleryMedia,visual:DuplicateScanner.Visual?) {saved+=media.id}
+            override fun suspects()=emptySet<String>()
         }.counting(budget)
         // Zwischenstände nachladen kostet Zeit, aber keine Scheibe
-        checkpoints.file(media[0],false);checkpoints.visual("digest-a");now=5000
+        checkpoints.file(media[0],false);checkpoints.visual(media[2]);now=5000
         assertFalse(budget.exceeded)
         checkpoints.file(media[1],false);now=5900;assertFalse(budget.exceeded)
-        checkpoints.visual("digest-b");now=6001;assertTrue(budget.exceeded)
+        checkpoints.visual(media[3]);now=6001;assertTrue(budget.exceeded)
         checkpoints.saveFile(media[1],null,false);assertEquals(listOf("b.png"),saved)
     }
 }

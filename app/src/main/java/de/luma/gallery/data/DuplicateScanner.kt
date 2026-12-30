@@ -1,6 +1,7 @@
 package de.luma.gallery.data
 
 import android.Manifest
+import android.app.ActivityManager
 import android.content.Context
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
@@ -10,6 +11,7 @@ import android.graphics.Rect
 import androidx.core.content.ContextCompat
 import de.luma.gallery.model.*
 import kotlinx.coroutines.*
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
@@ -26,65 +28,106 @@ object DuplicateScanner {
     internal interface Checkpoints {
         fun file(media:GalleryMedia,original:Boolean):Pair<Boolean,DuplicateFile?>
         fun saveFile(media:GalleryMedia,file:DuplicateFile?,original:Boolean)
-        fun visual(digest:String):Pair<Boolean,Visual?>
-        fun saveVisual(digest:String,visual:Visual?)
+        fun visual(media:GalleryMedia):Pair<Boolean,Visual?>
+        /** Vor dem Dekodieren vormerken; „alone“: kein anderes Bild ist gleichzeitig in Arbeit. */
+        fun begin(media:GalleryMedia,alone:Boolean)
+        fun saveVisual(media:GalleryMedia,visual:Visual?)
+        /** URIs der Bilder, die beim letzten Absturz gerade in Arbeit waren. */
+        fun suspects():Set<String>
+    }
+    private class Entry(val media:GalleryMedia,var file:DuplicateFile?)
+    private fun workers(context:Context):Int {
+        val cores=Runtime.getRuntime().availableProcessors()
+        return if(context.getSystemService(ActivityManager::class.java)?.isLowRamDevice==true) minOf(2,cores) else cores.coerceIn(1,4)
+    }
+    // Ergebnis in der Reihenfolge der Eingabe. „async“ statt „launch“: ein Abbruch aus „done“ soll die ganze Suche beenden, nicht nur einen Helfer
+    private suspend fun <T,R> inParallel(items:List<T>,workers:Int,done:(Int)->Unit={},work:suspend (T)->R):List<R> = coroutineScope {
+        val results=arrayOfNulls<Any?>(items.size);val next=AtomicInteger();var finished=0;val lock=Any()
+        List(minOf(workers,items.size)) {async(Dispatchers.IO) {
+            while(true) {
+                val index=next.getAndIncrement();if(index>=items.size) break
+                ensureActive();results[index]=work(items[index])
+                synchronized(lock) {ensureActive();done(++finished)}
+            }
+        }}.awaitAll()
+        @Suppress("UNCHECKED_CAST") (results.asList() as List<R>)
     }
     internal suspend fun scan(context:Context,media:List<GalleryMedia>,similar:Boolean,checkpoints:Checkpoints?=null,progress:(Boolean,Int,Int)->Unit):DuplicateReport=withContext(Dispatchers.IO) {
-        val original=originals(context)
-        val sources=media.filter {!it.isVideo}.distinctBy {it.uri}
-        val files=mutableListOf<DuplicateFile>();var unavailable=0;var unique=0
-        // Exakte Duplikate haben dieselbe Größe: Fotos mit einmaliger bekannter Größe muss man nicht lesen
-        val sizes=sources.groupingBy {it.size}.eachCount()
-        sources.forEachIndexed {index,item->
-            ensureActive()
-            if(!similar && item.size>0 && sizes[item.size]==1) {unique++;progress(false,index+1,sources.size);return@forEachIndexed}
+        val original=originals(context);val workers=workers(context)
+        val entries=media.filter {!it.isVideo}.distinctBy {it.uri}.map {Entry(it,null)}
+        var unavailable=0
+        suspend fun read(item:GalleryMedia):DuplicateFile? {
             val cached=checkpoints?.file(item,original)
-            val file=if(cached?.first==true) cached.second else {
-                val checked=try {val (digest,size)=hash(context,item,original);DuplicateFile(item,digest,size)}
-                catch(e:Exception) {if(e is CancellationException) throw e;null}
-                checkpoints?.saveFile(item,checked,original)
-                checked
-            }
-            if(file!=null) files+=file else unavailable++
-            progress(false,index+1,sources.size)
+            if(cached?.first==true) return cached.second
+            val checked=try {val (digest,size)=hash(context,item,original);DuplicateFile(item,digest,size)}
+            catch(e:Exception) {if(e is CancellationException) throw e;null}
+            checkpoints?.saveFile(item,checked,original)
+            return checked
         }
-        val families=files.groupBy {it.sha256}.values.sortedByDescending {it.first().bytes}
-        val groups=mutableListOf<MutableList<DuplicateFile>>()
+        // Gleicher Inhalt heißt gleiche Größe: Fotos mit einmaliger bekannter Größe muss man dafür nicht lesen
+        val sizes=entries.groupingBy {it.media.size}.eachCount()
+        val (single,candidates)=entries.partition {it.media.size>0 && sizes[it.media.size]==1}
+        inParallel(candidates,workers,{progress(false,it,candidates.size)}) {read(it.media)}.forEachIndexed {index,file->candidates[index].file=file;if(file==null) unavailable++}
+        val unread=unavailable
+        val alone=single.toHashSet()
+        val families=entries.filter {it in alone || it.file!=null}.groupBy {it.file?.sha256 ?: it.media.uri.toString()}.values.sortedByDescending {it.first().file?.bytes ?: it.first().media.size}
+        val groups=mutableListOf<MutableList<Entry>>()
         if(similar) {
-            val tree=VisualTree()
+            fun visual(item:GalleryMedia,alone:Boolean):Visual? {
+                val cached=checkpoints?.visual(item)
+                if(cached?.first==true) return cached.second
+                // Ein Absturz im nativen Decoder beendet den Prozess ohne Ausnahme: was gerade in Arbeit ist, muss vorher feststehen
+                checkpoints?.begin(item,alone)
+                val checked=try {
+                    val image=PhotoEngine.decode(context,item.uri,96)
+                    try {fingerprint(image)} finally {image.recycle()}
+                } catch(_:Exception) {null}
+                checkpoints?.saveVisual(item,checked)
+                return checked
+            }
+            // Verdächtige nach einem Absturz einzeln: nur das Bild, das allein wieder abstürzt, wird übersprungen, nicht seine Nachbarn
+            val suspects=checkpoints?.suspects().orEmpty()
+            if(suspects.isNotEmpty()) families.forEach {family->ensureActive();family.first().media.let {if(it.uri.toString() in suspects) visual(it,true)}}
+            val visuals=inParallel(families,workers,{progress(true,it,families.size)}) {visual(it.first().media,false)}
+            // Erste Bilder der bisherigen Gruppen; der Vergleich zweier Prüfwerte kostet fast nichts, ein Suchbaum war bei diesem Radius langsamer
+            val hashes=LongArray(families.size);val heads=ArrayList<Pair<Visual,Int>>()
             families.forEachIndexed {index,family->
                 ensureActive()
-                val digest=family.first().sha256
-                val cached=checkpoints?.visual(digest)
-                val visual=if(cached?.first==true) cached.second else {
-                    // Erst als „nicht lesbar“ vormerken: stürzt der native Decoder ab, überspringt der nächste Lauf dieses Bild, statt wieder daran zu sterben
-                    checkpoints?.saveVisual(digest,null)
-                    val checked=try {
-                        val image=PhotoEngine.decode(context,family.first().media.uri,96)
-                        try {fingerprint(image)} finally {image.recycle()}
-                    } catch(e:Exception) {if(e is CancellationException) throw e;null}
-                    checkpoints?.saveVisual(digest,checked)
-                    checked
-                }
-                if(visual==null) unavailable+=family.size
-                val match=visual?.let {tree.matches(it.hash,RADIUS).firstOrNull {candidate->looksSimilar(it,candidate.visual)}}
-                if(match!=null) groups[match.group].addAll(family)
-                else {val group=groups.size;groups+=family.toMutableList();if(visual!=null) tree.add(visual,group)}
-                progress(true,index+1,families.size)
+                val own=visuals[index]
+                if(own==null) unavailable+=family.size
+                var match=-1
+                if(own!=null) for(k in heads.indices) if(java.lang.Long.bitCount(hashes[k] xor own.hash)<=RADIUS && looksSimilar(own,heads[k].first)) {match=heads[k].second;break}
+                if(match>=0) groups[match].addAll(family)
+                else {if(own!=null) {hashes[heads.size]=own.hash;heads+=own to groups.size};groups+=family.toMutableList()}
             }
+            // Vor dem Löschen wird der Inhalt noch einmal verglichen: dafür braucht jedes Mitglied einer Gruppe seinen Prüfwert
+            val missing=groups.filter {it.size>=2}.flatten().filter {it.file==null}
+            inParallel(missing,workers,{progress(true,families.size+it,families.size+missing.size)}) {read(it.media)}.forEachIndexed {index,file->missing[index].file=file}
+            groups.filter {it.size>=2}.forEach {group->unavailable+=group.count {it.file==null};group.removeAll {it.file==null}}
         } else families.forEach {groups+=it.toMutableList()}
-        val result=groups.filter {it.size>=2}.map {group->
-            val sorted=group.sortedWith(compareByDescending<DuplicateFile> {it.bytes}.thenBy {it.media.timestamp}.thenBy {it.media.id})
-            DuplicateGroup(sorted.first().media.id,if(group.map {it.sha256}.distinct().size==1) DuplicateKind.EXACT else DuplicateKind.SIMILAR,sorted)
+        val result=groups.filter {it.size>=2}.mapNotNull {group->
+            ensureActive()
+            val sorted=separateFiles(group.mapNotNull {it.file}) {identity(context,it.media)}.sortedWith(compareByDescending<DuplicateFile> {it.bytes}.thenBy {it.media.timestamp}.thenBy {it.media.id})
+            if(sorted.size<2) null else DuplicateGroup(sorted.first().media.id,if(sorted.map {it.sha256}.distinct().size==1) DuplicateKind.EXACT else DuplicateKind.SIMILAR,sorted)
         }.sortedWith(compareBy<DuplicateGroup> {it.kind}.thenByDescending {it.files.size})
-        DuplicateReport(result,files.size+unique,unavailable,original)
+        DuplicateReport(result,entries.size-unread,unavailable,original)
+    }
+    // Zwei Einträge der Mediathek können auf dieselbe Datei zeigen: „eine Kopie“ zu löschen nähme dann das einzige Exemplar
+    private fun identity(context:Context,media:GalleryMedia):Pair<Long,Long>? = try {
+        context.contentResolver.openFileDescriptor(media.uri,"r")?.use {source->android.system.Os.fstat(source.fileDescriptor).let {it.st_dev to it.st_ino}}?.takeIf {it.second!=0L}
+    } catch(_:Exception) {null}
+    internal fun separateFiles(files:List<DuplicateFile>,identity:(DuplicateFile)->Pair<Long,Long>?):List<DuplicateFile> {
+        val seen=HashSet<Pair<Long,Long>>()
+        return files.groupBy {it.sha256}.values.flatMap {same->if(same.size<2) same else same.filter {file->
+            identity(file)?.let(seen::add) ?: true
+        }}
     }
     suspend fun verify(context:Context,report:DuplicateReport,ids:Set<String>):List<GalleryMedia> = withContext(Dispatchers.IO) {
         val selected=report.safeSelection(ids)
         // Eine Kopie im Papierkorb bleibt lesbar, läuft aber ab: behalten zählt nur, was außerhalb liegt
         val repository=GalleryRepository(context)
         val keepers=report.groups.filter {group->group.files.any {it.media.id in ids}}.map {group->group.files.first {it.media.id !in ids && !repository.isTrashed(it.media)}}
-        for(file in selected+keepers) require(hash(context,file.media,report.original).first==file.sha256)
+        inParallel(selected+keepers,workers(context)) {file->require(hash(context,file.media,report.original).first==file.sha256)}
         selected.map {it.media}
     }
     // Perceptual hash (DCT of a 32×32 grey image) plus a 9×8 colour thumbnail; both are box-averaged so small previews do not alias.
@@ -113,31 +156,5 @@ object DuplicateScanner {
             for(shift in listOf(0,8,16)) {val delta=(a.pixels[i] ushr shift and 255)-(b.pixels[i] ushr shift and 255);error+=delta*delta}
         }
         return sqrt(error/(a.pixels.size*3))<=20
-    }
-    private class VisualTree {
-        data class Entry(val visual:Visual,val group:Int)
-        class Node(val hash:Long,val entries:MutableList<Entry>,val children:MutableMap<Int,Node> = mutableMapOf())
-        var root:Node?=null
-        fun add(visual:Visual,group:Int) {
-            val entry=Entry(visual,group);val first=root
-            if(first==null) {root=Node(visual.hash,mutableListOf(entry));return}
-            var node:Node=first
-            while(true) {
-                val distance=java.lang.Long.bitCount(node.hash xor visual.hash)
-                if(distance==0) {node.entries+=entry;return}
-                val child=node.children[distance]
-                if(child==null) {node.children[distance]=Node(visual.hash,mutableListOf(entry));return}
-                node=child
-            }
-        }
-        fun matches(hash:Long,radius:Int):List<Entry> {
-            val found=mutableListOf<Entry>();val queue=ArrayDeque<Node>();root?.let {queue.add(it)}
-            while(queue.isNotEmpty()) {
-                val node=queue.removeFirst();val distance=java.lang.Long.bitCount(node.hash xor hash)
-                if(distance<=radius) found+=node.entries
-                node.children.forEach {(edge,child)->if(edge in distance-radius..distance+radius) queue.add(child)}
-            }
-            return found
-        }
     }
 }

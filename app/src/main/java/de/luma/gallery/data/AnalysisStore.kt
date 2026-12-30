@@ -30,15 +30,22 @@ internal class AnalysisStore(context:Context):AutoCloseable {
             open?.takeIf {it.first==path}?.second ?: Database(context).also {open?.second?.close();open=path to it}
         }
     }
-    private class Database(context:Context):SQLiteOpenHelper(context.applicationContext,"gimbo-analysis.db",null,1) {
+    private class Database(context:Context):SQLiteOpenHelper(context.applicationContext,"gimbo-analysis.db",null,2) {
+    init {setWriteAheadLoggingEnabled(true)} // viele kleine Schreibvorgänge während der Suche, dazu parallele Leser
     override fun onCreate(db:SQLiteDatabase) {
         db.execSQL("CREATE TABLE jobs (kind TEXT PRIMARY KEY, id TEXT NOT NULL, similar INTEGER NOT NULL, archived INTEGER NOT NULL, status TEXT NOT NULL, comparing INTEGER NOT NULL, done INTEGER NOT NULL, total INTEGER NOT NULL, error TEXT, result TEXT)")
         db.execSQL("CREATE TABLE sources (job TEXT NOT NULL, position INTEGER NOT NULL, media TEXT NOT NULL, PRIMARY KEY(job, position))")
         db.execSQL("CREATE TABLE checkpoints (job TEXT NOT NULL, phase TEXT NOT NULL, key TEXT NOT NULL, value TEXT, PRIMARY KEY(job, phase, key))")
         db.execSQL("CREATE TABLE groups_found (job TEXT NOT NULL, position INTEGER NOT NULL, id TEXT NOT NULL, kind TEXT NOT NULL, PRIMARY KEY(job, position))")
         db.execSQL("CREATE TABLE members_found (job TEXT NOT NULL, group_position INTEGER NOT NULL, position INTEGER NOT NULL, value TEXT NOT NULL, PRIMARY KEY(job, group_position, position))")
+        createPrints(db)
     }
-    override fun onUpgrade(db:SQLiteDatabase,oldVersion:Int,newVersion:Int)=error("Unsupported analysis database version")
+    // Bleibt über die einzelne Suche hinaus: ein unverändertes Foto muss man nicht bei jeder Suche wieder lesen
+    private fun createPrints(db:SQLiteDatabase)=db.execSQL("CREATE TABLE prints (phase TEXT NOT NULL, key TEXT NOT NULL, value TEXT NOT NULL, PRIMARY KEY(phase, key))")
+    override fun onUpgrade(db:SQLiteDatabase,oldVersion:Int,newVersion:Int) {
+        // Bildprüfwerte hingen bis Version 1 am Inhalt statt am Foto; eine unterbrochene Suche berechnet sie neu
+        if(oldVersion<2) {createPrints(db);db.execSQL("DELETE FROM checkpoints WHERE phase='visual'")}
+    }
     }
     fun task(kind:AnalysisKind):AnalysisTask? = readableDatabase.query("jobs",null,"kind=?",arrayOf(kind.name),null,null,null).use { c ->
         if(!c.moveToFirst()) null else AnalysisTask(c.getString(c.getColumnIndexOrThrow("id")),kind,c.getInt(c.getColumnIndexOrThrow("similar"))!=0,
@@ -56,13 +63,16 @@ internal class AnalysisStore(context:Context):AutoCloseable {
                 put("status",task.status.name);put("comparing",0);put("done",0);put("total",media.size)
             })
             media.forEachIndexed {index,item->writableDatabase.insertOrThrow("sources",null,ContentValues().apply {
-                put("job",task.id);put("position",index);put("media",RecipeJson.media(item).toString())
+                put("job",task.id);put("position",index);put("media",json(item).toString())
             })}
         }
         return task
     }
+    // Ordner für die Anzeige, Änderungszeit und Drehung für die gemerkten Prüfwerte
+    private fun json(media:GalleryMedia)=RecipeJson.media(media).put("folder",media.folder).put("modified",media.dateModified).put("orientation",media.orientation)
+    private fun media(json:JSONObject)=RecipeJson.readMedia(json).let {it.copy(folder=json.optString("folder",it.album),dateModified=json.optLong("modified"),orientation=json.optInt("orientation"))}
     fun sources(task:AnalysisTask):List<GalleryMedia> = readableDatabase.query("sources",arrayOf("media"),"job=?",arrayOf(task.id),null,null,"position").use { c ->
-        buildList {while(c.moveToNext()) add(RecipeJson.readMedia(JSONObject(c.getString(0))))}
+        buildList {while(c.moveToNext()) add(media(JSONObject(c.getString(0))))}
     }
     fun clear(kind:AnalysisKind)=transaction {clearRows(kind)}
     private fun clearRows(kind:AnalysisKind) {
@@ -91,25 +101,50 @@ internal class AnalysisStore(context:Context):AutoCloseable {
             writableDatabase.delete("checkpoints","job=? AND phase=? AND key=?",arrayOf(task.id,phase,key));throw e
         }
     }
+    // Ohne bekannte Änderungszeit oder Größe ließe sich ein geändertes Foto nicht erkennen: dann gilt der Prüfwert nur für diese Suche
+    private fun printKey(media:GalleryMedia)=if(media.dateModified>0 && media.size>0) "${media.uri}|${TileCache.stamp(media)}" else null
+    private fun print(phase:String,media:GalleryMedia):JSONObject? = printKey(media)?.let {key->readableDatabase.query("prints",arrayOf("value"),"phase=? AND key=?",arrayOf(phase,key),null,null,null).use {c->
+        if(c.moveToFirst()) JSONObject(c.getString(0)) else null
+    }}
+    private fun savePrint(phase:String,media:GalleryMedia,value:JSONObject) {
+        val key=printKey(media) ?: return
+        writableDatabase.insertWithOnConflict("prints",null,ContentValues().apply {put("phase",phase);put("key",key);put("value",value.toString())},SQLiteDatabase.CONFLICT_REPLACE)
+    }
+    private fun prunePrints(task:AnalysisTask) {
+        val current=sources(task).mapNotNullTo(HashSet(),::printKey)
+        val gone=readableDatabase.rawQuery("SELECT DISTINCT key FROM prints",null).use {c->buildList {while(c.moveToNext()) c.getString(0).let {if(it !in current) add(it)}}}
+        gone.forEach {writableDatabase.delete("prints","key=?",arrayOf(it))}
+    }
+    fun forgetPrints() {writableDatabase.delete("prints",null,null)}
     fun checkpoints(task:AnalysisTask)=object:DuplicateScanner.Checkpoints {
         private fun phase(original:Boolean)=if(original) "hash-original" else "hash"
         override fun file(media:GalleryMedia,original:Boolean):Pair<Boolean,DuplicateFile?> {
-            val cached=checkpoint(task,phase(original),media.uri.toString())
+            val cached=checkpoint(task,phase(original),media.uri.toString()).takeIf {it.first} ?: print(phase(original),media).let {(it!=null) to it}
             return cached.first to cached.second?.let {DuplicateFile(media,it.getString("hash"),it.getLong("bytes"))}
         }
-        override fun saveFile(media:GalleryMedia,file:DuplicateFile?,original:Boolean)=saveCheckpoint(task,phase(original),media.uri.toString(),file?.let {
-            JSONObject().put("hash",it.sha256).put("bytes",it.bytes)
-        })
-        override fun visual(digest:String):Pair<Boolean,DuplicateScanner.Visual?> {
-            val cached=checkpoint(task,"visual",digest)
-            // Fingerprints from before version 2 used a coarser hash and must be computed again
-            if(cached.first && cached.second?.optInt("v")!=2 && cached.second!=null) return false to null
+        override fun saveFile(media:GalleryMedia,file:DuplicateFile?,original:Boolean) {
+            val value=file?.let {JSONObject().put("hash",it.sha256).put("bytes",it.bytes)}
+            if(value!=null && printKey(media)!=null) savePrint(phase(original),media,value) else saveCheckpoint(task,phase(original),media.uri.toString(),value)
+        }
+        override fun visual(media:GalleryMedia):Pair<Boolean,DuplicateScanner.Visual?> {
+            val own=checkpoint(task,"visual",media.uri.toString())
+            // Allein in Arbeit und trotzdem abgestürzt: dieses Bild überspringen; waren mehrere in Arbeit, ist noch keines schuld
+            when(own.second?.optString("busy")) {"alone"->return true to null;"many"->return false to null}
+            val cached=own.takeIf {it.first} ?: print("visual",media).let {(it!=null) to it}
             return cached.first to cached.second?.let {v->val pixels=v.getJSONArray("pixels");require(pixels.length()==72)
                 DuplicateScanner.Visual(v.getLong("hash"),v.getDouble("ratio").toFloat(),IntArray(72) {pixels.getInt(it)})}
         }
-        override fun saveVisual(digest:String,visual:DuplicateScanner.Visual?)=saveCheckpoint(task,"visual",digest,visual?.let {
-            JSONObject().put("v",2).put("hash",it.hash).put("ratio",it.ratio).put("pixels",JSONArray(it.pixels.toList()))
-        })
+        override fun begin(media:GalleryMedia,alone:Boolean)=saveCheckpoint(task,"visual",media.uri.toString(),JSONObject().put("busy",if(alone) "alone" else "many"))
+        override fun saveVisual(media:GalleryMedia,visual:DuplicateScanner.Visual?) {
+            val value=visual?.let {JSONObject().put("hash",it.hash).put("ratio",it.ratio).put("pixels",JSONArray(it.pixels.toList()))}
+            if(value!=null && printKey(media)!=null) {
+                savePrint("visual",media,value)
+                writableDatabase.delete("checkpoints","job=? AND phase='visual' AND key=?",arrayOf(task.id,media.uri.toString()))
+            } else saveCheckpoint(task,"visual",media.uri.toString(),value)
+        }
+        override fun suspects():Set<String> = readableDatabase.query("checkpoints",arrayOf("key"),"job=? AND phase='visual' AND value LIKE ?",arrayOf(task.id,"%\"busy\":\"many\"%"),null,null,null).use {c->
+            buildSet {while(c.moveToNext()) add(c.getString(0))}
+        }
     }
     private fun writeGroups(task:AnalysisTask,report:DuplicateReport) {
         writableDatabase.delete("groups_found","job=?",arrayOf(task.id));writableDatabase.delete("members_found","job=?",arrayOf(task.id))
@@ -119,14 +154,14 @@ internal class AnalysisStore(context:Context):AutoCloseable {
         writableDatabase.insertOrThrow("groups_found",null,ContentValues().apply {put("job",task.id);put("position",position);put("id",group.id);put("kind",group.kind.name)})
         group.files.forEachIndexed {index,file->writableDatabase.insertOrThrow("members_found",null,ContentValues().apply {
             put("job",task.id);put("group_position",position);put("position",index)
-            put("value",JSONObject().put("media",RecipeJson.media(file.media)).put("hash",file.sha256).put("bytes",file.bytes).toString())
+            put("value",JSONObject().put("media",json(file.media)).put("hash",file.sha256).put("bytes",file.bytes).toString())
         })}
     }
     // Gruppen mit ihrer Position; Lücken in den Positionen (nach dem Entfernen) sind erlaubt, sie bestimmen nur die Reihenfolge
     private fun readGroups(task:AnalysisTask):List<Pair<Int,DuplicateGroup>> {
         val members=readableDatabase.query("members_found",arrayOf("group_position","value"),"job=?",arrayOf(task.id),null,null,"group_position, position").use {c->
             val byGroup=HashMap<Int,MutableList<DuplicateFile>>()
-            while(c.moveToNext()) {val f=JSONObject(c.getString(1));byGroup.getOrPut(c.getInt(0)) {ArrayList()}+=DuplicateFile(RecipeJson.readMedia(f.getJSONObject("media")),f.getString("hash"),f.getLong("bytes"))}
+            while(c.moveToNext()) {val f=JSONObject(c.getString(1));byGroup.getOrPut(c.getInt(0)) {ArrayList()}+=DuplicateFile(media(f.getJSONObject("media")),f.getString("hash"),f.getLong("bytes"))}
             byGroup
         }
         return readableDatabase.query("groups_found",arrayOf("position","id","kind"),"job=?",arrayOf(task.id),null,null,"position").use {c->buildList {
@@ -137,7 +172,7 @@ internal class AnalysisStore(context:Context):AutoCloseable {
     fun complete(task:AnalysisTask,report:DuplicateReport?=null) = transaction {
         val current=task(task.kind)
         if(current?.id!=task.id || !current.active) return@transaction
-        if(report!=null) writeGroups(task,report)
+        if(report!=null) {writeGroups(task,report);prunePrints(task)}
         writableDatabase.update("jobs",ContentValues().apply {
             put("status",AnalysisStatus.COMPLETE.name);putNull("error")
             put("result",report?.let(::result))

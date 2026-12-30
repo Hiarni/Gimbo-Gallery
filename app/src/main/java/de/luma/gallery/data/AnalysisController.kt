@@ -61,6 +61,8 @@ object AnalysisController {
     suspend fun removeDuplicateMembers(context:Context,ids:Set<String>)=mutex.withLock {withContext(Dispatchers.IO) {
         if(AnalysisStore(context).use {it.removeMembers(AnalysisKind.DUPLICATES,ids)}) {revision.incrementAndGet();changed()}
     }}
+    /** Gemerkte Prüfwerte verwerfen: eine Datei hat sich trotz gleicher Größe und Änderungszeit geändert. */
+    suspend fun forgetPrints(context:Context)=withContext(Dispatchers.IO) {AnalysisStore(context).use {it.forgetPrints()}}
     internal fun continueLater(context:Context,task:AnalysisTask)=enqueue(context,task,ExistingWorkPolicy.APPEND_OR_REPLACE)
     fun observe(context:Context,kind:AnalysisKind):Flow<AnalysisSnapshot> {
         var last:AnalysisSnapshot?=null
@@ -90,15 +92,15 @@ object AnalysisController {
 }
 
 // Die Zeitscheibe zählt erst ab dem ersten noch nicht gespeicherten Eintrag: das Nachladen der Zwischenstände (beim Vergleich
-// samt Neuaufbau des Suchbaums) dauert bei großen Bibliotheken selbst Minuten und dürfte sonst jede Scheibe ohne Fortschritt aufbrauchen
+// samt neuer Gruppierung) dauert bei großen Bibliotheken selbst Minuten und dürfte sonst jede Scheibe ohne Fortschritt aufbrauchen
 internal class SliceBudget(private val limit:Long,private val clock:()->Long=SystemClock::elapsedRealtime) {
-    private var started:Long?=null
-    fun fresh() {if(started==null) started=clock()}
+    @Volatile private var started:Long?=null
+    @Synchronized fun fresh() {if(started==null) started=clock()}
     val exceeded get()=started?.let {clock()-it>limit}==true
 }
 internal fun DuplicateScanner.Checkpoints.counting(budget:SliceBudget):DuplicateScanner.Checkpoints=object:DuplicateScanner.Checkpoints by this {
     override fun file(media:GalleryMedia,original:Boolean)=this@counting.file(media,original).also {if(!it.first) budget.fresh()}
-    override fun visual(digest:String)=this@counting.visual(digest).also {if(!it.first) budget.fresh()}
+    override fun visual(media:GalleryMedia)=this@counting.visual(media).also {if(!it.first) budget.fresh()}
 }
 
 class AnalysisWorker(context:Context,params:WorkerParameters):CoroutineWorker(context,params) {
