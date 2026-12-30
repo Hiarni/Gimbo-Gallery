@@ -136,9 +136,10 @@ internal fun MonthOverview(tiles: List<MonthTile>, revision: Long, state: LazyGr
             ?: visible.firstOrNull()
         return (hit?.key as? String)?.removePrefix("month:") ?: currentEntries.firstNotNullOfOrNull { (it as? TileEntry)?.tile?.key }
     }
-    LazyVerticalGrid(GridCells.Adaptive(96.dp), state = state, contentPadding = PaddingValues(12.dp, 0.dp, 12.dp, 16.dp),
+    Box(modifier.fillMaxSize()) {
+        LazyVerticalGrid(GridCells.Adaptive(96.dp), state = state, contentPadding = PaddingValues(12.dp, 0.dp, 12.dp, 16.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
-        modifier = modifier.fillMaxSize().testTag("month_overview").semantics { contentDescription = strings.getString(R.string.month_overview) }.pointerInput(Unit) {
+        modifier = Modifier.fillMaxSize().testTag("month_overview").semantics { contentDescription = strings.getString(R.string.month_overview) }.pointerInput(Unit) {
             awaitEachGesture {
                 awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
                 var scale = 1f
@@ -168,5 +169,7 @@ internal fun MonthOverview(tiles: List<MonthTile>, revision: Long, state: LazyGr
                 }
             }
         }
+    }
+        FastScroller(state, Modifier.align(androidx.compose.ui.Alignment.TopEnd))
     }
 }

@@ -195,7 +195,8 @@ fun TrashScreen(media: List<TrashMedia>, loading: Boolean, error: String?, acces
                     val soon = if (sort == TrashSort.EXPIRES) sorted.filter { expiresSoon(dueOf[it.media.id], now) } else emptyList()
                     val groups = if (soon.isEmpty()) listOf(null to sorted) else listOf(strings.getString(R.string.trash_sort_expires) to soon,
                         strings.getString(R.string.trash_later) to sorted.drop(soon.size)).filter { it.second.isNotEmpty() }
-                    if (viewColumns == 1) LazyColumn(Modifier.weight(1f).then(pinchModifier).testTag("trash_list"), listState, contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
+                    if (viewColumns == 1) Box(Modifier.weight(1f)) {
+                        LazyColumn(Modifier.fillMaxSize().then(pinchModifier).testTag("trash_list"), listState, contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         item(key = "notice") { notice() }
                         groups.forEach { (title, items) ->
@@ -204,7 +205,10 @@ fun TrashScreen(media: List<TrashMedia>, loading: Boolean, error: String?, acces
                                 TrashRow(item.media, dueOf[item.media.id], item.expiresAt, retention.deadline(item.media), now, item.media.id in selectedSet, selecting, !busy, { tap(item.media) }) { toggle(item.media) }
                             }
                         }
-                    } else LazyVerticalGrid(GridCells.Adaptive(TRASH_TILE[viewColumns] ?: 112.dp), Modifier.weight(1f).then(pinchModifier).testTag("trash_grid"), gridState,
+                    }
+                        FastScroller(listState, Modifier.align(Alignment.TopEnd))
+                    } else Box(Modifier.weight(1f)) {
+                        LazyVerticalGrid(GridCells.Adaptive(TRASH_TILE[viewColumns] ?: 112.dp), Modifier.fillMaxSize().then(pinchModifier).testTag("trash_grid"), gridState,
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp),
                         verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         item(key = "notice", span = { GridItemSpan(maxLineSpan) }) { notice() }
@@ -214,6 +218,8 @@ fun TrashScreen(media: List<TrashMedia>, loading: Boolean, error: String?, acces
                                 TrashTile(item.media, dueOf[item.media.id], now, item.media.id in selectedSet, selecting, viewColumns, !busy, { tap(item.media) }) { toggle(item.media) }
                             }
                         }
+                    }
+                        FastScroller(gridState, Modifier.align(Alignment.TopEnd))
                     }
                     if (selecting) Surface(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = if (low) 4.dp else 8.dp).snackbarClearance(), shape = RoundedCornerShape(28.dp),
                         color = MaterialTheme.colorScheme.surfaceContainer, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {

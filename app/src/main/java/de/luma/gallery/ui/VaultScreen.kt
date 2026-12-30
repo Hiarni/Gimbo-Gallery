@@ -176,7 +176,9 @@ fun VaultScreen(library:List<GalleryMedia>,initialSources:List<GalleryMedia>,onB
             }
             (error?:state.error)?.let {Text(it,Modifier.padding(16.dp),color=MaterialTheme.colorScheme.error)}
             if(state.items.isEmpty()) Text(strings.getString(R.string.vault_empty),Modifier.padding(24.dp))
-            LazyVerticalGrid(GridCells.Adaptive(108.dp),Modifier.weight(1f),contentPadding=PaddingValues(12.dp),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+            val vaultGrid=androidx.compose.foundation.lazy.grid.rememberLazyGridState()
+            Box(Modifier.weight(1f)) {
+                LazyVerticalGrid(GridCells.Adaptive(108.dp),Modifier.fillMaxSize(),vaultGrid,contentPadding=PaddingValues(12.dp),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                 items(state.items,key={it.id}) {item->
                     Box(Modifier.aspectRatio(1f).clip(RoundedCornerShape(18.dp)).combinedClickable(onLongClick={if(!state.running) selected=selected+item.id}) {
                         if(selected.isEmpty()) viewedId=item.id else selected=if(item.id in selected) selected-item.id else selected+item.id
@@ -186,6 +188,8 @@ fun VaultScreen(library:List<GalleryMedia>,initialSources:List<GalleryMedia>,onB
                         if(item.media.isVideo) Icon(LumaIcons.PlayArrow,strings.getString(R.string.videos),Modifier.align(Alignment.BottomStart).padding(8.dp),tint=androidx.compose.ui.graphics.Color.White)
                     }
                 }
+            }
+                FastScroller(vaultGrid,Modifier.align(Alignment.TopEnd))
             }
             // Umbrechende Leiste statt seitlich scrollender: auf Deutsch rutschte „Löschen“ sonst aus dem Bild
             if(chosen.isNotEmpty()) Surface(Modifier.fillMaxWidth().padding(12.dp),shape=RoundedCornerShape(24.dp),color=MaterialTheme.colorScheme.surfaceContainer) {Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {

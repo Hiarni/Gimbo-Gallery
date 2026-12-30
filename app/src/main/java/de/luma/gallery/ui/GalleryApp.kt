@@ -21,9 +21,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
 import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.selected
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
@@ -726,8 +723,8 @@ fun GalleryApp(vm: GalleryViewModel) {
                     }
                 },
                 bottomBar = {
-                    // Ohne untere Navigation übernimmt die Leiste selbst den Abstand zu den Systemtasten
-                    Column((if(wide && !fullScreen) Modifier.navigationBarsPadding() else Modifier).onSizeChanged { bottomBarHeight = it.height }) {
+                    // Hält auf jeder Seite den Abstand zu den Systemtasten, auch ohne sichtbare Leiste; Vollbild regelt ihn selbst
+                    Column(Modifier.onSizeChanged { bottomBarHeight = it.height }.then(if(!fullScreen) Modifier.navigationBarsPadding() else Modifier)) {
                     if(!filesOpen && !vaultOpen && !duplicatesOpen && !creativeOpen && !fullScreen && reviewIds==null && collageIds==null) GalleryTasks(state,transfer,vm,
                         onFiles={trashOpen=false;filesOpen=true},onDuplicates={duplicatesOpen=true},onMoods={creativeOpen=true},onVault={vaultSources=emptyList();vaultOpen=true},onCloud={trashOpen=false;if(projectsOpen) {projectsOpen=false;vm.closeEditor()};settingsOpen=true})
                     if (navShown) Column {
@@ -770,10 +767,12 @@ fun GalleryApp(vm: GalleryViewModel) {
                 val fade=remember {androidx.compose.animation.core.Animatable(1f)}
                 var lastPage by remember {mutableStateOf(shownPage)}
                 LaunchedEffect(shownPage) {if(lastPage!=shownPage) {lastPage=shownPage;fade.snapTo(0f)};if(fade.value<1f) fade.animateTo(1f,androidx.compose.animation.core.tween(180))}
+                // Gemessene Höhe statt „consumeWindowInsets(padding)“: der Scaffold gibt immer dasselbe Objekt weiter, nach dem Wechsel auf eine
+                // Seite ohne Leiste galt der Abstand dort weiter als erledigt und Knöpfe rutschten unter die Systemtasten
                 // Die seitliche Leiste reicht bis an den unteren Rand, nur ihr Inhalt hält Abstand
                 Row(Modifier.fillMaxSize()) {
                 if(wide && navShown) GalleryRail(if(settingsOpen || filter==MediaFilter.FAVORITES) -1 else page,padding.calculateBottomPadding(),settingsOpen,{if(!settingsOpen) tick();settingsOpen=true},::switchTo)
-                Box(Modifier.weight(1f).graphicsLayer {alpha=if(lastPage!=shownPage) 0f else fade.value}.padding(padding).consumeWindowInsets(padding).then(if (!fullScreen) Modifier.statusBarsPadding().then(if(wide && navShown) Modifier.consumeWindowInsets(WindowInsets.safeDrawing.only(WindowInsetsSides.Start)) else Modifier).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)).then(if(projectsOpen || filesOpen || trashOpen) Modifier.navigationBarsPadding() else Modifier) else Modifier).fillMaxSize()) {
+                Box(Modifier.weight(1f).graphicsLayer {alpha=if(lastPage!=shownPage) 0f else fade.value}.padding(padding).consumeWindowInsets(WindowInsets(bottom=if(fullScreen) 0 else bottomBarHeight)).then(if (!fullScreen) Modifier.statusBarsPadding().then(if(wide && navShown) Modifier.consumeWindowInsets(WindowInsets.safeDrawing.only(WindowInsetsSides.Start)) else Modifier).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)) else Modifier).fillMaxSize()) {
                     val screenContent: @Composable () -> Unit = {
                     when {
                         vaultOpen -> VaultScreen(remember(state.media) {state.media.filter {!it.isDemo}},vaultSources,{vaultOpen=false;discardInbox();vaultSources=emptyList()},autoPlay=state.settings.autoPlayVideos) {originals->
@@ -830,7 +829,7 @@ fun GalleryApp(vm: GalleryViewModel) {
                         }
                         duplicatesOpen -> DuplicatesScreen(state,duplicateSelection.toSet(),{duplicateSelection=it.toList()},
                             onBack={duplicatesOpen=false;duplicatePreviewIds=null;duplicateSelection=emptyList()},onScan=vm::scanDuplicates,onCancel=vm::cancelDuplicateScan,onReset=vm::resetDuplicateResults,onResume=vm::resumeDuplicateScan,
-                            onPreview={group,item->duplicatePreviewIds=group.files.map {it.media.id};openedId=item.id},checking=duplicateChecking,onRemove={ids->
+                            onPreview={group,item->duplicatePreviewIds=group.files.map {it.media.id};openedId=item.id},checking=duplicateChecking,trash=removalAction()==MediaAction.TRASH,onRemove={ids->
                                 duplicateChecking=true
                                 uiScope.launch {try {vm.verifyDuplicateRemoval(ids)?.let {items->requestMediaAction(PendingMediaAction(removalAction(),items),ActionOrigin.DUPLICATES)}}
                                     catch(e:kotlinx.coroutines.CancellationException) {vm.interruptedNotice.value=strings.getString(R.string.duplicate_check_interrupted);throw e} finally {duplicateChecking=false}}
@@ -1334,7 +1333,10 @@ internal fun MediaGrid(media: List<GalleryMedia>, columns: Int, favorites: Set<S
             }
         }
     }
-    if(scrubberShown) DateScrubber(grid,stamps,scrubberAlways,Modifier.align(Alignment.TopEnd))
+    if(scrubberShown) {
+        val month=remember(locale) {SimpleDateFormat("LLLL yyyy",locale)}
+        FastScroller(grid,Modifier.align(Alignment.TopEnd),scrubberAlways,strings.getString(R.string.date_scrubber)) {index->stamps.getOrNull(index)?.takeIf {it>0L}?.let {month.format(Date(it))}}
+    }
     // Mitlaufendes Datum beim Scrollen (LazyGrid kennt keine festen Überschriften)
     if(groupByDay) {
         val current by remember(stamps) { derivedStateOf { stamps.getOrNull(grid.firstVisibleItemIndex)?.takeIf {grid.firstVisibleItemIndex>0} } }
@@ -1345,62 +1347,6 @@ internal fun MediaGrid(media: List<GalleryMedia>, columns: Int, favorites: Set<S
             }
         }
     }
-    }
-}
-
-// Ziehgriff am rechten Rand: springt durch die Bibliothek und zeigt dabei Monat und Jahr
-@Composable
-private fun DateScrubber(grid:androidx.compose.foundation.lazy.grid.LazyGridState,stamps:List<Long>,always:Boolean,modifier:Modifier) {
-    val strings=appStrings()
-    val scope=rememberCoroutineScope()
-    val month=remember(strings.appLocale) {SimpleDateFormat("LLLL yyyy",strings.appLocale)}
-    var dragging by remember {mutableStateOf(false)}
-    var held by remember {mutableStateOf(false)}
-    var fraction by remember {mutableFloatStateOf(0f)}
-    val current by rememberUpdatedState(stamps)
-    val shown=always || dragging || held || grid.isScrollInProgress
-    // Bleibt nach dem Scrollen 3 s stehen, damit man ihn in Ruhe greifen kann; ein aufgelegter Finger hält ihn sichtbar
-    val alpha by androidx.compose.animation.core.animateFloatAsState(if(shown) 1f else 0f,
-        if(shown) androidx.compose.animation.core.tween(120) else androidx.compose.animation.core.tween(400,delayMillis=3000),label="scrubber")
-    fun positionOf()=(grid.firstVisibleItemIndex.toFloat()/(current.size-1).coerceAtLeast(1)).coerceIn(0f,1f)
-    BoxWithConstraints(modifier.fillMaxHeight().width(if(dragging) 240.dp else 48.dp)) {
-        val track=constraints.maxHeight.toFloat().coerceAtLeast(1f)
-        val thumb=with(LocalDensity.current) {64.dp.toPx()}
-        // Aktuelle Spurlänge lesen: die Kopfleiste ändert die Höhe während des Ziehens
-        val span by rememberUpdatedState((track-thumb).coerceAtLeast(1f))
-        val position=if(dragging) fraction else positionOf()
-        val index=(position*(stamps.size-1)).toInt().coerceIn(0,stamps.lastIndex)
-        Box(Modifier.align(Alignment.TopEnd).offset {androidx.compose.ui.unit.IntOffset(0,(position*(track-thumb)).toInt())}.graphicsLayer {this.alpha=alpha}
-            // Unsichtbar fängt er keine Tipps ab; sichtbar lässt er sich über die ganze Höhe ziehen
-            // Solange der Finger liegt, bleibt der Griff angemeldet: sonst bricht das Ausblenden eine begonnene Geste ab
-            .then(if(alpha>0f || held) Modifier.pointerInput(Unit) {
-                awaitEachGesture {
-                    awaitFirstDown(requireUnconsumed=false)
-                    held=true
-                    try {
-                        do {val event=awaitPointerEvent()} while(event.changes.any {it.pressed})
-                    } finally {held=false}
-                }
-            }.pointerInput(Unit) {
-                detectVerticalDragGestures(onDragStart={fraction=positionOf();dragging=true},onDragEnd={dragging=false},onDragCancel={dragging=false}) {change,amount->
-                    change.consume()
-                    fraction=(fraction+amount/span).coerceIn(0f,1f)
-                    val target=(fraction*(current.size-1)).toInt()
-                    scope.launch {grid.scrollToItem(target)}
-                }
-            } else Modifier).semantics {contentDescription=strings.getString(R.string.date_scrubber)},contentAlignment=Alignment.CenterEnd) {
-            Row(verticalAlignment=Alignment.CenterVertically) {
-                if(dragging && stamps[index]>0L) Surface(shape=RoundedCornerShape(50),color=MaterialTheme.colorScheme.primaryContainer,shadowElevation=4.dp,modifier=Modifier.padding(end=8.dp)) {
-                    Text(month.format(Date(stamps[index])),Modifier.padding(horizontal=14.dp,vertical=8.dp),style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.onPrimaryContainer)
-                }
-                // Großer Greifbereich, schmale sichtbare Lasche
-                Box(Modifier.size(width=48.dp,height=64.dp),contentAlignment=Alignment.CenterEnd) {
-                    Surface(shape=RoundedCornerShape(topStart=24.dp,bottomStart=24.dp),color=MaterialTheme.colorScheme.primary,modifier=Modifier.size(width=if(dragging) 30.dp else 24.dp,height=48.dp)) {
-                        Box(contentAlignment=Alignment.Center) {Icon(LumaIcons.ChevronDown,null,Modifier.size(16.dp).graphicsLayer {rotationZ=90f},tint=MaterialTheme.colorScheme.onPrimary)}
-                    }
-                }
-            }
-        }
     }
 }
 

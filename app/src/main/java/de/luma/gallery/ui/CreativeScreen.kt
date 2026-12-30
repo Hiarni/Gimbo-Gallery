@@ -121,11 +121,15 @@ internal fun MediaChoiceDialog(media:List<GalleryMedia>,minimum:Int,maximum:Int,
                 TextButton(onClick={selected=if(selected.isNotEmpty()) emptyList() else media.take(maximum).map {it.id}}) {
                     Text(strings.getString(if(selected.isNotEmpty()) R.string.clear_selection else if(media.size<=maximum) R.string.select_all else R.string.media_choice_batch_select,minOf(media.size,maximum)))
                 }
-                LazyVerticalGrid(GridCells.Fixed(3),Modifier.weight(1f,false).heightIn(min=140.dp),contentPadding=PaddingValues(vertical=12.dp),horizontalArrangement=Arrangement.spacedBy(4.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
+                val grid=androidx.compose.foundation.lazy.grid.rememberLazyGridState()
+                Box(Modifier.weight(1f,false)) {
+                LazyVerticalGrid(GridCells.Fixed(3),Modifier.heightIn(min=140.dp),grid,contentPadding=PaddingValues(vertical=12.dp),horizontalArrangement=Arrangement.spacedBy(4.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
                     items(media,key={it.id}) {item->Box(Modifier.aspectRatio(1f).clickable {selected=if(item.id in selected) selected-item.id else if(selected.size<maximum) selected+item.id else selected}.semantics {this.selected=item.id in selected}) {
                         AsyncImage(item.uri,item.name,Modifier.fillMaxSize(),contentScale=ContentScale.Crop)
                         if(item.id in selected) SelectionIndicator(androidx.compose.ui.state.ToggleableState.On,Modifier.align(Alignment.TopEnd).padding(8.dp),overMedia=true,number=selected.indexOf(item.id)+1)
                     }}
+                }
+                Box(Modifier.matchParentSize()) {FastScroller(grid,Modifier.align(Alignment.TopEnd))}
                 }
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.End) {
                     TextButton(onClick=onDismiss) {Text(strings.getString(R.string.cancel))}

@@ -60,7 +60,8 @@ fun ProjectsScreen(projects: List<EditorProject>, loading: Boolean, error: Strin
                 Text(strings.getString(R.string.projects_empty_title), style = MaterialTheme.typography.titleMedium)
                 Text(strings.getString(R.string.projects_empty_hint))
             }
-            else -> LazyColumn(state = listState, contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            else -> Box(Modifier.fillMaxSize()) {
+                LazyColumn(Modifier.fillMaxSize(), listState, contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 items(projects, key = { it.id }) { project ->
                     var menu by remember { mutableStateOf(false) }
                     Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
@@ -85,6 +86,8 @@ fun ProjectsScreen(projects: List<EditorProject>, loading: Boolean, error: Strin
                         }
                     }
                 }
+            }
+                FastScroller(listState, Modifier.align(Alignment.TopEnd))
             }
         }
         }

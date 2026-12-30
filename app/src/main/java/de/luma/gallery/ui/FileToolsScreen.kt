@@ -184,7 +184,9 @@ fun FileToolsScreen(onBack: () -> Unit, onChanged: () -> Unit,requestedFolder:St
             if(incomplete && !busy) LinearProgressIndicator(Modifier.fillMaxWidth())
             if(entries.isEmpty()) Box(Modifier.weight(1f)) {if(!incomplete) EmptyState(Icons.Rounded.FolderOff,strings.getString(R.string.file_tools_empty_title),strings.getString(R.string.file_tools_empty_hint))}
             else folderScrollStates.SaveableStateProvider(stack.last().toString()) {
-            LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            val folderList = androidx.compose.foundation.lazy.rememberLazyListState()
+            Box(Modifier.weight(1f)) {
+                LazyColumn(Modifier.fillMaxSize(), folderList, contentPadding = PaddingValues(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(entries, key = { it.uri.toString() }) { item ->
                     var menu by remember { mutableStateOf(false) }
                     Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
@@ -211,6 +213,8 @@ fun FileToolsScreen(onBack: () -> Unit, onChanged: () -> Unit,requestedFolder:St
                         }
                     }
                 }
+            }
+                FastScroller(folderList, Modifier.align(Alignment.TopEnd).offset(x = 16.dp))
             }
             }
         } else Spacer(Modifier.weight(1f))

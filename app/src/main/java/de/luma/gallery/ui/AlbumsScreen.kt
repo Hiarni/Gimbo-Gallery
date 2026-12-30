@@ -118,8 +118,9 @@ fun AlbumsScreen(albums: List<VirtualAlbum>, library: List<GalleryMedia>, loadin
     val tileWidth=contentWidth/shown
     val roomy=tileWidth>=120.dp
     Column(Modifier.fillMaxSize()) {
-    LazyVerticalGrid(GridCells.Fixed(shown), state=grid,
-        modifier=Modifier.weight(1f).semantics {contentDescription=strings.getString(R.string.album_grid)}
+    Box(Modifier.weight(1f)) {
+        LazyVerticalGrid(GridCells.Fixed(shown), state=grid,
+        modifier=Modifier.fillMaxSize().semantics {contentDescription=strings.getString(R.string.album_grid)}
             .then(selectableGridGestures(grid,keys,chosen,selection,onColumns,{selection=it},scope,4,pinch,dragSelect,startPadding=side)),
         contentPadding = PaddingValues(start=side,end=side,top=4.dp,bottom=12.dp+if(selection.isEmpty()) navigationOverlap else 0.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -219,6 +220,8 @@ fun AlbumsScreen(albums: List<VirtualAlbum>, library: List<GalleryMedia>, loadin
                 DropdownMenuItem(text={Text(strings.getString(R.string.move_down))},leadingIcon={Icon(LumaIcons.ArrowDownward,null)},onClick={close();reorder(card.key,1)})
             })
         }
+    }
+        FastScroller(grid,Modifier.align(Alignment.TopEnd))
     }
     if(selection.isNotEmpty()) Surface(color=MaterialTheme.colorScheme.surfaceContainerHigh) {Column(Modifier.padding(bottom=navigationOverlap)) {
         SelectionSummary(selection.size,{selection=emptySet()},{selection=if(selection.size==keys.size) emptySet() else keys.toSet()},all=selection.size==keys.size)

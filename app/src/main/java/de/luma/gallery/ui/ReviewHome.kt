@@ -240,7 +240,9 @@ private fun ReviewMonthList(months:List<ReviewMonth>,onBack:()->Unit,onStart:(Li
         Array(12) {month->calendar.clear();calendar.set(2000,month,1);format.format(calendar.time).replaceFirstChar {it.titlecase(locale)}}
     }
     val years=remember(months) {months.groupBy {it.year}.toList()}
-    LazyVerticalGrid(GridCells.Adaptive(160.dp),Modifier.widthIn(max=1480.dp).fillMaxSize().testTag("review_months"),contentPadding=PaddingValues(16.dp),
+    val grid=androidx.compose.foundation.lazy.grid.rememberLazyGridState()
+    Box(Modifier.fillMaxSize(),contentAlignment=Alignment.TopCenter) {
+    LazyVerticalGrid(GridCells.Adaptive(160.dp),Modifier.widthIn(max=1480.dp).fillMaxSize().testTag("review_months"),grid,contentPadding=PaddingValues(16.dp),
         horizontalArrangement=Arrangement.spacedBy(12.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
         item(key="header",span={GridItemSpan(maxLineSpan)}) {
             Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
@@ -264,6 +266,8 @@ private fun ReviewMonthList(months:List<ReviewMonth>,onBack:()->Unit,onStart:(Li
                 }
             }
         }
+    }
+    FastScroller(grid,Modifier.align(Alignment.TopEnd))
     }
 }
 
