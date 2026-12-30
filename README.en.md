@@ -52,12 +52,12 @@ Swipe photo by photo like a card deck: **left** marks for deletion, **right** ke
 
 | Area | What it does |
 | :--- | :--- |
-| **Gallery** | Zoomable grid with sharp previews, dates and a scroll handle, month overview by pinching, Motion Photo playback, search, favorites, archive, trash with large view, groups by expiry and sorting, slideshow, "On this day" and "Random photo" widgets |
+| **Gallery** | Zoomable grid with sharp previews that are kept for fast scrolling, dates and a scroll handle, month overview by pinching, Motion Photo playback, search, favorites, archive, trash with large view, groups by expiry and sorting, slideshow, "On this day" and "Random photo" widgets |
 | **Albums** | Custom albums and device folders, own sort order and covers, quick access |
 | **Photo editor** | Light, color, curves, masks, crop with perspective, text, brush, retouch, layers, filters |
 | **Video editor** | Trimming, multiple clips, speed, music, text, color, save a still image as a photo |
 | **Tidy up** | Duplicates, storage overview, change the capture date (also from the file name), copy, move and rename folders, collages |
-| **Security** | Encrypted vault, share without location and shrunk, ZIP and cloud backup |
+| **Security** | Encrypted vault, also directly via "Share" from other apps, share without location and shrunk, ZIP and cloud backup |
 | **Handling** | Configurable gestures, light, dark or black, accent color, text size, tablet and landscape including notches, searchable settings sorted by topic, notices for updates and problems |
 | **Android** | Default gallery for "Open with", "Share", photo picking and "Use as"; German and English |
 
@@ -72,10 +72,11 @@ Swipe photo by photo like a card deck: **left** marks for deletion, **right** ke
 
 ## You can rely on it
 
-- Nothing is deleted without confirmation: you see the count and size first and can check every item and deselect single ones. Deleted items go to the trash first, whole folders included.
+- Nothing is deleted without confirmation: you see the count and size first and can check every item and deselect single ones. Deleted items go to the trash first, whole folders included, and can be undone right afterwards.
 - Overwriting backs up the original first and restores it after an error.
+- When moving, the original is only deleted once the copy is safely stored.
 - Export, copying, moving, backup and vault continue where they stopped after an interruption or restart. A full storage pauses the task instead of leaving anything half done.
-- Updates carry two signatures: the app only installs packages whose checksum is signed with the Gimbo release key, and Android also checks the APK signature. An update waits until export, copying, backup or vault work is done. More than 900 automated tests run on every change.
+- Updates carry two signatures: the app only installs packages whose checksum is signed with the Gimbo release key, and Android also checks the APK signature. An update waits until export, copying, backup or vault work is done. More than 950 automated tests run on every change.
 - No account, no ads, no telemetry. The app only connects to GitHub (updates), which you can turn off under Settings → Update & info.
 
 <p align="center"><img src="docs/banner.png" width="760" alt="Gimbo Gallery"></p>
