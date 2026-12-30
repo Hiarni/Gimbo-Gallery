@@ -85,6 +85,10 @@ fun VaultScreen(library:List<GalleryMedia>,initialSources:List<GalleryMedia>,onB
     DisposableEffect(Unit) {onDispose {authenticating?.cancel();if(activity?.isChangingConfigurations!=true) VaultController.lock(context)}}
     LaunchedEffect(state.unlocked) {if(!state.unlocked) {selected=emptySet();viewedId=null;removing=false}}
     LaunchedEffect(state.running) {if(!state.running && state.unlocked) VaultController.refresh(context)}
+    // Geteilte Kopien überdauern kein Prozessende: sagen, dass sie nicht übernommen wurden, statt still nichts zu tun
+    LaunchedEffect(importIds,known) {
+        if(importIds.any {it.startsWith("vault-inbox:") && it !in known}) {error=strings.getString(R.string.vault_share_failed);importIds=importIds.filter {it in known || !it.startsWith("vault-inbox:")}}
+    }
     androidx.activity.compose.BackHandler(selected.isNotEmpty()) {selected=emptySet()}
     if(viewed!=null && state.unlocked) {
         VaultViewer(viewed,autoPlay,onBack={viewedId=null})
@@ -174,7 +178,7 @@ fun VaultScreen(library:List<GalleryMedia>,initialSources:List<GalleryMedia>,onB
                 }) {Text(strings.getString(R.string.background_resume))}
                 TextButton(onClick={discarding=true}) {Text(strings.getString(R.string.vault_discard_task))}
             }
-            (error?:state.error)?.let {Text(it,Modifier.padding(16.dp),color=MaterialTheme.colorScheme.error)}
+            listOfNotNull(error?:state.error,state.result).distinct().forEach {Text(it,Modifier.padding(16.dp),color=MaterialTheme.colorScheme.error)}
             if(state.items.isEmpty()) Text(strings.getString(R.string.vault_empty),Modifier.padding(24.dp))
             val vaultGrid=androidx.compose.foundation.lazy.grid.rememberLazyGridState()
             Box(Modifier.weight(1f)) {
@@ -234,6 +238,13 @@ private fun VaultViewer(item:VaultItem,autoPlay:Boolean,onBack:()->Unit) {
     var mediaSource by remember {mutableStateOf<VaultDataSource?>(null)}
     val player=remember(item.id) {if(item.media.isVideo) android.media.MediaPlayer() else null}
     DisposableEffect(player) {onDispose {runCatching {player?.release()};runCatching {mediaSource?.close()}}}
+    // Im Hintergrund pausieren wie die anderen Vorschauen, sonst liefe der Ton eines privaten Videos weiter
+    val owner=androidx.lifecycle.compose.LocalLifecycleOwner.current
+    DisposableEffect(player,owner) {
+        val observer=androidx.lifecycle.LifecycleEventObserver {_,event->if(event==androidx.lifecycle.Lifecycle.Event.ON_PAUSE) runCatching {if(player?.isPlaying==true) {player.pause();playing=false}}}
+        owner.lifecycle.addObserver(observer)
+        onDispose {owner.lifecycle.removeObserver(observer)}
+    }
     LaunchedEffect(player) {while(isActive && player!=null) {delay(300);runCatching {position=player.currentPosition.toFloat();playing=player.isPlaying}}}
     androidx.activity.compose.BackHandler(onBack=onBack)
     Column(Modifier.fillMaxSize().safeDrawingPadding().pointerInput(Unit) {detectTapGestures(onTap={controls=!controls})}) {

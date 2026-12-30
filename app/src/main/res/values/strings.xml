@@ -680,6 +680,8 @@
     <string name="move_keep_originals_title">Keep the originals?</string>
     <string name="move_keep_originals_hint">The copies are already in the destination folder. If you keep the originals, the files exist twice.</string>
     <string name="move_keep_originals">Keep originals</string>
+    <string name="transfer_originals_waiting">The copies are finished and verified. Confirm removing the originals in the gallery.</string>
+    <string name="transfer_source_unreachable">A source file can’t be reached right now. Check the memory card and photo access, then resume the task.</string>
     <string name="preview_unavailable">Preview unavailable</string>
     <string name="app_trash_deadline">Your period: %1$s</string>
     <string name="sort_media">Sort media</string>

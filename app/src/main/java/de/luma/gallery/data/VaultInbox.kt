@@ -13,7 +13,8 @@ import java.util.UUID
 // Eingang für "In den Tresor teilen": private Kopien, die der Tresor danach verschlüsselt übernimmt
 object VaultInbox {
     private const val LIMIT=4L*1024*1024*1024
-    fun discard(context:Context,uri:Uri) {file(context,uri)?.delete()}
+    fun discard(context:Context,uri:Uri) {file(context,uri)?.let(::drop)}
+    internal fun drop(file:File) {file.delete();current-=file.name}
     internal fun file(context:Context,uri:Uri):File?=if(uri.authority=="${context.packageName}.project-sources" && uri.pathSegments.firstOrNull()=="vault_inbox")
         uri.lastPathSegment?.let {File(folder(context),File(it).name)} else null
     internal fun pending(context:Context)=File(context.filesDir,"gimbo-vault").let {File(it,"pending").exists() || File(it,"pending.bak").exists()}
@@ -64,14 +65,17 @@ object VaultInbox {
             OriginalStreams.open(context,uri).use {input->file.outputStream().use {output->
                 val buffer=ByteArray(65536);var total=0L
                 while(true) {check();val count=input.read(buffer);if(count<0) break;total+=count;require(total<=LIMIT) {"too large"};output.write(buffer,0,count)}
+                // Bricht die Verbindung einer Cloud-App ab, endet der Strom oft ohne Fehler: eine halbe Datei gälte als sicher und das Original würde gelöscht.
+                // MediaStore ausgenommen: dort weicht die gemeldete Größe bei umgewandelten Dateien ab
+                require(total>0 && (declared==null || uri.authority==android.provider.MediaStore.AUTHORITY || total>=declared)) {"truncated"}
             }}
             GalleryMedia("vault-inbox:${file.name}",FileProvider.getUriForFile(context,"${context.packageName}.project-sources",file),name,"",
                 System.currentTimeMillis(),isVideo=mime.startsWith("video/"),size=file.length(),isImported=true)
         } catch(e:Exception) {
             // Eine unlesbare oder zu große Datei fehlt nur selbst (der Aufrufer meldet, wie viele); voller Speicher, fehlende Standort-Freigabe oder Abbruch betrifft alle
             if(e is kotlinx.coroutines.CancellationException || e is de.luma.gallery.localization.ResourceFailure || de.luma.gallery.noSpace(e)) throw e
-            current?.let {created-=it;it.delete()};null
-        }}} catch(e:Throwable) {created.forEach {it.delete()};throw e}
+            current?.let {created-=it;drop(it)};null
+        }}} catch(e:Throwable) {created.forEach(::drop);throw e}
     }
     // Der Tresor liest den Typ später über die Dateiendung (FileProvider); ohne passende Endung wäre er application/octet-stream
     // Dateisysteme erlauben 255 Byte je Name; mit UUID davor ließe ein sehr langer Name sonst den ganzen Stapel scheitern

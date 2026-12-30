@@ -29,7 +29,7 @@ class VaultRepositoryTest {
         source=File(context.cacheDir,"private-name-test.bin").apply {writeBytes(ByteArray(240123) {(it*31).toByte()})}
     }
     @After fun cleanup() {key.fill(0);source.delete();directory.deleteRecursively();File(context.cacheDir,"decrypted-test").delete()}
-    private suspend fun secure()=repository.import(key,UUID.randomUUID().toString(),GalleryMedia("original",TestPlatform.fileUri(source),source.name,"Private album",0,size=source.length()))
+    private suspend fun secure()=repository.import(key,UUID.randomUUID().toString(),GalleryMedia("original",TestPlatform.fileUri(source),source.name,"Private album",1714000000000L,size=source.length()))
     @Test fun encryptedMediaAndMetadataDoNotExposeNamesAndRandomAccessIsExact():Unit=runBlocking {
         val item=secure();val original=source.readBytes()
         assertEquals(listOf(item),repository.items(key));assertTrue(source.isFile)
@@ -119,6 +119,8 @@ class VaultRepositoryTest {
             val item=secure();val original=source.readBytes()
             val first=repository.restore(key,item);assertArrayEquals(original,gallery.files.getValue(1).readBytes())
             assertEquals("1",first.lastPathSegment);assertEquals("1",repository.restore(key,item).lastPathSegment);assertEquals(1,gallery.files.size)
+            // Ohne Aufnahmezeit in der Datei bleibt das alte Datum gemerkt, sonst stünde sie unter heute
+            assertEquals(item.media.timestamp,MovedDates(context).all().getValue(first.toString()).first)
             gallery.files.getValue(1).writeBytes(byteArrayOf(1,2,3))
             assertEquals("2",repository.restore(key,item).lastPathSegment)
             assertArrayEquals(original,gallery.files.getValue(2).readBytes());assertEquals(3,gallery.files.getValue(1).length().toInt())

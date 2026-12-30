@@ -671,6 +671,8 @@
     <string name="move_keep_originals_title">Originale behalten?</string>
     <string name="move_keep_originals_hint">Die Kopien liegen bereits im Zielordner. Behältst du die Originale, gibt es die Dateien doppelt.</string>
     <string name="move_keep_originals">Originale behalten</string>
+    <string name="transfer_originals_waiting">Die Kopien sind fertig und geprüft. Bestätige in der Galerie noch das Entfernen der Originale.</string>
+    <string name="transfer_source_unreachable">Eine Quelldatei ist gerade nicht erreichbar. Prüfe Speicherkarte und Fotozugriff und setze die Aufgabe dann fort.</string>
     <string name="preview_unavailable">Vorschaubild nicht verfügbar</string>
     <string name="app_trash_deadline">Deine Frist: %1$s</string>
     <string name="sort_media">Medien sortieren</string>

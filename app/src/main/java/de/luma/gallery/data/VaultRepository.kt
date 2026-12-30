@@ -149,7 +149,13 @@ class VaultRepository(context:Context) {
             } ?: error("Destination unavailable")}
             ensureActive()
             require(context.contentResolver.update(target,android.content.ContentValues().apply {put(android.provider.MediaStore.MediaColumns.IS_PENDING,0)},null,null)==1)
-            success=true;target
+            success=true
+            // Ohne Aufnahmezeit in der Datei stünde sie sonst unter heute. Aus anderen Apps geteilte kennen nur den Zeitpunkt des Teilens
+            if(!item.media.id.startsWith("vault-inbox:")) runCatching {
+                val id=android.content.ContentUris.withAppendedId(collection,android.content.ContentUris.parseId(target)).toString()
+                keptDate(context,id,item.media.timestamp,name)?.let {MovedDates(context).record(mapOf(id to it))}
+            }
+            target
         } finally {if(!success) withContext(NonCancellable) {runCatching {context.contentResolver.delete(target,null,null)}}}
     }
     // Der Name allein reicht nicht: eine früher zurückgeholte Datei kann inzwischen bearbeitet und überschrieben sein.

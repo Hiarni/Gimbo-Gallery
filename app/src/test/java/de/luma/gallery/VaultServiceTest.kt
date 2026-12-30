@@ -46,6 +46,15 @@ class VaultServiceTest {
         assertEquals(2,VaultRepository(context).items(key).size)
         assertNull(VaultRepository(context).pending(key));assertNull(VaultController.state.value.error)
     }
+    // Tresor während der Aufgabe geschlossen: der Fehlschlag überdauert Sperren, bis der offene Tresor ihn gezeigt hat
+    @Test fun aFailureStaysReadableUntilTheOpenVaultHasShownIt() {
+        run(listOf(file("a.bin"),GalleryMedia("gone",Uri.parse("content://gimbo.test.none/x.jpg"),"x.jpg","Camera",0,size=5)))
+        val failed=context.resources.getQuantityString(R.plurals.vault_items_failed,1,1)
+        assertEquals(failed,VaultController.state.value.result)
+        VaultController.lock(context);assertNull(VaultController.state.value.error);assertEquals(failed,VaultController.state.value.result)
+        VaultController.update {it.copy(unlocked=true)}
+        VaultController.lock(context);assertNull(VaultController.state.value.result)
+    }
     // Voller Speicher: anhalten und die Aufgabe behalten, statt alle restlichen Einträge als fehlgeschlagen abzuhaken
     @Test fun aFullDiskStopsTheTaskAndKeepsItForLater() {
         Robolectric.setupContentProvider(FullDisk::class.java,"gimbo.test.full")

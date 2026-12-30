@@ -35,7 +35,7 @@ class VaultService:Service() {
         val master=VaultController.takeProcessingKey() ?: run {VaultController.update {it.copy(running=false)};stopSelf(lastStart);return START_NOT_STICKY}
         try {ServiceCompat.startForeground(this,2016,notice(),ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)}
         // Von Android abgelehnt (z. B. Zeitbudget erschöpft): nicht bei jedem Entsperren automatisch neu starten und wieder scheitern
-        catch(e:Exception) {TaskRecovery.automatic(this,"vault",false);master.fill(0);VaultController.update {it.copy(running=false,error=e.userMessage(strings,R.string.vault_failed))};stopSelf(lastStart);return START_NOT_STICKY}
+        catch(e:Exception) {TaskRecovery.automatic(this,"vault",false);master.fill(0);VaultController.update {it.copy(running=false,error=e.userMessage(strings,R.string.vault_failed),result=e.userMessage(strings,R.string.vault_failed))};stopSelf(lastStart);return START_NOT_STICKY}
         paused=false;wake.acquire()
         job=scope.launch {
             val repository=VaultRepository(this@VaultService)
@@ -71,18 +71,21 @@ class VaultService:Service() {
                         if(now-shown>=500 || index+1>=media.length()) {shown=now;runCatching {getSystemService(NotificationManager::class.java).notify(2016,notice())}}
                     }
                     repository.clearPending();task=null;TaskRecovery.automatic(this@VaultService,"vault",false)
-                    VaultController.update {it.copy(pending=false,error=if(failed>0) strings.getQuantityString(R.plurals.vault_items_failed,failed,failed) else null)};VaultController.refresh(this@VaultService)
+                    val result=if(failed>0) strings.getQuantityString(R.plurals.vault_items_failed,failed,failed) else null
+                    VaultController.update {it.copy(pending=false,error=result,result=result)};VaultController.refresh(this@VaultService)
                 }
             } catch(e:CancellationException) {
                 withContext(NonCancellable+Dispatchers.IO) {task?.let {it.put("paused",paused);runCatching {repository.seal(master,"pending",it)}}}
                 throw e
             } catch(e:Exception) {
                 withContext(NonCancellable+Dispatchers.IO) {task?.let {runCatching {repository.seal(master,"pending",it)}}}
-                TaskRecovery.automatic(this@VaultService,"vault",false);VaultController.update {it.copy(error=e.userMessage(strings,R.string.vault_failed))}}
-            catch(e:OutOfMemoryError) {TaskRecovery.automatic(this@VaultService,"vault",false);VaultController.update {it.copy(error=strings.getString(R.string.image_memory_limit))}}
+                TaskRecovery.automatic(this@VaultService,"vault",false);val reason=e.userMessage(strings,R.string.vault_failed);VaultController.update {it.copy(error=reason,result=reason)}}
+            catch(e:OutOfMemoryError) {TaskRecovery.automatic(this@VaultService,"vault",false);val reason=strings.getString(R.string.image_memory_limit);VaultController.update {it.copy(error=reason,result=reason)}}
             finally {
                 master.fill(0);wake.release()
-                if(task==null || !paused) de.luma.gallery.data.showDoneNotice(this@VaultService,"gimbo-vault",2116,strings.getString(R.string.vault_title),VaultController.state.value.error ?: strings.getString(if(task==null) R.string.vault_finished else R.string.vault_interrupted))
+                if(task==null || !paused) de.luma.gallery.data.showDoneNotice(this@VaultService,"gimbo-vault",2116,strings.getString(R.string.vault_title),VaultController.state.value.result ?: strings.getString(if(task==null) R.string.vault_finished else R.string.vault_interrupted),
+                    // Fehlschläge zeigt nur der offene Tresor: ist er zu, auch bei offener App melden
+                    always=VaultController.state.value.let {it.result!=null && !it.unlocked})
                 stopForeground(STOP_FOREGROUND_REMOVE);job=null;VaultController.update {it.copy(running=false)};stopSelf(lastStart)
             }
         }

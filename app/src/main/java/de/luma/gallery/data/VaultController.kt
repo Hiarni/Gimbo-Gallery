@@ -14,7 +14,9 @@ import org.json.JSONObject
 import java.util.UUID
 
 data class VaultSnapshot(val unlocked:Boolean=false,val items:List<VaultItem> = emptyList(),val running:Boolean=false,
-    val pending:Boolean=false,val operation:String="IMPORT",val done:Int=0,val total:Int=0,val error:String?=null)
+    val pending:Boolean=false,val operation:String="IMPORT",val done:Int=0,val total:Int=0,val error:String?=null,
+    // Ausgang der letzten Aufgabe: überdauert Sperren und Entsperren, bis er im offenen Tresor zu sehen war
+    val result:String?=null)
 object VaultController {
     private val monitor=Any()
     private val taskMutex=Mutex()
@@ -60,7 +62,7 @@ object VaultController {
         }
     }
     fun lock(context:Context) {
-        synchronized(monitor) {generation++;key?.fill(0);key=null;thumbnails.evictAll();update {it.copy(unlocked=false,items=emptyList(),error=null)}}
+        synchronized(monitor) {generation++;key?.fill(0);key=null;thumbnails.evictAll();update {it.copy(unlocked=false,items=emptyList(),error=null,result=if(it.unlocked && !it.running) null else it.result)}}
         VaultRepository(context).clearPreviews()
     }
     suspend fun refresh(context:Context)=withContext(Dispatchers.IO) {
@@ -79,8 +81,8 @@ object VaultController {
             // Kopien des verworfenen Auftrags; frisch geteilte, die die Tresor-Ansicht noch zeigt, bleiben
             val used=runCatching {VaultInbox.referenced(context,repository.pending(master))}.getOrDefault(emptySet())
             repository.clearPending();TaskRecovery.automatic(context,"vault",false);repository.removeOrphans()
-            used.forEach {it.delete()};VaultInbox.prune(context,emptySet())
-            update {it.copy(pending=false,done=0,total=0,error=null)}
+            used.forEach(VaultInbox::drop);VaultInbox.prune(context,emptySet())
+            update {it.copy(pending=false,done=0,total=0,error=null,result=null)}
         } finally {master.fill(0)}
         refresh(context)
     }}
@@ -90,12 +92,12 @@ object VaultController {
     fun discardInbox(context:Context,uris:List<android.net.Uri>):kotlinx.coroutines.Job? {
         if(uris.isEmpty()) return null
         // Ohne wartenden Auftrag gleich löschen: Klartext-Kopien sollen auch ein sofortiges Prozessende nicht überdauern
-        if(!VaultInbox.pending(context)) {uris.forEach {uri->VaultInbox.file(context,uri)?.delete()};return null}
+        if(!VaultInbox.pending(context)) {uris.forEach {uri->VaultInbox.discard(context,uri)};return null}
         val master=runCatching {keyCopy()}.getOrNull() ?: return null
         return background.launch {
             try {
                 val keep=runCatching {VaultInbox.referenced(context,VaultRepository(context).pending(master))}.getOrNull() ?: return@launch
-                uris.forEach {uri->VaultInbox.file(context,uri)?.takeIf {it !in keep}?.delete()}
+                uris.forEach {uri->VaultInbox.file(context,uri)?.takeIf {it !in keep}?.let(VaultInbox::drop)}
             } finally {master.fill(0)}
         }
     }
@@ -165,7 +167,7 @@ object VaultController {
     internal fun launch(context:Context,master:ByteArray) {
         TaskRecovery.automatic(context,"vault",true)
         synchronized(monitor) {processingKey?.fill(0);processingKey=master.copyOf()}
-        update {it.copy(running=true,error=null)}
+        update {it.copy(running=true,error=null,result=null)}
         try {ContextCompat.startForegroundService(context,Intent(context,VaultService::class.java))}
         catch(e:Exception) {TaskRecovery.automatic(context,"vault",false);synchronized(monitor) {processingKey?.fill(0);processingKey=null};update {it.copy(running=false)};throw e}
     }
@@ -173,6 +175,8 @@ object VaultController {
         require(!state.value.running)
         synchronized(monitor) {generation++;key?.fill(0);key=null;processingKey?.fill(0);processingKey=null;thumbnails.evictAll()}
         VaultRepository(context).reset()
+        // Klartext-Kopien des verworfenen Auftrags; frisch geteilte, die noch auf das Bestätigen warten, bleiben
+        VaultInbox.prune(context,emptySet())
         TaskRecovery.automatic(context,"vault",false)
         update {VaultSnapshot()}
     }}

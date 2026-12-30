@@ -53,6 +53,22 @@ class VaultInboxTest {
         assertEquals(2, copies.size)
         assertEquals(2, VaultInbox.folder(app).listFiles()!!.size)
     }
+    // Abgeschnitten angekommen: zählt als fehlgeschlagen, sonst löschte der Nutzer danach sein einziges ganzes Exemplar
+    @Test fun aTruncatedShareIsRejectedAndLeavesNoCopy() {
+        TestPlatform.resetFileProvider(app)
+        org.robolectric.shadows.ShadowContentResolver.registerProviderInternal("share.test", Shared().apply { attachInfo(app, android.content.pm.ProviderInfo().apply { authority = "share.test" }) })
+        assertEquals(1, VaultInbox.receive(app, listOf(Uri.parse("content://share.test/cut"), Uri.parse("content://share.test/good"))).size)
+        assertEquals(1, VaultInbox.folder(app).listFiles()!!.size)
+    }
+    // Verworfene Freigabe, während ein pausierter Import wartet: beim nächsten Aufräumen weg, nicht erst nach dem Prozessende
+    @Test fun aDiscardedShareIsNoLongerProtectedFromCleanup() {
+        TestPlatform.resetFileProvider(app)
+        org.robolectric.shadows.ShadowContentResolver.registerProviderInternal("share.test", Shared().apply { attachInfo(app, android.content.pm.ProviderInfo().apply { authority = "share.test" }) })
+        val shared = VaultInbox.receive(app, listOf(Uri.parse("content://share.test/good"))).single().uri; val file = VaultInbox.file(app, shared)!!
+        VaultInbox.prune(app, emptySet()); assertTrue(file.exists())
+        VaultInbox.discard(app, shared); file.writeText("x")
+        VaultInbox.prune(app, emptySet()); assertFalse(file.exists())
+    }
     // Aus der Mediathek käme das Foto ohne Freigabe ohne Aufnahmeort: nichts übernehmen, sondern sagen, was fehlt
     @Test fun aMediaStoreShareWithoutLocationAccessIsRefusedInsteadOfLosingTheLocation() {
         TestPlatform.resetFileProvider(app)
@@ -79,7 +95,9 @@ class VaultInboxTest {
             val file = File.createTempFile("share", ".jpg").apply { deleteOnExit(); writeBytes(byteArrayOf(1, 2, 3)) }
             return android.os.ParcelFileDescriptor.open(file, android.os.ParcelFileDescriptor.MODE_READ_ONLY)
         }
-        override fun query(uri: Uri, p: Array<out String>?, s: String?, a: Array<out String>?, o: String?) = null
+        // „cut“ meldet mehr, als die Datei liefert: Verbindung der Cloud-App abgebrochen
+        override fun query(uri: Uri, p: Array<out String>?, s: String?, a: Array<out String>?, o: String?): android.database.Cursor? =
+            if (uri.lastPathSegment == "cut" && p?.singleOrNull() == android.provider.OpenableColumns.SIZE) android.database.MatrixCursor(p).apply { addRow(arrayOf(80)) } else null
         override fun insert(uri: Uri, values: android.content.ContentValues?) = null
         override fun delete(uri: Uri, s: String?, a: Array<out String>?) = 0
         override fun update(uri: Uri, v: android.content.ContentValues?, s: String?, a: Array<out String>?) = 0
