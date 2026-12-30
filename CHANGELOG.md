@@ -12,6 +12,25 @@
 
 </div>
 
+## 2.53.0
+- Neues App-Symbol „Fotostapel“ im Stil der Gimbo-Familie
+- Fotoübersicht schneller und sparsamer: Fertige Vorschaubilder werden aufgehoben, Zurückscrollen und erneutes Öffnen lesen die großen Originale nicht jedes Mal neu
+- Die App startet schneller
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Gallery@main/docs/badges/fix-de-4.svg" alt="4 Fehlerbehebungen – Liste anzeigen"></picture></summary>
+
+<br>
+
+| Bereich | Was jetzt besser ist |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Hintergrund-0F766E?style=flat-square" alt="Hintergrund"></picture> | Export, Übertragung, Sicherung und Tresor-Import merken sich ihren Stand zuverlässig, auch wenn die App gleichzeitig hineinschaut |
+| <picture><img src="https://img.shields.io/badge/Tresor-EF4444?style=flat-square" alt="Tresor"></picture> | In den Tresor geteilte Dateien hinterlassen keine unverschlüsselte Kopie mehr, wenn die App vor dem Import beendet wird |
+| <picture><img src="https://img.shields.io/badge/Tresor-EF4444?style=flat-square" alt="Tresor"></picture> | Eine zweite Freigabe in den Tresor ersetzt die erste vollständig, auch nach dem Drehen |
+| <picture><img src="https://img.shields.io/badge/Teilen-DB2777?style=flat-square" alt="Teilen"></picture> | Zum Teilen angelegte Kopien werden nach einem Tag auch ohne erneutes Teilen gelöscht |
+
+</details>
+
 ## 2.52.1
 - Endgültig löschen prüft vor jedem Schritt frisch, was noch im Papierkorb liegt: Zwischendurch Zurückgeholtes bleibt erhalten
 - Verschieben löscht das Original erst, wenn die Kopie sicher auf dem Speicher liegt, und fragt nach, wenn etwas nicht klappt

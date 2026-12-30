@@ -11,9 +11,10 @@ Gimbo Galerie verarbeitet alle Fotos, Videos und Einstellungen ausschließlich a
 ## Kurzfassung
 
 - Keine Werbung, keine Analyse- oder Trackingdienste
-- Internet nur für die Update-Suche: die App fragt GitHub nach der neuesten Version (abschaltbar unter Einstellungen → Updates), Fotos und persönliche Daten verlassen das Gerät dabei nie
+- Internet nur für die Update-Suche: die App fragt GitHub nach der neuesten Version (abschaltbar unter Einstellungen → Update & Info), Fotos und persönliche Daten verlassen das Gerät dabei nie
 - Kein Konto, keine Registrierung, keine Übermittlung an den Entwickler
 - Bearbeitungen, Alben, Favoriten und Projekte liegen im privaten App-Speicher
+- Verkleinerte Vorschaubilder liegen im Cache der App; die von gelöschten Fotos entfernt die App, spätestens beim nächsten Öffnen
 - App-Daten sind von der Android-Gerätesicherung ausgeschlossen
 
 ## Berechtigungen
@@ -22,9 +23,11 @@ Gimbo Galerie verarbeitet alle Fotos, Videos und Einstellungen ausschließlich a
 | :--- | :--- |
 | Fotos und Videos lesen | Anzeigen, Bearbeiten und Verwalten deiner Medien |
 | Medienstandort | Aufnahmeort nur auf Wunsch anzeigen oder übernehmen |
+| Medien verwalten | Löschen und Verschieben ohne zusätzliche Android-Rückfrage, die App fragt selbst |
 | Benachrichtigungen | Fortschritt von Export, Sicherung und Übertragung |
 | Vordergrunddienst, Wake-Lock | Lange Aufgaben auch bei ausgeschaltetem Bildschirm abschließen |
 | Biometrie | Tresor über die Android-Gerätesperre entsperren |
+| Internet, Apps installieren | Neue Versionen von GitHub laden und installieren |
 
 ## Tresor
 
@@ -42,4 +45,4 @@ Da der Entwickler keine personenbezogenen Daten erhält, gibt es keine gespeiche
 
 Hiarni · [github.com/Hiarni](https://github.com/Hiarni)
 
-Stand: November 2026
+Stand: Dezember 2026

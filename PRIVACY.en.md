@@ -11,9 +11,10 @@ Gimbo Galerie processes all photos, videos and settings exclusively on your devi
 ## Summary
 
 - No ads, no analytics or tracking services
-- Internet only for the update check: the app asks GitHub for the latest version (can be turned off under Settings → Updates); photos and personal data never leave the device
+- Internet only for the update check: the app asks GitHub for the latest version (can be turned off under Settings → Update & info); photos and personal data never leave the device
 - No account, no sign-up, nothing is sent to the developer
 - Edits, albums, favorites and projects are stored in private app storage
+- Reduced-size previews are kept in the app cache; the app removes those of deleted photos, at the latest the next time it opens
 - App data is excluded from Android device backups
 
 ## Permissions
@@ -22,9 +23,11 @@ Gimbo Galerie processes all photos, videos and settings exclusively on your devi
 | :--- | :--- |
 | Read photos and videos | Display, edit and manage your media |
 | Media location | Show or keep the capture location only on request |
+| Manage media | Delete and move without an extra Android prompt, the app asks itself |
 | Notifications | Progress of exports, backups and transfers |
 | Foreground service, wake lock | Finish long tasks while the screen is off |
 | Biometrics | Unlock the vault via the Android device lock |
+| Internet, install apps | Download and install new versions from GitHub |
 
 ## Vault
 
@@ -42,4 +45,4 @@ Since the developer receives no personal data, there is no stored data to disclo
 
 Hiarni · [github.com/Hiarni](https://github.com/Hiarni)
 
-Last updated: November 2026
+Last updated: December 2026

@@ -12,6 +12,25 @@
 
 </div>
 
+## 2.53.0
+- New "photo stack" app icon in the style of the Gimbo family
+- Photo overview is faster and uses less power: finished previews are kept, so scrolling back and reopening no longer read the large originals every time
+- The app starts faster
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Gallery@main/docs/badges/fix-en-4.svg" alt="4 bug fixes – Show list"></picture></summary>
+
+<br>
+
+| Area | What is better now |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Background-0F766E?style=flat-square" alt="Background"></picture> | Exports, transfers, backups and vault imports reliably remember their progress even while the app is reading it |
+| <picture><img src="https://img.shields.io/badge/Vault-EF4444?style=flat-square" alt="Vault"></picture> | Files shared to the vault no longer leave an unencrypted copy behind if the app is closed before importing |
+| <picture><img src="https://img.shields.io/badge/Vault-EF4444?style=flat-square" alt="Vault"></picture> | A second share to the vault fully replaces the first one, even after rotating |
+| <picture><img src="https://img.shields.io/badge/Sharing-DB2777?style=flat-square" alt="Sharing"></picture> | Copies made for sharing are deleted after a day even if nothing else is shared |
+
+</details>
+
 ## 2.52.1
 - Permanent deletion checks before every step what is still in the trash: anything restored in the meantime is kept
 - Moving deletes the original only once the copy is safely written to storage, and asks if something goes wrong
