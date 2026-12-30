@@ -34,10 +34,10 @@ object BackupController {
     internal fun targetUri(context:Context):String? {
         val file=journal(context)
         if(!file.baseFile.exists() && !File(file.baseFile.path+".bak").exists()) return null
-        return file.openRead().use {stream->android.util.JsonReader(stream.reader()).use {json->
+        return file.readLocked {stream->android.util.JsonReader(stream.reader()).use {json->
             json.beginObject()
             while(json.hasNext()) {
-                if(json.nextName()=="uri") return@use if(json.peek()==android.util.JsonToken.NULL) null else json.nextString()
+                if(json.nextName()=="uri") return@readLocked if(json.peek()==android.util.JsonToken.NULL) null else json.nextString()
                 json.skipValue()
             }
             null

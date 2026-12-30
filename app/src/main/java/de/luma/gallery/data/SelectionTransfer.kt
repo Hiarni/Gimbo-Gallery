@@ -21,7 +21,7 @@ internal class SelectionJournal(context: Context) {
         val backup=File(file.baseFile.path+".bak")
         if(!file.baseFile.exists() && !backup.exists()) return null
         requireMessage((if(backup.exists()) backup else file.baseFile).length()<=8*1024*1024,R.string.file_action_failed)
-        val bytes=file.openRead().use { it.readBytes() }
+        val bytes=file.readLocked { it.readBytes() }
         requireMessage(bytes.size<=8*1024*1024,R.string.file_action_failed)
         val o=JSONObject(bytes.toString(Charsets.UTF_8));require(o.getInt("v")==1)
         val a=o.getJSONArray("items");require(a.length() in 1..5000)

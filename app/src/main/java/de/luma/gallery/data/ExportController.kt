@@ -31,7 +31,7 @@ object ExportController {
     }
     internal suspend fun read(context: Context): ExportRequest? = withContext(Dispatchers.IO) {
         val file = journal(context)
-        if (!file.baseFile.exists() && !File(file.baseFile.path + ".bak").exists()) null else file.openRead().use { stream ->
+        if (!file.baseFile.exists() && !File(file.baseFile.path + ".bak").exists()) null else file.readLocked { stream ->
             requireMessage(file.baseFile.length() <= 4_000_000, R.string.invalid_export_request)
             ExportRequest.read(stream.readBytes().toString(Charsets.UTF_8))
         }

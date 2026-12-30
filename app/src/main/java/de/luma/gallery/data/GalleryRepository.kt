@@ -194,7 +194,7 @@ class GalleryRepository internal constructor(private val context: Context, priva
     internal suspend fun longMissing(ids: Collection<String>, now: Long = System.currentTimeMillis()): Set<String> = withContext(Dispatchers.IO) {
         val gone = vanished(ids) ?: return@withContext emptySet()
         val file = android.util.AtomicFile(java.io.File(context.filesDir, "luma-missing-media.json"))
-        val previous = runCatching { org.json.JSONObject(file.readFully().toString(Charsets.UTF_8)) }.getOrDefault(org.json.JSONObject())
+        val previous = runCatching { file.readJson() }.getOrDefault(org.json.JSONObject())
         val next = org.json.JSONObject(); val due = HashSet<String>()
         for (id in gone) {
             val old = previous.optJSONArray(id); val first = old?.optLong(0) ?: now; val checks = (old?.optInt(1) ?: 0) + 1

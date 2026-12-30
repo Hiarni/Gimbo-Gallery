@@ -42,7 +42,7 @@ internal class CloudLedger(private val context:Context) {
     // Bis 2.50 lag das Verzeichnis in einer JSON-Datei, davor in den Einstellungen: einmal übernehmen, erst danach dort löschen
     private fun adopt() {
         val stored=legacy.baseFile.exists() || java.io.File(legacy.baseFile.path+".bak").exists()
-        val text=if(stored) legacy.openRead().use {it.readBytes().toString(Charsets.UTF_8)} else prefs.getString("ledger",null) ?: return
+        val text=if(stored) legacy.readLocked {it.readBytes().toString(Charsets.UTF_8)} else prefs.getString("ledger",null) ?: return
         val a=JSONArray(text)
         transaction {db->db.delete("copies",null,null);for(i in 0 until a.length()) put(db,record(a.getJSONObject(i)))}
         prefs.edit().remove("ledger").commit();legacy.delete()

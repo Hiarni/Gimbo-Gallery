@@ -43,7 +43,7 @@ class VaultRepository(context:Context) {
         if(keyLost(sealed,alias,hasVaultData())) invalidated()
         val key=wrappingKey()
         if(sealed) {
-            val bytes=envelope.openRead().use {it.readBytes()};if(bytes.size !in 29..128) invalidated()
+            val bytes=envelope.readLocked {it.readBytes()};if(bytes.size !in 29..128) invalidated()
             val cipher=try {Cipher.getInstance("AES/GCM/NoPadding").apply {init(Cipher.DECRYPT_MODE,key,GCMParameterSpec(128,bytes.copyOfRange(0,12)))}}
                 catch(e:android.security.keystore.KeyPermanentlyInvalidatedException) {invalidated()}
             val master=try {cipher.apply {updateAAD(AAD)}.doFinal(bytes.copyOfRange(12,bytes.size))} catch(e:javax.crypto.AEADBadTagException) {invalidated()}
@@ -64,7 +64,7 @@ class VaultRepository(context:Context) {
         file.writeAtomically(encryption.iv+encryption.doFinal(json.toString().toByteArray(Charsets.UTF_8)))
     }
     internal fun unseal(key:ByteArray,name:String):JSONObject {
-        val file=AtomicFile(File(directory,name));val bytes=file.openRead().use {it.readBytes()};require(bytes.size>=28)
+        val file=AtomicFile(File(directory,name));val bytes=file.readLocked {it.readBytes()};require(bytes.size>=28)
         return JSONObject(cipher(key,Cipher.DECRYPT_MODE,name,bytes.copyOfRange(0,12)).doFinal(bytes.copyOfRange(12,bytes.size)).toString(Charsets.UTF_8))
     }
     internal fun pending(key:ByteArray):JSONObject? = if(File(directory,"pending").exists() || File(directory,"pending.bak").exists()) unseal(key,"pending") else null

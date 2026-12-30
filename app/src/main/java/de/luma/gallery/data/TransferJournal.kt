@@ -102,7 +102,7 @@ internal class TransferJournal(context: Context) {
     }
     fun read(): TransferTask? {
         if (!file.baseFile.exists() && !File(file.baseFile.path + ".bak").exists()) return null
-        return file.openRead().use { input ->
+        return file.readLocked { input ->
             val output = java.io.ByteArrayOutputStream(); val buffer = ByteArray(8192)
             while (true) { val count = input.read(buffer); if (count < 0) break; require(output.size() + count <= 8 * 1024 * 1024); output.write(buffer, 0, count) }
             val bytes = output.toByteArray()

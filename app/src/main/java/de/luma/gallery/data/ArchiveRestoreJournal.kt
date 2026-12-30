@@ -8,11 +8,18 @@ import android.util.AtomicFile
 import org.json.JSONObject
 
 internal fun AtomicFile.writeJson(value:JSONObject)=writeAtomically(value.toString().toByteArray(Charsets.UTF_8))
-internal fun AtomicFile.readJson()=openRead().use {JSONObject(it.readBytes().toString(Charsets.UTF_8))}
+internal fun AtomicFile.readJson()=readLocked {JSONObject(it.readBytes().toString(Charsets.UTF_8))}
+// Nie openRead() direkt: es räumt eine angefangene Schreibdatei weg, und der gleichzeitige Schreiber verliert seinen Stand ohne Fehlermeldung.
+// Je Datei eine von 16 Sperren, Fassungen derselben Datei treffen immer dieselbe; im Block keine zweite solche Datei anfassen
+private val locks=Array(16) {Any()}
+private fun AtomicFile.lock()=locks[baseFile.path.hashCode() and 15]
+internal fun <T> AtomicFile.readLocked(block:(java.io.InputStream)->T):T=synchronized(lock()) {openRead().use(block)}
 internal fun AtomicFile.writeAtomically(bytes:ByteArray) {
-    var stream:java.io.FileOutputStream?=null
-    try {stream=startWrite();stream.write(bytes);finishWrite(stream)}
-    catch(e:Throwable) {stream?.let(::failWrite);throw e}
+    synchronized(lock()) {
+        var stream:java.io.FileOutputStream?=null
+        try {stream=startWrite();stream.write(bytes);finishWrite(stream)}
+        catch(e:Throwable) {stream?.let(::failWrite);throw e}
+    }
 }
 
 class ArchiveRestoreJournal(context:Context,val id:String):java.io.Closeable {
