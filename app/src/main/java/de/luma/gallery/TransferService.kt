@@ -62,7 +62,7 @@ class TransferService : Service() {
                     skipped = task.nodes.count { it.skipped && !it.directory }
                     withContext(Dispatchers.IO) { journal.delete(); releaseTransferTarget(this@TransferService, task) }
                 }
-                success = true; message = if (skipped > 0) strings.getQuantityString(R.plurals.transfer_skipped, skipped, skipped) else strings.getString(R.string.file_action_done)
+                success = true; message = if (TransferController.state.value.moveSources.isNotEmpty()) strings.getString(R.string.transfer_originals_waiting) else if (skipped > 0) strings.getQuantityString(R.plurals.transfer_skipped, skipped, skipped) else strings.getString(R.string.file_action_done)
                 if (unchanged > 0) message += (if (skipped > 0) " " else ". ") + strings.getQuantityString(R.plurals.transfer_unchanged, unchanged, unchanged)
             } catch (e: CancellationException) { throw e }
             catch (e: Exception) { TaskRecovery.automatic(this@TransferService,"transfer",false); message = e.userMessage(strings, R.string.file_action_failed) }
@@ -75,7 +75,7 @@ class TransferService : Service() {
     private fun finish(success: Boolean, message: String, interrupted: Boolean = !success) {
         if(success) TaskRecovery.automatic(this,"transfer",false)
         val old = TransferController.state.value
-        TransferController.update(old.copy(running = false, interrupted = interrupted, message = message, event = old.event + 1))
+        TransferController.update(old.copy(running = false, interrupted = interrupted, progress = if (interrupted) old.progress else null, message = message, event = old.event + 1))
         de.luma.gallery.data.showDoneNotice(this, CHANNEL, NOTICE + 100, strings.getString(R.string.transfer_channel), message)
     }
     override fun onTimeout(startId: Int, fgsType: Int) { TaskRecovery.automatic(this,"transfer",false); job?.cancel(); stopSelf() }

@@ -94,7 +94,9 @@ internal class ProjectSourceProtection(private val context:Context,private val d
         val targets=moved.mapValues {it.value to it.value}
         database.withTransaction {
             database.projects().all().forEach {row->
-                val recipe=JSONObject(row.recipeJson);val embedded=redirect(recipe,targets);val source=moved[row.sourceUri]
+                // Ein unlesbares Rezept darf den Umzug aller anderen Projekte nicht aufhalten
+                val recipe=runCatching {JSONObject(row.recipeJson)}.getOrNull() ?: return@forEach
+                val embedded=redirect(recipe,targets);val source=moved[row.sourceUri]
                 if(embedded || source!=null) check(database.projects().replace(row.copy(sourceId=source ?: row.sourceId,sourceUri=source ?: row.sourceUri,
                     recipeJson=if(embedded) recipe.toString() else row.recipeJson))==1)
             }

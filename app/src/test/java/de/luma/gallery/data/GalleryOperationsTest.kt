@@ -182,9 +182,11 @@ open class GalleryOperationsTest {
         org.robolectric.Shadows.shadowOf(app).grantPermissions(android.Manifest.permission.ACCESS_MEDIA_LOCATION)
         assertEquals(2,SelectionTransfer(app).run(initial) {}.size)
         assertTrue(SelectionJournal(app).read()!!.waiting);assertEquals(2,originals.files.size)
-        assertEquals(2,SelectionTransfer(app).verifyMove(both).size)
+        assertEquals(MoveVerification(listOf(media(1),media(2)),0),SelectionTransfer(app).verifyMove(both))
+        // Ein geändertes Original bleibt liegen und wird gezählt, es sperrt die übrigen nicht
         originals.files.getValue(1).writeBytes(byteArrayOf(9,9,9))
-        assertTrue(runCatching {SelectionTransfer(app).verifyMove(both)}.isFailure)
+        assertEquals(MoveVerification(listOf(media(2)),1),SelectionTransfer(app).verifyMove(both))
+        assertTrue(runCatching {SelectionTransfer(app).verifyMove(setOf(media(1).id))}.isFailure)
         assertEquals(2,originals.files.size)
     }
     // Abgewählt und inzwischen geändert: blockiert die bestätigten nicht. Nach dem Kopieren gelöschte Quelle: Rest geht weiter, ihre Kopie bleibt
@@ -192,9 +194,9 @@ open class GalleryOperationsTest {
         org.robolectric.Shadows.shadowOf(app).grantPermissions(android.Manifest.permission.ACCESS_MEDIA_LOCATION)
         val initial=task(true);SelectionJournal(app).write(initial);SelectionTransfer(app).run(initial) {}
         originals.files.getValue(2).writeBytes(byteArrayOf(9,9,9))
-        assertEquals(listOf(media(1).id),SelectionTransfer(app).verifyMove(setOf(media(1).id)).map {it.id})
+        assertEquals(listOf(media(1).id),SelectionTransfer(app).verifyMove(setOf(media(1).id)).verified.map {it.id})
         originals.broken+=2;originals.files.remove(2L)
-        assertEquals(listOf(media(1).id),SelectionTransfer(app).verifyMove(both).map {it.id})
+        assertEquals(listOf(media(1).id),SelectionTransfer(app).verifyMove(both).verified.map {it.id})
         assertEquals(setOf("Photo-1.jpg","Photo-2.jpg"),DocumentTools(app).children(DocumentTools(app).root(tree)).map {it.name}.toSet())
     }
     // Nach dem Löschen beendet, bevor der Abschluss lief: beim Fortsetzen ziehen auch die Markierungen der schon gelöschten Originale um
@@ -217,7 +219,56 @@ open class GalleryOperationsTest {
         val initial=task(true);SelectionJournal(app).write(initial);SelectionTransfer(app).run(initial) {}
         val copy=SelectionJournal(app).read()!!.copies.first()
         docs.records.getValue(DocumentsContract.getDocumentId(Uri.parse(copy.target))).file!!.writeBytes(byteArrayOf(8))
-        assertTrue(runCatching {SelectionTransfer(app).verifyMove(both)}.isFailure);assertEquals(2,originals.files.size)
+        assertEquals(MoveVerification(listOf(media(2)),1),SelectionTransfer(app).verifyMove(both));assertEquals(2,originals.files.size)
+        assertTrue(runCatching {SelectionTransfer(app).verifyMove(setOf(media(1).id))}.isFailure)
+    }
+    // Entzogener Fotozugriff: MediaStore nennt nichts mehr, die Originale sind trotzdem da. Keine Markierung zieht um
+    @Test fun withoutPhotoAccessNoOriginalCountsAsDeleted()=runBlocking {
+        shadowOf(app).grantPermissions(android.Manifest.permission.ACCESS_MEDIA_LOCATION)
+        val initial=task(true);SelectionJournal(app).write(initial);SelectionTransfer(app).run(initial) {}
+        SelectionJournal(app).read()!!.copies.forEachIndexed {i,c->originals.documents[DocumentsContract.getDocumentId(Uri.parse(c.target))]=50L+i}
+        originals.files.clear()
+        shadowOf(app).denyPermissions(android.Manifest.permission.READ_EXTERNAL_STORAGE)
+        assertTrue(SelectionTransfer(app).movedIds(emptySet()).isEmpty())
+        shadowOf(app).grantPermissions(android.Manifest.permission.READ_EXTERNAL_STORAGE)
+        assertEquals(2,SelectionTransfer(app).movedIds(emptySet()).size)
+    }
+    // Eine fertige Kopie in der Pause gelöscht: neu anlegen, statt jedes Fortsetzen scheitern zu lassen
+    @Test fun aCopyDeletedDuringThePauseIsMadeAgain()=runBlocking {
+        shadowOf(app).grantPermissions(android.Manifest.permission.ACCESS_MEDIA_LOCATION)
+        val initial=task(true);SelectionJournal(app).write(initial)
+        try {SelectionTransfer(app).run(initial) {if(it.completed==1) throw CancellationException()};fail()} catch(_:CancellationException) { }
+        docs.records.remove(DocumentsContract.getDocumentId(Uri.parse(SelectionJournal(app).read()!!.copies.first().target)))
+        assertEquals(2,SelectionTransfer(app).run(SelectionJournal(app).read()!!) {}.size)
+        assertEquals(setOf("Photo-1.jpg","Photo-2.jpg"),DocumentTools(app).children(DocumentTools(app).root(tree)).map {it.name}.toSet())
+        assertEquals(2,SelectionTransfer(app).verifyMove(both).verified.size)
+    }
+    // Android beendet die App, während nur noch die Frage nach den Originalen offen ist: sie kommt wieder, statt als „pausiert“ zu gelten
+    @Test fun afterAProcessDeathTheQuestionAboutTheOriginalsReturns()=runBlocking {
+        shadowOf(app).grantPermissions(android.Manifest.permission.ACCESS_MEDIA_LOCATION)
+        val before=TransferController.state.value
+        try {
+            val initial=task(true);SelectionJournal(app).write(initial)
+            TransferController.update(TransferSnapshot());TransferController.inspect(app)
+            assertTrue(TransferController.state.value.interrupted);assertTrue(TransferController.state.value.moveSources.isEmpty())
+            SelectionTransfer(app).run(initial) {}
+            TransferController.update(TransferSnapshot());TransferController.inspect(app)
+            assertFalse(TransferController.state.value.interrupted);assertEquals(both,TransferController.state.value.moveSources.map {it.id}.toSet())
+        } finally {TransferController.update(before)}
+    }
+    // Ordner verschieben, Prozessende beim Löschen, dann verwerfen: die Zuordnung der schon gelöschten Originale bleibt
+    @Test fun discardingAFolderMoveRemembersAlreadyDeletedOriginals()=runBlocking {
+        val root=DocumentsContract.buildTreeDocumentUri("luma.test.docs","root");fun uri(id:String)=DocumentsContract.buildDocumentUriUsingTree(root,id).toString()
+        app.getSharedPreferences("gimbo-moved",0).edit().clear().commit();val before=TransferController.state.value
+        docs.addFolder("from","root","From");docs.add("a","from","A.jpg",byteArrayOf(1));docs.add("b","from","B.jpg",byteArrayOf(2))
+        originals.add(31,byteArrayOf(2));originals.names[31]="B.jpg";originals.documents["b"]=31;originals.newDocuments=41;docs.blockedDeletes.add("a")
+        assertTrue(runCatching {ResumableTransfer(app) {TransferJournal(app).write(it)}.run(TransferTask(uri("from"),uri("target"),true,sourceParent=uri("root"))) {}}.isFailure)
+        // Wie nach einem Prozessende: der Lauf selbst konnte nichts mehr vermerken, auch nicht das letzte Löschen
+        app.getSharedPreferences("gimbo-moved",0).edit().clear().commit()
+        TransferJournal(app).read()!!.let {task->task.nodes.filter {it.removed}.forEach {it.removed=false};TransferJournal(app).write(task)}
+        try {TransferController.update(TransferSnapshot(interrupted=true));TransferController.discard(app)
+            assertEquals(mapOf(media(31).id to media(41).id),MovedMedia(app).pending());assertNull(TransferJournal(app).read())
+        } finally {TransferController.update(before);TransferJournal(app).delete();app.getSharedPreferences("gimbo-moved",0).edit().clear().commit()}
     }
     @Test fun cloudSkipsUnchangedFilesAndKeepsChangedVersionsUntilDeletionReview()=runBlocking {
         val cloud=cloud();cloud.synchronize();assertEquals(2,cloud.records().size)
@@ -394,7 +445,7 @@ open class GalleryOperationsTest {
         val initial=task(true);SelectionJournal(app).write(initial);SelectionTransfer(app).run(initial) {}
         val copied=DocumentTools(app).children(DocumentTools(app).root(tree)).first {it.name=="Photo-1.jpg"}
         assertArrayEquals(byteArrayOf(1,2,3,77),docs.records.getValue(DocumentsContract.getDocumentId(copied.uri)).file!!.readBytes())
-        assertEquals(2,SelectionTransfer(app).verifyMove(both).size)
+        assertEquals(2,SelectionTransfer(app).verifyMove(both).verified.size)
         val cloud=cloud();cloud.synchronize()
         assertTrue(cloud.records().any {it.source==media(1).uri.toString() && it.size==4L})
     }

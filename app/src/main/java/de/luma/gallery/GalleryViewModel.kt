@@ -752,7 +752,10 @@ class GalleryViewModel @JvmOverloads constructor(application: Application,
                     val moved = de.luma.gallery.data.SelectionTransfer(getApplication()).movedIds(deleted)
                     // Das Neuladen nach dem Löschen lief schon, bevor das alte Datum der Kopien gemerkt war
                     if (moved.isNotEmpty()) refresh()
-                    remapMoved(moved)
+                    // Das Journal ist gleich weg: vorher merken, sonst gingen die Zuordnungen verloren, wenn das Umschreiben scheitert
+                    val store = de.luma.gallery.data.MovedMedia(getApplication<Application>())
+                    withContext(kotlinx.coroutines.Dispatchers.IO) { store.record(moved) }
+                    remapMoved(moved); store.done(moved)
                 }
                     .onFailure { if (it is CancellationException) throw it }
                 de.luma.gallery.data.TransferController.finishMove(getApplication())

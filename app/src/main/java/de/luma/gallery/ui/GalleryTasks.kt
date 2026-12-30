@@ -52,7 +52,7 @@ internal fun GalleryTasks(state:GalleryState,transfer:TransferSnapshot,vm:Galler
     val lines=listOfNotNull(
         Line(strings.getString(R.string.duplicates_title),duplicate?.done?:0,duplicate?.total?:0,duplicate?.active==true,onDuplicates).takeIf {duplicatePending},
         Line(strings.getString(R.string.moods_title),mood?.done?:0,mood?.total?:0,mood?.active==true,onMoods).takeIf {moodPending},
-        Line(strings.getString(R.string.transfer_channel),transfer.progress?.completed?:0,transfer.progress?.total?:0,transfer.running,onFiles).takeIf {transferPending},
+        Line(strings.getString(R.string.transfer_channel),transfer.progress?.completed?:0,transfer.progress?.total?:0,transfer.running || transfer.moveSources.isNotEmpty(),onFiles).takeIf {transferPending},
         Line(strings.getString(R.string.backup_title),state.backupSnapshot.done,state.backupSnapshot.total,state.backupBusy,null).takeIf {backupPending},
         Line(strings.getString(R.string.export_notification_title),state.exportSnapshot.completed,state.exportSnapshot.total,state.exporting,null).takeIf {exportPending},
         cloud?.let {Line(strings.getString(R.string.cloud_title),it.progress.getInt("done",0),it.progress.getInt("total",0),true,onCloud)},

@@ -46,6 +46,7 @@ internal class SelectionJournal(context: Context) {
     }
     fun delete()=file.delete()
 }
+data class MoveVerification(val verified:List<GalleryMedia>,val kept:Int)
 internal class SelectionTransfer(private val context:Context) {
     // Während des Laufs verschwundene Quellen (von einer anderen App gelöscht): übersprungen statt die Aufgabe für immer zu blockieren
     var skipped=0; private set
@@ -54,7 +55,8 @@ internal class SelectionTransfer(private val context:Context) {
     // Fort nur, wenn MediaStore die Zeile nicht mehr kennt und kein Speicher fehlt. Offline, gezogene Karte oder Fehler: unterbrochen
     // statt übersprungen, sonst fielen die Dateien beim späteren Fortsetzen für immer weg. Dokument-Adressen bleiben im Zweifel unterbrochen
     // Nur der eigene Speicher der Datei zählt; ist er unbekannt (schon vor dem Lauf gelöscht), darf gar keiner fehlen
-    private fun gone(copy:SelectionCopy)=copy.media.uri.authority==android.provider.MediaStore.AUTHORITY &&
+    // Ohne vollen Fotozugriff nennt MediaStore auch vorhandene Dateien nicht: dann gilt keine als fort
+    private fun gone(copy:SelectionCopy)=copy.media.uri.authority==android.provider.MediaStore.AUTHORITY && de.luma.gallery.ui.PermissionSetup.media(context) &&
         (copy.volume?.let { volume -> volume==android.provider.MediaStore.VOLUME_EXTERNAL_PRIMARY || runCatching { volume in android.provider.MediaStore.getExternalVolumeNames(context) }.getOrDefault(false) } ?: !GalleryRepository(context).volumeMissing()) &&
         runCatching { context.contentResolver.query(copy.media.uri,arrayOf(android.provider.MediaStore.MediaColumns._ID),null,null,null)?.use { it.count==0 } }.getOrNull()==true
     private fun volumes(copies:List<SelectionCopy>):List<SelectionCopy> {
@@ -84,9 +86,8 @@ internal class SelectionTransfer(private val context:Context) {
             task=task.copy(copies=left)
         }
         task=task.copy(copies=volumes(task.copies))
-        if(!task.move) task=task.copy(copies=task.copies.map { if(it.target!=null && it.target !in children) it.copy(target=null,size=-1,hash=null) else it })
-        // Inhalt von Kopie und Quelle prüft verifyMove() vor dem Löschen ohnehin: hier nur, ob die Kopie noch da ist
-        else task.copies.filter { it.target!=null }.forEach { n -> requireMessage(n.target in children,R.string.copy_verification_failed) }
+        // Fehlende Kopie: neu anlegen, sonst scheiterte jedes Fortsetzen daran. Den Inhalt prüft beim Verschieben verifyMove() vor dem Löschen
+        task=task.copy(copies=task.copies.map { if(it.target!=null && it.target !in children) it.copy(target=null,size=-1,hash=null) else it })
         // Geplante Kopien mitzählen: sonst wüchse der Ordner über die Grenze und Prüfung oder Fortsetzen scheiterten erst danach.
         // Gleichnamige beim Kopieren nicht: die werden als gleiche Datei übernommen; ein abweichender Inhalt als „(2)“ fängt children() später ab
         requireMessage(listing.size+task.copies.count { it.target==null && (task.move || n(it) !in existing) }<5000,R.string.folder_too_large)
@@ -113,6 +114,8 @@ internal class SelectionTransfer(private val context:Context) {
                 } else if(n.target==null) {
                     val mime=runCatching { context.contentResolver.getType(n.media.uri) }.getOrNull()
                     if(mime==null && gone(n)) { missing+=i;return@forEach }
+                    // Kein Typ heißt nicht erreichbar (gezogene Karte, entzogener Zugriff), nicht „kein Bild“
+                    requireMessage(mime!=null,R.string.transfer_source_unreachable)
                     requireMessage(mime.orEmpty().let { it.startsWith("image/")||it.startsWith("video/") },R.string.not_media_file)
                     var name=n.planned
                     n.planned?.let { existing[it.lowercase(java.util.Locale.ROOT)] }?.let { left ->
@@ -127,7 +130,7 @@ internal class SelectionTransfer(private val context:Context) {
                         if(!removed) name=null
                     }
                     // Ein Fehler beim Öffnen zählt nur als übersprungen, wenn die Quelle wirklich fort ist (sonst z. B. Ziel weg: Abbruch wie bisher)
-                    val copy=try { tools.copyVerified(DocumentEntry(n.media.uri,n.media.name,mime!!,0),root,names,task.move,name) }
+                    val copy=try { tools.copyVerified(DocumentEntry(n.media.uri,n.media.name,mime,0),root,names,task.move,name) }
                         catch(e:java.io.FileNotFoundException) { if(gone(n)) { missing+=i;return@forEach } else throw e }
                     task=task.copy(copies=task.copies.toMutableList().also { it[i]=n.copy(target=copy.uri.toString(),size=copy.fingerprint.size,hash=copy.fingerprint.sha256) })
                     dirty=true
@@ -169,15 +172,19 @@ internal class SelectionTransfer(private val context:Context) {
     }
     // ids: was der Nutzer im Löschdialog bestätigt. Abgewählte bleiben unberührt, und eine inzwischen gelöschte Quelle
     // blockiert nicht den Rest: ihre fertige Kopie bleibt einfach als Kopie
-    suspend fun verifyMove(ids:Set<String>):List<GalleryMedia> = withContext(Dispatchers.IO) {
+    // Veränderte oder nicht prüfbare bleiben als Original liegen und werden gezählt, statt das Löschen aller übrigen zu sperren
+    suspend fun verifyMove(ids:Set<String>):MoveVerification = withContext(Dispatchers.IO) {
         val task=requireNotNull(SelectionJournal(context).read());require(task.move&&task.waiting)
         val tools=DocumentTools(context);val children=tools.children(tools.root(Uri.parse(task.tree))).map { it.uri.toString() }.toSet()
         val confirmed=task.copies.filter { it.media.id in ids && !gone(it) }
-        confirmed.forEach { n ->
+        var failure:Exception?=null
+        val verified=confirmed.filter { n -> try {
             requireMessage(n.target in children,R.string.copy_verification_failed)
             val expected=DocumentTools.Fingerprint(n.size,n.hash!!)
             requireMessage(tools.fingerprint(Uri.parse(n.target))==expected,R.string.copy_verification_failed)
-            requireMessage(tools.fingerprint(n.media.uri,true)==expected,R.string.copy_source_changed)
-        };confirmed.map { it.media }
+            requireMessage(tools.fingerprint(n.media.uri,true)==expected,R.string.copy_source_changed);true
+        } catch(e:CancellationException) { throw e } catch(e:Exception) { failure=e;false } }
+        if(verified.isEmpty()) failure?.let { throw it }
+        MoveVerification(verified.map { it.media },confirmed.size-verified.size)
     }
 }

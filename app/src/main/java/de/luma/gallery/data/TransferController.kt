@@ -23,7 +23,13 @@ object TransferController {
     internal fun update(value: TransferSnapshot) { mutable.value = value }
     suspend fun inspect(context: Context) = mutex.withLock {
         if (!state.value.running) withContext(Dispatchers.IO) {
-            try { update(state.value.copy(interrupted = TransferJournal(context).read() != null || SelectionJournal(context).read() != null || DocumentActionJournal(context).read()!=null)) }
+            try {
+                val selection = SelectionJournal(context).read()
+                // Kopien fertig, nur die Originale fehlen noch: keine Unterbrechung. Nach einem Prozessende kommt so die Frage danach wieder
+                val waiting = selection?.takeIf { it.move && it.waiting }?.copies?.filter { it.target != null }?.map { it.media }.orEmpty()
+                update(state.value.let { it.copy(interrupted = TransferJournal(context).read() != null || selection != null && waiting.isEmpty() || DocumentActionJournal(context).read() != null,
+                    moveSources = it.moveSources.ifEmpty { waiting }) })
+            }
             catch (e: Exception) { update(state.value.copy(interrupted = true)); throw e }
         }
     }
@@ -63,6 +69,8 @@ object TransferController {
         // Zurück oder Drehen darf nicht zwischen Merken und Löschen des Journals abbrechen
         withContext(kotlinx.coroutines.NonCancellable + Dispatchers.IO) {
             val folder = runCatching { TransferJournal(context).read() }.getOrNull()
+            // Ebenso im Ordner-Auftrag
+            if (folder?.move == true && ResumableTransfer(context) {}.remember(folder)) moved = true
             folder?.let { task -> if (!task.verified) partialTargets(context, task).forEach { runCatching { DocumentsContract.deleteDocument(context.contentResolver, Uri.parse(it)) } } }
             val selection = runCatching { SelectionJournal(context).read() }.getOrNull()
             // Schon gelöschte Originale: ihre Favoriten, Alben und Projekte gehören jetzt zur Kopie, das Journal kennt sie als Einziges

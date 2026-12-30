@@ -121,9 +121,8 @@ fun FileToolsScreen(onBack: () -> Unit, onChanged: () -> Unit,requestedFolder:St
         if (uri != null) run { grant(uri); destination = tools.describe(tools.root(uri)); if (parent == null) reload() }
         else source = null
     }
-    LaunchedEffect(entries,requestedFolder,requestedAction,busy,transfer.interrupted) {
-        if(!handledAction && !busy && requestedAction!=null && requestedFolder!=null && stack.size==1 &&
-            (requestedAction !in listOf(FolderAction.COPY,FolderAction.MOVE) || !transfer.interrupted)) {
+    LaunchedEffect(entries,requestedFolder,requestedAction,busy,documentActionsBlocked) {
+        if(!handledAction && !busy && requestedAction!=null && requestedFolder!=null && stack.size==1 && !documentActionsBlocked) {
             val matches=entries.filter {it.directory && runCatching {folderKeyMatches(android.provider.DocumentsContract.getDocumentId(it.uri),requestedFolder)}.getOrDefault(false)}
             if(matches.size==1) {
                 val item=matches.single();handledAction=true
@@ -204,8 +203,8 @@ fun FileToolsScreen(onBack: () -> Unit, onChanged: () -> Unit,requestedFolder:St
                                 IconButton(onClick = { menu = true }, enabled = !busy) { Icon(LumaIcons.More, strings.getString(R.string.project_actions, item.name)) }
                                 DropdownMenu(menu, { menu = false }) {
                                     if (item.renameable) DropdownMenuItem(text = { Text(strings.getString(R.string.rename)) }, onClick = { menu = false; renamed = item; name = item.name; naming = true }, enabled = !documentActionsBlocked)
-                                    DropdownMenuItem(text = { Text(strings.getString(R.string.copy_file)) }, onClick = { menu = false; source = item; moving = false; targetPicker.launch(null) }, enabled = !transfer.interrupted)
-                                    if (item.deletable) DropdownMenuItem(text = { Text(strings.getString(R.string.move_file)) }, onClick = { menu = false; source = item; moving = true; targetPicker.launch(null) }, enabled = !transfer.interrupted)
+                                    DropdownMenuItem(text = { Text(strings.getString(R.string.copy_file)) }, onClick = { menu = false; source = item; moving = false; targetPicker.launch(null) }, enabled = !documentActionsBlocked)
+                                    if (item.deletable) DropdownMenuItem(text = { Text(strings.getString(R.string.move_file)) }, onClick = { menu = false; source = item; moving = true; targetPicker.launch(null) }, enabled = !documentActionsBlocked)
                                     if (item.deletable) DropdownMenuItem(text = { Text(strings.getString(R.string.delete)) }, onClick = { menu = false; deleting = item }, enabled = !documentActionsBlocked,
                                         colors = MenuDefaults.itemColors(textColor = MaterialTheme.colorScheme.error))
                                 }

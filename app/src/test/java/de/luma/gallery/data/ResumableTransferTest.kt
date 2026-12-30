@@ -65,6 +65,16 @@ class ResumableTransferTest {
         provider.blockedDeletes.clear();engine().run(TransferJournal(context).read()!!){}
         assertFalse(provider.records.containsKey("folder"));assertEquals(targets,provider.records.keys.filter{it.startsWith("new-")}.toSet())
     }
+    // Noch nicht kopierte Quelle in der Pause gelöscht: wahrer Grund, keine leere Datei im Ziel
+    @Test fun aSourceDeletedDuringAPausedMoveIsNamedAndLeavesNoEmptyFile()=runBlocking {
+        provider.addFolder("folder","root","Folder");provider.add("a","folder","A.jpg",byteArrayOf(1));provider.add("b","folder","B.jpg",byteArrayOf(2))
+        val task=task("folder",true)
+        try {engine().run(task){if(it.phase==DocumentTransferPhase.COPYING && it.completed==2) throw CancellationException()};fail()} catch(_:CancellationException) {}
+        val open=TransferJournal(context).read()!!;provider.records.remove(DocumentsContract.getDocumentId(Uri.parse(open.nodes[2].source)))
+        val failure=runCatching {engine().run(open){}}.exceptionOrNull() as de.luma.gallery.localization.ResourceFailure
+        assertEquals(de.luma.gallery.R.string.folder_source_changed,failure.messageRes)
+        assertTrue(provider.records.filterKeys {it.startsWith("new-")}.values.none {it.file?.length()==0L})
+    }
     @Test fun lossBetweenProviderDeletionAndJournalCommitReconcilesDeleteIntent()=runBlocking {
         val task=task(move=true);var failed=false
         assertTrue(runCatching{ResumableTransfer(context){if(it.nodes.singleOrNull()?.removed==true && !failed){failed=true;throw java.io.IOException()} else TransferJournal(context).write(it)}.run(task){} }.isFailure)

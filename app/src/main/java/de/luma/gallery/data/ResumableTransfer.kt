@@ -27,9 +27,18 @@ internal class ResumableTransfer(private val context: Context, private val check
         listings.clear(); moved.clear(); dates.clear()
         try { transfer(task, progress) } catch (e: Throwable) { if (pending) withContext(NonCancellable) { runCatching { checkpoint(task) } }; throw e }
         // Auch nach Pause oder Fehler: was schon gelöscht ist, liegt nur noch unter der neuen ID
-        finally { if (task.move) withContext(NonCancellable + Dispatchers.IO) { runCatching { val ids = movedIds(task); MovedDates(context).record(dates, ids.keys); MovedMedia(context).record(ids) } } }
+        finally { if (task.move) withContext(NonCancellable + Dispatchers.IO) { runCatching { record(task) } } }
         if (pending) save(task, true)
     }
+    private suspend fun record(task: TransferTask): Boolean {
+        val ids = movedIds(task); MovedDates(context).record(dates, ids.keys); MovedMedia(context).record(ids)
+        return ids.isNotEmpty()
+    }
+    // Vor dem Verwerfen: schon gelöschte Originale kennt nur noch der Auftrag, auch die beim Prozessende eben gelöschte
+    internal suspend fun remember(task: TransferTask): Boolean = withContext(Dispatchers.IO) { runCatching {
+        task.nodes.forEach { if (it.deleting && !it.removed && it.media != null && tools.find(Uri.parse(it.source)) == null) it.removed = true }
+        record(task)
+    }.getOrDefault(false) }
     private val moved = HashMap<String, String>()
     private val dates = HashMap<String, Pair<Long, String>>()
     private fun resolve(node: TransferNode): Boolean {
@@ -106,6 +115,8 @@ internal class ResumableTransfer(private val context: Context, private val check
                 }
                 continue
             }
+            // Verschieben: eine in der Pause gelöschte Quelle vor dem Anlegen melden, statt mit leerer Datei im Ziel an einem Lesefehler zu scheitern
+            if (task.move && !task.verified && node.hash == null) requireMessage(exists(task, index), R.string.folder_source_changed)
             val destination = if (node.parent < 0) Uri.parse(task.destination) else Uri.parse(requireNotNull(task.nodes[node.parent].target))
             if (node.target == null) {
                 requireMessage(!task.verified, R.string.copy_verification_failed)

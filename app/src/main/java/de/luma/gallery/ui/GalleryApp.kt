@@ -1049,7 +1049,11 @@ fun GalleryApp(vm: GalleryViewModel) {
                                 result.verified
                             }
                             ActionOrigin.DUPLICATES->vm.verifyDuplicateRemoval(confirmedIds)
-                            ActionOrigin.MOVE->de.luma.gallery.data.TransferController.verifyMove(context,confirmedIds)
+                            ActionOrigin.MOVE->{
+                                val result=de.luma.gallery.data.TransferController.verifyMove(context,confirmedIds)
+                                if(result.kept>0) launch {snackbar.showSnackbar(strings.getQuantityString(R.plurals.vault_originals_kept,result.kept,result.kept))}
+                                result.verified
+                            }
                             // Papierkorb: was während der Rückfrage anderswo zurückgeholt wurde, nicht mitlöschen
                             else->if(request.trashed && pending.action==MediaAction.DELETE) vm.stillTrashed(confirmedItems) else confirmedItems
                         }
