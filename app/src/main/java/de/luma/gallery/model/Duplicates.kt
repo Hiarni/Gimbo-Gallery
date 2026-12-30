@@ -15,7 +15,10 @@ data class DuplicateReport(val groups:List<DuplicateGroup>,val checked:Int,val u
         require(groups.all {group->group.files.any {it.media.id !in ids}})
         return all.filter {it.media.id in ids}
     }
-    fun exactExtras():Set<String> = groups.filter {it.kind==DuplicateKind.EXACT}.flatMap {group->
-        group.files.sortedWith(compareByDescending<DuplicateFile> {it.bytes}.thenBy {it.media.timestamp}.thenBy {it.media.id}).drop(1).map {it.media.id}
-    }.take(MEDIA_ACTION_LIMIT).toSet()
+    /** Überzählige identische Kopien; es bleibt der Favorit, sonst die Datei am besten Ort, sonst die älteste. */
+    fun exactExtras(favorites:Set<String> = emptySet()):List<DuplicateFile> = groups.filter {it.kind==DuplicateKind.EXACT}.flatMap {group->
+        group.files.sortedWith(compareByDescending<DuplicateFile> {it.media.id in favorites}.thenBy {place(it.media.folder)}.thenBy {it.media.timestamp}.thenBy {it.media.id}).drop(1)
+    }
+    // Android/media ist der Ordner, den Messenger heute benutzen: dort gelöscht, fehlte das Bild im Chat. Der alte WhatsApp-Ordner daneben ist nur ein Rest
+    private fun place(folder:String)=folder.substringAfter('/').let {when {it.startsWith("DCIM/")->0;it.startsWith("Android/media/")->1;it.startsWith("Download")->3;else->2}}
 }
