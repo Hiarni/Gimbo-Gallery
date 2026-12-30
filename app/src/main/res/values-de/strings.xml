@@ -530,7 +530,7 @@
     <string name="archive_open">Medienarchiv öffnen</string>
     <string name="archive_without_location">Ohne Standort-Zugriff fehlt in den gesicherten Dateien der Aufnahmeort. Erlaube ihn unter Einstellungen → Datenschutz → Berechtigungen und sichere erneut.</string>
     <string name="archive_file_limit">Das Ziel nimmt keine so große Datei an (Karten und Sticks mit FAT32 höchstens 4 GB). Wähle einen anderen Speicherort.</string>
-    <string name="backup_restore_access">Diese Sicherung stammt von einem anderen Gerät. Erlaube zuerst den Zugriff auf alle Fotos und Videos, damit die Galerie die passenden Dateien findet, und setze dann fort.</string>
+    <string name="backup_restore_access">Diese Sicherung stammt vielleicht von einem anderen Gerät. Erlaube zuerst den Zugriff auf alle Fotos und Videos, damit die Galerie die passenden Dateien findet, und setze dann fort.</string>
     <plurals name="backup_not_here">
         <item quantity="one">%1$d Foto oder Video daraus gibt es hier nicht; in Alben fehlt es, Projekte lassen sich neu verknüpfen.</item>
         <item quantity="other">%1$d Fotos und Videos daraus gibt es hier nicht; in Alben fehlen sie, Projekte lassen sich neu verknüpfen.</item>

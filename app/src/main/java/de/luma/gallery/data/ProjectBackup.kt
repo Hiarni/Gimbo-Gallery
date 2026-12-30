@@ -22,35 +22,45 @@ data class KnownMedia(val name: String, val size: Long)
 /** store: welche Mediathek die Kennungen vergeben hat; known: Name und Größe dazu, denn auf einem anderen Gerät gehört dieselbe Kennung zu einem fremden Foto */
 data class BackupReview(val projects: List<EditorProject>, val albums: List<VirtualAlbum>, val favorites: Set<String> = emptySet(), val archived: Set<String> = emptySet(),
     val store: String? = null, val known: Map<String, KnownMedia> = emptyMap()) {
-    private fun ids() = projects.flatMap { p -> listOf(p.source.id) + p.video?.extraClips.orEmpty().map { it.source.id } } + albums.flatMap { it.mediaIds } + favorites + archived
-    /** Von einem anderen Gerät (oder nach dem Zurücksetzen): ohne vollen Zugriff ließe sich nicht zuordnen, was hier wozu gehört. */
-    fun needsLibrary(here: String?) = store != null && store != here && ids().any(::isLibraryId)
+    private fun sources() = projects.flatMap { p -> listOf(p.source) + p.video?.extraClips.orEmpty().map { it.source } }
+    private fun overlays() = projects.flatMap { p -> p.video?.overlays.orEmpty().mapNotNull { it.imageUri } }
+    private fun ids() = sources().map { it.id } + overlays() + albums.flatMap { it.mediaIds } + favorites + archived
+    val usesLibrary get() = ids().any(::isLibraryId)
+    /** Vielleicht von einem anderen Gerät (ältere Sicherungen sagen es nicht): ohne vollen Zugriff ließe sich nicht zuordnen, was hier wozu gehört. */
+    fun needsLibrary(here: String?) = (store == null || store != here) && usesLibrary
+    /** Kennungen, zu denen eine Sicherung Name und Größe braucht. */
+    internal fun unnamed() = (albums.flatMap { it.mediaIds } + overlays() + favorites + archived).toSet()
 
     /** Einträge den Dateien dieses Geräts zuordnen; zweiter Wert: wie viele hier fehlen und deshalb wegfallen oder neu verknüpft werden müssen. */
     fun onDevice(here: String?, library: List<GalleryMedia>): Pair<BackupReview, Int> {
-        if ((store != null && store == here) || (store == null && library.isEmpty())) return this to 0
+        if (store != null && store == here) return this to 0
         val byId = library.associateBy { it.id }; val byFile = library.groupBy { it.name to it.size }
+        // Der Wert ändert sich auch mit Systemupdates: stimmt das meiste samt Nummer überein, ist es trotzdem dieselbe Mediathek
+        val files = known + sources().filter { isLibraryId(it.id) }.associate { it.id to KnownMedia(it.name, it.size) }
+        val own = store == null || files.count { (id, file) -> byId[id]?.let { it.name == file.name && it.size == file.size } == true } * 2 > files.size
         val missing = mutableSetOf<String>()
         fun find(id: String, file: KnownMedia?): String? {
             if (!isLibraryId(id)) return id
-            // Sicherung einer älteren Version: zu Alben fehlen die Angaben, der Eintrag bleibt wie bisher
-            if (file == null) return if (store == null) id else null.also { missing += id }
+            // Ältere Sicherung, oder beim Sichern nicht erreichbar (Karte, Papierkorb): der Eintrag bleibt wie bisher
+            if (file == null) return if (own) id else null.also { missing += id }
             val same = byId[id]
             if (same != null && same.name == file.name && same.size == file.size) return id
             byFile[file.name to file.size]?.takeIf { file.size > 0 }?.let { return it.first().id }
             // Auf demselben Gerät bearbeitet oder umbenannt
-            if (same != null && (same.name == file.name || (file.size > 0 && same.size == file.size))) return id
-            return if (same == null && store == null) id else null.also { missing += id }
+            if (own && same != null && (same.name == file.name || (file.size > 0 && same.size == file.size))) return id
+            return if (same == null && own) id else null.also { missing += id }
         }
+        fun nowhere(id: String) = "content://gimbo.missing/${UUID.nameUUIDFromBytes(id.toByteArray())}"
         fun source(media: GalleryMedia): GalleryMedia {
             val id = find(media.id, KnownMedia(media.name, media.size))
             if (id == media.id) return media
             // Kein Verweis auf ein fremdes Foto: das Projekt meldet die fehlende Quelle und lässt sich neu verknüpfen
-            val found = id?.let(byId::get)?.takeIf { it.isVideo == media.isVideo } ?: return "content://gimbo.missing/${UUID.nameUUIDFromBytes(media.id.toByteArray())}".let { media.copy(id = it, uri = it.toUri()) }
+            val found = id?.let(byId::get)?.takeIf { it.isVideo == media.isVideo } ?: return nowhere(media.id).let { media.copy(id = it, uri = it.toUri()) }
             return media.copy(id = found.id, uri = found.uri, album = found.album)
         }
         fun marks(ids: Set<String>) = ids.mapNotNullTo(LinkedHashSet()) { find(it, known[it]) }
-        return copy(projects = projects.map { p -> p.copy(source = source(p.source), video = p.video?.let { v -> v.copy(extraClips = v.extraClips.map { it.copy(source = source(it.source)) }) }) },
+        return copy(projects = projects.map { p -> p.copy(source = source(p.source), video = p.video?.let { v -> v.copy(extraClips = v.extraClips.map { it.copy(source = source(it.source)) },
+            overlays = v.overlays.map { o -> o.copy(imageUri = o.imageUri?.let { find(it, known[it]) ?: nowhere(it) }) }) }) },
             albums = albums.map { it.copy(mediaIds = marks(it.mediaIds)) }, favorites = marks(favorites), archived = marks(archived)) to missing.size
     }
     companion object {
@@ -66,10 +76,10 @@ class ProjectBackup(private val database: ProjectDatabase) {
         // Bestände aus der Zeit vor den Grenzen: den Grund nennen statt „Sicherung ungültig“
         requireMessage(projects.size <= ProjectRepository.MAX_PROJECTS, R.string.project_limit)
         requireMessage(albums.size <= AlbumRepository.MAX_ALBUMS, R.string.album_limit_albums)
-        val marked = albums.flatMapTo(HashSet()) { it.mediaIds } + favorites + archived
-        val full = BackupReview(projects, albums, favorites, archived, store, library.filter { it.id in marked }.associate { it.id to KnownMedia(it.name, it.size) })
-        // Zu groß: lieber ohne die Angaben für andere Geräte sichern als gar nicht
-        (encode(full).takeIf { it.toByteArray(Charsets.UTF_8).size <= MAX_BYTES } ?: encode(full.copy(store = null, known = emptyMap()))).also {
+        val plain = BackupReview(projects, albums, favorites, archived, store); val marked = plain.unnamed()
+        val full = plain.copy(known = library.filter { it.id in marked }.associate { it.id to KnownMedia(it.name, it.size) })
+        // Zu groß: lieber ohne die Namen sichern als gar nicht. Die Mediathek bleibt genannt, damit ein anderes Gerät nichts Fremdes zuordnet
+        (encode(full).takeIf { it.toByteArray(Charsets.UTF_8).size <= MAX_BYTES } ?: encode(plain)).also {
             // Eigene Meldung: „Sicherung ungültig“ ließe nicht erkennen, dass alte Projekte oder Alben weg müssen
             requireMessage(it.toByteArray(Charsets.UTF_8).size <= MAX_BYTES, R.string.backup_projects_too_large)
             decode(it)

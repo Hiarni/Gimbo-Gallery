@@ -76,7 +76,9 @@ class BackupService:Service() {
                         BackupOperation.PROJECT_WRITE->{val bytes=request.getString("backup").toByteArray(Charsets.UTF_8);require(bytes.size<=ProjectBackup.MAX_BYTES)
                             contentResolver.openOutputStream(requireNotNull(uri),"wt")?.use {it.write(bytes)} ?: error("Destination unavailable")
                             // Gesichert ist schon: der Hinweis darf das nicht mehr scheitern lassen
-                            val inside=runCatching {ProjectBackup.decode(request.getString("backup")).projects.count {it.source.uri.authority=="$packageName.project-sources"}}.getOrDefault(0)
+                            val saved=runCatching {ProjectBackup.decode(request.getString("backup"))}.getOrNull()
+                            val inside=saved?.projects.orEmpty().count {it.source.uri.authority=="$packageName.project-sources"}
+                            if(request.optBoolean("limited") && saved?.usesLibrary==true) notes+=strings.getString(R.string.limited_access_hint)
                             if(inside>0) notes+=strings.getQuantityString(R.plurals.backup_inside_only,inside,inside)}
                         BackupOperation.PROJECT_READ->{request.put("backup",ProjectBackup.encode(backup.read(this@BackupService,requireNotNull(uri))));request.put("status","REVIEW")}
                         BackupOperation.PROJECT_RESTORE->{
@@ -104,7 +106,8 @@ class BackupService:Service() {
                         written?.takeIf {it.skipped>0}?.let {result->message=strings.getQuantityString(R.plurals.backup_saved_skipped,result.skipped,result.skipped)+
                             (if(result.projectsSkipped>0) " "+strings.getQuantityString(R.plurals.backup_projects_skipped,result.projectsSkipped,result.projectsSkipped) else "")}
                         if(written?.withoutLocation==true) notes+=strings.getString(R.string.archive_without_location)
-                        if(operation==BackupOperation.ARCHIVE_WRITE && !de.luma.gallery.ui.PermissionSetup.media(this@BackupService)) notes+=strings.getString(R.string.limited_access_hint)
+                        if(operation==BackupOperation.ARCHIVE_WRITE && request.optBoolean("limited")) notes+=strings.getString(R.string.limited_access_hint)
+                        if(notes.isNotEmpty()) message=message?.let {if(it.endsWith(".")) it else "$it."}
                         message=(listOfNotNull(message)+notes).joinToString(" ")
                     }
                 }

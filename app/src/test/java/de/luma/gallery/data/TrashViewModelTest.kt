@@ -172,6 +172,22 @@ class TrashViewModelTest {
         }
     }
 
+    // Ohne Zugriff ist die Mediathek leer: ein leeres Archiv gälte als gelungene Sicherung
+    @Test fun anArchiveWithoutAnyAccessIsRefused() = runBlocking {
+        val app = RuntimeEnvironment.getApplication(); BackupController.update(BackupSnapshot()); provider.rows.clear()
+        org.robolectric.Shadows.shadowOf(app).denyPermissions(android.Manifest.permission.READ_MEDIA_IMAGES, android.Manifest.permission.READ_MEDIA_VIDEO)
+        val fresh = ViewModelStore()
+        val bare = ViewModelProvider(fresh, object : ViewModelProvider.Factory {
+            @Suppress("UNCHECKED_CAST") override fun <T : androidx.lifecycle.ViewModel> create(modelClass: Class<T>): T = GalleryViewModel(app, ProjectRepository(database)) as T
+        })[GalleryViewModel::class.java]
+        val shown = java.util.Collections.synchronizedList(ArrayList<String>()); val job = launch(kotlinx.coroutines.Dispatchers.Default) { bare.messages.collect { shown += it } }
+        try {
+            await { !bare.state.value.loading }; delay(100)
+            bare.saveMediaArchive(Uri.parse("content://luma.test.docs/document/Backup.zip"))
+            await { app.getString(de.luma.gallery.R.string.cloud_access_missing) in shown }
+            assertNull(BackupController.read(app))
+        } finally { job.cancel(); TestPlatform.clearViewModels(fresh, bare) }
+    }
     // Prozessende im Ordnerwähler: die Prüfung steht nur im Journal, die Wahl des Nutzers darf trotzdem nicht ins Leere gehen
     @Test fun aRestoreChosenBeforeTheReviewIsReloadedStillStarts() = runBlocking {
         val app = RuntimeEnvironment.getApplication()

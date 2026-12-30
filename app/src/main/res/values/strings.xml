@@ -539,7 +539,7 @@
     <string name="archive_open">Open media archive</string>
     <string name="archive_without_location">Without location access, the saved files lack where they were taken. Allow it under Settings → Privacy → Permissions and save again.</string>
     <string name="archive_file_limit">The destination does not accept a file this large (cards and drives with FAT32: 4 GB at most). Choose another location.</string>
-    <string name="backup_restore_access">This backup comes from another device. First allow access to all photos and videos so the gallery can find the matching files, then resume.</string>
+    <string name="backup_restore_access">This backup may come from another device. First allow access to all photos and videos so the gallery can find the matching files, then resume.</string>
     <plurals name="backup_not_here">
         <item quantity="one">%1$d photo or video from it is not on this device; albums omit it, projects can be linked again.</item>
         <item quantity="other">%1$d photos and videos from it are not on this device; albums omit them, projects can be linked again.</item>

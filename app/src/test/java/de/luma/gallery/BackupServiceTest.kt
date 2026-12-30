@@ -41,6 +41,28 @@ class BackupServiceTest {
         assertEquals(emptyList<Throwable>(),crashes.toList())
         assertFalse(BackupController.state.value.running);assertNotNull(BackupController.state.value.message)
     }
+    private fun run(operation:BackupOperation,review:de.luma.gallery.data.BackupReview,limited:Boolean=false) {
+        BackupController.write(context,JSONObject().put("id",java.util.UUID.randomUUID().toString()).put("operation",operation.name).put("limited",limited)
+            .put("status","RUNNING").put("uri","content://gimbo.test.pause/backup.json").put("backup",de.luma.gallery.data.ProjectBackup.encode(review)))
+        BackupController.update(BackupSnapshot(running=true))
+        val service=Robolectric.buildService(BackupService::class.java).create().startCommand(0,1);val until=System.currentTimeMillis()+20_000
+        while(BackupController.state.value.running && System.currentTimeMillis()<until) {shadowOf(android.os.Looper.getMainLooper()).idle();Thread.sleep(20)}
+        service.destroy()
+    }
+    private fun review()="content://media/external/images/media/7".let {id->
+        de.luma.gallery.data.BackupReview(emptyList(),listOf(de.luma.gallery.model.VirtualAlbum("a","Trip ${System.nanoTime()}",setOf(id),1,1)))}
+    // Ohne Zugriff ließe sich nicht erkennen, ob Nummer 7 hier ein fremdes Foto ist: nichts wiederherstellen, sondern den Grund nennen
+    @Test fun aRestoreWithoutAccessNeverTakesTheNumbersAsTheyAre() {
+        val review=review();run(BackupOperation.PROJECT_RESTORE,review)
+        assertEquals("FAILED",BackupController.read(context)!!.getString("status"));assertEquals(context.getString(R.string.backup_restore_access),BackupController.state.value.message)
+        assertTrue(kotlinx.coroutines.runBlocking {de.luma.gallery.data.ProjectDatabase.get(context).albums().idByName(de.luma.gallery.model.albumNameKey(review.albums.single().name))}==null)
+    }
+    @Test fun aBackupMadeWithoutFullAccessSaysSo() {
+        PauseWhileWriting.pause=null;Robolectric.setupContentProvider(PauseWhileWriting::class.java,"gimbo.test.pause")
+        val saved=context.getString(R.string.backup_saved)
+        run(BackupOperation.PROJECT_WRITE,review(),limited=true);assertEquals("$saved. ${context.getString(R.string.limited_access_hint)}",BackupController.state.value.message)
+        run(BackupOperation.PROJECT_WRITE,review());assertEquals(saved,BackupController.state.value.message)
+    }
     // Pause genau beim Fertigwerden: fertig bleibt fertig, sonst löschte „Verwerfen“ die gespeicherte Datei
     @Test fun pausingAtTheVeryEndKeepsTheFinishedBackup() {
         Robolectric.setupContentProvider(PauseWhileWriting::class.java,"gimbo.test.pause")
