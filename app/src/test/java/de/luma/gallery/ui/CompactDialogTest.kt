@@ -67,7 +67,7 @@ class CompactDialogTest {
     fun landscapeExportKeepsCopyAndReplacementActionsInsideThePanel() {
         val media=GalleryMedia("photo",Uri.parse("content://media/external/images/media/1"),"Photo.jpg","Camera",0)
         compose.setContent {CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density,1.5f)) {
-            MaterialTheme {PhotoExportDialog(PhotoExportOptions(),{}, {},overwriteItem=media,onOverwrite={})}
+            MaterialTheme {PhotoExportDialog(PhotoExportOptions(),{}, {},overwriteItem=media,onOverwrite={_,_->})}
         }}
         assertInSheet("Save copy","Overwrite original","Cancel")
     }
@@ -84,7 +84,7 @@ class CompactDialogTest {
             override fun delete(uri:Uri,selection:String?,args:Array<out String>?)=0
         })
         val media=GalleryMedia("photo",Uri.parse("content://media/external/images/media/1"),"Photo.png","Camera",0)
-        compose.setContent {MaterialTheme {androidx.compose.runtime.key(type.value) {PhotoExportDialog(PhotoExportOptions(),{}, {},overwriteItem=media,onOverwrite={})}}}
+        compose.setContent {MaterialTheme {androidx.compose.runtime.key(type.value) {PhotoExportDialog(PhotoExportOptions(),{}, {},overwriteItem=media,onOverwrite={_,_->})}}}
         compose.onNodeWithText("Overwrite original").assertIsEnabled()
         compose.runOnIdle {type.value="image/heic"}
         compose.onNodeWithText("Overwrite original").assertIsNotEnabled()
@@ -113,5 +113,24 @@ class CompactDialogTest {
         compose.onNodeWithText("Cancel").assertIsDisplayed().performClick()
         compose.onNodeWithTag("compact_dialog").assertDoesNotExist()
         compose.runOnIdle {assertEquals(0,writes)}
+    }
+
+    // Qualität 60 gemerkt, danach PNG gewählt: davon ist nichts zu sehen, also darf es dem Original nicht schaden
+    @Test fun aHiddenJpegQualityNeverLowersTheOriginal() {
+        assertEquals(PhotoExportOptions(PhotoFormat.JPEG,quality=95),PhotoExportOptions(PhotoFormat.PNG,quality=60).forOriginal(PhotoFormat.JPEG))
+        assertEquals(60,PhotoExportOptions(PhotoFormat.JPEG,quality=60).forOriginal(PhotoFormat.JPEG).quality)
+        assertEquals(100,PhotoExportOptions(PhotoFormat.PNG,quality=100).forOriginal(PhotoFormat.JPEG).quality)
+    }
+
+    @Test fun theDetailsRowSaysWhetherItIsOpen() {
+        compose.setContent {MaterialTheme {PhotoExportDialog(PhotoExportOptions(),{}, {})}}
+        fun state(value:String)=compose.onNode(hasText("Format, size and metadata") and hasStateDescription(value))
+        state("Collapsed").performScrollTo().assertExists().performClick()
+        state("Expanded").assertExists()
+    }
+
+    @Test fun untilTheSettingsAreReadTheStartFollowsTheRememberedMode() {
+        val dark=AppSettings(theme=ThemeMode.DARK)
+        assertEquals(ThemeMode.SYSTEM,startSettings(AppSettings(),false,31).theme);assertEquals(dark,startSettings(dark,true,31))
     }
 }

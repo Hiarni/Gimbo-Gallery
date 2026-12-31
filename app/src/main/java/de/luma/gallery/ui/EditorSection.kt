@@ -20,7 +20,7 @@ fun EditorSection(title:String,icon:ImageVector,content:@Composable ColumnScope.
     var expanded by rememberSaveable(title) {mutableStateOf(false)}
     Surface(shape=RoundedCornerShape(16.dp),color=MaterialTheme.colorScheme.surfaceContainerHigh,modifier=Modifier.fillMaxWidth().padding(vertical=4.dp)) {
         Column(Modifier.padding(horizontal=12.dp,vertical=4.dp)) {
-            Row(Modifier.fillMaxWidth().heightIn(min=48.dp).semantics {stateDescription=strings.getString(if(expanded) R.string.collapse_tools else R.string.expand_tools)}.clickable {expanded=!expanded},verticalAlignment=Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().heightIn(min=48.dp).semantics {stateDescription=strings.getString(if(expanded) R.string.section_expanded else R.string.section_collapsed)}.clickable {expanded=!expanded},verticalAlignment=Alignment.CenterVertically) {
                 Icon(icon,null,Modifier.size(20.dp),tint=MaterialTheme.colorScheme.primary)
                 Text(title,Modifier.weight(1f).padding(horizontal=10.dp),style=MaterialTheme.typography.titleSmall)
                 Icon(LumaIcons.ChevronDown,null,Modifier.size(24.dp).rotate(if(expanded) 180f else 0f))

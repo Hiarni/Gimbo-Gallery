@@ -53,7 +53,7 @@ object ExportController {
         val pending = try { read(context) != null } catch (error: Exception) { if (error is kotlinx.coroutines.CancellationException) throw error; true }
         if (pending) update(state.value.copy(interrupted = true))
         requireMessage(!pending, R.string.export_already_pending)
-        val task = if (request.overwrite) request.copy(draft = SafeReplacement(context).draftMark(request.items.single().id)) else request
+        val task = if (request.overwrite) request.copy(draft = SafeReplacement(context).draftMark(request.items.single().id, request.projectId)) else request
         write(context, task)
         launch(context, task)
     }

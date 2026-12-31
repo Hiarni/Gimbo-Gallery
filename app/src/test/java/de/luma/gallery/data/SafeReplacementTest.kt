@@ -290,6 +290,27 @@ class SafeReplacementTest {
         assertEquals(1,provider.inserted.size)
     }
     private fun jpeg(color:Int)=java.io.ByteArrayOutputStream().also {out->Bitmap.createBitmap(30,30,Bitmap.Config.ARGB_8888).apply {eraseColor(color)}.compress(Bitmap.CompressFormat.JPEG,90,out)}.toByteArray()
+    // In einem Projekt stehen die neueren Schritte in der Datenbank, nicht im Entwurf
+    @Test fun aRetryFromAProjectNoticesLaterEditsButNotTheRedirectedAddress()=runBlocking {
+        val database=androidx.room.Room.inMemoryDatabaseBuilder(app,ProjectDatabase::class.java).build()
+        try {
+            val projects=ProjectRepository(database);val source=task.items.single();val before=provider.file.readBytes()
+            val id=projects.save(source,"Projekt",photo=task.photo)
+            fun replacement()=SafeReplacement(app,mountedVolumes={setOf("external_primary")},database={database})
+            suspend fun attempt()=runCatching {replacement().replace(task)}.exceptionOrNull().let {(it as? de.luma.gallery.localization.ResourceFailure)?.messageRes}
+            task=task.copy(projectId=id);task=task.copy(draft=replacement().draftMark("original",id));assertEquals(task,ExportRequest.read(task.json()))
+            provider.failWrites=2;assertNull(attempt());assertEquals("WRITING",replacement().phase(task.id))
+            // Nur die Adresse geändert: kein neuer Stand
+            val video=VideoRecipe(0,5000,overlays=listOf(VideoOverlay("o",imageUri="content://a/1",startMs=0,endMs=1000)));val protection=ProjectSourceProtection(app,database)
+            assertEquals(protection.withoutAddresses(RecipeJson.video(video)),protection.withoutAddresses(RecipeJson.video(video.copy(overlays=video.overlays.map {it.copy(imageUri="content://b/2")}))))
+            // Das Projekt zeigt seit dem Versuch auf die geschützte Kopie
+            val moved=projects.find(id)!!.source;assertTrue(moved.uri.authority!!.endsWith(".project-sources"))
+            projects.update(id,moved,photo=PhotoRecipe(quarterTurns=1,saturation=.5f))
+            assertEquals(de.luma.gallery.R.string.overwrite_edit_changed,attempt());assertArrayEquals(before,provider.file.readBytes())
+            // Projekt gelöscht: keine neueren Schritte mehr, Fortsetzen geht wieder
+            projects.delete(id);assertNull(attempt());assertFalse(before.contentEquals(provider.file.readBytes()))
+        } finally {database.close();File(app.filesDir,"luma-project-sources").deleteRecursively()}
+    }
     private suspend fun failure()=runCatching {SafeReplacement(app,mountedVolumes={setOf("external_primary")}).replace(task)}.exceptionOrNull().let {(it as? de.luma.gallery.localization.ResourceFailure)?.messageRes}
     // Nach dem Abbruch hat eine andere App die Datei bearbeitet und gespeichert: ihre Fassung bleibt, das Original kommt als neue Datei dazu
     @Test fun anInterruptedOverwriteNeverReplacesAVersionSavedElsewhereSince()=runBlocking {

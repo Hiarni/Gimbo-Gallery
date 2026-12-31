@@ -124,9 +124,61 @@ class VideoEditorFlowTest {
                 compose.onNodeWithText("Ton entfernen").performScrollTo().performClick()
                 compose.runOnIdle { Assert.assertFalse(vm.state.value.editor!!.video!!.mute); Assert.assertNull(vm.state.value.editor!!.video!!.music) }
             } finally { provider.gate.countDown() }
-            compose.waitUntil(10_000) { vm.state.value.editor!!.video!!.music != null }
+            compose.waitUntil(10_000) { compose.runOnIdle { vm.state.value.editor!!.video!!.music != null } }
             compose.runOnIdle { Assert.assertFalse(vm.state.value.editor!!.video!!.mute) }
         }
+    }
+    // Aus der Cloud dauert das Einlesen: Drehen verwarf die gewählte Datei, und Speichern ging schon ohne sie
+    @Test fun musicStillArrivesAfterTurningThePhoneAndBlocksSavingUntilThen() {
+        val app = RuntimeEnvironment.getApplication(); val uri = Uri.parse("content://gimbo.test.slow/song")
+        val provider = MusicProvider().apply { attachInfo(app, android.content.pm.ProviderInfo().apply { authority = "gimbo.test.slow" }) }
+        org.robolectric.shadows.ShadowContentResolver.registerProviderInternal("gimbo.test.slow", provider)
+        ShadowMediaMetadataRetriever.addMetadata(DataSource.toDataSource(app, uri), MediaMetadataRetriever.METADATA_KEY_DURATION, "5000")
+        val registry = object : androidx.activity.result.ActivityResultRegistry() {
+            override fun <I, O> onLaunch(requestCode: Int, contract: androidx.activity.result.contract.ActivityResultContract<I, O>, input: I, options: androidx.core.app.ActivityOptionsCompat?) {
+                dispatchResult(requestCode, android.app.Activity.RESULT_OK, android.content.Intent().setData(uri))
+            }
+        }
+        val restore = androidx.compose.ui.test.junit4.StateRestorationTester(compose)
+        val save = hasText("Speichern") and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button)
+        withEditor(restore = restore, registry = registry) { vm, _, _ ->
+            try {
+                compose.onNode(hasText("Ton") and hasAnyAncestor(hasTestTag("editor_areas"))).performClick()
+                compose.onNodeWithText("Musik hinzufügen").performScrollTo().performClick()
+                compose.onNode(save).assertIsNotEnabled()
+                restore.emulateSavedInstanceStateRestore()
+                compose.onNode(save).assertIsNotEnabled()
+            } finally { provider.gate.countDown() }
+            compose.waitUntil(10_000) { compose.runOnIdle { vm.state.value.editor!!.video!!.music != null } }
+            compose.onNode(save).assertIsEnabled()
+        }
+    }
+    // Übergänge zeigt die Clip-Vorschau nicht: dort läuft immer die ganze Zeitleiste
+    @Test fun toolsTheClipPreviewCannotShowUseTheWholeTimeline() {
+        withEditor { _, _, _ ->
+            compose.onNodeWithText("Clip-Vorschau").performScrollTo().performClick()
+            compose.onNodeWithContentDescription("Ausschnitt abspielen").assertExists()
+            compose.onNodeWithText("Übergang").performScrollTo().performClick()
+            compose.onNodeWithContentDescription("Zeitleiste abspielen").assertExists()
+            compose.onNodeWithText("Clip-Vorschau").assertIsNotEnabled()
+            compose.onNodeWithText("Länge").performScrollTo().performClick()
+            compose.onNodeWithContentDescription("Ausschnitt abspielen").assertExists()
+        }
+    }
+    @Test fun aVideoUnderHalfASecondSaysWhyNothingCanBeSaved() {
+        withEditor(duration = 400) { _, _, _ ->
+            compose.onNodeWithText("Bitte einen gültigen Ausschnitt von mindestens 0,5 Sekunden wählen.").assertExists()
+            compose.onNodeWithText("Clips hinzufügen").assertIsNotEnabled()
+        }
+    }
+    // Der unlesbare Clip ist entfernt: die Vorschau versucht es von selbst wieder
+    @Test fun thePreviewRecoversWhenTheClipsChange() {
+        var sources by mutableStateOf(listOf("gut", "fort")); var fail: ((Exception) -> Unit)? = null
+        compose.setContent { VideoPreview(Uri.EMPTY, {}, sources) { failure -> fail = failure; androidx.compose.material3.Text("Bild") } }
+        compose.runOnIdle { fail!!(java.io.IOException()) }
+        compose.onNodeWithText("Vorschau erneut laden").assertExists()
+        compose.runOnIdle { sources = listOf("gut") }
+        compose.onNodeWithText("Bild").assertExists()
     }
     class MusicProvider : android.content.ContentProvider() {
         val gate = java.util.concurrent.CountDownLatch(1)

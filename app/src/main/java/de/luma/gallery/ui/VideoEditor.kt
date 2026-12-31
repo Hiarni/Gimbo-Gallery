@@ -127,7 +127,7 @@ private fun ClipPlaybackSession(item: GalleryMedia, mute: Boolean, startMs: Long
 @OptIn(ExperimentalMaterial3Api::class,ExperimentalLayoutApi::class)
 @Composable
 fun VideoEditor(item: GalleryMedia, vm: GalleryViewModel, session: EditorSession, onBack: () -> Unit) {
-    val strings = appStrings(); val context = LocalContext.current; val scope = rememberCoroutineScope()
+    val strings = appStrings(); val context = LocalContext.current
     val state by vm.state.collectAsStateWithLifecycle()
     var history by remember(session.token) { mutableStateOf(VideoEditorHistory.restore(session.token, session.video ?: VideoRecipe(0, item.durationMs))) }
     LaunchedEffect(history) { VideoEditorHistory.save(session.token, history) }
@@ -150,7 +150,7 @@ fun VideoEditor(item: GalleryMedia, vm: GalleryViewModel, session: EditorSession
     // Bisheriger und neuer Clip als Text: beide überstehen so das Drehen
     var replacingClip by rememberSaveable { mutableStateOf<String?>(null) }
     var clipReplacement by rememberSaveable { mutableStateOf<String?>(null) }
-    var captionDialog by rememberSaveable { mutableStateOf(false) }; var importing by remember { mutableStateOf(false) }
+    var captionDialog by rememberSaveable { mutableStateOf(false) }
     val enteredProjectId = remember(session.token) { session.projectId }
     LaunchedEffect(session.projectId) { if (session.projectId != null && session.projectId != enteredProjectId) vm.videoDraft(session, draft) }
     val clips = draft.orderedClips(item); val active = clips.find { it.id == selected } ?: clips.firstOrNull()
@@ -168,53 +168,59 @@ fun VideoEditor(item: GalleryMedia, vm: GalleryViewModel, session: EditorSession
         draft = if (clip.id == "primary") draft.copy(startMs = clip.startMs, endMs = clip.endMs, mute = clip.mute, speed = clip.speed, volume = clip.volume)
             else draft.copy(extraClips = draft.extraClips.map { if (it.id == clip.id) clip else it })
     }
+    val import by vm.videoImport.collectAsStateWithLifecycle()
+    val importing = import?.let { it.token == session.token && it.running } == true
+    LaunchedEffect(import) {
+        val done = import?.takeIf { it.token == session.token && !it.running } ?: return@LaunchedEffect
+        vm.videoImport.value = null
+        done.error?.let { error = it }
+        done.replacement?.let { clipReplacement = clipText(it) }
+        done.apply?.let { step ->
+            // Abgelehnt: inzwischen ist die Grenze an Clips, Tonspuren oder Ebenen erreicht
+            val next = try { step(current) } catch (e: IllegalArgumentException) { null }
+            if (next != null) commit(next) else { error = strings.getString(R.string.video_import_failed); vm.releaseImport(done.uris) }
+        }
+    }
     val addClips = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
-        if (uris.isNotEmpty()) {
-            importing = true
-            scope.launch {
-                val granted = mutableListOf<android.net.Uri>()
-                try {
-                    require(uris.size <= current.additionalClipCapacity(item))
-                    val additions = uris.map { uri ->
-                        VideoGrants.take(context, uri); granted += uri
-                        val source = vm.repository.inspectSource(uri); require(source.isVideo && source.durationMs in 500..604_800_000)
-                        VideoClip(UUID.randomUUID().toString(), source)
-                    }
-                    require(additions.size <= current.additionalClipCapacity(item))
-                    commit(current.copy(extraClips = current.extraClips + additions))
-                } catch (e: Exception) { if (e is CancellationException) throw e; error = e.userMessage(strings, R.string.video_import_failed); granted.forEach { VideoGrants.releaseIfUnused(context, it) } }
-                finally { importing = false }
+        if (uris.size > current.additionalClipCapacity(item)) error = strings.getString(R.string.video_import_failed)
+        else if (uris.isNotEmpty()) vm.importForVideo(session.token, uris) {
+            val additions = uris.map { uri ->
+                val source = vm.repository.inspectSource(uri); require(source.isVideo && source.durationMs in 500..604_800_000)
+                VideoClip(UUID.randomUUID().toString(), source)
             }
+            VideoImport(session.token, apply = { recipe -> require(additions.size <= recipe.additionalClipCapacity(item)); recipe.copy(extraClips = recipe.extraClips + additions) })
         }
     }
     val replaceClipPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         val previous = draft.extraClips.find { it.id == replacingClipId }
-        replacingClip = previous?.let(::clipText); replacingClipId = null
-        if (uri != null && previous != null) scope.launch {
-            try {
-                VideoGrants.take(context, uri)
-                val source = vm.repository.inspectSource(uri)
-                require(source.isVideo && source.durationMs in 500..604_800_000)
-                de.luma.gallery.data.SourceProbe.inspect(context, source)
-                val fits = previous.endMs <= source.durationMs
-                clipReplacement = clipText(previous.copy(source = source,
-                    startMs = if (fits) previous.startMs else 0,
-                    endMs = if (fits) previous.endMs else source.durationMs))
-            } catch (e: Exception) { if (e is CancellationException) throw e; error = e.userMessage(strings, R.string.video_import_failed); VideoGrants.releaseIfUnused(context, uri) }
-        } else replacingClip = null
-    }
-    val musicPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) scope.launch {
-            try {
-                VideoGrants.take(context, uri)
-                val music = importMusic(context, uri, strings.getString(R.string.music))
-                commit(current.copy(music = music))
-            } catch (e: Exception) { if (e is CancellationException) throw e; error = e.userMessage(strings, R.string.video_import_failed); VideoGrants.releaseIfUnused(context, uri) }
+        replacingClip = previous?.takeIf { uri != null }?.let(::clipText); replacingClipId = null
+        val app = context.applicationContext
+        if (uri != null && previous != null) vm.importForVideo(session.token, listOf(uri)) {
+            val source = vm.repository.inspectSource(uri)
+            require(source.isVideo && source.durationMs in 500..604_800_000)
+            de.luma.gallery.data.SourceProbe.inspect(app, source)
+            val fits = previous.endMs <= source.durationMs
+            VideoImport(session.token, replacement = previous.copy(source = source,
+                startMs = if (fits) previous.startMs else 0,
+                endMs = if (fits) previous.endMs else source.durationMs))
         }
     }
+    val musicPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        val app = context.applicationContext; val name = strings.getString(R.string.music)
+        if (uri != null) vm.importForVideo(session.token, listOf(uri)) {
+            val music = importMusic(app, uri, name)
+            VideoImport(session.token, apply = { it.copy(music = music) })
+        }
+    }
+    val tooShort = item.durationMs < 500
+    // Die Clip-Vorschau kennt weder Übergänge, Musik, Ebenen noch Keyframes und wird nie lauter als das Original: dort zählt die ganze Zeitleiste.
+    // Nach dem gesicherten Stand, damit die Vorschau nicht mitten im Ziehen wechselt
+    val needsTimeline = page == VideoToolPage.ADVANCED || page == VideoToolPage.AUDIO || page == VideoToolPage.CLIPS && (chosen[page] == VideoTool.TRANSITION ||
+        chosen[page] == VideoTool.VOLUME && (history.present.orderedClips(item).find { it.id == active?.id }?.volume ?: 1f) > 1f)
+    val wholeTimeline = timelinePreview || needsTimeline
     val previewContent: @Composable (Modifier) -> Unit = { modifier ->
         Box(modifier.padding(8.dp)) {
-            if (timelinePreview) VideoCompositionPreview(item, draft, play, previewPositionMs, previewSeek, played, { played = it }) { error = it }
+            if (wholeTimeline) VideoCompositionPreview(item, draft, play, previewPositionMs, previewSeek, played, { played = it }) { error = it }
             else active?.let { clip -> key(clip.id) { VideoPlayer(clip.source, clip.mute, clip.startMs, clip.endMs, play, { error = it }, draft, clip.speed, clip.volume, playHandled = played, onPlayHandled = { played = it }) } }
         }
     }
@@ -240,17 +246,18 @@ fun VideoEditor(item: GalleryMedia, vm: GalleryViewModel, session: EditorSession
     val controlsContent: @Composable (Modifier) -> Unit = { modifier ->
         if (state.exporting) ExportStatus(vm::cancelExport, state.exportSnapshot)
         else EditorAreas(modifier, VideoToolPage.entries, page, strings.getString(R.string.editor2_video_tools), { it.icon }, { strings.getString(it.labelRes) }, { page = it }) { inner -> Column(inner) {
-            error?.let { Text(it, Modifier.padding(horizontal = 16.dp, vertical = 4.dp), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+            // Unter einer halben Sekunde lässt sich nichts sichern: sagen, warum Speichern grau bleibt
+            (strings.getString(R.string.video_clip_min_length).takeIf { tooShort } ?: error)?.let { Text(it, Modifier.padding(horizontal = 16.dp, vertical = 4.dp), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
             if (tools.isNotEmpty()) key(page) { EditorToolRow(tools) } else Spacer(Modifier.height(12.dp))
             key(page) { Column(Modifier.weight(1f, fill = false).fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 8.dp)) {
             when (page) {
             VideoToolPage.CLIPS -> {
             // Regler direkt unter den Clips, damit er ohne Scrollen zu sehen ist; die Wahl der Vorschau steht darunter
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            FilledTonalIconButton({ play++ }) { Icon(LumaIcons.PlayArrow, strings.getString(if (timelinePreview) R.string.preview_timeline else R.string.play_clip)) }
+            FilledTonalIconButton({ play++ }) { Icon(LumaIcons.PlayArrow, strings.getString(if (wholeTimeline) R.string.preview_timeline else R.string.play_clip)) }
             LazyRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 itemsIndexed(clips, key = { _, clip -> clip.id }) { index, clip -> VideoClipCard(clip,index,active?.id==clip.id) {selected=clip.id;timelinePreview=false} }
-                item { OutlinedButton(onClick = { addClips.launch(arrayOf("video/*")) }, enabled = draft.additionalClipCapacity(item) > 0 && !importing) { Icon(LumaIcons.Add, null); Text(strings.getString(R.string.add_video_clips)) } }
+                item { OutlinedButton(onClick = { addClips.launch(arrayOf("video/*")) }, enabled = draft.additionalClipCapacity(item) > 0 && !importing && !tooShort) { Icon(LumaIcons.Add, null); Text(strings.getString(R.string.add_video_clips)) } }
             }
             }
             when (tool) {
@@ -271,7 +278,7 @@ fun VideoEditor(item: GalleryMedia, vm: GalleryViewModel, session: EditorSession
                         TextButton(onClick = { shift(1) }, enabled = index < clips.lastIndex) { Text(strings.getString(R.string.move_down)) }
                         TextButton(onClick={if(draft.additionalClipCapacity(item)>0) commit(draft.duplicateClip(item,clip.id))},enabled=draft.additionalClipCapacity(item)>0) {Text(strings.getString(R.string.duplicate_clip))}
                         TextButton(onClick={if(draft.additionalClipCapacity(item)>0) commit(draft.splitClip(item,clip.id,(clip.startMs+clip.endMs)/2))},enabled=draft.additionalClipCapacity(item)>0 && clip.endMs-clip.startMs>=1000) {Text(strings.getString(R.string.split_clip_middle))}
-                        if (clip.id != "primary") TextButton(onClick = { replacingClipId = clip.id; replaceClipPicker.launch(arrayOf("video/*")) }) {
+                        if (clip.id != "primary") TextButton(onClick = { replacingClipId = clip.id; replaceClipPicker.launch(arrayOf("video/*")) }, enabled = !importing) {
                             Text(strings.getString(R.string.replace_clip))
                         }
                         TextButton(onClick = { commit(if (clip.id == "primary") draft.copy(includeSource = false) else draft.copy(extraClips = draft.extraClips.filter { it.id != clip.id })) }, enabled = clips.size > 1,
@@ -290,8 +297,8 @@ fun VideoEditor(item: GalleryMedia, vm: GalleryViewModel, session: EditorSession
                 }
             }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(timelinePreview, { timelinePreview = true }, { Text(strings.getString(R.string.preview_all)) })
-                FilterChip(!timelinePreview, { timelinePreview = false }, { Text(strings.getString(R.string.preview_clip)) })
+                FilterChip(wholeTimeline, { timelinePreview = true }, { Text(strings.getString(R.string.preview_all)) })
+                FilterChip(!wholeTimeline, { timelinePreview = false }, { Text(strings.getString(R.string.preview_clip)) }, enabled = !needsTimeline)
             }
             }
             VideoToolPage.FRAME -> VideoGeometryControls(tool == VideoTool.PRECISE,draft,{draft=it},{commit(draft)},::commit)
@@ -322,7 +329,7 @@ fun VideoEditor(item: GalleryMedia, vm: GalleryViewModel, session: EditorSession
                 VideoTool.FADE_OUT -> SingleSlider(strings.getString(R.string.audio_fade_out), draft.fadeOutMs / 1000f, 0f..10f, { draft = draft.copy(fadeOutMs = (it * 1000).toLong()) }, { commit(draft) },
                     percent = false, onReset = { commit(draft.copy(fadeOutMs = 0)) })
                 else -> {
-                    OutlinedButton(onClick = { musicPicker.launch(arrayOf("audio/*")) }) { Text(strings.getString(R.string.add_music)) }
+                    OutlinedButton(onClick = { musicPicker.launch(arrayOf("audio/*")) }, enabled = !importing) { Text(strings.getString(R.string.add_music)) }
                     draft.music?.let { music ->
                         Text(music.name, style = MaterialTheme.typography.titleSmall)
                         EditorSlider(strings.getString(R.string.music_volume), music.volume, 0f..2f, { draft = draft.copy(music = music.copy(volume = it)) }, { commit(draft) })
@@ -331,7 +338,9 @@ fun VideoEditor(item: GalleryMedia, vm: GalleryViewModel, session: EditorSession
                     Text(strings.getString(R.string.music_preview_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-            VideoToolPage.ADVANCED -> VideoAdvancedControls(item, draft, { draft = it }, { commit(draft) }, ::commit, { error = it }, { previewPositionMs = it; previewSeek++; timelinePreview = true; played = play }, scope, { current }, importing) { importing = it }
+            VideoToolPage.ADVANCED -> VideoAdvancedControls(item, draft, { draft = it }, { commit(draft) }, ::commit, { error = it }, { previewPositionMs = it; previewSeek++; timelinePreview = true; played = play }, importing) { uri, read ->
+                vm.importForVideo(session.token, listOf(uri)) { VideoImport(session.token, apply = read()) }
+            }
             }
             } }
         } }

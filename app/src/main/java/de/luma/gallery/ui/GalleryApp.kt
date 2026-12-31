@@ -670,7 +670,7 @@ fun GalleryApp(vm: GalleryViewModel) {
     LaunchedEffect(state.settingsReady, state.settings.textSize) {
         if (state.settingsReady && textActivity != null && de.luma.gallery.TextScale.store(textActivity, state.settings.textSize.scale)) textActivity.recreate()
     }
-    LumaTheme(state.settings) {
+    LumaTheme(startSettings(state.settings, state.settingsReady)) {
         importsToRemove?.let {ids->CompactDialog(strings.getString(R.string.remove_import_references),{importsToRemove=null},actions={
             TextButton(onClick={importsToRemove=null}) {Text(strings.getString(R.string.cancel))}
             TextButton(onClick={importsToRemove=null;openedId=null;selection=emptySet();importsOpen=false;vm.forgetImportedReferences(ids)},enabled=!state.removingImports) {Text(strings.getString(R.string.remove_import_references))}
@@ -1470,3 +1470,7 @@ internal fun dayGroups(media: List<GalleryMedia>, zone: java.util.TimeZone,
         else { if (time < start || time >= end) { key = keyOf(time); start = dayStart(time, 0); end = dayStart(time, 1) }; key }
     }
 }
+
+/** Bis die Einstellungen geladen sind, gilt der ab Android 12 gemerkte Modus der App: sonst blitzt es beim Start mit dunklem Design hell auf. */
+internal fun startSettings(settings: AppSettings, ready: Boolean, sdk: Int = android.os.Build.VERSION.SDK_INT) =
+    if (ready || sdk < 31) settings else settings.copy(theme = ThemeMode.SYSTEM)

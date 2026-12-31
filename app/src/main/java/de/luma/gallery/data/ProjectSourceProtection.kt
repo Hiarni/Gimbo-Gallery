@@ -12,10 +12,17 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.withLock
 
+/** Das überschriebene Medium und alle Adressen, unter denen Projekte es kannten; dort steht jetzt [target]. */
+internal data class Redirect(val itemId:String,val addresses:Set<String>,val target:String)
+
 internal class ProjectSourceProtection(private val context:Context,private val database:ProjectDatabase=ProjectDatabase.get(context),
     private val mediaOf:(Uri)->Uri?={runCatching {android.provider.MediaStore.getMediaUri(context,it)}.getOrNull()}) {
     // Die Sicherung liegt zwischen Kopie und Transaktion noch ohne Verweis: das Aufräumen beim Start darf sie dann nicht löschen
-    private companion object {val files=kotlinx.coroutines.sync.Mutex()}
+    internal companion object {
+        private val files=kotlinx.coroutines.sync.Mutex()
+        // Ein offener Editor schriebe sonst die alte Adresse zurück oder könnte sein Projekt nicht mehr speichern
+        val redirected=kotlinx.coroutines.flow.MutableSharedFlow<Redirect>(extraBufferCapacity=16)
+    }
     private val folder get()=File(context.filesDir,"luma-project-sources")
     private fun uri(file:File)=androidx.core.content.FileProvider.getUriForFile(context,"${context.packageName}.project-sources",file).toString()
     private val prefs get()=context.getSharedPreferences("luma",0)
@@ -55,7 +62,8 @@ internal class ProjectSourceProtection(private val context:Context,private val d
     // true, wenn Projekte oder Entwürfe umgeleitet wurden
     suspend fun protect(item:GalleryMedia,original:File,taskId:String,originalHash:String?=null):Boolean=withContext(Dispatchers.IO) {files.withLock {
         val backup=File(folder,"$taskId.${original.extension}")
-        val target=uri(backup);val id="protected:$taskId";val own=mediaId(item.uri.toString())
+        // Die Adresse ist zugleich die Kennung, wie bei umgezogenen Medien
+        val target=uri(backup);val id=target;val own=mediaId(item.uri.toString())
         val known=HashMap<String,Boolean>()
         fun same(value:String)=known.getOrPut(value) {value==item.uri.toString() || own!=null && mediaId(value)==own}
         val targets={value:String->if(same(value)) target to id else null}
@@ -93,8 +101,10 @@ internal class ProjectSourceProtection(private val context:Context,private val d
             changed.forEach {check(database.projects().replace(it)==1)}
             if(drafts.isNotEmpty()) check(prefs.edit().also {editor->drafts.forEach {(key,value)->editor.putString(key,value)}}.commit())
             true
-        }
+        }.also {if(it) redirected.emit(Redirect(item.id,known.filterValues {same->same}.keys.toSet(),target))}
     }}
+    // Stand eines Rezepts ohne die Adressen: das Umleiten auf die geschützte Kopie ist keine Bearbeitung
+    internal fun withoutAddresses(recipe:String)=JSONObject(recipe).also {json->redirect(json) {"" to ""}}.toString()
     // Der gerade offene Editor zieht mit: neue Sitzung mit den neuen Adressen, null wenn ihn der Umzug nicht betrifft
     internal fun moved(session:de.luma.gallery.model.EditorSession,moved:Map<String,String>):de.luma.gallery.model.EditorSession? {
         val recipe=(session.photo?.let(RecipeJson::photo) ?: session.video?.let(RecipeJson::video))?.let(::JSONObject)

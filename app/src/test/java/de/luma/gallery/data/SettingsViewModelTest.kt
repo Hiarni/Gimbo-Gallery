@@ -76,6 +76,18 @@ class SettingsViewModelTest {
         } finally {ExportController.remove(app);ExportController.update(ExportSnapshot())}
     }
     // Das Original gibt das Format vor (PNG), für die nächste Kopie bleibt die eigene Wahl (JPEG); Größe und Qualität werden gemerkt
+    // Für das Original angehobene Qualität: gemerkt bleibt, was im Blatt für Kopien gewählt war
+    @Test fun aRaisedOverwriteQualityIsNotRemembered()=runBlocking {
+        val app=RuntimeEnvironment.getApplication()
+        ExportController.update(ExportSnapshot());ExportController.remove(app)
+        val source=GalleryMedia("source",android.net.Uri.parse("content://media/external/images/media/1"),"Source.jpg","Camera",0)
+        try {
+            vm.overwritePhoto(source,PhotoRecipe(),PhotoExportOptions(PhotoFormat.JPEG,quality=95),60)
+            assertEquals(60,vm.state.value.exportOptions.quality)
+            withTimeout(5000) {ExportController.state.first {it.running}}
+            assertEquals(95,ExportController.read(app)!!.options.quality)
+        } finally {ExportController.remove(app);ExportController.update(ExportSnapshot())}
+    }
     @Test fun overwritingUsesTheOriginalsFormatAndKeepsTheChoiceForCopies()=runBlocking {
         val app=RuntimeEnvironment.getApplication()
         ExportController.update(ExportSnapshot());ExportController.remove(app)

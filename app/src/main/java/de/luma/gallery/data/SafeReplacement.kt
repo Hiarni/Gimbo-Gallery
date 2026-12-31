@@ -12,7 +12,8 @@ import org.json.JSONObject
 import java.io.File
 
 internal class SafeReplacement(private val context:Context,private val clearDraft:suspend (String)->Unit={id->GalleryRepository(context).clearDraft(id)},
-    private val mountedVolumes:()->Set<String>?={runCatching {android.provider.MediaStore.getExternalVolumeNames(context)}.getOrNull()}) {
+    private val mountedVolumes:()->Set<String>?={runCatching {android.provider.MediaStore.getExternalVolumeNames(context)}.getOrNull()},
+    private val database:()->ProjectDatabase={ProjectDatabase.get(context)}) {
     private val resolver=context.contentResolver
     private val drafts=context.getSharedPreferences("luma",Context.MODE_PRIVATE)
     private fun draftKeys(id:String)=listOf("recipe:$id","videoRecipe:$id")
@@ -22,7 +23,11 @@ internal class SafeReplacement(private val context:Context,private val clearDraf
         // Seit dem Abbruch weiter bearbeitet: der neuere Entwurf bleibt
         val edit=drafts.edit();draftKeys(id).forEach {key->if(values.has(key) && !drafts.contains(key)) edit.putString(key,values.getString(key))};check(edit.commit())
     }
-    internal fun draftMark(id:String)=draftSnapshot(id).toString().hashCode().toString()
+    // In einem Projekt landen die Änderungen in der Datenbank statt im Entwurf
+    internal suspend fun draftMark(id:String,projectId:String?=null):String {
+        val project=projectId?.let {database().projects().find(it)}?.let {row->runCatching {ProjectSourceProtection(context,database()).withoutAddresses(row.recipeJson)}.getOrDefault(row.recipeJson)}
+        return (draftSnapshot(id).toString()+project.orEmpty()).hashCode().toString()
+    }
     private fun overwriteOptions(chosen:PhotoExportOptions,file:File):PhotoExportOptions {
         val bounds=android.graphics.BitmapFactory.Options().apply {inJustDecodeBounds=true};android.graphics.BitmapFactory.decodeFile(file.path,bounds)
         requireMessage(bounds.outWidth>0 && bounds.outHeight>0,R.string.source_invalid)
@@ -61,7 +66,7 @@ internal class SafeReplacement(private val context:Context,private val clearDraf
             requireMessage(!saved.has("originalHash") || hash(item.uri)==saved.getString("originalHash"),R.string.overwrite_source_changed)
         }
         // Nach einem Fehler weiter bearbeitet: das alte Rezept einzubrennen verwürfe die neuen Schritte
-        requireMessage(task.draft==null || task.draft==draftMark(item.id),R.string.overwrite_edit_changed)
+        requireMessage(task.draft==null || task.draft==draftMark(item.id,task.projectId) || task.projectId!=null && database().projects().find(task.projectId)==null,R.string.overwrite_edit_changed)
         // Erst nach dem Wiederherstellen: eine gelöschte Datei hat keinen Typ mehr
         val mime=resolver.getType(item.uri)
         requireMessage(if(item.isVideo) mime=="video/mp4" else mime==task.options.format.mime,R.string.overwrite_format_hint)
@@ -119,7 +124,7 @@ internal class SafeReplacement(private val context:Context,private val clearDraf
         // Ein einziger Block: withContext meldet einen Abbruch beim Rücksprung, zwischen zwei Blöcken wären die Projekte umgeleitet, das Original aber nie ersetzt
         withContext(NonCancellable) {
             // Erneut lesen nur, wenn umgeleitet wurde (das dauert); sonst liegt die Prüfung oben nur Augenblicke zurück
-            if(ProjectSourceProtection(context).protect(item,old,task.id,originalHash)) requireMessage(hash(item.uri)==originalHash,R.string.overwrite_source_changed)
+            if(ProjectSourceProtection(context,database()).protect(item,old,task.id,originalHash)) requireMessage(hash(item.uri)==originalHash,R.string.overwrite_source_changed)
             write(journal,saved)
             try {
                 copy(edited,item.uri)

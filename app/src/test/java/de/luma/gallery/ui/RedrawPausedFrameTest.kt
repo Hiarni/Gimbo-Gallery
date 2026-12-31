@@ -45,7 +45,11 @@ class RedrawPausedFrameTest {
     }
 
     @Test fun manySizesWhileDraggingRedrawThePausedFrameOnceAtItsPosition() = assertEquals(redrawn, resize(100, 90, 80, 70))
-    @Test fun aFinishedVideoIsRedrawnToo() { state = Player.STATE_ENDED; assertEquals(redrawn, resize(80)) }
+    @Test fun aFinishedVideoIsRedrawnToo() {
+        state = Player.STATE_ENDED; assertEquals(redrawn, resize(80))
+        // So bleibt der Player nach dem Abspielen bis zum Ende wirklich stehen
+        playing = true; assertEquals(redrawn, resize(80))
+    }
     @Test fun playingAndLoadingVideosAreLeftAlone() {
         playing = true; assertEquals(emptyList<String>(), resize(80))
         playing = false; state = Player.STATE_BUFFERING; assertEquals(emptyList<String>(), resize(80))

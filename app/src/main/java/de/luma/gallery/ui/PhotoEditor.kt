@@ -220,7 +220,7 @@ fun PhotoEditor(item: GalleryMedia, vm: GalleryViewModel, session: EditorSession
                         { commit(draft) }, { commit(draft.copy(curves = it)) })
                     PhotoToolPage.TEXT -> PhotoTextControls(draft.texts, selectedText, { selectedTextId = it },
                         { draft = draft.withText(it) }, { commit(draft) }, { commit(draft.copy(texts = it)) })
-                    PhotoToolPage.MARKUP -> PhotoMarkupControls(draft.markups, selectedMarkup, { selectedMarkupId = it },
+                    PhotoToolPage.MARKUP -> PhotoMarkupControls(draft.markups, selectedMarkup, { id -> selectedMarkupId = id; draft.markups.find { it.id == id }?.let { markupTool = it.kind } },
                         { val mark = draft.markups.lastOrNull { it.kind == markupTool }?.next(UUID.randomUUID().toString(),
                             listOf(de.luma.gallery.model.MarkupPoint(.3f, .3f), de.luma.gallery.model.MarkupPoint(.7f, .7f)))
                             ?: PhotoMarkup(UUID.randomUUID().toString(), markupTool, color = if (markupTool == MarkupKind.COVER) 0xFF000000L else 0xFFFF5252L)
@@ -289,7 +289,7 @@ fun PhotoEditor(item: GalleryMedia, vm: GalleryViewModel, session: EditorSession
     }
     if (exportDialog) PhotoExportDialog(appState.exportOptions, needsMediaLocation = item.uri.authority == "media", onDismiss = { exportDialog = false },
         onExport = { options -> commit(draft); exportDialog = false; vm.exportPhoto(item, draft, options) },
-        overwriteItem=item,onOverwrite={options->commit(draft);exportDialog=false;vm.overwritePhoto(item,draft,options)})
+        overwriteItem=item,onOverwrite={chosen,options->commit(draft);exportDialog=false;vm.overwritePhoto(item,draft,options,chosen.quality)})
     if (projectDialog) SaveProjectDialog(project?.name ?: item.name.substringBeforeLast('.'), session.projectId != null,
         onDismiss = { projectDialog = false }, onSave = { name, copy -> vm.saveProject(name, copy, photo = draft); projectDialog = false })
 }

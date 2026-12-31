@@ -25,7 +25,7 @@ import kotlin.coroutines.resume
 
 @Composable
 fun VideoCompositionPreview(item: GalleryMedia, recipe: VideoRecipe, playRequest: Int, seekMs: Long = 0, seekRequest: Int = 0, playHandled: Int = 0, onPlayHandled: (Int) -> Unit = {}, onError: (String) -> Unit) {
-    VideoPreview(item.uri, onError) { onFailure ->
+    VideoPreview(item.uri, onError, recipe.orderedClips(item).map { it.source.uri }) { onFailure ->
         CompositionSession(item, recipe, playRequest, seekMs to seekRequest, playHandled, onPlayHandled, onFailure)
     }
 }

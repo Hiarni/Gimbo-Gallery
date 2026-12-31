@@ -35,8 +35,7 @@ internal suspend fun importMusic(context: Context, uri: Uri, fallbackName: Strin
 @Composable
 fun VideoAdvancedControls(source: GalleryMedia, recipe: VideoRecipe, onChange: (VideoRecipe) -> Unit,
     onFinish: () -> Unit, onCommit: (VideoRecipe) -> Unit, onError: (String) -> Unit, onSeek: (Long) -> Unit = {},
-    // Vom Editor: ein Import läuft weiter, wenn man inzwischen das Werkzeug wechselt, und trifft dann den aktuellen Stand
-    scope: CoroutineScope = rememberCoroutineScope(), latest: (() -> VideoRecipe)? = null, importing: Boolean = false, onImporting: (Boolean) -> Unit = {}) {
+    importing: Boolean = false, onImport: (Uri, suspend () -> (VideoRecipe) -> VideoRecipe) -> Unit = {_,_ ->}) {
     val strings=appStrings(); val context=LocalContext.current
     var keyTime by remember { mutableFloatStateOf(0f) }
     // Regler zeigen den Stand des Rezepts: sonst überschriebe Speichern den Keyframe bei 0:00 mit Standardwerten
@@ -47,31 +46,21 @@ fun VideoAdvancedControls(source: GalleryMedia, recipe: VideoRecipe, onChange: (
     var textDialog by rememberSaveable { mutableStateOf(false) }
     var editingId by rememberSaveable { mutableStateOf<String?>(null) }
     val duration=recipe.outputDuration(source).coerceAtLeast(1)
-    val shown by rememberUpdatedState(recipe); val recipeNow = latest ?: { shown }
-    val commit by rememberUpdatedState(onCommit)
     val audioPicker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if(uri!=null) {
-        onImporting(true)
-        scope.launch {
-            try {
-                VideoGrants.take(context,uri)
-                val music=importMusic(context,uri,strings.getString(R.string.music))
-                val track=VideoAudioTrack(UUID.randomUUID().toString(),music,lengthMs=minOf(music.durationMs,recipeNow().outputDuration(source)).coerceAtLeast(1))
-                if(recipeNow().audioTracks.size<8) { trackId=track.id; commit(recipeNow().copy(audioTracks=recipeNow().audioTracks+track)) } else VideoGrants.releaseIfUnused(context,uri)
-            } catch(e: Exception) { if(e is CancellationException) throw e; onError(e.userMessage(strings,R.string.video_import_failed)); VideoGrants.releaseIfUnused(context,uri) }
-            finally { onImporting(false) }
+        val app=context.applicationContext;val name=strings.getString(R.string.music);val id=UUID.randomUUID().toString();trackId=id
+        onImport(uri) {
+            val music=importMusic(app,uri,name)
+            ({now->require(now.audioTracks.size<8);now.copy(audioTracks=now.audioTracks+VideoAudioTrack(id,music,lengthMs=minOf(music.durationMs,now.outputDuration(source)).coerceAtLeast(1)))})
         }
     } }
     val imagePicker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if(uri!=null) {
-        onImporting(true)
-        scope.launch {
-            try {
-                VideoGrants.take(context,uri)
-                require(context.contentResolver.getType(uri).orEmpty().startsWith("image/"))
-                withContext(Dispatchers.IO) { PhotoEngine.decode(context,uri,64).recycle() }
-                val overlay=VideoOverlay(UUID.randomUUID().toString(),imageUri=uri.toString(),endMs=recipeNow().outputDuration(source).coerceAtLeast(1))
-                if(recipeNow().overlays.size<16) { overlayId=overlay.id; commit(recipeNow().copy(overlays=recipeNow().overlays+overlay)) } else VideoGrants.releaseIfUnused(context,uri)
-            } catch(e: Exception) { if(e is CancellationException) throw e; onError(e.userMessage(strings,R.string.video_import_failed)); VideoGrants.releaseIfUnused(context,uri) }
-            finally { onImporting(false) }
+        val app=context.applicationContext;val id=UUID.randomUUID().toString();overlayId=id
+        onImport(uri) {
+            withContext(Dispatchers.IO) {
+                require(app.contentResolver.getType(uri).orEmpty().startsWith("image/"))
+                PhotoEngine.decode(app,uri,64).recycle()
+            }
+            ({now->require(now.overlays.size<16);now.copy(overlays=now.overlays+VideoOverlay(id,imageUri=uri.toString(),endMs=now.outputDuration(source).coerceAtLeast(1)))})
         }
     } }
     Text(strings.getString(R.string.video_advanced_hint),style=MaterialTheme.typography.bodySmall)

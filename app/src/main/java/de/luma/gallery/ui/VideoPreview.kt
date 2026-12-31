@@ -32,11 +32,12 @@ internal inline fun videoPreviewOperation(onFailure: (Exception) -> Unit = {}, b
 }
 
 @Composable
-internal fun VideoPreview(uri: Uri, onError: (String) -> Unit, content: @Composable ((Exception) -> Unit) -> Unit) {
+internal fun VideoPreview(uri: Uri, onError: (String) -> Unit, sources: Any? = null, content: @Composable ((Exception) -> Unit) -> Unit) {
     val strings = appStrings()
     val currentError by rememberUpdatedState(onError)
     var attempt by remember(uri) { mutableIntStateOf(0) }
-    var failure by remember(uri, attempt) { mutableStateOf<Exception?>(null) }
+    // Andere Clips: der unlesbare kann weg sein, also von selbst neu versuchen
+    var failure by remember(uri, attempt, sources) { mutableStateOf<Exception?>(null) }
     LaunchedEffect(failure) {
         failure?.let {
             Log.e("GimboVideoPreview", "Video preview unavailable", it)
@@ -60,7 +61,8 @@ internal class RedrawPausedFrame(private val view: SurfaceView, private val play
     private val redraw = Runnable {
         videoPreviewOperation {
             player()?.let {
-                if (!it.playWhenReady && (it.playbackState == Player.STATE_READY || it.playbackState == Player.STATE_ENDED)) {
+                // Nach dem Ende bleibt playWhenReady an: dort läuft trotzdem nichts mehr
+                if (it.playbackState == Player.STATE_ENDED || it.playbackState == Player.STATE_READY && !it.playWhenReady) {
                     it.clearVideoSurfaceView(view); it.setVideoSurfaceView(view); it.seekTo(it.currentPosition)
                 }
             }
@@ -91,6 +93,8 @@ internal fun VideoPreviewSurface(player: Player, configured: Boolean = true, sho
                     }
                 }
                 surface.setKeepContentOnPlayerReset(true)
+                // Im Editor schwarz neben dem Bild wie in der Vorschau der ganzen Zeitleiste, auch im hellen Design
+                if (redrawWhenResized) surface.setBackgroundColor(android.graphics.Color.BLACK)
                 if (redrawWhenResized) (surface.videoSurfaceView as? SurfaceView)?.let { it.holder.addCallback(RedrawPausedFrame(it) { surface.player }) }
                 addView(surface, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
             }

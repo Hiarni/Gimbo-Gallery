@@ -18,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -25,6 +26,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -54,21 +56,36 @@ internal fun ConfirmSheet(title: String, onDismiss: () -> Unit, confirm: String?
                             Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
                             content()
                         }
-                        val main: @Composable (Modifier) -> Unit = { modifier ->
-                            if (confirm != null) Button(onConfirm, modifier.heightIn(min = 52.dp), enabled = enabled, colors = if (destructive) ButtonDefaults.buttonColors(
+                        SheetActions(low) {
+                            if (confirm != null) Button(onConfirm, Modifier.heightIn(min = 52.dp), enabled = enabled, colors = if (destructive) ButtonDefaults.buttonColors(
                                 containerColor = MaterialTheme.colorScheme.error, contentColor = MaterialTheme.colorScheme.onError) else ButtonDefaults.buttonColors()) {
                                 Text(confirm, textAlign = TextAlign.Center)
                             }
+                            secondary?.invoke(Modifier)
+                            OutlinedButton(onDismiss, Modifier.heightIn(min = 52.dp)) { Text(strings.getString(R.string.cancel)) }
                         }
-                        val cancel: @Composable (Modifier) -> Unit = { modifier ->
-                            OutlinedButton(onDismiss, modifier.heightIn(min = 52.dp)) { Text(strings.getString(R.string.cancel)) }
-                        }
-                        if (low) Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { cancel(Modifier.weight(1f)); secondary?.invoke(Modifier.weight(1f)); if (confirm != null) main(Modifier.weight(1f)) }
-                        else { main(Modifier.fillMaxWidth()); secondary?.invoke(Modifier.fillMaxWidth()); cancel(Modifier.fillMaxWidth()) }
                     }
                 }
             }
         }
+    }
+}
+
+/**
+ * Die Knöpfe untereinander, im niedrigen Querformat nebeneinander mit dem wichtigsten rechts. Eine einzige Aufrufstelle für beide Lagen:
+ * sonst findet das Ergebnis einer Android-Rückfrage nach dem Drehen seinen Knopf nicht mehr.
+ */
+@Composable
+internal fun SheetActions(sideBySide: Boolean, buttons: @Composable () -> Unit) = Layout(buttons, Modifier.fillMaxWidth()) { measurables, constraints ->
+    val gap = 12.dp.roundToPx()
+    if (sideBySide) {
+        val width = ((constraints.maxWidth - gap * (measurables.size - 1)) / measurables.size).coerceAtLeast(0)
+        val height = measurables.maxOf { it.maxIntrinsicHeight(width) }
+        val placed = measurables.map { it.measure(Constraints(minWidth = width, maxWidth = width, minHeight = height)) }.asReversed()
+        layout(constraints.maxWidth, placed.maxOf { it.height }) { placed.forEachIndexed { index, button -> button.placeRelative(index * (width + gap), 0) } }
+    } else {
+        val placed = measurables.map { it.measure(Constraints(minWidth = constraints.maxWidth, maxWidth = constraints.maxWidth)) }
+        layout(constraints.maxWidth, placed.sumOf { it.height } + gap * (placed.size - 1)) { var y = 0; placed.forEach { it.placeRelative(0, y); y += it.height + gap } }
     }
 }
 

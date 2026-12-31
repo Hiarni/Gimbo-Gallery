@@ -23,7 +23,7 @@ import de.luma.gallery.model.PhotoFormat
 import kotlin.math.roundToInt
 
 @Composable
-fun PhotoExportDialog(initial: PhotoExportOptions, onDismiss: () -> Unit, onExport: (PhotoExportOptions) -> Unit, extraHint: String? = null, needsMediaLocation: Boolean = false, overwriteItem:de.luma.gallery.model.GalleryMedia?=null,onOverwrite:((PhotoExportOptions)->Unit)?=null) {
+fun PhotoExportDialog(initial: PhotoExportOptions, onDismiss: () -> Unit, onExport: (PhotoExportOptions) -> Unit, extraHint: String? = null, needsMediaLocation: Boolean = false, overwriteItem:de.luma.gallery.model.GalleryMedia?=null,onOverwrite: ((PhotoExportOptions, PhotoExportOptions) -> Unit)?=null) {
     val strings = appStrings()
     var options by androidx.compose.runtime.saveable.rememberSaveable(stateSaver = exportOptionsSaver) { mutableStateOf(initial) }
     val context = LocalContext.current
@@ -52,7 +52,7 @@ fun PhotoExportDialog(initial: PhotoExportOptions, onDismiss: () -> Unit, onExpo
     }, destructive = false, enabled = !requestingLocation,
         // Überschreiben geht nur im Format des Originals: das wählt die App selbst, statt den Knopf deshalb zu sperren
         secondary = if (overwriteItem == null || onOverwrite == null) null else { modifier ->
-            OverwriteButton(overwriteItem, originalFormat != null, modifier) { onOverwrite(options.copy(format = requireNotNull(originalFormat))) }
+            OverwriteButton(overwriteItem, originalFormat != null, modifier) { onOverwrite(options, options.forOriginal(requireNotNull(originalFormat))) }
         }) {
         extraHint?.let { Text(it) }
         SaveDetails(strings.getString(R.string.save_details), listOfNotNull(options.format.label, strings.getString(R.string.edge_pixels, options.maxEdge),
@@ -83,6 +83,9 @@ fun PhotoExportDialog(initial: PhotoExportOptions, onDismiss: () -> Unit, onExpo
     }
 }
 
+/** Bei PNG für Kopien ist die JPEG-Qualität nicht zu sehen: eine niedrige gemerkte darf dem Original nicht unbemerkt schaden. */
+internal fun PhotoExportOptions.forOriginal(original: PhotoFormat) = copy(format = original, quality = if (format == PhotoFormat.JPEG) quality else maxOf(quality, 95))
+
 /** Selten geänderte Angaben zum Speichern: zugeklappt steht nur der jetzige Stand da. */
 @Composable
 internal fun SaveDetails(title: String, summary: String, content: @Composable ColumnScope.() -> Unit) {
@@ -90,7 +93,7 @@ internal fun SaveDetails(title: String, summary: String, content: @Composable Co
     var open by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     Surface(shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
         Column {
-            Row(Modifier.fillMaxWidth().heightIn(min = 60.dp).semantics { stateDescription = strings.getString(if (open) R.string.collapse_tools else R.string.expand_tools) }
+            Row(Modifier.fillMaxWidth().heightIn(min = 60.dp).semantics { stateDescription = strings.getString(if (open) R.string.section_expanded else R.string.section_collapsed) }
                 .clickable { open = !open }.padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(title, style = MaterialTheme.typography.titleSmall)

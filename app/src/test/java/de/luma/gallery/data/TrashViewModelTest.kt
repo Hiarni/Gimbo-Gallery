@@ -387,4 +387,78 @@ class TrashViewModelTest {
         assertNull(vm.state.value.pendingMediaAction)
         assertEquals(0, provider.directMutations)
     }
+
+    // Video 2 wird überschrieben, während es als Clip im offenen Editor steckt: der Editor behält das ungeschnittene Original
+    @Test fun anOpenEditorKeepsTheOriginalOfAnOverwrittenClip() = runBlocking {
+        await { vm.state.value.settingsReady }
+        fun video(n: Int) = "content://media/external/video/media/$n".let { GalleryMedia(it, Uri.parse(it), "$n.mp4", "Test", 0, true, 4000) }
+        val recipe = VideoRecipe(0, 4000, extraClips = listOf(VideoClip("clip", video(2), 0, 4000)))
+        vm.beginEditor(video(1)); vm.saveProject("Film", false, video = recipe)
+        await { vm.state.value.editor?.projectId != null && !vm.state.value.savingProject }
+        vm.videoDraft(vm.state.value.editor!!, recipe)
+        val stale = vm.state.value.editor!!
+        val app = RuntimeEnvironment.getApplication(); TestPlatform.resetFileProvider(app); val original = java.io.File.createTempFile("overwritten-", ".mp4", app.cacheDir).apply { writeBytes(byteArrayOf(1, 2, 3)) }
+        try {
+            assertTrue(ProjectSourceProtection(app, database).protect(video(2), original, java.util.UUID.randomUUID().toString()))
+            await { vm.state.value.editor!!.token != stale.token }
+            fun safe(value: VideoRecipe?) = value!!.extraClips.single().source.uri.authority!!.endsWith(".project-sources")
+            assertTrue(safe(vm.state.value.editor!!.video))
+            // Auch eine noch von der alten Oberfläche kommende Änderung bringt die alte Adresse nicht zurück
+            vm.videoDraft(stale, recipe.copy(fadeInMs = 500))
+            withTimeout(10_000) { while (ProjectRepository(database).find(stale.projectId!!)?.video?.fadeInMs != 500L) delay(10) }
+            assertTrue(safe(ProjectRepository(database).find(stale.projectId!!)!!.video))
+        } finally { original.delete(); java.io.File(app.filesDir, "luma-project-sources").deleteRecursively() }
+    }
+    // Erst gesichert, dann kommt der noch eingelesene Clip mit der alten Sitzung an: er gehört ins Projekt
+    @Test fun aLateClipGoesIntoTheProjectSavedMeanwhile() = runBlocking {
+        await { vm.state.value.settingsReady }
+        val source = "content://media/external/video/media/1".let { GalleryMedia(it, Uri.parse(it), "1.mp4", "Test", 0, true, 4000) }
+        vm.beginEditor(source); val before = vm.state.value.editor!!
+        vm.saveProject("Urlaub", false, video = VideoRecipe(0, 4000)); await { vm.state.value.editor?.projectId != null && !vm.state.value.savingProject }
+        vm.videoDraft(before, VideoRecipe(0, 4000, extraClips = listOf(VideoClip("late", source, 0, 1000))))
+        val id = vm.state.value.editor!!.projectId!!
+        withTimeout(10_000) { while (ProjectRepository(database).find(id)?.video?.extraClips?.size != 1) delay(10) }
+    }
+    @Test fun aDraftWithALostClipSaysSo() = runBlocking {
+        await { vm.state.value.settingsReady }
+        val app = RuntimeEnvironment.getApplication()
+        val source = "content://media/external/video/media/1".let { GalleryMedia(it, Uri.parse(it), "1.mp4", "Test", 0, true, 4000) }
+        val gone = java.io.File(app.cacheDir, "gone.mp4").apply { delete() }.let { GalleryMedia("gone", Uri.fromFile(it), "gone.mp4", "Test", 0, true, 4000) }
+        vm.repository.saveVideoRecipe(source.id, VideoRecipe(0, 4000, extraClips = listOf(VideoClip("clip", gone, 0, 4000))))
+        val shown = java.util.Collections.synchronizedList(ArrayList<String>()); val job = launch(kotlinx.coroutines.Dispatchers.Default) { vm.messages.collect { shown += it } }
+        delay(100); vm.beginEditor(source)
+        await { shown.isNotEmpty() }; job.cancel()
+        assertEquals(de.luma.gallery.localization.localizedResources(app).getString(de.luma.gallery.R.string.video_missing_clip), shown.single())
+    }
+    private suspend fun overwritten(source: GalleryMedia) {
+        val app = RuntimeEnvironment.getApplication(); TestPlatform.resetFileProvider(app)
+        val original = java.io.File.createTempFile("overwritten-", ".mp4", app.cacheDir).apply { writeBytes(byteArrayOf(1, 2, 3)) }
+        try { assertTrue(ProjectSourceProtection(app, database).protect(source, original, java.util.UUID.randomUUID().toString())) } finally { original.delete() }
+        delay(200)
+    }
+    private fun clipVideo(n: Int) = "content://media/external/video/media/$n".let { GalleryMedia(it, Uri.parse(it), "$n.mp4", "Test", 0, true, 4000) }
+    private fun GalleryMedia.isProtected() = uri.authority!!.endsWith(".project-sources")
+    // Überschreiben aus dem Projekt gescheitert: der Editor bleibt offen, und jeder weitere Schritt landet im Projekt
+    @Test fun aProjectKeepsSavingAfterItsOverwriteFailed() = runBlocking {
+        await { vm.state.value.settingsReady }
+        vm.beginEditor(clipVideo(1)); vm.saveProject("Film", false, video = VideoRecipe(0, 4000)); await { vm.state.value.editor?.projectId != null && !vm.state.value.savingProject }
+        val open = vm.state.value.editor!!
+        overwritten(clipVideo(1))
+        // Dieselbe Sitzung mit derselben Quelle: nach einem gelungenen Überschreiben schließt sie sich daran
+        assertEquals(open.token, vm.state.value.editor!!.token); assertEquals(clipVideo(1), vm.state.value.editor!!.source)
+        vm.videoDraft(open, VideoRecipe(0, 1000))
+        withTimeout(10_000) { while (ProjectRepository(database).find(open.projectId!!)?.video?.endMs != 1000L) delay(10) }
+        assertTrue(ProjectRepository(database).find(open.projectId!!)!!.source.isProtected())
+    }
+    // Unbeteiligtes Projekt offen: ein danach zugefügter Clip ist das neue Video, nicht das alte Original
+    @Test fun aClipAddedAfterItsOverwriteIsTheNewVideo() = runBlocking {
+        await { vm.state.value.settingsReady }
+        ProjectRepository(database).save(clipVideo(3), "Anderes", video = VideoRecipe(0, 4000, extraClips = listOf(VideoClip("c", clipVideo(2), 0, 4000))))
+        vm.beginEditor(clipVideo(1)); vm.saveProject("Film", false, video = VideoRecipe(0, 4000)); await { vm.state.value.editor?.projectId != null && !vm.state.value.savingProject }
+        val open = vm.state.value.editor!!
+        overwritten(clipVideo(2))
+        vm.videoDraft(open, VideoRecipe(0, 4000, extraClips = listOf(VideoClip("new", clipVideo(2), 0, 1000))))
+        withTimeout(10_000) { while (ProjectRepository(database).find(open.projectId!!)?.video?.extraClips?.size != 1) delay(10) }
+        assertEquals(clipVideo(2).uri, ProjectRepository(database).find(open.projectId!!)!!.video!!.extraClips.single().source.uri)
+    }
 }

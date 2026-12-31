@@ -164,13 +164,35 @@ class GalleryViewModel @JvmOverloads constructor(application: Application,
     // In dieser Sitzung umgezogene Medien (alte → neueste ID): noch wartende Schreibvorgänge eines Editors bekommen damit die neue Adresse
     private var relocated = emptyMap<String, String>()
     private var movedEditor: Pair<String, String>? = null
-    private fun relocate(session: EditorSession) = if (relocated.isEmpty()) session else projectSources.moved(session, relocated) ?: session
+    // Nur für diese eine Sitzung: in jeder anderen meint ein neu zugefügter Clip mit derselben Adresse das neue Video
+    private var protectedEditor: Pair<String, Map<String, String>>? = null
+    private fun relocate(session: EditorSession): EditorSession {
+        val moved = relocated + protectedEditor?.takeIf { it.first == session.token }?.second.orEmpty()
+        return if (moved.isEmpty()) session else projectSources.moved(session, moved) ?: session
+    }
+    // Ein Medium wird gerade überschrieben, Projekte zeigen seither auf die geschützte Kopie des Originals: der offene Editor auch
+    private suspend fun followProtected(redirect: de.luma.gallery.data.Redirect) {
+        val open = state.value.editor ?: return
+        val main = open.source.uri.toString() in redirect.addresses
+        // Ein Entwurf ohne Projekt gehört zum Medium selbst und wird nicht umgeleitet
+        if (main && open.projectId == null) return
+        val moved = redirect.addresses.associateWith { redirect.target } + if (main) mapOf(open.source.id to redirect.target) else emptyMap()
+        val fresh = projectSources.moved(open, moved) ?: return
+        protectedEditor = open.token to moved
+        // Das eigene Überschreiben: gelingt es, schließt der Editor. Scheitert es, bleibt er offen, und nur das Speichern geht zur neuen Kennung
+        if (!main || open.source.id != redirect.itemId) replaceEditor(open, fresh)
+    }
+    init { viewModelScope.launch { de.luma.gallery.data.ProjectSourceProtection.redirected.collect { projectMutex.withLock { followProtected(it) } } } }
     // Ein offener Editor schriebe sonst die alte Adresse zurück oder könnte sein Projekt nicht mehr speichern
     private suspend fun moveEditor(moved: Map<String, String>) {
         relocated = relocated.mapValues { moved[it.value] ?: it.value } + moved
-        val open = state.value.editor ?: return; val fresh = projectSources.moved(open, moved) ?: return
+        val open = state.value.editor ?: return
+        replaceEditor(open, projectSources.moved(open, moved) ?: return)
+    }
+    private suspend fun replaceEditor(open: EditorSession, fresh: EditorSession) {
         movedEditor = open.token to fresh.token
         mutableState.update { it.copy(editor = fresh) }
+        videoImport.update { if (it?.token == open.token) it.copy(token = fresh.token) else it }
         if (fresh.projectId != null) projectRepository.update(fresh.projectId, fresh.source, fresh.photo, fresh.video)
         else if (fresh.photo != null && fresh.photo != PhotoRecipe()) repository.saveRecipe(fresh.source.id, fresh.photo)
         else if (fresh.video != null && fresh.video != VideoRecipe(0, fresh.source.durationMs)) repository.saveVideoRecipe(fresh.source.id, fresh.video)
@@ -327,9 +349,41 @@ class GalleryViewModel @JvmOverloads constructor(application: Application,
         mutableState.update { it.copy(editor = EditorSession(UUID.randomUUID().toString(), item,
             photo = if (item.isVideo) null else repository.loadRecipe(item.id),
             video = if (item.isVideo) repository.loadVideoRecipe(item) else null)) }
+        state.value.editor?.video?.takeIf { it.extraClips.isNotEmpty() }?.let { recipe -> openProjectJob = viewModelScope.launch { reportMissingClips(recipe) } }
+    }
+    private suspend fun reportMissingClips(recipe: VideoRecipe) {
+        val missing = recipe.extraClips.any { clip ->
+            try { repository.checkSource(clip.source); false }
+            catch (e: Exception) { if (e is CancellationException) throw e; true }
+        }
+        if (missing) mutableMessages.emit(strings.getString(R.string.video_missing_clip))
     }
 
-    fun closeEditor() { openProjectJob?.cancel(); mutableState.update { it.copy(editor = null) } }
+    fun closeEditor() { openProjectJob?.cancel(); videoImportJob?.cancel(); videoImport.value = null; mutableState.update { it.copy(editor = null) } }
+
+    /**
+     * Clips, Musik und Bilder für den Videoeditor einlesen. Hier statt in der Oberfläche: aus der Cloud dauert es Sekunden, und Drehen bräche es sonst ab.
+     * Der Editor übernimmt das Ergebnis in den dann aktuellen Stand und leert [videoImport].
+     */
+    internal val videoImport = MutableStateFlow<de.luma.gallery.model.VideoImport?>(null)
+    private var videoImportJob: Job? = null
+    internal fun importForVideo(token: String, uris: List<android.net.Uri>, read: suspend () -> de.luma.gallery.model.VideoImport) {
+        videoImportJob?.cancel()
+        videoImport.value = de.luma.gallery.model.VideoImport(token)
+        videoImportJob = viewModelScope.launch {
+            val grants = de.luma.gallery.data.VideoGrants
+            val result = try { uris.forEach { grants.take(getApplication(), it) }; read() }
+            catch (e: Exception) {
+                if (e is CancellationException) throw e
+                uris.forEach { grants.releaseIfUnused(getApplication(), it) }
+                de.luma.gallery.model.VideoImport(token, error = e.userMessage(strings, R.string.video_import_failed))
+            }
+            videoImport.update { it?.let { current -> result.copy(token = current.token, running = false, uris = uris) } }
+        }
+    }
+
+    // Der Editor konnte das Eingelesene nicht mehr unterbringen
+    internal fun releaseImport(uris: List<android.net.Uri>) { viewModelScope.launch { uris.forEach { de.luma.gallery.data.VideoGrants.releaseIfUnused(getApplication(), it) } } }
 
     fun openProject(id: String) {
         openProjectJob?.cancel()
@@ -337,16 +391,15 @@ class GalleryViewModel @JvmOverloads constructor(application: Application,
             try {
                 val project = projectMutex.withLock { projectRepository.find(id) } ?: error(strings.getString(R.string.project_not_found))
                 if (project.video != null) {
-
                     if (project.video.includeSource) repository.checkSource(project.source)
-                    val missingClip = project.video.extraClips.any { clip ->
-                        try { repository.checkSource(clip.source); false }
-                        catch (e: Exception) { if (e is CancellationException) throw e; true }
-                    }
-                    if (missingClip) mutableMessages.emit(strings.getString(R.string.video_missing_clip))
+                    reportMissingClips(project.video)
                 }
                 else repository.checkSource(project.source)
-                mutableState.update { it.copy(editor = EditorSession(UUID.randomUUID().toString(), project.source, project.id, project.photo, project.video)) }
+                // Die Prüfung dauert bei Cloud-Dateien: inzwischen kann ein Überschreiben das Projekt umgeleitet haben
+                projectMutex.withLock {
+                    val now = projectRepository.find(id) ?: error(strings.getString(R.string.project_not_found))
+                    mutableState.update { it.copy(editor = EditorSession(UUID.randomUUID().toString(), now.source, now.id, now.photo, now.video)) }
+                }
             } catch (error: Exception) {
                 if (error is CancellationException) throw error
                 mutableMessages.emit(if (error is ResourceFailure && error.messageRes == R.string.source_in_trash)
@@ -362,7 +415,9 @@ class GalleryViewModel @JvmOverloads constructor(application: Application,
         else projectWrite { relocate(session.copy(photo = recipe)).let { projectRepository.update(session.projectId, it.source, photo = it.photo) } }
     }
 
-    fun videoDraft(session: EditorSession, recipe: VideoRecipe) {
+    fun videoDraft(given: EditorSession, recipe: VideoRecipe) {
+        // Inzwischen als Projekt gesichert: der neue Stand gehört dorthin, auch wenn der Aufrufer es noch nicht weiß
+        val session = state.value.editor?.takeIf { it.token == given.token } ?: given
         if (!recipe.isValid(session.source.durationMs)) return
         mutableState.update { if (it.editor?.token == session.token) it.copy(editor = it.editor.copy(video = recipe)) else it }
         if (session.projectId == null) repository.saveVideoRecipe(session.source.id, recipe)
@@ -913,22 +968,29 @@ class GalleryViewModel @JvmOverloads constructor(application: Application,
 
     fun exportPhoto(item: GalleryMedia, recipe: PhotoRecipe, options: PhotoExportOptions) = exportPhotos(listOf(item), recipe, options)
     fun exportPhotos(items: List<GalleryMedia>, recipe: PhotoRecipe, options: PhotoExportOptions) = startPhotoExport(items,recipe,options,false)
-    private fun startPhotoExport(items:List<GalleryMedia>,recipe:PhotoRecipe,options:PhotoExportOptions,overwrite:Boolean) {
+    private fun startPhotoExport(items:List<GalleryMedia>,recipe:PhotoRecipe,options:PhotoExportOptions,overwrite:Boolean,quality:Int=options.quality) {
         if (!state.value.settingsReady || state.value.exporting) return
         preferencePending++
         // Beim Überschreiben gibt das Original das Format vor; die eigene Wahl für Kopien bleibt gemerkt
-        val remembered = if (overwrite) options.copy(format = state.value.exportOptions.format) else options
+        val remembered = if (overwrite) options.copy(format = state.value.exportOptions.format, quality = quality) else options
         mutableState.update { it.copy(exportOptions = remembered) }
         preferenceWrites.trySend(PreferenceWrite(export = remembered))
-        exportOperation { de.luma.gallery.data.ExportController.start(getApplication(), de.luma.gallery.data.ExportRequest(items = items, photo = recipe, options = options,overwrite=overwrite)) }
+        exportOperation { de.luma.gallery.data.ExportController.start(getApplication(), de.luma.gallery.data.ExportRequest(items = items, photo = recipe, options = options,overwrite=overwrite,projectId=overwriteProject(items.first(),overwrite))) }
     }
     // onStarted nur, wenn der Export wirklich läuft: sonst bliebe von der Collage nichts übrig
     fun exportCollage(items:List<GalleryMedia>,spec:de.luma.gallery.model.CollageSpec,options:PhotoExportOptions,onStarted:()->Unit) {
         if(!state.value.settingsReady || state.value.exporting) return
         exportOperation {de.luma.gallery.data.ExportController.start(getApplication(),de.luma.gallery.data.ExportRequest(items=items,options=options.copy(metadata=de.luma.gallery.model.MetadataMode.NONE),collage=spec));onStarted()}
     }
-    fun overwritePhoto(item:GalleryMedia,recipe:PhotoRecipe,options:PhotoExportOptions) = startPhotoExport(listOf(item),recipe,options,true)
-    fun overwriteVideo(item:GalleryMedia,recipe:VideoRecipe) = exportOperation {de.luma.gallery.data.ExportController.start(getApplication(),de.luma.gallery.data.ExportRequest(items=listOf(item),video=recipe,overwrite=true))}
+    // quality: die im Blatt gewählte Qualität für Kopien, options kann für das Original eine höhere haben
+    fun overwritePhoto(item:GalleryMedia,recipe:PhotoRecipe,options:PhotoExportOptions,quality:Int=options.quality) = startPhotoExport(listOf(item),recipe,options,true,quality)
+    fun overwriteVideo(item:GalleryMedia,recipe:VideoRecipe) = exportOperation {de.luma.gallery.data.ExportController.start(getApplication(),de.luma.gallery.data.ExportRequest(items=listOf(item),video=recipe,overwrite=true,projectId=overwriteProject(item,true)))}
+    // Wartet die letzte Änderung ab: der Auftrag merkt sich den Stand des Projekts, um spätere Bearbeitungen zu erkennen
+    private suspend fun overwriteProject(item:GalleryMedia,overwrite:Boolean):String? {
+        val id=state.value.editor?.takeIf {overwrite && it.source.id==item.id}?.projectId
+        if(id!=null) projectMutex.withLock {}
+        return id
+    }
     fun exportVideo(item: GalleryMedia, recipe: VideoRecipe) {
         exportOperation { de.luma.gallery.data.ExportController.start(getApplication(), de.luma.gallery.data.ExportRequest(items = listOf(item), video = recipe)) }
     }

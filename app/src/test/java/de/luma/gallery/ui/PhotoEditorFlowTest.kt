@@ -164,4 +164,27 @@ class PhotoEditorFlowTest {
             assertEquals(project.photo, vm.state.value.editor!!.photo)
         } finally { compose.runOnIdle { TestPlatform.clearViewModels(store, vm) }; database.close() }
     }
+
+    // In der Liste einen Pfeil gewählt: „hinzufügen“ legt noch einen Pfeil an, nicht das zuletzt benutzte Freihand
+    @Test fun addingAnObjectUsesTheHighlightedTool() {
+        val app = RuntimeEnvironment.getApplication()
+        app.getSharedPreferences("luma", 0).edit().clear().commit()
+        val database = Room.inMemoryDatabaseBuilder(app, ProjectDatabase::class.java).build()
+        val store = ViewModelStore(); val vm = GalleryViewModel(app, ProjectRepository(database))
+        ViewModelProvider(store, viewModelFactory { initializer { vm } })[GalleryViewModel::class.java]
+        val file = java.io.File(app.cacheDir, "editor-markup-source.png")
+        try {
+            val bitmap = android.graphics.Bitmap.createBitmap(320, 240, android.graphics.Bitmap.Config.ARGB_8888)
+            file.outputStream().use { bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }; bitmap.recycle()
+            val source = GalleryMedia("markup-source", android.net.Uri.fromFile(file), "Source.png", "Test", 0)
+            vm.beginEditor(source)
+            vm.photoDraft(vm.state.value.editor!!, PhotoRecipe(markups = listOf(PhotoMarkup("arrow", MarkupKind.ARROW))))
+            compose.setContent { val state by vm.state.collectAsState(); LumaTheme(state.settings) { state.editor?.let { PhotoEditor(source, vm, it, {}) } } }
+            compose.onNode(hasText("Markieren") and hasAnyAncestor(hasTestTag("editor_areas"))).performClick()
+            compose.onNodeWithText("Freihand").performScrollTo().performClick()
+            compose.onNode(hasText("Pfeil", substring = true) and hasAnyAncestor(hasContentDescription("Zeichenobjekte"))).performScrollTo().performClick()
+            compose.onNodeWithText("Zeichenobjekt hinzufügen").performScrollTo().performClick()
+            compose.runOnIdle { assertEquals(listOf(MarkupKind.ARROW, MarkupKind.ARROW), vm.state.value.editor!!.photo!!.markups.map { it.kind }) }
+        } finally { compose.runOnIdle { vm.closeEditor(); TestPlatform.clearViewModels(store, vm) }; database.close(); file.delete() }
+    }
 }
