@@ -42,6 +42,11 @@ class SettingsRepositoryTest {
         repository.saveAppearance(expected);job.cancelAndJoin();open()
         assertEquals(expected,repository.values.first().appearance)
     }
+    @Test fun lightIsTheDefaultButASavedDarkDesignStays()=runBlocking {
+        assertEquals(ThemeMode.LIGHT,repository.values.first().appearance.theme)
+        repository.saveAppearance(AppSettings(theme=ThemeMode.DARK));job.cancelAndJoin();open()
+        assertEquals(ThemeMode.DARK,repository.values.first().appearance.theme)
+    }
     @Test fun gesturesSurviveReopeningAndSwipesNeverZoom()=runBlocking {
         val expected=AppSettings(swipeUp=ViewerGesture.FAVORITE,swipeDown=ViewerGesture.TRASH,doubleTap=ViewerGesture.NONE,
             pinchColumns=false,dragSelect=false,reviewUp=ReviewAction.ARCHIVE,scrubberAlways=true)

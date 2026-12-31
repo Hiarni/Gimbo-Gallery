@@ -104,7 +104,7 @@ class SettingsSearchUiTest {
     }
 
     @Test fun choosingAnOptionTicksOnce() {
-        var ticks = 0; var settings by mutableStateOf(AppSettings())
+        var ticks = 0; var settings by mutableStateOf(AppSettings(theme = ThemeMode.DARK))
         val haptics = object : androidx.compose.ui.hapticfeedback.HapticFeedback {
             override fun performHapticFeedback(hapticFeedbackType: androidx.compose.ui.hapticfeedback.HapticFeedbackType) { ticks++ }
         }

@@ -55,6 +55,9 @@ class BottomInsetsUiTest {
         ViewModelProvider(store, viewModelFactory { initializer { vm } })[GalleryViewModel::class.java]
         compose.setContent { GalleryApp(vm) }
         until { !vm.state.value.loading && vm.state.value.media.size == 3 }
+        showBars()
+    }
+    private fun showBars() {
         compose.runOnUiThread {
             val view = compose.activity.findViewById<android.view.ViewGroup>(android.R.id.content).getChildAt(0)
             ViewCompat.dispatchApplyWindowInsets(view, WindowInsetsCompat.Builder()
@@ -98,7 +101,9 @@ class BottomInsetsUiTest {
         assertFree("Duplikate")
     }
     @Test fun theViewerKeepsItsActionsAboveTheSystemKeys() {
-        compose.onNodeWithContentDescription("1.jpg").performClick()
+        compose.onNodeWithContentDescription("1.jpg").performClick(); compose.waitForIdle()
+        // Im hellen Design schaltet die Vollansicht auf helle Systemsymbole; Robolectric meldet dabei seine eigenen, leeren Leisten
+        showBars()
         assertFree("Vollbild")
     }
     @Test fun theTrashStaysAboveTheSystemKeys() {

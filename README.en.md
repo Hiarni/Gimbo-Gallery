@@ -69,7 +69,7 @@ Swipe photo by photo like a card deck: **left** marks for deletion, **right** ke
 | **Tidy up** | A file view of its own for folders: create, copy, move, rename, delete; change the capture date (also from the file name) |
 | **Security** | Encrypted vault, also directly via "Share" from other apps, share without location and shrunk |
 | **Backup** | Projects, albums and favorites as a small file, also for another phone; everything including originals as a ZIP; photos and videos into a cloud folder on their own, if you like only on unmetered connections or while charging |
-| **Handling** | Configurable gestures, light, dark or black, accent color, text size, tablet and landscape including notches, searchable settings sorted by topic, notices for updates and problems |
+| **Handling** | Configurable gestures, light (default), dark or black, accent color, text size, tablet and landscape including notches, searchable settings sorted by topic, notices for updates and problems |
 | **Android** | Default gallery for "Open with", "Share", photo picking and "Use as"; "On this day" and "Random photo" widgets; German and English |
 
 ## What works, what doesn't

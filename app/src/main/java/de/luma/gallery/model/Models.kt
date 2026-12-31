@@ -75,7 +75,7 @@ enum class TileStyle(val labelRes: Int, val gap: Int, val corner: Int) {
 val DEFAULT_PHOTO_TOOLS = listOf("LIGHT", "COLOR", "CURVES", "HSL", "MASKS", "DETAILS", "CROP", "TEXT", "MARKUP", "LAYERS", "FILTERS")
 
 data class AppSettings(
-    val theme: ThemeMode = ThemeMode.DARK,
+    val theme: ThemeMode = ThemeMode.LIGHT,
     val accent: Long = 0xFFFF7AB6,
     val columns: Int = 3,
     val newestFirst: Boolean = true,

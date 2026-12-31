@@ -45,7 +45,7 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
     private fun decode(prefs: Preferences): StoredSettings {
 
         val raw = prefs.asMap()
-        val theme = (raw[THEME] as? String)?.let { runCatching { ThemeMode.valueOf(it) }.getOrNull() } ?: ThemeMode.DARK
+        val theme = (raw[THEME] as? String)?.let { runCatching { ThemeMode.valueOf(it) }.getOrNull() } ?: AppSettings().theme
         val accent = (raw[ACCENT] as? Long)?.takeIf { it in 0xFF000000L..0xFFFFFFFFL } ?: AppSettings().accent
         val columns = (raw[COLUMNS] as? Int)?.coerceIn(2, 8) ?: 3
         val newest = raw[NEWEST] as? Boolean ?: true

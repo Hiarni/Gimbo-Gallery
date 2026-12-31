@@ -69,7 +69,7 @@ Foto für Foto wischen wie bei einem Kartenstapel: **links** zum Löschen vormer
 | **Ordnung** | Eigene Dateiansicht für Ordner: anlegen, kopieren, verschieben, umbenennen, löschen; Aufnahmedatum ändern (auch aus dem Dateinamen) |
 | **Sicherheit** | Verschlüsselter Tresor, auch direkt über „Teilen“ aus anderen Apps, Teilen ohne Standort und verkleinert |
 | **Sicherung** | Projekte, Alben und Favoriten als kleine Datei, auch für ein anderes Handy; alles samt Originalen als ZIP; Fotos und Videos von selbst in einen Cloud-Ordner, auf Wunsch nur bei ungetakteter Verbindung oder beim Laden |
-| **Bedienung** | Gesten frei belegbar, Hell, Dunkel oder Schwarz, Akzentfarbe, Schriftgröße, Tablet und Querformat samt Notch, Einstellungen nach Themen mit Suche, Hinweise bei Updates und Problemen |
+| **Bedienung** | Gesten frei belegbar, Hell (Standard), Dunkel oder Schwarz, Akzentfarbe, Schriftgröße, Tablet und Querformat samt Notch, Einstellungen nach Themen mit Suche, Hinweise bei Updates und Problemen |
 | **Android** | Standard-Galerie für „Öffnen mit“, „Teilen“, Fotoauswahl und „Verwenden als“; Widgets „An diesem Tag“ und „Zufallsfoto“; Deutsch und Englisch |
 
 ## Was geht, was nicht
