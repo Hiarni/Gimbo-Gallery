@@ -26,15 +26,23 @@ class CompactDialogTest {
         compose.setContent {CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density,1.7f)) {
             MaterialTheme {PhotoExportDialog(PhotoExportOptions(),{}, {saved=it})}
         }}
-        assertContained()
-        compose.onNodeWithText("Save copy").assertIsDisplayed().performClick()
+        assertInSheet("Save copy","Cancel")
+        compose.onNodeWithText("Save copy").performClick()
         compose.runOnIdle {assertEquals(PhotoExportOptions(),saved)}
-        compose.onNodeWithTag("compact_dialog_content").performScrollToNode(hasText("4096 px"))
-        compose.onNodeWithText("4096 px").performClick()
+        compose.onNodeWithText("Format, size and metadata").performScrollTo().performClick()
+        compose.onNodeWithText("4096 px").performScrollTo().performClick()
         compose.onNodeWithText("8192 px").performClick()
+        assertInSheet("Save copy","Cancel")
         compose.onNodeWithText("Save copy").performClick()
         compose.runOnIdle {assertEquals(8192,saved?.maxEdge)}
-        assertContained()
+    }
+
+    private fun assertInSheet(vararg buttons:String) {
+        val sheet=compose.onNodeWithTag("confirm_sheet").fetchSemanticsNode().boundsInRoot
+        buttons.forEach {name->
+            val button=compose.onNodeWithText(name).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+            assertTrue(name,button.left>=sheet.left && button.right<=sheet.right && button.top>=sheet.top && button.bottom<=sheet.bottom)
+        }
     }
 
     @Test fun fileInformationIsBoundedAndKeepsStorageDetailsBehindACategory() {
@@ -61,11 +69,25 @@ class CompactDialogTest {
         compose.setContent {CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density,1.5f)) {
             MaterialTheme {PhotoExportDialog(PhotoExportOptions(),{}, {},overwriteItem=media,onOverwrite={})}
         }}
-        assertContained()
-        compose.onNodeWithText("Save copy").assertIsDisplayed()
-        val panel=compose.onNodeWithTag("compact_dialog").fetchSemanticsNode().boundsInRoot
-        val copy=compose.onNodeWithText("Save copy").fetchSemanticsNode().boundsInRoot
-        assertTrue(copy.left>=panel.left && copy.right<=panel.right && copy.bottom<=panel.bottom)
+        assertInSheet("Save copy","Overwrite original","Cancel")
+    }
+
+    // Das Original gibt das Format vor: ein PNG lässt sich auch dann ersetzen, wenn für Kopien JPEG gewählt ist
+    @Test fun replacingAPngWorksWhileCopiesAreJpeg() {
+        val type=androidx.compose.runtime.mutableStateOf("image/png")
+        org.robolectric.shadows.ShadowContentResolver.registerProviderInternal("media",object:android.content.ContentProvider() {
+            override fun onCreate()=true
+            override fun getType(uri:Uri)=type.value
+            override fun query(uri:Uri,projection:Array<out String>?,selection:String?,args:Array<out String>?,order:String?):android.database.Cursor?=null
+            override fun insert(uri:Uri,values:android.content.ContentValues?):Uri?=null
+            override fun update(uri:Uri,values:android.content.ContentValues?,selection:String?,args:Array<out String>?)=0
+            override fun delete(uri:Uri,selection:String?,args:Array<out String>?)=0
+        })
+        val media=GalleryMedia("photo",Uri.parse("content://media/external/images/media/1"),"Photo.png","Camera",0)
+        compose.setContent {MaterialTheme {androidx.compose.runtime.key(type.value) {PhotoExportDialog(PhotoExportOptions(),{}, {},overwriteItem=media,onOverwrite={})}}}
+        compose.onNodeWithText("Overwrite original").assertIsEnabled()
+        compose.runOnIdle {type.value="image/heic"}
+        compose.onNodeWithText("Overwrite original").assertIsNotEnabled()
     }
 
     private fun assertContained() {

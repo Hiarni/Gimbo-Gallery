@@ -81,7 +81,6 @@
     <string name="expiry_date">Android-Frist: %1$s</string>
     <string name="expiry_unavailable">Ablaufdatum nicht verfügbar</string>
     <string name="export">Export</string>
-    <string name="export_action">Exportieren</string>
     <string name="export_no_space">Export fehlgeschlagen: zu wenig freier Speicher.</string>
     <string name="export_failed_reason">Export fehlgeschlagen. Grund: %1$s</string>
     <string name="export_max_edge">Lange Seite: bis %1$d Pixel</string>
@@ -107,7 +106,6 @@
     <string name="gallery_grid">Galerieraster</string>
     <string name="green">Grün</string>
     <string name="height">Höhe</string>
-    <string name="hide_sliders">Regler ausblenden</string>
     <string name="highlights">Lichter</string>
     <string name="horizontal_position">Position horizontal</string>
     <string name="image_edit_failed">Bearbeitung konnte nicht angewendet werden.</string>
@@ -207,7 +205,6 @@
     <string name="pictures">Bilder</string>
     <string name="play_clip">Ausschnitt abspielen</string>
     <string name="png_hint">PNG erhält Transparenz und speichert verlustfrei. Die Datei kann deutlich größer werden.</string>
-    <string name="precise_adjustment">Präzise einstellen</string>
     <string name="previous_media">Vorheriges Medium</string>
     <string name="viewer_toggle_controls">Steuerung ein- oder ausblenden</string>
     <string name="privacy_hint">Galerie und Bearbeitung laufen lokal. Beim Teilen oder Öffnen eines Cloud-Speicherorts entscheidest du selbst, welche Dateien du weitergibst.</string>
@@ -250,11 +247,8 @@
     <string name="rename_project">Projekt umbenennen</string>
     <string name="reset_all">Alle Änderungen zurücksetzen</string>
     <string name="reset_channel">Kanal zurücksetzen</string>
-    <string name="reset_color">Farbe zurücksetzen</string>
     <string name="reset_crop">Zuschnitt zurücksetzen</string>
     <string name="reset_curves">Kurven zurücksetzen</string>
-    <string name="reset_details">Details zurücksetzen</string>
-    <string name="reset_light">Licht zurücksetzen</string>
     <string name="restore">Wiederherstellen</string>
     <string name="restore_project_source">Die Quelle liegt im Papierkorb. Bitte zuerst wiederherstellen. Das Projekt bleibt erhalten.</string>
     <string name="rgb">RGB</string>
@@ -263,7 +257,6 @@
     <string name="save_copy">Kopie speichern</string>
     <string name="save_new_project">Als neues Projekt speichern</string>
     <string name="save_project">Projekt speichern</string>
-    <string name="save_video_copy">Video als Kopie speichern</string>
     <string name="saving_copy">Kopie wird gespeichert …</string>
     <string name="replacing_original">Original wird ersetzt …</string>
     <string name="search">Suche</string>
@@ -675,7 +668,6 @@
     </plurals>
     <string name="selection_limits">Kopieren: bis zu 5.000 Dateien. Löschen/Verschieben: bis zu 200 je Aktion. Foto-Stapelbearbeitung: bis zu 100.</string>
     <string name="audio">Ton</string>
-    <string name="color_and_text">Farbe und Text</string>
     <string name="favorite_is_saved">Als Favorit gespeichert</string>
     <string name="favorite_not_saved">Kein Favorit</string>
     <string name="media_grid">Medienraster</string>
@@ -730,9 +722,6 @@
     <string name="album_grid">Albumraster</string>
     <string name="info_technical">Kamera und technische Daten</string>
     <string name="info_storage">Speicher und Dateiverweis</string>
-    <string name="video_flip_horizontal">Horizontal spiegeln</string>
-    <string name="video_flip_vertical">Vertikal spiegeln</string>
-    <string name="video_aspect">Seitenverhältnis</string>
     <string name="video_frame_mode">Bildanpassung</string>
     <string name="video_fill_frame">Bild füllen und Ränder beschneiden</string>
     <string name="video_fit_frame">Ganzes Bild einpassen</string>
@@ -1139,7 +1128,6 @@
     <string name="albums2_cover_auto">Automatisch (neuestes)</string>
     <string name="albums2_cover_current">Aktuelles Titelbild</string>
     <string name="albums2_cover_empty">Dieses Album enthält noch keine sichtbaren Medien.</string>
-    <string name="editor2_advanced">Erweitert</string>
     <string name="editor2_video_tools">Videowerkzeuge</string>
     <string name="settings2_search_hint">Einstellungen durchsuchen</string>
     <string name="settings2_search_empty">Keine Einstellung passt zu „%1$s“.</string>
@@ -1397,4 +1385,31 @@
     <string name="settings3_privacy_summary">Berechtigungen und Standort beim Teilen</string>
     <string name="settings3_update_title">Update &amp; Info</string>
     <string name="settings3_update_summary">Neue Version, Änderungen und Lizenzen</string>
+    <string name="tool_changed">geändert</string>
+    <string name="reset_tool">%1$s zurücksetzen</string>
+    <string name="tool_exposure">Belichtung</string>
+    <string name="tool_warmth">Wärme</string>
+    <string name="tool_tint">Tönung</string>
+    <string name="tool_hsl">Farbtöne</string>
+    <string name="tool_masks">Bereich</string>
+    <string name="tool_aspect">Format</string>
+    <string name="tool_rotate">Drehen</string>
+    <string name="tool_perspective_x">Quer neigen</string>
+    <string name="tool_perspective_y">Hoch neigen</string>
+    <string name="tool_precise">Genau</string>
+    <string name="area_crop">Zuschneiden</string>
+    <string name="area_adjust">Anpassen</string>
+    <string name="area_markup">Markieren</string>
+    <string name="save_details">Format, Größe und Metadaten</string>
+    <string name="save_details_video">Auflösung und Qualität</string>
+    <string name="tool_trim">Länge</string>
+    <string name="tool_speed">Tempo</string>
+    <string name="tool_volume">Lautstärke</string>
+    <string name="tool_transition">Übergang</string>
+    <string name="tool_clip_actions">Aktionen</string>
+    <string name="tool_fade_in">Einblenden</string>
+    <string name="tool_fade_out">Ausblenden</string>
+    <string name="tool_flip_vertical">Vertikal</string>
+    <string name="preview_all">Ganzes Video</string>
+    <string name="tool_more">Mehr</string>
 </resources>

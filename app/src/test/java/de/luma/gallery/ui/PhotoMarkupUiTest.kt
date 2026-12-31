@@ -31,7 +31,7 @@ class PhotoMarkupUiTest {
         val second = PhotoMarkup("two", MarkupKind.RECTANGLE)
         val state = mutableStateOf(listOf(first, second)); var finished = 0
         compose.setContent { MaterialTheme { Column(Modifier.verticalScroll(rememberScrollState())) {
-            PhotoMarkupControls(state.value, state.value.find { it.id == "two" }, MarkupKind.BRUSH, {}, {}, {},
+            PhotoMarkupControls(state.value, state.value.find { it.id == "two" }, {}, {},
                 { mark -> state.value = state.value.map { if (it.id == mark.id) mark else it } }, { finished++ }, { state.value = it })
         } } }
         compose.onNodeWithContentDescription("Objektbreite (%)").performScrollTo()
@@ -82,7 +82,7 @@ class PhotoMarkupUiTest {
         val pixel = PhotoMarkup("pixel", MarkupKind.PIXELATE)
         val state = mutableStateOf(List(PHOTO_MARKUP_LIMIT) { pixel.copy(id = "$it") })
         compose.setContent { MaterialTheme { Column(Modifier.verticalScroll(rememberScrollState())) {
-            PhotoMarkupControls(state.value, state.value.first(), MarkupKind.PIXELATE, {}, {}, {},
+            PhotoMarkupControls(state.value, state.value.first(), {}, {},
                 { mark -> state.value = state.value.map { if (it.id == mark.id) mark else it } }, {}, { state.value = it })
         } } }
         compose.onNodeWithText("Add drawing object").assertIsNotEnabled()

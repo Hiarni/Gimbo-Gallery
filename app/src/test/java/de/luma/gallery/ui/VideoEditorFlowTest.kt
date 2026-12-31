@@ -37,10 +37,11 @@ class VideoEditorFlowTest {
     @Test fun completeEditorOpensWithTimelinePreviewAndCanClose() {
         withEditor { vm, _, _ ->
             editorTitle().assertExists()
-            compose.onNodeWithContentDescription("Projekt speichern").assertExists()
-            compose.onNodeWithText("Clip-Vorschau").performClick()
-            compose.onAllNodes(hasText("Zeitleiste abspielen") and hasClickAction()).onFirst().performClick()
-            compose.onNodeWithContentDescription("Zurück").performClick()
+            compose.onNodeWithContentDescription("Mehr").performClick(); compose.onNodeWithText("Projekt speichern").assertIsEnabled().performClick(); compose.onNode(hasText("Abbrechen") and hasAnyAncestor(isDialog())).performClick()
+            compose.onNodeWithText("Clip-Vorschau").performScrollTo().performClick()
+            compose.onNodeWithText("Ganzes Video").performScrollTo().performClick()
+            compose.onNodeWithContentDescription("Zeitleiste abspielen").performClick()
+            compose.onNodeWithContentDescription("Schließen").performClick()
             compose.runOnIdle { Assert.assertNull(vm.state.value.editor) }
         }
     }
@@ -48,14 +49,14 @@ class VideoEditorFlowTest {
     @Test fun missingSourceShowsRetryAndKeepsEditorToolsAndDraftAvailable() {
         withEditor(missing = true) { vm, source, file ->
             compose.waitUntil(10_000) { compose.onAllNodesWithText("Vorschau erneut laden").fetchSemanticsNodes().isNotEmpty() }
-            compose.onNodeWithContentDescription("Projekt speichern").assertExists()
+            compose.onNodeWithContentDescription("Mehr").performClick(); compose.onNodeWithText("Projekt speichern").assertIsEnabled().performClick(); compose.onNode(hasText("Abbrechen") and hasAnyAncestor(isDialog())).performClick()
             compose.onNodeWithText("Vorschau erneut laden").performClick()
             compose.waitUntil(10_000) { compose.onAllNodesWithText("Vorschau erneut laden").fetchSemanticsNodes().isNotEmpty() }
             Assert.assertEquals(source.durationMs, vm.state.value.editor!!.video!!.endMs)
             File("src/androidTest/assets/fixture.mp4").copyTo(file, overwrite = true)
             compose.onNodeWithText("Vorschau erneut laden").performClick()
             editorTitle().assertExists()
-            compose.onNodeWithContentDescription("Zurück").performClick()
+            compose.onNodeWithContentDescription("Schließen").performClick()
             compose.runOnIdle { Assert.assertNull(vm.state.value.editor) }
         }
     }
@@ -63,8 +64,8 @@ class VideoEditorFlowTest {
     @Test fun unknownDurationDoesNotSeekAnUnconfiguredPlayerOrEnableExport() {
         withEditor(duration = 0) { vm, _, _ ->
             editorTitle().assertExists()
-            compose.onNode(hasText("Export") and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button)).assertIsNotEnabled()
-            compose.onNodeWithContentDescription("Zurück").performClick()
+            compose.onNode(hasText("Speichern") and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button)).assertIsNotEnabled()
+            compose.onNodeWithContentDescription("Schließen").performClick()
             compose.runOnIdle { Assert.assertNull(vm.state.value.editor) }
         }
     }
@@ -75,23 +76,23 @@ class VideoEditorFlowTest {
     @Test fun saveDialogSurvivesRotation() {
         val restore = androidx.compose.ui.test.junit4.StateRestorationTester(compose)
         withEditor(restore = restore) { _, _, _ ->
-            compose.onNode(hasText("Export") and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button)).performClick()
-            compose.onNodeWithText("Video als Kopie speichern").assertExists()
+            compose.onNode(hasText("Speichern") and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button)).performClick()
+            compose.onNodeWithText("Kopie speichern").assertExists()
             // Androids Rückfrage zum Überschreiben kann offen sein; ihr Ergebnis braucht den Dialog nach dem Drehen noch
             restore.emulateSavedInstanceStateRestore()
-            compose.onNodeWithText("Video als Kopie speichern").assertExists()
+            compose.onNodeWithText("Kopie speichern").assertExists()
         }
     }
 
     @Test fun projectAndTrimInputSurviveRotation() {
         val restore = androidx.compose.ui.test.junit4.StateRestorationTester(compose)
         withEditor(restore = restore) { _, _, _ ->
-            compose.onNodeWithContentDescription("Projekt speichern").performClick()
+            compose.onNodeWithContentDescription("Mehr").performClick(); compose.onNodeWithText("Projekt speichern").performClick()
             compose.onNodeWithText("Projektname").performTextReplacement("Urlaub")
             restore.emulateSavedInstanceStateRestore()
             compose.onNode(hasSetTextAction() and hasText("Urlaub")).assertExists()
             compose.onNode(hasText("Abbrechen") and hasAnyAncestor(isDialog())).performClick()
-            compose.onNodeWithText("Schnittzeiten genau eingeben").performScrollTo().performClick()
+            compose.onNodeWithContentDescription("Schnittzeiten genau eingeben").performScrollTo().performClick()
             compose.onNodeWithText("Anfang · hh:mm:ss.mmm").performTextReplacement("00:00:01.234")
             restore.emulateSavedInstanceStateRestore()
             compose.onNode(hasSetTextAction() and hasText("00:00:01.234")).assertExists()
@@ -111,11 +112,12 @@ class VideoEditorFlowTest {
         }
         withEditor(registry = registry) { vm, _, _ ->
             try {
-                val tool = { name: String -> compose.onNodeWithContentDescription("Videowerkzeuge").performScrollToNode(hasText(name) or hasContentDescription(name)); compose.onNode((hasText(name) or hasContentDescription(name)) and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)).performClick() }
+                val tool = { name: String -> compose.onNode(hasText(name) and hasAnyAncestor(hasTestTag("editor_areas"))).performClick() }
                 tool("Ton")
                 compose.onNodeWithText("Musik hinzufügen").performScrollTo().performClick()
                 compose.waitForIdle()
                 tool("Clips")
+                compose.onNodeWithText("Lautstärke").performScrollTo().performClick()
                 // Zwei Schnitte: erst ab dem zweiten arbeitete das Einlesen mit einem veralteten Stand
                 compose.onNodeWithText("Ton entfernen").performScrollTo().performClick()
                 compose.runOnIdle { Assert.assertTrue(vm.state.value.editor!!.video!!.mute) }

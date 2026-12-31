@@ -75,15 +75,18 @@ class SettingsViewModelTest {
             assertEquals(1,closed)
         } finally {ExportController.remove(app);ExportController.update(ExportSnapshot())}
     }
-    @Test fun overwritingRemembersExportChoicesForTheNextEdit()=runBlocking {
+    // Das Original gibt das Format vor (PNG), für die nächste Kopie bleibt die eigene Wahl (JPEG); Größe und Qualität werden gemerkt
+    @Test fun overwritingUsesTheOriginalsFormatAndKeepsTheChoiceForCopies()=runBlocking {
         val app=RuntimeEnvironment.getApplication()
         ExportController.update(ExportSnapshot());ExportController.remove(app)
         val options=PhotoExportOptions(PhotoFormat.PNG,1280,80)
         val source=GalleryMedia("source",android.net.Uri.parse("content://media/external/images/media/1"),"Source.png","Camera",0)
         try {
             vm.overwritePhoto(source,PhotoRecipe(),options)
-            assertEquals(options,vm.state.value.exportOptions)
-            assertEquals(options,SettingsRepository(fake).values.first().export)
+            assertEquals(PhotoFormat.JPEG,PhotoExportOptions().format)
+            val remembered=options.copy(format=PhotoFormat.JPEG)
+            assertEquals(remembered,vm.state.value.exportOptions)
+            assertEquals(remembered,SettingsRepository(fake).values.first().export)
             withTimeout(5000) {ExportController.state.first {it.running}}
             val task=ExportController.read(app)!!
             assertTrue(task.overwrite);assertEquals(options,task.options)

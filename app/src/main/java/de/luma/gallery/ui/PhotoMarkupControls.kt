@@ -17,16 +17,11 @@ import de.luma.gallery.R
 import de.luma.gallery.model.*
 
 @Composable
-fun PhotoMarkupControls(markups: List<PhotoMarkup>, selected: PhotoMarkup?, tool: MarkupKind,
-    onTool: (MarkupKind) -> Unit, onSelect: (String) -> Unit, onAdd: () -> Unit,
+fun PhotoMarkupControls(markups: List<PhotoMarkup>, selected: PhotoMarkup?, onSelect: (String) -> Unit, onAdd: () -> Unit,
     onChange: (PhotoMarkup) -> Unit, onFinish: () -> Unit, onCommit: (List<PhotoMarkup>) -> Unit) {
     val strings = appStrings()
     Text(strings.getString(if (selected == null) R.string.markup_draw_hint else R.string.markup_move_hint),
         style = MaterialTheme.typography.bodySmall)
-    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        items(MarkupKind.entries) { kind -> FilterChip(selected == null && tool == kind,
-            { onTool(kind) }, { Text(strings.getString(kind.labelRes)) }, enabled = markups.size < PHOTO_MARKUP_LIMIT) }
-    }
     if (markups.size >= PHOTO_MARKUP_LIMIT) Text(strings.getString(R.string.markup_limit), style = MaterialTheme.typography.bodySmall)
     TextButton(onClick = onAdd, enabled = markups.size < PHOTO_MARKUP_LIMIT) { Text(strings.getString(R.string.markup_add)) }
     if (markups.isNotEmpty()) LazyRow(Modifier.semantics { contentDescription = strings.getString(R.string.markup_objects) },
@@ -73,3 +68,8 @@ fun PhotoMarkupControls(markups: List<PhotoMarkup>, selected: PhotoMarkup?, tool
         TextButton(onClick = { onCommit(markups.filter { it.id != mark.id }) }) { Text(strings.getString(R.string.markup_remove)) }
     }
 }
+
+/** Reihenfolge und Symbole der Zeichenwerkzeuge in der Werkzeugreihe: Häufiges zuerst. */
+internal val markupTools = listOf(MarkupKind.BRUSH to LumaIcons.Brush, MarkupKind.ARROW to LumaIcons.Arrow, MarkupKind.RECTANGLE to LumaIcons.Rectangle,
+    MarkupKind.ELLIPSE to LumaIcons.Ellipse, MarkupKind.PIXELATE to LumaIcons.BlurOn, MarkupKind.COVER to LumaIcons.Cover,
+    MarkupKind.HEAL to LumaIcons.Heal, MarkupKind.INPAINT to LumaIcons.Inpaint, MarkupKind.CLONE to LumaIcons.Clone)

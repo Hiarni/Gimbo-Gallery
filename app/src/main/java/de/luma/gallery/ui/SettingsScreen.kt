@@ -243,7 +243,7 @@ private fun buildSections(state: GalleryState, onSettings: (AppSettings) -> Unit
             },
         )),
         SettingSection("editor", R.string.settings3_media, R.string.settings3_editor_title, R.string.settings_editor_summary, LumaIcons.Tune, listOf(
-            item(R.string.tool_order, *PhotoToolPage.entries.map { it.labelRes }.toIntArray()) { ToolOrderControls(s, ready, onSettings) },
+            item(R.string.tool_order, *PhotoToolPage.entries.filter { page -> ORDERED_TOOLS.any { page.name in it.second } }.map { it.labelRes }.toIntArray()) { ToolOrderControls(s, ready, onSettings) },
         )),
         SettingSection("trash", R.string.settings3_media, R.string.trash, R.string.settings3_trash_summary, LumaIcons.DeleteOutline, listOf(
             item(R.string.open_trash, R.string.trash_settings_hint) {

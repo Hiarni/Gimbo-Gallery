@@ -83,7 +83,6 @@
     <string name="expiry_date">Android expiry: %1$s</string>
     <string name="expiry_unavailable">Expiry date unavailable</string>
     <string name="export">Export</string>
-    <string name="export_action">Export</string>
     <string name="export_no_space">Export failed: not enough free storage.</string>
     <string name="export_failed_reason">Export failed. Reason: %1$s</string>
 
@@ -110,7 +109,6 @@
     <string name="gallery_grid">Gallery grid</string>
     <string name="green">Green</string>
     <string name="height">Height</string>
-    <string name="hide_sliders">Hide sliders</string>
     <string name="highlights">Highlights</string>
     <string name="horizontal_position">Horizontal position</string>
     <string name="image_edit_failed">The edit could not be applied.</string>
@@ -213,7 +211,6 @@
     <string name="pictures">Pictures</string>
     <string name="play_clip">Play clip</string>
     <string name="png_hint">PNG preserves transparency and is lossless. The file may be much larger.</string>
-    <string name="precise_adjustment">Adjust precisely</string>
     <string name="previous_media">Previous item</string>
     <string name="viewer_toggle_controls">Show or hide controls</string>
     <string name="privacy_hint">Gallery and editing work locally. When sharing or opening cloud storage, you choose which files to access or share.</string>
@@ -256,11 +253,8 @@
     <string name="rename_project">Rename project</string>
     <string name="reset_all">Reset all changes</string>
     <string name="reset_channel">Reset channel</string>
-    <string name="reset_color">Reset color</string>
     <string name="reset_crop">Reset crop</string>
     <string name="reset_curves">Reset curves</string>
-    <string name="reset_details">Reset details</string>
-    <string name="reset_light">Reset light</string>
     <string name="restore">Restore</string>
     <string name="restore_project_source">The source is in trash. Restore it first. The project is preserved.</string>
     <string name="rgb">RGB</string>
@@ -269,7 +263,6 @@
     <string name="save_copy">Save copy</string>
     <string name="save_new_project">Save as new project</string>
     <string name="save_project">Save project</string>
-    <string name="save_video_copy">Save video as copy</string>
     <string name="saving_copy">Saving a copy …</string>
     <string name="replacing_original">Replacing original …</string>
     <string name="search">Search</string>
@@ -684,7 +677,6 @@
     </plurals>
     <string name="selection_limits">Copy: up to 5,000 files. Delete/move: up to 200 per action. Photo batch editing: up to 100.</string>
     <string name="audio">Audio</string>
-    <string name="color_and_text">Color &amp; text</string>
     <string name="favorite_is_saved">Saved as a favorite</string>
     <string name="favorite_not_saved">Not a favorite</string>
     <string name="media_grid">Media grid</string>
@@ -739,9 +731,6 @@
     <string name="album_grid">Album grid</string>
     <string name="info_technical">Camera and technical details</string>
     <string name="info_storage">Storage and file reference</string>
-    <string name="video_flip_horizontal">Mirror horizontally</string>
-    <string name="video_flip_vertical">Mirror vertically</string>
-    <string name="video_aspect">Aspect ratio</string>
     <string name="video_frame_mode">Frame layout</string>
     <string name="video_fill_frame">Fill frame and crop edges</string>
     <string name="video_fit_frame">Fit entire image</string>
@@ -1148,7 +1137,6 @@
     <string name="albums2_cover_auto">Automatic (newest)</string>
     <string name="albums2_cover_current">Current cover</string>
     <string name="albums2_cover_empty">This album has no visible media yet.</string>
-    <string name="editor2_advanced">Advanced</string>
     <string name="editor2_video_tools">Video tools</string>
     <string name="settings2_search_hint">Search settings</string>
     <string name="settings2_search_empty">No setting matches “%1$s”.</string>
@@ -1406,4 +1394,31 @@
     <string name="settings3_privacy_summary">Permissions and location when sharing</string>
     <string name="settings3_update_title">Update &amp; info</string>
     <string name="settings3_update_summary">New version, changes and licenses</string>
+    <string name="tool_changed">changed</string>
+    <string name="reset_tool">Reset %1$s</string>
+    <string name="tool_exposure">Exposure</string>
+    <string name="tool_warmth">Warmth</string>
+    <string name="tool_tint">Tint</string>
+    <string name="tool_hsl">Hues</string>
+    <string name="tool_masks">Area</string>
+    <string name="tool_aspect">Ratio</string>
+    <string name="tool_rotate">Rotate</string>
+    <string name="tool_perspective_x">Tilt sideways</string>
+    <string name="tool_perspective_y">Tilt upright</string>
+    <string name="tool_precise">Precise</string>
+    <string name="area_crop">Crop</string>
+    <string name="area_adjust">Adjust</string>
+    <string name="area_markup">Mark up</string>
+    <string name="save_details">Format, size and metadata</string>
+    <string name="save_details_video">Resolution and quality</string>
+    <string name="tool_trim">Length</string>
+    <string name="tool_speed">Speed</string>
+    <string name="tool_volume">Volume</string>
+    <string name="tool_transition">Transition</string>
+    <string name="tool_clip_actions">Actions</string>
+    <string name="tool_fade_in">Fade in</string>
+    <string name="tool_fade_out">Fade out</string>
+    <string name="tool_flip_vertical">Vertical</string>
+    <string name="preview_all">Whole video</string>
+    <string name="tool_more">More</string>
 </resources>

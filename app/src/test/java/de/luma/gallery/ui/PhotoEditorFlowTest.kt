@@ -74,7 +74,7 @@ class PhotoEditorFlowTest {
                 }
                 return green
             }
-            compose.onNodeWithContentDescription("Helligkeit").performScrollTo()
+            compose.onNodeWithText("Helligkeit").performScrollTo().performClick()
             val originalGreen=previewGreen()
             compose.onNodeWithContentDescription("Helligkeit").performTouchInput {down(center);moveTo(androidx.compose.ui.geometry.Offset(width*.9f,centerY),100)}
             compose.waitUntil(15_000) {previewGreen()>originalGreen+30}
@@ -82,28 +82,27 @@ class PhotoEditorFlowTest {
             compose.onNodeWithContentDescription("Helligkeit").performTouchInput {up()}
             compose.runOnIdle {assertTrue(vm.state.value.editor!!.photo!!.brightness>0f)}
             compose.onNodeWithContentDescription("Rückgängig").performClick()
-            compose.onNodeWithContentDescription("Fotowerkzeuge").performScrollToNode(hasText("Filter"))
             compose.onNodeWithText("Filter").performClick()
             compose.waitUntil(15_000) {compose.onAllNodesWithContentDescription("Filtervorschau: Natürlich").fetchSemanticsNodes().isNotEmpty()}
             compose.onNodeWithContentDescription("Filtervorschauen").performScrollToNode(hasText("Sepia"))
             compose.onNodeWithText("Sepia").performClick()
             compose.onNodeWithContentDescription("Rückgängig").performClick()
             compose.runOnIdle {assertEquals(PhotoRecipe(),vm.state.value.editor!!.photo)}
-            compose.onNodeWithContentDescription("Fotowerkzeuge").performScrollToNode(hasText("Licht"))
-            compose.onNodeWithText("Licht").performClick()
-            compose.onNodeWithContentDescription("Schatten").performScrollTo()
+            compose.onNodeWithText("Anpassen").performClick()
+            compose.onNodeWithText("Schatten").performScrollTo().performClick()
+            compose.onNodeWithContentDescription("Schatten")
                 .performSemanticsAction(SemanticsActions.SetProgress) { it(.7f) }
             compose.runOnIdle { assertEquals(.7f, vm.state.value.editor!!.photo!!.shadows, 0f) }
             compose.onNodeWithContentDescription("Rückgängig").performClick()
             compose.runOnIdle { assertEquals(PhotoRecipe(), vm.state.value.editor!!.photo) }
             compose.onNodeWithContentDescription("Wiederholen").performClick()
             compose.runOnIdle { assertEquals(.7f, vm.state.value.editor!!.photo!!.shadows, 0f) }
-            compose.onNodeWithContentDescription("Fotowerkzeuge").performScrollToNode(hasText("Details"))
-            compose.onNodeWithText("Details").performClick()
+            compose.onNodeWithText("Anpassen").performClick()
+            compose.onNodeWithText("Schärfe").performScrollTo().performClick()
             compose.onNodeWithContentDescription("Schärfe").performSemanticsAction(SemanticsActions.SetProgress) { it(.6f) }
             compose.runOnIdle { assertEquals(.6f, vm.state.value.editor!!.photo!!.sharpness, 0f) }
-            compose.onNodeWithContentDescription("Fotowerkzeuge").performScrollToNode(hasText("Kurven"))
-            compose.onNodeWithText("Kurven").performClick()
+            compose.onNodeWithText("Anpassen").performClick()
+            compose.onNodeWithText("Kurven").performScrollTo().performClick()
             compose.onNodeWithContentDescription("RGB: Mitte").performScrollTo()
                 .performSemanticsAction(SemanticsActions.SetProgress) { it(.65f) }
             val curves = PhotoCurves(rgb = ToneCurve(midtones = .65f))
@@ -112,13 +111,14 @@ class PhotoEditorFlowTest {
             compose.runOnIdle { assertEquals(PhotoCurves(), vm.state.value.editor!!.photo!!.curves) }
             compose.onNodeWithContentDescription("Wiederholen").performClick()
             compose.runOnIdle { assertEquals(curves, vm.state.value.editor!!.photo!!.curves) }
-            compose.onNodeWithContentDescription("Vergleichen").assertIsOff().performClick()
+            // 320 dp breit: der Vergleich steht im Menü, breiter als eigener Knopf (EditorLayoutTest)
+            fun compare() { compose.onNodeWithContentDescription("Mehr").performClick(); compose.onNodeWithText("Vergleichen").performClick() }
+            compare()
             compose.onNodeWithContentDescription("Original").assertExists()
-            compose.onNodeWithContentDescription("Vergleichen").assertIsOn().performClick()
+            compare()
             compose.onNodeWithContentDescription("Original").assertDoesNotExist()
-            compose.onNodeWithContentDescription("Fotowerkzeuge").performScrollToNode(hasText("Text"))
-            compose.onNodeWithContentDescription("Fotowerkzeuge").performScrollToNode(hasText("Text"))
-            compose.onNodeWithText("Text").performClick()
+            compose.onNodeWithText("Markieren").performClick()
+            compose.onNodeWithText("Text").performScrollTo().performClick()
             compose.onNodeWithText("Text hinzufügen").performScrollTo().performClick()
             compose.onNode(hasSetTextAction()).performTextInput("Sommer")
             compose.onNodeWithText("Übernehmen").performClick()
@@ -131,9 +131,8 @@ class PhotoEditorFlowTest {
             compose.runOnIdle { assertEquals(listOf(caption), vm.state.value.editor!!.photo!!.texts) }
             compose.onNodeWithContentDescription("Wiederholen").performClick()
             compose.runOnIdle { assertEquals(texts, vm.state.value.editor!!.photo!!.texts) }
-            compose.onNodeWithContentDescription("Fotowerkzeuge").performScrollToNode(hasText("Zeichnen"))
-            compose.onNodeWithContentDescription("Fotowerkzeuge").performScrollToNode(hasText("Zeichnen"))
-            compose.onNodeWithText("Zeichnen").performClick()
+            compose.onNodeWithText("Markieren").performClick()
+            compose.onNodeWithText("Freihand").performScrollTo().performClick()
             compose.onNodeWithText("Zeichenobjekt hinzufügen").performScrollTo().performClick()
             val mark = vm.state.value.editor!!.photo!!.markups.single()
             compose.onNodeWithContentDescription("Linienbreite (%)").performScrollTo()
@@ -143,14 +142,13 @@ class PhotoEditorFlowTest {
             compose.runOnIdle { assertEquals(listOf(mark), vm.state.value.editor!!.photo!!.markups) }
             compose.onNodeWithContentDescription("Wiederholen").performClick()
             compose.runOnIdle { assertEquals(markups, vm.state.value.editor!!.photo!!.markups) }
-            compose.onNodeWithContentDescription("Fotowerkzeuge").performScrollToNode(hasText("Filter"))
-            compose.onNodeWithContentDescription("Fotowerkzeuge").performScrollToNode(hasText("Filter"))
             compose.onNodeWithText("Filter").performClick()
             compose.onNodeWithText("Natürlich").performScrollTo().performClick()
             compose.runOnIdle { assertEquals(PhotoCurves(), vm.state.value.editor!!.photo!!.curves); assertEquals(texts, vm.state.value.editor!!.photo!!.texts); assertEquals(markups, vm.state.value.editor!!.photo!!.markups) }
             compose.onNodeWithContentDescription("Rückgängig").performClick()
             compose.runOnIdle { assertEquals(curves, vm.state.value.editor!!.photo!!.curves) }
-            compose.onNodeWithContentDescription("Projekt speichern").performClick()
+            compose.onNodeWithContentDescription("Mehr").performClick()
+            compose.onNodeWithText("Projekt speichern").performClick()
             compose.onNode(hasSetTextAction()).performTextClearance()
             compose.onNode(hasSetTextAction()).performTextInput("Detailsprobe")
             compose.onNode(hasText("Projekt speichern") and hasClickAction()).performClick()
@@ -158,8 +156,9 @@ class PhotoEditorFlowTest {
             val project = runBlocking { projects.find(vm.state.value.editor!!.projectId!!)!! }
             assertEquals("Detailsprobe", project.name)
             assertEquals(PhotoRecipe(shadows = .7f, sharpness = .6f, curves = curves, texts = texts, markups = markups), project.photo)
-            compose.onNodeWithText("Export").performClick()
-            compose.onNodeWithText("PNG").performClick()
+            compose.onNodeWithText("Speichern").performClick()
+            compose.onNodeWithText("Format, Größe und Metadaten").performClick()
+            compose.onNodeWithText("PNG").performScrollTo().performClick()
             compose.onNodeWithText("Kopie speichern").assertIsEnabled()
             compose.onNodeWithText("Abbrechen").performClick()
             assertEquals(project.photo, vm.state.value.editor!!.photo)

@@ -9,13 +9,14 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 import de.luma.gallery.model.MetadataMode
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.clickable
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.unit.dp
 import de.luma.gallery.model.PhotoExportOptions
 import de.luma.gallery.model.PhotoFormat
@@ -41,22 +42,21 @@ fun PhotoExportDialog(initial: PhotoExportOptions, onDismiss: () -> Unit, onExpo
             dismissButton = { TextButton(onClick = { locationDenied = false }) { Text(strings.getString(R.string.cancel)) } })
         return
     }
-    CompactDialog(strings.getString(R.string.export),onDismiss,actions={
- TextButton(enabled = !requestingLocation, onClick = {
+    val originalFormat = PhotoFormat.entries.find { it.mime == overwriteMime }
+    ConfirmSheet(strings.getString(R.string.save), onDismiss, strings.getString(R.string.save_copy), {
         // PNG bekommt nie Metadaten; die Wahl für JPEG bleibt trotzdem gemerkt
         if (options.format == PhotoFormat.JPEG && needsMediaLocation && options.metadata == MetadataMode.CAMERA_AND_LOCATION &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_MEDIA_LOCATION) != PackageManager.PERMISSION_GRANTED) {
             requestingLocation = true; locationPermission.launch(Manifest.permission.ACCESS_MEDIA_LOCATION)
         } else onExport(options)
-    }) { Text(strings.getString(R.string.save_copy)) }
-
-            if(overwriteItem!=null && onOverwrite!=null) {
-                val matching=overwriteMime==options.format.mime
-                OverwriteButton(overwriteItem,matching) {onOverwrite(options)}
-            }
-            TextButton(onClick = onDismiss) { Text(strings.getString(R.string.cancel)) }
-    }) {
-            extraHint?.let { Text(it) }
+    }, destructive = false, enabled = !requestingLocation,
+        // Überschreiben geht nur im Format des Originals: das wählt die App selbst, statt den Knopf deshalb zu sperren
+        secondary = if (overwriteItem == null || onOverwrite == null) null else { modifier ->
+            OverwriteButton(overwriteItem, originalFormat != null, modifier) { onOverwrite(options.copy(format = requireNotNull(originalFormat))) }
+        }) {
+        extraHint?.let { Text(it) }
+        SaveDetails(strings.getString(R.string.save_details), listOfNotNull(options.format.label, strings.getString(R.string.edge_pixels, options.maxEdge),
+            if (options.format == PhotoFormat.JPEG) "${options.quality} %" else null).joinToString(" · ")) {
             Text(strings.getString(R.string.file_format), style = MaterialTheme.typography.labelLarge)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 PhotoFormat.entries.forEach { format -> FilterChip(options.format == format,
@@ -77,7 +77,29 @@ fun PhotoExportDialog(initial: PhotoExportOptions, onDismiss: () -> Unit, onExpo
                     Text(strings.getString(R.string.metadata_location_hint), style = MaterialTheme.typography.bodySmall)
             } else Text(strings.getString(R.string.metadata_png_hint), style = MaterialTheme.typography.bodySmall)
             Text(strings.getString(R.string.export_photo_location), style = MaterialTheme.typography.bodySmall)
-            if(overwriteItem!=null && onOverwrite!=null) Text(strings.getString(if(overwriteMime!=options.format.mime) R.string.overwrite_format_hint else R.string.overwrite_keeps_original),style=MaterialTheme.typography.bodySmall)
+        }
+        if (overwriteItem != null && onOverwrite != null) Text(strings.getString(if (originalFormat == null) R.string.overwrite_format_hint else R.string.overwrite_keeps_original), style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/** Selten geänderte Angaben zum Speichern: zugeklappt steht nur der jetzige Stand da. */
+@Composable
+internal fun SaveDetails(title: String, summary: String, content: @Composable ColumnScope.() -> Unit) {
+    val strings = appStrings()
+    var open by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    Surface(shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
+        Column {
+            Row(Modifier.fillMaxWidth().heightIn(min = 60.dp).semantics { stateDescription = strings.getString(if (open) R.string.collapse_tools else R.string.expand_tools) }
+                .clickable { open = !open }.padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(title, style = MaterialTheme.typography.titleSmall)
+                    Text(summary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Icon(LumaIcons.ChevronDown, null, Modifier.rotate(if (open) 180f else 0f))
+            }
+            if (open) Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp), content = content)
+        }
     }
 }
 

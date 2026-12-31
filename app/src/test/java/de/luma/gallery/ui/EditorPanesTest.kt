@@ -39,7 +39,7 @@ class EditorPanesTest {
     }
 
     @Test fun portraitPanelKeepsHandleAndControlsInsideOneInsetSurface() {
-        compose.setContent {EditorPanes(Modifier.requiredSize(360.dp,540.dp).testTag("panes"),{Text("Preview",it)},{Text("Controls",it)})}
+        compose.setContent {EditorPanes(Modifier.requiredSize(360.dp,540.dp).testTag("panes"),{Text("Preview",it)},{Text("Controls",it.height(2000.dp))})}
         val root=compose.onNodeWithTag("panes").fetchSemanticsNode().boundsInRoot
         val initial=compose.onNodeWithTag("editor_controls").fetchSemanticsNode().boundsInRoot
         val controls=compose.onNodeWithText("Controls").fetchSemanticsNode().boundsInRoot
@@ -49,5 +49,30 @@ class EditorPanesTest {
         val expanded=compose.onNodeWithTag("editor_controls").fetchSemanticsNode().boundsInRoot
         assertTrue(expanded.height>initial.height)
         assertTrue(expanded.top>root.top)
+    }
+
+    // Kurzer Inhalt: das Bedienfeld ist nur so hoch wie nötig, das Bild bekommt den Rest
+    @Test fun aSingleSliderLeavesTheRestOfTheHeightToThePicture() {
+        compose.setContent {EditorPanes(Modifier.requiredSize(360.dp,540.dp).testTag("panes"),{Text("Preview",it)},{Box(it.height(120.dp)) {Text("Controls")}},resizable=false)}
+        val root=compose.onNodeWithTag("panes").fetchSemanticsNode().boundsInRoot
+        val panel=compose.onNodeWithTag("editor_controls").fetchSemanticsNode().boundsInRoot
+        val preview=compose.onNodeWithText("Preview").fetchSemanticsNode().boundsInRoot
+        assertTrue(preview.height>root.height*.7f)
+        assertTrue(preview.bottom<=panel.top && panel.bottom<root.bottom)
+        compose.onNodeWithContentDescription("Tool panel — drag to resize").assertDoesNotExist()
+    }
+
+    // Sechs Bereiche des Videoeditors auf einem quer gehaltenen Handy: keiner abgeschnitten
+    @Test fun sixAreasFitBesideTheControlsOnAPhoneHeldSideways() {
+        val names=listOf("Clips","Crop","Adjust","Filters","Audio","More")
+        compose.setContent {EditorPanes(Modifier.requiredSize(780.dp,340.dp),{Text("Preview",it)},{
+            EditorAreas(it,names,"Clips","Tools",{LumaIcons.Cut},{name->name},{}) {inner->Text("Content",inner)}
+        })}
+        val panel=compose.onNodeWithTag("editor_controls").fetchSemanticsNode().boundsInRoot
+        val density=compose.density.density
+        names.forEach {
+            val button=compose.onNodeWithText(it).assertIsDisplayed().fetchSemanticsNode()
+            assertTrue(it,button.boundsInRoot.height>=button.size.height-1 && button.boundsInRoot.bottom<=panel.bottom && button.size.height>=43*density)
+        }
     }
 }

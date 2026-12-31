@@ -36,7 +36,7 @@ import de.luma.gallery.model.GalleryMedia
 /** Kurze Rückfrage am unteren Rand: Titel, ein Satz und große Knöpfe, die sagen, was passiert. */
 @Composable
 internal fun ConfirmSheet(title: String, onDismiss: () -> Unit, confirm: String?, onConfirm: () -> Unit, destructive: Boolean, enabled: Boolean = true,
-    header: (@Composable () -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
+    header: (@Composable () -> Unit)? = null, secondary: (@Composable (Modifier) -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
     val strings = appStrings()
     val dismiss by rememberUpdatedState(onDismiss)
     val low = LocalConfiguration.current.let { it.screenHeightDp < 480 && it.screenWidthDp > it.screenHeightDp }
@@ -63,8 +63,8 @@ internal fun ConfirmSheet(title: String, onDismiss: () -> Unit, confirm: String?
                         val cancel: @Composable (Modifier) -> Unit = { modifier ->
                             OutlinedButton(onDismiss, modifier.heightIn(min = 52.dp)) { Text(strings.getString(R.string.cancel)) }
                         }
-                        if (low) Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { cancel(Modifier.weight(1f)); if (confirm != null) main(Modifier.weight(1f)) }
-                        else { main(Modifier.fillMaxWidth()); cancel(Modifier.fillMaxWidth()) }
+                        if (low) Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { cancel(Modifier.weight(1f)); secondary?.invoke(Modifier.weight(1f)); if (confirm != null) main(Modifier.weight(1f)) }
+                        else { main(Modifier.fillMaxWidth()); secondary?.invoke(Modifier.fillMaxWidth()); cancel(Modifier.fillMaxWidth()) }
                     }
                 }
             }

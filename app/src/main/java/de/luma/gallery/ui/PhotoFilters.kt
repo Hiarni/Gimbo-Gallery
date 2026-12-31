@@ -52,7 +52,7 @@ fun PhotoFilters(source:Bitmap?,draft:PhotoRecipe,onChange:(PhotoRecipe)->Unit,o
                         thumbnail?.let {Image(it.asImageBitmap(),strings.getString(R.string.filter_preview,strings.getString(preset.label)),Modifier.fillMaxSize().clip(RoundedCornerShape(16.dp)),contentScale=ContentScale.Crop)}
                             ?: Icon(LumaIcons.PhotoLibrary,null)
                     }
-                    Text(strings.getString(preset.label),Modifier.padding(8.dp),style=MaterialTheme.typography.labelMedium,maxLines=1)
+                    FitText(strings.getString(preset.label),MaterialTheme.typography.labelMedium,Modifier.padding(8.dp))
                 }
             }
         } }

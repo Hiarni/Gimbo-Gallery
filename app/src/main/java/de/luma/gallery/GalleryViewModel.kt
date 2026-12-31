@@ -916,8 +916,10 @@ class GalleryViewModel @JvmOverloads constructor(application: Application,
     private fun startPhotoExport(items:List<GalleryMedia>,recipe:PhotoRecipe,options:PhotoExportOptions,overwrite:Boolean) {
         if (!state.value.settingsReady || state.value.exporting) return
         preferencePending++
-        mutableState.update { it.copy(exportOptions = options) }
-        preferenceWrites.trySend(PreferenceWrite(export = options))
+        // Beim Überschreiben gibt das Original das Format vor; die eigene Wahl für Kopien bleibt gemerkt
+        val remembered = if (overwrite) options.copy(format = state.value.exportOptions.format) else options
+        mutableState.update { it.copy(exportOptions = remembered) }
+        preferenceWrites.trySend(PreferenceWrite(export = remembered))
         exportOperation { de.luma.gallery.data.ExportController.start(getApplication(), de.luma.gallery.data.ExportRequest(items = items, photo = recipe, options = options,overwrite=overwrite)) }
     }
     // onStarted nur, wenn der Export wirklich läuft: sonst bliebe von der Collage nichts übrig

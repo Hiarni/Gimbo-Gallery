@@ -9,15 +9,17 @@ import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import de.luma.gallery.R
 import de.luma.gallery.model.*
 
 @Composable
-fun OverwriteButton(item:GalleryMedia,enabled:Boolean=true,onOverwrite:()->Unit) {
+fun OverwriteButton(item:GalleryMedia,enabled:Boolean=true,modifier:androidx.compose.ui.Modifier=androidx.compose.ui.Modifier,onOverwrite:()->Unit) {
     val strings=appStrings();val context=LocalContext.current
     var confirming by remember {mutableStateOf(false)}
     var error by remember {mutableStateOf(false)}
@@ -37,7 +39,7 @@ fun OverwriteButton(item:GalleryMedia,enabled:Boolean=true,onOverwrite:()->Unit)
         catch(_:Exception) {error=true}
     }
     val location=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {granted->if(granted) grant() else error=true}
-    TextButton(onClick={confirming=true},enabled=enabled&&canManageMedia(item)) {Text(strings.getString(R.string.overwrite_original))}
+    FilledTonalButton(onClick={confirming=true},modifier=modifier.heightIn(min=52.dp),enabled=enabled&&canManageMedia(item)) {Text(strings.getString(R.string.overwrite_original),textAlign=androidx.compose.ui.text.style.TextAlign.Center)}
     if(confirming) CompactDialog(strings.getString(R.string.overwrite_original),{confirming=false},actions={
         TextButton(onClick={confirming=false}) {Text(strings.getString(R.string.cancel))}
         TextButton(onClick={

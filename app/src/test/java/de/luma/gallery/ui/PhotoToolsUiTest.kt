@@ -99,8 +99,10 @@ class PhotoToolsUiTest {
         compose.setContent { MaterialTheme {
             PhotoExportDialog(PhotoExportOptions(), {}, { selected = it })
         } }
+        compose.onNodeWithContentDescription("JPEG-Qualität").assertDoesNotExist()
+        compose.onNodeWithText("JPEG · 4096 px · 95 %").performClick()
         compose.onNodeWithContentDescription("JPEG-Qualität").assertExists()
-        compose.onNodeWithText("PNG").performClick()
+        compose.onNodeWithText("PNG").performScrollTo().performClick()
         compose.onNodeWithContentDescription("JPEG-Qualität").assertDoesNotExist()
         compose.onNodeWithText("4096 px").performScrollTo().performClick()
         compose.onNodeWithText("1280 px").performClick()
@@ -112,6 +114,7 @@ class PhotoToolsUiTest {
         compose.setContent { MaterialTheme {
             PhotoExportDialog(PhotoExportOptions(), {}, { selected = it })
         } }
+        compose.onNodeWithText("Format, Größe und Metadaten").performClick()
         compose.onNodeWithText("Metadaten entfernen").performScrollTo().performClick()
         compose.onNodeWithText("Kamera- und Aufnahmedaten behalten").performClick()
         compose.onNodeWithText("Kopie speichern").performClick()
