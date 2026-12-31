@@ -141,5 +141,5 @@ private fun CompositionSession(item: GalleryMedia, recipe: VideoRecipe, playRequ
             }
         }
     }
-    VideoPreviewSurface(player, configured, onFailure = currentFailure)
+    VideoPreviewSurface(player, configured, redrawWhenResized = true, onFailure = currentFailure)
 }

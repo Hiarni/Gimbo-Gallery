@@ -2,6 +2,8 @@ package de.luma.gallery.ui
 
 import android.net.Uri
 import android.util.Log
+import android.view.SurfaceHolder
+import android.view.SurfaceView
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import androidx.compose.foundation.layout.*
@@ -50,10 +52,30 @@ internal fun VideoPreview(uri: Uri, onError: (String) -> Unit, content: @Composa
     }
 }
 
+/**
+ * Mit Effekten bleibt ein angehaltenes Bild nach einer neuen Flächengröße abgeschnitten oder schwarz: der Player zeichnet noch in den Puffer der alten Größe.
+ * Ein Sprung allein genügt nicht; erst eine neu verbundene Fläche bringt einen Puffer in der richtigen Größe, der Sprung an dieselbe Stelle füllt ihn.
+ */
+internal class RedrawPausedFrame(private val view: SurfaceView, private val player: () -> Player?) : SurfaceHolder.Callback {
+    private val redraw = Runnable {
+        videoPreviewOperation {
+            player()?.let {
+                if (!it.playWhenReady && (it.playbackState == Player.STATE_READY || it.playbackState == Player.STATE_ENDED)) {
+                    it.clearVideoSurfaceView(view); it.setVideoSurfaceView(view); it.seekTo(it.currentPosition)
+                }
+            }
+        }
+    }
+    override fun surfaceCreated(holder: SurfaceHolder) = Unit
+    // Beim Ziehen am Griff erst nach der letzten Größe
+    override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) { view.removeCallbacks(redraw); view.postDelayed(redraw, 120) }
+    override fun surfaceDestroyed(holder: SurfaceHolder) { view.removeCallbacks(redraw) }
+}
+
 @androidx.annotation.OptIn(UnstableApi::class)
 @Composable
 internal fun VideoPreviewSurface(player: Player, configured: Boolean = true, showControls: Boolean = true,
-    onSurfaceTap: (() -> Unit)? = null, controlInsetPx: Int = 0, textureSurface: Boolean = false, onFailure: (Exception) -> Unit) {
+    onSurfaceTap: (() -> Unit)? = null, controlInsetPx: Int = 0, textureSurface: Boolean = false, redrawWhenResized: Boolean = false, onFailure: (Exception) -> Unit) {
     val tap by rememberUpdatedState(onSurfaceTap)
     val failure by rememberUpdatedState(onFailure)
     AndroidView(factory = { context ->
@@ -69,6 +91,7 @@ internal fun VideoPreviewSurface(player: Player, configured: Boolean = true, sho
                     }
                 }
                 surface.setKeepContentOnPlayerReset(true)
+                if (redrawWhenResized) (surface.videoSurfaceView as? SurfaceView)?.let { it.holder.addCallback(RedrawPausedFrame(it) { surface.player }) }
                 addView(surface, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
             }
         }
