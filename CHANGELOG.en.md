@@ -12,6 +12,21 @@
 
 </div>
 
+## 2.54.1
+- Duplicates: a copy that only lacks where it was taken no longer counts as identical and is no longer marked for deletion
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Gallery@main/docs/badges/fix-en-2.svg" alt="2 bug fixes – Show list"></picture></summary>
+
+<br>
+
+| Area | What is better now |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Duplicates-F97316?style=flat-square" alt="Duplicates"></picture> | If location access is missing, the search asks for it. Without it, nothing is marked by itself, and a note explains why |
+| <picture><img src="https://img.shields.io/badge/Gallery-8B5CF6?style=flat-square" alt="Gallery"></picture> | If another app rotates a photo inside the file unnoticed, the overview shows the new orientation after a day at the latest |
+
+</details>
+
 ## 2.54.0
 
 - Scrub videos while sorting: a bar to drag and 10-second jumps, without the card swiping along

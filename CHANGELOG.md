@@ -12,6 +12,21 @@
 
 </div>
 
+## 2.54.1
+- Duplikate: Fehlt einer Kopie nur der Aufnahmeort, gilt sie nicht mehr als identisch und wird nicht mehr zum Löschen vorgemerkt
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Gallery@main/docs/badges/fix-de-2.svg" alt="2 Fehlerbehebungen – Liste anzeigen"></picture></summary>
+
+<br>
+
+| Bereich | Was jetzt besser ist |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Duplikate-F97316?style=flat-square" alt="Duplikate"></picture> | Fehlt der Zugriff auf Standorte, fragt die Suche danach. Ohne ihn merkt sie nichts von selbst vor und erklärt, warum |
+| <picture><img src="https://img.shields.io/badge/Galerie-8B5CF6?style=flat-square" alt="Galerie"></picture> | Dreht eine andere App ein Foto unbemerkt in der Datei, zeigt die Übersicht spätestens nach einem Tag die neue Ausrichtung |
+
+</details>
+
 ## 2.54.0
 
 - Videos beim Aussortieren vor- und zurückspulen: Leiste zum Ziehen und Sprünge um 10 Sekunden, die Karte wischt dabei nicht mit

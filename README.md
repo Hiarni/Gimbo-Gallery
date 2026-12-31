@@ -65,7 +65,7 @@ Foto für Foto wischen wie bei einem Kartenstapel: **links** zum Löschen vormer
 | **Videoeditor** | Schnitt, bis zu 20 Clips mit Übergängen, Tempo, Musik und weitere Tonspuren, Text und Bilder über dem Video, Bewegung per Keyframes, Farbe und Filter, Standbild als Foto speichern |
 | **Projekte** | Bearbeitungen speichern sich selbst und lassen sich später fortsetzen, umbenennen und als Vorlage nutzen |
 | **Kreativ** | Collagen aus 2 bis 9 Fotos, Rückblicke nach Monat und „An diesem Tag“, Fotos nach Farbstimmung und Moodboards daraus |
-| **Duplikate** | Identische und auf Wunsch ähnliche Fotos finden: Überzählige identische Kopien sind schon markiert, zwei Tipper genügen, jede Datei zeigt ihren Ordner, Favoriten bleiben immer. Jede weitere Suche prüft nur, was neu oder geändert ist |
+| **Duplikate** | Identische und auf Wunsch ähnliche Fotos finden: Überzählige identische Kopien sind schon markiert, zwei Tipper genügen, jede Datei zeigt ihren Ordner, Favoriten bleiben immer. Fehlt einer Kopie nur der Aufnahmeort, gilt sie als ähnlich, nicht als identisch. Jede weitere Suche prüft nur, was neu oder geändert ist |
 | **Ordnung** | Eigene Dateiansicht für Ordner: anlegen, kopieren, verschieben, umbenennen, löschen; Aufnahmedatum ändern (auch aus dem Dateinamen) |
 | **Sicherheit** | Verschlüsselter Tresor, auch direkt über „Teilen“ aus anderen Apps, Teilen ohne Standort und verkleinert |
 | **Sicherung** | Projekte, Alben und Favoriten als kleine Datei, auch für ein anderes Handy; alles samt Originalen als ZIP; Fotos und Videos von selbst in einen Cloud-Ordner, auf Wunsch nur bei ungetakteter Verbindung oder beim Laden |

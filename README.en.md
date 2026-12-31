@@ -65,7 +65,7 @@ Swipe photo by photo like a card deck: **left** marks for deletion, **right** ke
 | **Video editor** | Trimming, up to 20 clips with transitions, speed, music and further audio tracks, text and images over the video, motion by keyframes, color and filters, save a still image as a photo |
 | **Projects** | Edits save themselves and can be continued later, renamed and used as a template |
 | **Creative** | Collages of 2 to 9 photos, look-backs by month and "On this day", photos by color mood and moodboards made from them |
-| **Duplicates** | Find identical and, if you like, similar photos: surplus identical copies are already marked, two taps are enough, every file shows its folder, favorites always stay. Each further search only checks what is new or changed |
+| **Duplicates** | Find identical and, if you like, similar photos: surplus identical copies are already marked, two taps are enough, every file shows its folder, favorites always stay. A copy that only lacks where it was taken counts as similar, not identical. Each further search only checks what is new or changed |
 | **Tidy up** | A file view of its own for folders: create, copy, move, rename, delete; change the capture date (also from the file name) |
 | **Security** | Encrypted vault, also directly via "Share" from other apps, share without location and shrunk |
 | **Backup** | Projects, albums and favorites as a small file, also for another phone; everything including originals as a ZIP; photos and videos into a cloud folder on their own, if you like only on unmetered connections or while charging |
