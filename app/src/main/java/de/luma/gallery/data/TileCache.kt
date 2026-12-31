@@ -91,16 +91,22 @@ internal class TileCache(private val folder: File, limit: Long? = null) {
         bytes = -1L
     }
 
-    /** Bei geschlossener Galerie anderswo Gelöschtes entfernen. Läuft im täglichen Papierkorb-Auftrag mit und weckt das Gerät nicht zusätzlich. */
-    fun removeVanished(context: Context) {
+    /** Bei geschlossener Galerie anderswo Gelöschtes entfernen, dazu Kacheln von Fotos, deren Datei seit dem letzten Lauf angefasst wurde: dreht eine App
+     *  ein Foto und stellt die Änderungszeit zurück, merkt die Mediathek nichts, nur die Statuszeit der Datei verrät es. Läuft im täglichen Papierkorb-Auftrag mit und weckt das Gerät nicht zusätzlich. */
+    fun removeVanished(context: Context, touched: (String) -> Long = { path -> try { android.system.Os.stat(path).st_ctime * 1000 } catch (_: android.system.ErrnoException) { 0 } }) {
+        val start = System.currentTimeMillis(); val marker = File(folder.path + ".checked"); val last = marker.lastModified()
+        val touchedIds = HashSet<String>()
         val ids = entries().mapTo(HashSet()) { it.name.substringBefore('-') }
         if (ids.isEmpty()) return
         val selection = if (Build.VERSION.SDK_INT >= 30) "is_pending = 0 AND is_trashed = 0" else "is_pending = 0"
         // Ohne Antwort der Mediathek nichts auf Verdacht löschen
         try {
-            (context.contentResolver.query(mediaCollection(false), arrayOf(MediaStore.MediaColumns._ID), selection, null, null) ?: return).use { while (it.moveToNext()) ids -= it.getString(0) }
+            (context.contentResolver.query(mediaCollection(false), arrayOf(MediaStore.MediaColumns._ID, MediaStore.MediaColumns.DATA), selection, null, null) ?: return).use {
+                while (it.moveToNext()) if (ids.remove(it.getString(0)) && last > 0 && !it.isNull(1) && touched(it.getString(1)) + 1000 > last) touchedIds += it.getString(0)
+            }
         } catch (_: RuntimeException) { return }
-        if (ids.isNotEmpty()) remove(ids)
+        if (ids.isNotEmpty() || touchedIds.isNotEmpty()) remove(ids + touchedIds)
+        try { marker.createNewFile(); marker.setLastModified(start) } catch (_: java.io.IOException) { }
     }
 
     private fun entries() = folder.listFiles().orEmpty()

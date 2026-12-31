@@ -38,7 +38,7 @@ class TileCacheTest {
     private fun tile(color: Int, stamp: String) = TileCache.of(context).file("42", stamp, 300, 300).also { TileCache.of(context).store(it, bitmap(color)) }
 
     @Before fun clean() { TileCache.of(context).keepOnly(emptySet()) }
-    @After fun remove() { folder.deleteRecursively(); TileCache.of(context).keepOnly(emptySet()) }
+    @After fun remove() { folder.deleteRecursively(); File(folder.path + ".checked").delete(); TileCache.of(context).keepOnly(emptySet()) }
 
     @Test fun storedTilesAreFoundAndLeaveNoPartialFiles() {
         val cache = TileCache(folder); val file = cache.file("42", "100-2000", 300, 300)
@@ -192,6 +192,22 @@ class TileCacheTest {
         assertTrue(kept.exists()); assertFalse("im Papierkorb", trashed.exists()); assertFalse("gelöscht", gone.exists())
     }
 
+    // Eine App dreht das Foto in der Datei und stellt die Änderungszeit zurück: nur die Statuszeit der Datei zeigt es
+    @Test fun theDailyRunRemovesTilesOfFilesTouchedSinceTheLastRun() {
+        val columns = arrayOf("_id", "_data")
+        org.robolectric.shadows.ShadowContentResolver.registerProviderInternal("media", object : Provider() {
+            override fun query(u: Uri, p: Array<out String>?, s: String?, a: Array<out String>?, o: String?): android.database.Cursor =
+                android.database.MatrixCursor(columns).apply { addRow(arrayOf("1", "/a.jpg")); addRow(arrayOf("2", "/b.jpg")); addRow(arrayOf("3", null)) }
+        })
+        val cache = TileCache(folder); val tiles = listOf("1", "2", "3").map { id -> cache.file(id, "1-1", 300, 300).also { cache.store(it, bitmap()) } }
+        val before = System.currentTimeMillis() - 60_000
+        // Erster Lauf: ohne Vergleichszeit wird nichts verworfen
+        cache.removeVanished(context) { Long.MAX_VALUE / 2 }; assertTrue(tiles.all { it.exists() })
+        cache.removeVanished(context) { if (it == "/a.jpg") System.currentTimeMillis() else before }
+        assertEquals(listOf(false, true, true), tiles.map { it.exists() })
+        cache.removeVanished(context) { before }; assertTrue(tiles[1].exists())
+    }
+
     // „Cache leeren“ bei laufender App: der Zähler darf neue Kacheln nicht gleich wieder entfernen
     @Test fun aFolderClearedFromOutsideFillsUpAgain() {
         val single = TileCache(folder).let { it.store(it.file("0", "1-1", 300, 300), bitmap()); it.file("0", "1-1", 300, 300).length() }
@@ -203,7 +219,7 @@ class TileCacheTest {
         assertEquals(3, folder.list()!!.size)
     }
 
-    private inner class Provider(private val edge: Int = 1200, private val orientation: Int = 1, private val png: Boolean = false) : android.content.ContentProvider() {
+    private open inner class Provider(private val edge: Int = 1200, private val orientation: Int = 1, private val png: Boolean = false) : android.content.ContentProvider() {
         var opened = 0
         var onOpen: () -> Unit = {}
         private val source by lazy { File(context!!.cacheDir, "original.jpg").apply { outputStream().use { if (png) Bitmap.createBitmap(edge, edge, Bitmap.Config.ARGB_8888).compress(Bitmap.CompressFormat.PNG, 100, it) else bitmap(Color.BLUE, edge).compress(Bitmap.CompressFormat.JPEG, 90, it) }
@@ -212,7 +228,7 @@ class TileCacheTest {
         override fun onCreate() = true
         override fun getType(uri: Uri) = "image/jpeg"
         override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor { opened++; onOpen(); return ParcelFileDescriptor.open(source, ParcelFileDescriptor.MODE_READ_ONLY) }
-        override fun query(u: Uri, p: Array<out String>?, s: String?, a: Array<out String>?, o: String?) = null
+        override fun query(u: Uri, p: Array<out String>?, s: String?, a: Array<out String>?, o: String?): android.database.Cursor? = null
         override fun insert(u: Uri, v: android.content.ContentValues?) = null
         override fun delete(u: Uri, s: String?, a: Array<out String>?) = 0
         override fun update(u: Uri, v: android.content.ContentValues?, s: String?, a: Array<out String>?) = 0
