@@ -180,6 +180,19 @@ class VideoEditorFlowTest {
         compose.runOnIdle { sources = listOf("gut") }
         compose.onNodeWithText("Bild").assertExists()
     }
+    // Während des Einlesens wurde der letzte Platz belegt: Hinweis statt Stille, und die Freigabe der Datei geht zurück
+    @Test fun aRejectedImportSaysSoAndReturnsTheFilePermission() {
+        val app = RuntimeEnvironment.getApplication(); val uri = Uri.parse("content://gimbo.test.full/clip")
+        fun held() = app.contentResolver.persistedUriPermissions.any { it.uri == uri }
+        withEditor { vm, _, _ ->
+            compose.runOnIdle {
+                val token = vm.state.value.editor!!.token
+                vm.importForVideo(token, listOf(uri)) { Assert.assertTrue(held()); de.luma.gallery.model.VideoImport(token, apply = { throw IllegalArgumentException() }) }
+            }
+            compose.waitUntil(10_000) { compose.onAllNodesWithText("Der Clip oder die Tondatei konnte nicht hinzugefügt werden", substring = true).fetchSemanticsNodes().isNotEmpty() }
+            compose.waitUntil(10_000) { compose.runOnIdle { !held() } }
+        }
+    }
     class MusicProvider : android.content.ContentProvider() {
         val gate = java.util.concurrent.CountDownLatch(1)
         override fun onCreate() = true

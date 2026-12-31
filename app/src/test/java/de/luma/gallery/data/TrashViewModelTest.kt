@@ -461,4 +461,34 @@ class TrashViewModelTest {
         withTimeout(10_000) { while (ProjectRepository(database).find(open.projectId!!)?.video?.extraClips?.size != 1) delay(10) }
         assertEquals(clipVideo(2).uri, ProjectRepository(database).find(open.projectId!!)!!.video!!.extraClips.single().source.uri)
     }
+    // Ein Clip aus der Cloud wird beim Öffnen noch geprüft, da wird ein anderer überschrieben: der Editor bekommt den umgeleiteten Stand
+    @Test fun aProjectOpenedDuringAnOverwriteGetsTheProtectedClip() = runBlocking {
+        await { vm.state.value.settingsReady }
+        val app = RuntimeEnvironment.getApplication(); val file = java.io.File(app.cacheDir, "slow.mp4").apply { writeBytes(byteArrayOf(1)) }
+        val provider = SlowClip(file).apply { attachInfo(app, android.content.pm.ProviderInfo().apply { authority = "gimbo.test.slowclip" }) }
+        org.robolectric.shadows.ShadowContentResolver.registerProviderInternal("gimbo.test.slowclip", provider)
+        val slow = GalleryMedia("slow", Uri.parse("content://gimbo.test.slowclip/1"), "slow.mp4", "Test", 0, true, 4000)
+        val id = ProjectRepository(database).save(clipVideo(1), "Film", video = VideoRecipe(0, 4000, includeSource = false,
+            extraClips = listOf(VideoClip("s", slow, 0, 4000), VideoClip("c", clipVideo(2), 0, 4000))))
+        try {
+            vm.openProject(id)
+            assertTrue(withContext(Dispatchers.IO) { provider.asked.await(10, java.util.concurrent.TimeUnit.SECONDS) })
+            overwritten(clipVideo(2)); assertNull(vm.state.value.editor)
+        } finally { provider.gate.countDown() }
+        await { vm.state.value.editor != null }
+        assertTrue(vm.state.value.editor!!.video!!.extraClips.last().source.isProtected())
+    }
+    class SlowClip(private val file: java.io.File) : android.content.ContentProvider() {
+        val asked = java.util.concurrent.CountDownLatch(1); val gate = java.util.concurrent.CountDownLatch(1)
+        override fun onCreate() = true
+        override fun getType(uri: Uri) = "video/mp4"
+        override fun openFile(uri: Uri, mode: String): android.os.ParcelFileDescriptor {
+            asked.countDown(); gate.await(20, java.util.concurrent.TimeUnit.SECONDS)
+            return android.os.ParcelFileDescriptor.open(file, android.os.ParcelFileDescriptor.MODE_READ_ONLY)
+        }
+        override fun query(uri: Uri, projection: Array<out String>?, selection: String?, args: Array<out String>?, order: String?): android.database.Cursor? = null
+        override fun insert(uri: Uri, values: android.content.ContentValues?): Uri? = null
+        override fun update(uri: Uri, values: android.content.ContentValues?, selection: String?, args: Array<out String>?) = 0
+        override fun delete(uri: Uri, selection: String?, args: Array<out String>?) = 0
+    }
 }
