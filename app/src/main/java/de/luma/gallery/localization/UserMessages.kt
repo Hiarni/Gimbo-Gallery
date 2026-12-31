@@ -33,5 +33,7 @@ fun checkMessage(condition: Boolean, @StringRes messageRes: Int, vararg args: An
 fun messageError(@StringRes messageRes: Int, vararg args: Any): Nothing = throw MessageStateException(messageRes, *args)
 
 
-fun Throwable.userMessage(resources: Resources, @StringRes fallback: Int): String =
-    if (this is ResourceFailure) resources.getString(messageRes, *arguments) else resources.getString(fallback)
+fun Throwable.userMessage(resources: Resources, @StringRes fallback: Int): String = userMessage(resources, resources.getString(fallback))
+
+fun Throwable.userMessage(resources: Resources, fallback: String): String =
+    if (this is ResourceFailure) resources.getString(messageRes, *arguments) else fallback

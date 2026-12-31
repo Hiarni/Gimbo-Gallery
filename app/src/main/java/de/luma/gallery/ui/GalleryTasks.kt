@@ -14,7 +14,7 @@ import de.luma.gallery.R
 import de.luma.gallery.data.*
 
 @Composable
-internal fun GalleryTasks(state:GalleryState,transfer:TransferSnapshot,vm:GalleryViewModel,onFiles:()->Unit,onDuplicates:()->Unit,onMoods:()->Unit,onVault:()->Unit,onCloud:()->Unit={}) {
+internal fun GalleryTasks(state:GalleryState,transfer:TransferSnapshot,vm:GalleryViewModel,onFiles:()->Unit,onDuplicates:()->Unit,onMoods:()->Unit,onVault:()->Unit,onCloud:()->Unit={},pill:Boolean=true) {
     val strings=appStrings()
     val context=androidx.compose.ui.platform.LocalContext.current
     val cloudInfos by remember(context) {CloudScheduler.observe(context)}.collectAsState(initial=emptyList())
@@ -44,6 +44,8 @@ internal fun GalleryTasks(state:GalleryState,transfer:TransferSnapshot,vm:Galler
     val backupPending=state.backupBusy || state.backupSnapshot.interrupted
     val count=listOf(duplicatePending,moodPending,transferPending,exportPending,backupPending,vault.running,cloud!=null,dates!=null).count {it}
     var expanded by remember {mutableStateOf(false)}
+    val asked by vm.showTasks.collectAsState()
+    LaunchedEffect(asked) {if(asked) {expanded=true;vm.showTasks.value=false}}
     // Sonst öffnete sich die Liste bei der nächsten Aufgabe von selbst
     LaunchedEffect(count==0) {if(count==0) expanded=false}
     if(count==0) return
@@ -62,7 +64,7 @@ internal fun GalleryTasks(state:GalleryState,transfer:TransferSnapshot,vm:Galler
     val fraction=if(first.total>0) first.done.toFloat()/first.total else null
     val label=listOfNotNull(first.title,fraction?.let {"${(it*100).toInt()} %"},if(!first.active) strings.getString(R.string.background_paused_short) else null,
         (lines.size-1).takeIf {it>0}?.let {"+$it"}).joinToString(" · ")
-    Box(Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=4.dp),contentAlignment=androidx.compose.ui.Alignment.Center) {
+    if(pill) Box(Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=4.dp),contentAlignment=androidx.compose.ui.Alignment.Center) {
         Surface(onClick={val only=lines.singleOrNull()?.open;if(only!=null) only() else expanded=true},shape=RoundedCornerShape(50),color=MaterialTheme.colorScheme.surfaceContainerHigh,
             modifier=Modifier.heightIn(min=48.dp).semantics {contentDescription=strings.getString(R.string.background_tasks)+": "+label}) {
             Row(Modifier.padding(horizontal=16.dp,vertical=10.dp),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
@@ -75,6 +77,7 @@ internal fun GalleryTasks(state:GalleryState,transfer:TransferSnapshot,vm:Galler
             }
         }
     }
+    // Fortsetzen und Verwerfen schließen die Liste, sonst läge die Meldung dazu dahinter
     if(expanded) CompactDialog(strings.getString(R.string.background_tasks),{expanded=false},actions={TextButton(onClick={expanded=false}) {Text(strings.getString(R.string.close))}}) {
         Column(verticalArrangement=Arrangement.spacedBy(12.dp)) {
             if(duplicatePending) TaskCard(strings.getString(R.string.duplicates_title),duplicate?.done?:0,duplicate?.total?:0,duplicate?.active==true,
@@ -84,9 +87,10 @@ internal fun GalleryTasks(state:GalleryState,transfer:TransferSnapshot,vm:Galler
             if(transferPending) TaskCard(strings.getString(R.string.transfer_channel),transfer.progress?.completed?:0,transfer.progress?.total?:0,transfer.running,
                 onOpen={expanded=false;onFiles()})
             if(backupPending) TaskCard(strings.getString(R.string.backup_title),state.backupSnapshot.done,state.backupSnapshot.total,state.backupBusy,
-                onPause=if(state.backupBusy) ({vm.cancelBackup();Unit}) else null,onResume=if(state.backupSnapshot.interrupted) ({vm.resumeBackup();Unit}) else null,onDiscard=if(state.backupSnapshot.interrupted) ({vm.dismissBackup();Unit}) else null)
+                onPause=if(state.backupBusy) ({vm.cancelBackup();Unit}) else null,onResume=if(state.backupSnapshot.interrupted) ({expanded=false;vm.resumeBackup();Unit}) else null,onDiscard=if(state.backupSnapshot.interrupted) ({expanded=false;vm.dismissBackup();Unit}) else null)
             if(exportPending) TaskCard(strings.getString(R.string.export_notification_title),state.exportSnapshot.completed,state.exportSnapshot.total,state.exporting,
-                onPause=if(state.exporting) ({vm.cancelExport();Unit}) else null,onResume=if(state.exportSnapshot.interrupted) ({withWriteAccess("resume")}) else null,onDiscard=if(state.exportSnapshot.interrupted) ({withWriteAccess("discard")}) else null,pauseLabel=R.string.cancel)
+                onPause=if(state.exporting) ({vm.cancelExport();Unit}) else null,onResume=if(state.exportSnapshot.interrupted) ({expanded=false;withWriteAccess("resume")}) else null,onDiscard=if(state.exportSnapshot.interrupted) ({expanded=false;withWriteAccess("discard")}) else null,pauseLabel=R.string.cancel,
+                note=if(state.exportSnapshot.interrupted) state.exportSnapshot.message ?: strings.getString(R.string.export_interrupted) else null)
             if(cloud!=null) TaskCard(strings.getString(R.string.cloud_title),cloud.progress.getInt("done",0),cloud.progress.getInt("total",0),true,onOpen={expanded=false;onCloud()})
             if(vault.running) TaskCard(strings.getString(when(vault.operation) {"DELETE"->R.string.vault_deleting;"EXPORT"->R.string.vault_restoring;else->R.string.vault_importing}),vault.done,vault.total,true,onOpen={expanded=false;onVault()})
             dates?.let {TaskCard(strings.getString(R.string.capture_date_change),it.done,it.total,true)}
@@ -95,18 +99,19 @@ internal fun GalleryTasks(state:GalleryState,transfer:TransferSnapshot,vm:Galler
 }
 
 @Composable
-private fun TaskCard(title:String,done:Int,total:Int,running:Boolean,onOpen:(()->Unit)?=null,onPause:(()->Unit)?=null,onResume:(()->Unit)?=null,onDiscard:(()->Unit)?=null,pauseLabel:Int=R.string.background_pause) {
+private fun TaskCard(title:String,done:Int,total:Int,running:Boolean,onOpen:(()->Unit)?=null,onPause:(()->Unit)?=null,onResume:(()->Unit)?=null,onDiscard:(()->Unit)?=null,pauseLabel:Int=R.string.background_pause,note:String?=null) {
     val strings=appStrings()
     Surface(shape=RoundedCornerShape(20.dp),color=MaterialTheme.colorScheme.surfaceContainerHigh) {
         Column(Modifier.fillMaxWidth().padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
             Text(title,style=MaterialTheme.typography.titleSmall)
             if(total>0) {Text(strings.getString(R.string.review_progress,done,total),style=MaterialTheme.typography.bodySmall);LinearProgressIndicator(progress={done.toFloat()/total},modifier=Modifier.fillMaxWidth())}
             else if(running) LinearProgressIndicator(Modifier.fillMaxWidth())
+            note?.let {Text(it,style=MaterialTheme.typography.bodyMedium)}
             FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                 onOpen?.let {TextButton(onClick=it) {Text(strings.getString(R.string.background_open))}}
                 onPause?.let {TextButton(onClick=it) {Text(strings.getString(pauseLabel))}}
                 onResume?.let {TextButton(onClick=it) {Text(strings.getString(R.string.background_resume))}}
-                onDiscard?.let {TextButton(onClick=it) {Text(strings.getString(R.string.cancel))}}
+                onDiscard?.let {TextButton(onClick=it) {Text(strings.getString(R.string.collage_discard))}}
             }
         }
     }

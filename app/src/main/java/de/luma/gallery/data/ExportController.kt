@@ -65,7 +65,7 @@ object ExportController {
     }
     private fun launch(context: Context, request: ExportRequest) {
         TaskRecovery.automatic(context,"export",true)
-        update(state.value.copy(running = true, interrupted = false, percent = null, completed = request.completed, total = request.outputCount,overwriting=request.overwrite,overwritingSourceId=if(request.overwrite) request.items.single().id else null,fileReplaced=false,
+        update(state.value.copy(running = true, interrupted = false, message = null, percent = null, completed = request.completed, total = request.outputCount,overwriting=request.overwrite,overwritingSourceId=if(request.overwrite) request.items.single().id else null,fileReplaced=false,
             pendingOverwrite = request.items.singleOrNull()?.uri?.takeIf { request.overwrite }))
         try { ContextCompat.startForegroundService(context, Intent(context, ExportService::class.java).setAction(ExportService.START)) }
         catch (error: Throwable) { update(state.value.copy(running = false, interrupted = true)); throw error }

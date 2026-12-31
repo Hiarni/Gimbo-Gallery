@@ -82,7 +82,8 @@
     <string name="expiry_unavailable">Ablaufdatum nicht verfügbar</string>
     <string name="export">Export</string>
     <string name="export_action">Exportieren</string>
-    <string name="export_failed">Export fehlgeschlagen. Freien Speicher und Dateiformat prüfen.</string>
+    <string name="export_no_space">Export fehlgeschlagen: zu wenig freier Speicher.</string>
+    <string name="export_failed_reason">Export fehlgeschlagen. Grund: %1$s</string>
     <string name="export_max_edge">Lange Seite: bis %1$d Pixel</string>
     <string name="export_photo_location">Kopien werden in Pictures/Gimbo Galerie gespeichert. Metadaten richten sich nach deiner Auswahl.</string>
     <string name="export_quality">JPEG-Qualität: %1$d %%</string>

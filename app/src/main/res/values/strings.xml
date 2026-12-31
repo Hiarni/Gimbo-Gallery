@@ -84,7 +84,8 @@
     <string name="expiry_unavailable">Expiry date unavailable</string>
     <string name="export">Export</string>
     <string name="export_action">Export</string>
-    <string name="export_failed">Export failed. Check free storage space and file format.</string>
+    <string name="export_no_space">Export failed: not enough free storage.</string>
+    <string name="export_failed_reason">Export failed. Reason: %1$s</string>
 
     <string name="export_max_edge" tools:ignore="PluralsCandidate">Long edge: up to %1$d pixels</string>
     <string name="export_photo_location">Copies are saved in Pictures/Gimbo Galerie. Metadata follows your selection.</string>

@@ -228,7 +228,7 @@ class GalleryViewModel @JvmOverloads constructor(application: Application,
             }
             try { de.luma.gallery.data.ExportController.inspect(application) } catch (error: Exception) {
                 if (error is CancellationException) throw error
-                mutableMessages.tryEmit(error.userMessage(strings, R.string.export_failed))
+                mutableMessages.tryEmit(de.luma.gallery.exportFailure(error, strings))
             }
         }
         // Auch beim Start: eine Übertragung kann ohne offene App fertig geworden sein
@@ -932,11 +932,14 @@ class GalleryViewModel @JvmOverloads constructor(application: Application,
     }
     fun resumeExport() = exportOperation { de.luma.gallery.data.ExportController.resume(getApplication()) }
     fun discardExport() = exportOperation { de.luma.gallery.data.ExportController.discard(getApplication())?.let { mutableMessages.emit(strings.getString(it)) } }
+    // Liegt noch ein Export, zeigt die Oberfläche ihn samt Fortsetzen und Verwerfen, statt nur darauf hinzuweisen
+    val showTasks = kotlinx.coroutines.flow.MutableStateFlow(false)
     private fun exportOperation(block: suspend () -> Unit) {
         viewModelScope.launch {
             try { block() } catch (error: Exception) {
                 if (error is CancellationException) throw error
-                mutableMessages.emit(error.userMessage(strings, R.string.export_failed))
+                if ((error as? ResourceFailure)?.messageRes == R.string.export_already_pending) showTasks.value = true
+                else mutableMessages.emit(de.luma.gallery.exportFailure(error, strings))
             }
         }
     }

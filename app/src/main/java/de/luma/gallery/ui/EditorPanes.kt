@@ -40,7 +40,7 @@ fun EditorPanes(modifier: Modifier, preview: @Composable (Modifier) -> Unit, con
             preview(Modifier.fillMaxSize())
         }
         Surface((if (wide) Modifier.align(Alignment.TopEnd).padding(end=8.dp,bottom=8.dp).width(panelWidth).fillMaxHeight()
-            else Modifier.align(Alignment.BottomCenter).padding(horizontal=8.dp).padding(bottom=8.dp).fillMaxWidth().height(panelHeight)).testTag("editor_controls"),
+            else Modifier.align(Alignment.BottomCenter).padding(horizontal=8.dp).padding(bottom=8.dp).fillMaxWidth().height(panelHeight).snackbarClearance()).testTag("editor_controls"),
             shape=RoundedCornerShape(20.dp),color=MaterialTheme.colorScheme.surfaceContainer) {
             Column {
                 if (!wide) Box(Modifier.fillMaxWidth().height(20.dp)

@@ -726,7 +726,7 @@ fun GalleryApp(vm: GalleryViewModel) {
                 bottomBar = {
                     // Hält auf jeder Seite den Abstand zu den Systemtasten, auch ohne sichtbare Leiste; Vollbild regelt ihn selbst
                     Column(Modifier.onSizeChanged { bottomBarHeight = it.height }.then(if(!fullScreen) Modifier.navigationBarsPadding() else Modifier)) {
-                    if(!filesOpen && !vaultOpen && !duplicatesOpen && !creativeOpen && !fullScreen && reviewIds==null && collageIds==null) GalleryTasks(state,transfer,vm,
+                    GalleryTasks(state,transfer,vm,pill=!filesOpen && !vaultOpen && !duplicatesOpen && !creativeOpen && !fullScreen && reviewIds==null && collageIds==null,
                         onFiles={trashOpen=false;filesOpen=true},onDuplicates={duplicatesOpen=true},onMoods={creativeOpen=true},onVault={vaultSources=emptyList();vaultOpen=true},onCloud={trashOpen=false;if(projectsOpen) {projectsOpen=false;vm.closeEditor()};settingsOpen=true})
                     if (navShown) Column {
                         if(settingsOpen) Unit else if(picking!=null) Surface(Modifier.fillMaxWidth().padding(horizontal=12.dp),shape=RoundedCornerShape(24.dp),color=MaterialTheme.colorScheme.primaryContainer) {

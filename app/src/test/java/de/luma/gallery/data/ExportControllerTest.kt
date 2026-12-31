@@ -81,6 +81,36 @@ class ExportControllerTest {
             assertNull(ExportController.read(context))
         } finally { ExportController.remove(context); ExportController.update(ExportSnapshot()); broken.delete() }
     }
+    // Android 15+ verbietet den Start ohne Typ; ServiceCompat strich „mediaProcessing“, und kein einziger Export lief
+    @Test @Config(sdk = [35]) fun theServiceStartsWithTheMediaProcessingType() = runBlocking<Unit> {
+        val context = RuntimeEnvironment.getApplication()
+        ExportController.update(ExportSnapshot())
+        ExportController.write(context, ExportRequest(items = listOf(GalleryMedia("ref", Uri.parse("content://missing.provider/image/1"), "Bild.jpg", "", 0)), photo = PhotoRecipe()))
+        val service = org.robolectric.Robolectric.buildService(de.luma.gallery.ExportService::class.java,
+            android.content.Intent().setAction(de.luma.gallery.ExportService.START)).create().startCommand(0, 1)
+        try { assertEquals(android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROCESSING, service.get().foregroundServiceType) }
+        finally { service.destroy(); ExportController.remove(context); ExportController.update(ExportSnapshot()) }
+    }
+    // Ein einzelnes gescheitertes Foto blieb als „pausiert“ liegen und sperrte jeden weiteren Export, ohne dass die Meldung den Grund nannte
+    @Test fun aSinglePhotoThatFailsNamesTheReasonAndDoesNotBlockTheNextExport() = runBlocking<Unit> {
+        val context = RuntimeEnvironment.getApplication()
+        ExportController.update(ExportSnapshot()); ExportController.remove(context)
+        val photo = GalleryMedia("gone", Uri.parse("content://missing.provider/image/1"), "Weg.jpg", "", 0)
+        try {
+            runBatch(context, listOf(photo))
+            val state = ExportController.state.value
+            assertFalse(state.toString(), state.running || state.interrupted)
+            assertTrue(state.message.orEmpty(), state.message.orEmpty().isNotBlank())
+            assertNull(ExportController.read(context))
+            ExportController.start(context, ExportRequest(items = listOf(photo.copy(id = "next")), photo = PhotoRecipe()))
+            assertNull("alte Meldung am neuen Auftrag", ExportController.state.value.message)
+        } finally { ExportController.remove(context); ExportController.update(ExportSnapshot()) }
+    }
+    @Test fun theFailureMessageNamesTheReason() {
+        val strings = RuntimeEnvironment.getApplication().resources
+        assertTrue(de.luma.gallery.exportFailure(IllegalStateException("x"), strings).contains("IllegalStateException"))
+        assertEquals(strings.getString(de.luma.gallery.R.string.export_no_space), de.luma.gallery.exportFailure(java.io.IOException("write failed: ENOSPC"), strings))
+    }
     // Liegt der Fehler am Ziel (hier: kein MediaStore, wie bei vollem Speicher), bleibt der Auftrag unterbrochen und lässt sich fortsetzen
     @Test @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
     fun aBatchWhoseTargetFailsStaysInterruptedInsteadOfSkippingEverything() = runBlocking<Unit> {
