@@ -213,6 +213,8 @@ fun VideoEditor(item: GalleryMedia, vm: GalleryViewModel, session: EditorSession
         }
     }
     val tooShort = item.durationMs < 500
+    // Die Vorschau zeigt ihren Fehler selbst: er verdrängt keinen Hinweis, der sonst nirgends steht
+    val playbackFailed: (String) -> Unit = { if (error == null) error = it }
     // Die Clip-Vorschau kennt weder Übergänge, Musik, Ebenen noch Keyframes und wird nie lauter als das Original: dort zählt die ganze Zeitleiste.
     // Nach dem gesicherten Stand, damit die Vorschau nicht mitten im Ziehen wechselt
     val needsTimeline = page == VideoToolPage.ADVANCED || page == VideoToolPage.AUDIO || page == VideoToolPage.CLIPS && (chosen[page] == VideoTool.TRANSITION ||
@@ -220,8 +222,8 @@ fun VideoEditor(item: GalleryMedia, vm: GalleryViewModel, session: EditorSession
     val wholeTimeline = timelinePreview || needsTimeline
     val previewContent: @Composable (Modifier) -> Unit = { modifier ->
         Box(modifier.padding(8.dp)) {
-            if (wholeTimeline) VideoCompositionPreview(item, draft, play, previewPositionMs, previewSeek, played, { played = it }) { error = it }
-            else active?.let { clip -> key(clip.id) { VideoPlayer(clip.source, clip.mute, clip.startMs, clip.endMs, play, { error = it }, draft, clip.speed, clip.volume, playHandled = played, onPlayHandled = { played = it }) } }
+            if (wholeTimeline) VideoCompositionPreview(item, draft, play, previewPositionMs, previewSeek, played, { played = it }, playbackFailed)
+            else active?.let { clip -> key(clip.id) { VideoPlayer(clip.source, clip.mute, clip.startMs, clip.endMs, play, playbackFailed, draft, clip.speed, clip.volume, playHandled = played, onPlayHandled = { played = it }) } }
         }
     }
     fun pick(icon: androidx.compose.ui.graphics.vector.ImageVector, label: Int, tool: VideoTool, changed: Boolean = false) =

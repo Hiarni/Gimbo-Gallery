@@ -191,6 +191,9 @@ class VideoEditorFlowTest {
             }
             compose.waitUntil(10_000) { compose.onAllNodesWithText("Der Clip oder die Tondatei konnte nicht hinzugefügt werden", substring = true).fetchSemanticsNodes().isNotEmpty() }
             compose.waitUntil(10_000) { compose.runOnIdle { !held() } }
+            // Der Abspielfehler der Vorschau kommt je nach Last vorher oder nachher und verdrängt den Hinweis nicht
+            compose.waitUntil(10_000) { compose.onAllNodesWithText("Vorschau erneut laden").fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithText("Der Clip oder die Tondatei konnte nicht hinzugefügt werden", substring = true).assertExists()
         }
     }
     class MusicProvider : android.content.ContentProvider() {
