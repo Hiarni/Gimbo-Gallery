@@ -491,4 +491,40 @@ class TrashViewModelTest {
         override fun update(uri: Uri, values: android.content.ContentValues?, selection: String?, args: Array<out String>?) = 0
         override fun delete(uri: Uri, selection: String?, args: Array<out String>?) = 0
     }
+    private suspend fun openFilm(source: GalleryMedia): de.luma.gallery.model.EditorSession {
+        await { vm.state.value.settingsReady }
+        vm.beginEditor(source); vm.saveProject("Film", false, video = VideoRecipe(0, 4000)); await { vm.state.value.editor?.projectId != null && !vm.state.value.savingProject }
+        return vm.state.value.editor!!
+    }
+    private suspend fun awaitFilm(id: String, condition: (VideoRecipe) -> Boolean) = withTimeout(10_000) { while (ProjectRepository(database).find(id)?.video?.let(condition) != true) delay(10) }
+    // Dieselbe Datei unter anderer Adresse aus der Galerie überschrieben
+    @Test fun aProjectKnowingTheFileByAnotherAddressKeepsSaving() = runBlocking {
+        val alias = "content://media/external_primary/video/media/1".let { clipVideo(1).copy(id = it, uri = Uri.parse(it)) }
+        val open = openFilm(alias)
+        overwritten(clipVideo(1)); await { vm.state.value.editor!!.token != open.token }
+        assertTrue(vm.state.value.editor!!.source.isProtected())
+        vm.videoDraft(vm.state.value.editor!!, VideoRecipe(0, 1000)); awaitFilm(open.projectId!!) { it.endMs == 1000L }
+        vm.videoDraft(open, VideoRecipe(0, 2000)); awaitFilm(open.projectId!!) { it.endMs == 2000L }
+    }
+    // Nach gescheitertem Überschreiben kommt dieselbe Datei unter anderer Adresse als Clip dazu, dann der zweite Versuch
+    @Test fun aSecondOverwriteKeepsTheProjectsFirstRedirect() = runBlocking {
+        val open = openFilm(clipVideo(1)); overwritten(clipVideo(1))
+        val alias = "content://media/external_primary/video/media/1".let { clipVideo(1).copy(id = it, uri = Uri.parse(it)) }
+        val clip = listOf(VideoClip("c", alias, 0, 1000))
+        vm.videoDraft(open, VideoRecipe(0, 4000, extraClips = clip)); awaitFilm(open.projectId!!) { it.extraClips.size == 1 }
+        overwritten(clipVideo(1))
+        assertEquals(open.token, vm.state.value.editor!!.token)
+        vm.videoDraft(vm.state.value.editor!!, VideoRecipe(0, 3000, extraClips = clip)); awaitFilm(open.projectId!!) { it.endMs == 3000L }
+        ProjectRepository(database).find(open.projectId!!)!!.let { assertTrue(it.source.isProtected()); assertTrue(it.video!!.extraClips.single().source.isProtected()) }
+    }
+    // Der Auftrag kennt sein Projekt: nur so fällt beim Fortsetzen auf, dass dort weiter bearbeitet wurde
+    @Test fun anOverwriteFromAProjectRemembersIt() = runBlocking {
+        val app = RuntimeEnvironment.getApplication()
+        de.luma.gallery.data.ExportController.update(de.luma.gallery.data.ExportSnapshot()); de.luma.gallery.data.ExportController.remove(app)
+        try {
+            val open = openFilm(clipVideo(1)); vm.overwriteVideo(open.source, VideoRecipe(0, 1000))
+            withTimeout(10_000) { while (de.luma.gallery.data.ExportController.read(app) == null) delay(10) }
+            assertEquals(open.projectId, de.luma.gallery.data.ExportController.read(app)!!.projectId)
+        } finally { de.luma.gallery.data.ExportController.remove(app); de.luma.gallery.data.ExportController.update(de.luma.gallery.data.ExportSnapshot()) }
+    }
 }

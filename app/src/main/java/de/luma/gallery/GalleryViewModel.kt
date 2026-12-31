@@ -176,13 +176,18 @@ class GalleryViewModel @JvmOverloads constructor(application: Application,
         val main = open.source.uri.toString() in redirect.addresses
         // Ein Entwurf ohne Projekt gehört zum Medium selbst und wird nicht umgeleitet
         if (main && open.projectId == null) return
-        val moved = redirect.addresses.associateWith { redirect.target } + if (main) mapOf(open.source.id to redirect.target) else emptyMap()
+        // Schon einmal umgeleitet (gescheitertes Überschreiben): das Projekt behält diese Kennung, eine zweite Umleitung kommt nur dazu
+        val previous = protectedEditor?.takeIf { it.first == open.token }?.second.orEmpty()
+        val moved = redirect.addresses.associateWith { redirect.target } + (if (main) mapOf(open.source.id to redirect.target) else emptyMap()) + previous
         val fresh = projectSources.moved(open, moved) ?: return
         protectedEditor = open.token to moved
         // Das eigene Überschreiben: gelingt es, schließt der Editor. Scheitert es, bleibt er offen, und nur das Speichern geht zur neuen Kennung
-        if (!main || open.source.id != redirect.itemId) replaceEditor(open, fresh)
+        if (open.source.id != redirect.itemId) replaceEditor(open, fresh)
     }
-    init { viewModelScope.launch { de.luma.gallery.data.ProjectSourceProtection.redirected.collect { projectMutex.withLock { followProtected(it) } } } }
+    init { viewModelScope.launch { de.luma.gallery.data.ProjectSourceProtection.redirected.collect {
+        try { projectMutex.withLock { followProtected(it) } }
+        catch (error: Exception) { if (error is CancellationException) throw error; mutableMessages.emit(error.userMessage(strings, R.string.project_save_failed)) }
+    } } }
     // Ein offener Editor schriebe sonst die alte Adresse zurück oder könnte sein Projekt nicht mehr speichern
     private suspend fun moveEditor(moved: Map<String, String>) {
         relocated = relocated.mapValues { moved[it.value] ?: it.value } + moved

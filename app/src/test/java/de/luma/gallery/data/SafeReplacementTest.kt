@@ -311,6 +311,18 @@ class SafeReplacementTest {
             projects.delete(id);assertNull(attempt());assertFalse(before.contentEquals(provider.file.readBytes()))
         } finally {database.close();File(app.filesDir,"luma-project-sources").deleteRecursively()}
     }
+    // Das Umleiten allein ist keine Bearbeitung, auch wenn das Projekt dieselbe Datei noch einmal als Clip enthält
+    @Test fun redirectingAProjectDoesNotLookLikeAnEdit()=runBlocking {
+        val database=androidx.room.Room.inMemoryDatabaseBuilder(app,ProjectDatabase::class.java).build()
+        try {
+            val uri=Uri.parse("content://media/external/video/media/1");val source=GalleryMedia(uri.toString(),uri,"1.mp4","Test",0,true,4000)
+            val projects=ProjectRepository(database);val recipe=VideoRecipe(0,4000,extraClips=listOf(VideoClip("c",source,0,4000)))
+            val id=projects.save(source,"Film",video=recipe);val replacement=SafeReplacement(app,database={database});val before=replacement.draftMark(source.id,id)
+            assertTrue(ProjectSourceProtection(app,database).protect(source,provider.file,java.util.UUID.randomUUID().toString()))
+            val moved=projects.find(id)!!;assertNotEquals(uri,moved.video!!.extraClips.single().source.uri);assertEquals(before,replacement.draftMark(source.id,id))
+            projects.update(id,moved.source,video=moved.video.copy(endMs=1000));assertNotEquals(before,replacement.draftMark(source.id,id))
+        } finally {database.close();File(app.filesDir,"luma-project-sources").deleteRecursively()}
+    }
     private suspend fun failure()=runCatching {SafeReplacement(app,mountedVolumes={setOf("external_primary")}).replace(task)}.exceptionOrNull().let {(it as? de.luma.gallery.localization.ResourceFailure)?.messageRes}
     // Nach dem Abbruch hat eine andere App die Datei bearbeitet und gespeichert: ihre Fassung bleibt, das Original kommt als neue Datei dazu
     @Test fun anInterruptedOverwriteNeverReplacesAVersionSavedElsewhereSince()=runBlocking {
