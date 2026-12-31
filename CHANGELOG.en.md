@@ -12,6 +12,34 @@
 
 </div>
 
+## 2.54.0
+
+- Scrub videos while sorting: a bar to drag and 10-second jumps, without the card swiping along
+- Duplicates are found several times faster: each further search only checks what is new or changed
+- Clearing duplicates is easier: surplus identical copies are already marked, two taps are enough, and every file shows its folder
+- A bar at the edge for fast scrolling in every long list, including duplicates
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Gallery@main/docs/badges/fix-en-11.svg" alt="11 bug fixes – Show list"></picture></summary>
+
+<br>
+
+| Area | What is better now |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Gallery-8B5CF6?style=flat-square" alt="Gallery"></picture> | If another app rotates a photo and keeps its date and size, the overview shows the new orientation right away |
+| <picture><img src="https://img.shields.io/badge/Gallery-8B5CF6?style=flat-square" alt="Gallery"></picture> | Previews of photos deleted by another app are removed within about a day, even while the gallery stays closed |
+| <picture><img src="https://img.shields.io/badge/Controls-6366F1?style=flat-square" alt="Controls"></picture> | Buttons and bars sit exactly above the Android navigation bar everywhere, neither beneath it nor with a doubled gap |
+| <picture><img src="https://img.shields.io/badge/Vault-EF4444?style=flat-square" alt="Vault"></picture> | Vault errors stay visible after locking, truncated shared files are refused, photos taken out keep their date |
+| <picture><img src="https://img.shields.io/badge/Move-14B8A6?style=flat-square" alt="Move"></picture> | A changed file no longer holds up the others while moving; interrupted moves resume cleanly and only report completion once the originals are gone |
+| <picture><img src="https://img.shields.io/badge/Photo_editor-F59E0B?style=flat-square" alt="Photo editor"></picture> | Overwriting the original keeps newer versions, carries over time zone and XMP data, and projects keep their source |
+| <picture><img src="https://img.shields.io/badge/Photo_editor-F59E0B?style=flat-square" alt="Photo editor"></picture> | Projects whose image was chosen through “Downloads” also keep their source when overwriting; an interrupted overwrite can always be resumed or discarded |
+| <picture><img src="https://img.shields.io/badge/Duplicates-F97316?style=flat-square" alt="Duplicates"></picture> | Favorites are never marked for deletion, deleted copies leave the list right away, and a cancelled selection stays cancelled |
+| <picture><img src="https://img.shields.io/badge/Backup-10B981?style=flat-square" alt="Backup"></picture> | New project backups find the right photos on another phone and never show someone else's; favorites, archived photos and dates come along |
+| <picture><img src="https://img.shields.io/badge/Backup-10B981?style=flat-square" alt="Backup"></picture> | If access to photos or their location is missing, the backup says so instead of just reporting success |
+| <picture><img src="https://img.shields.io/badge/Move-14B8A6?style=flat-square" alt="Move"></picture> | After an interruption all moved photos keep favorite, album and project, even with thousands |
+
+</details>
+
 ## 2.53.0
 - New "photo stack" app icon in the style of the Gimbo family
 - Photo overview is faster and uses less power: finished previews are kept, so scrolling back and reopening no longer read the large originals every time

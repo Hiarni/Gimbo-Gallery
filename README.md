@@ -34,7 +34,8 @@ Lokale Foto- und Videogalerie mit Editor. Alle Medien bleiben auf dem Gerät.
 Foto für Foto wischen wie bei einem Kartenstapel: **links** zum Löschen vormerken, **rechts** behalten, **nach oben** Favorit, jede Richtung frei belegbar.
 
 - **Serienbilder als eine Karte:** das schärfste Foto ist schon gewählt, der Rest geht mit einem Wisch
-- Stapel nach Neueste, Monat, unscharfen Fotos, Screenshots, Videos, größten Dateien, „An diesem Tag“ oder Album, mit Anzeige, wie viel Platz frei wird
+- **Videos vor- und zurückspulen:** Leiste zum Ziehen und Sprünge um 10 Sekunden, ohne dass die Karte mitwischt
+- Stapel nach Neueste, Älteste, Zufall, Monat, unscharfen Fotos, Screenshots, Videos, größten Dateien, „An diesem Tag“ oder Album, mit Anzeige, wie viel Platz frei wird
 - Bilanz, wie viel Platz du je Monat frei geräumt hast; per Schnelleinstellung direkt aus der Statusleiste starten
 - Rückgängig und „Später fortsetzen“ jederzeit; gelöscht wird erst, wenn du am Ende bestätigst
 
@@ -44,6 +45,10 @@ Foto für Foto wischen wie bei einem Kartenstapel: **links** zum Löschen vormer
 | :---: | :---: | :---: | :---: | :---: | :---: |
 | <img src=".github/screenshots/aussortieren.webp" width="160" alt="Aussortieren"> | <img src=".github/screenshots/serien.webp" width="160" alt="Serien"> | <img src=".github/screenshots/fotos.webp" width="160" alt="Fotos"> | <img src=".github/screenshots/alben.webp" width="160" alt="Alben"> | <img src=".github/screenshots/editor.webp" width="160" alt="Editor"> | <img src=".github/screenshots/einstellungen.webp" width="160" alt="Einstellungen"> |
 
+| Video aussortieren | Duplikate | Kreativ | Großansicht | Dateien | Projekte |
+| :---: | :---: | :---: | :---: | :---: | :---: |
+| <img src=".github/screenshots/aussortieren-video.webp" width="160" alt="Video beim Aussortieren spulen"> | <img src=".github/screenshots/duplikate.webp" width="160" alt="Duplikate"> | <img src=".github/screenshots/kreativ.webp" width="160" alt="Kreativ"> | <img src=".github/screenshots/grossansicht.webp" width="160" alt="Großansicht"> | <img src=".github/screenshots/dateien.webp" width="160" alt="Dateien"> | <img src=".github/screenshots/projekte.webp" width="160" alt="Projekte"> |
+
 <img src=".github/screenshots/querformat.webp" width="560" alt="Querformat: Papierkorb mit der Rückfrage vor dem Leeren">
 
 </div>
@@ -52,14 +57,20 @@ Foto für Foto wischen wie bei einem Kartenstapel: **links** zum Löschen vormer
 
 | Bereich | Was es tut |
 | :--- | :--- |
-| **Galerie** | Zoombares Raster mit scharfen Vorschaubildern, die für schnelles Scrollen aufgehoben werden, Datum und Ziehgriff, Monatsübersicht per Zusammenziehen, Motion Photos abspielen, Suche, Favoriten, Archiv, Papierkorb mit Großansicht, Gruppen nach Frist und Sortierung, Diashow, Widgets „An diesem Tag“ und „Zufallsfoto“ |
+| **Galerie** | Zoombares Raster mit scharfen Vorschaubildern, die für schnelles Scrollen aufgehoben werden, Monatsübersicht per Zusammenziehen, Suche nach Name, Album und Datum, Favoriten, Archiv, einzelne Dateien von anderswo einbinden, Papierkorb mit Großansicht, Gruppen nach Frist und Sortierung |
+| **Schnell scrollen** | Leiste am Rand in allen langen Listen: Fotos, Alben, Duplikate, Dateien, Projekte, Papierkorb und Tresor; in der Fotoübersicht mit Datum |
+| **Großansicht** | Zoom, Diashow, Motion Photos abspielen, HDR-Fotos in voller Helligkeit (ab Android 14), Videos mit Leiste und Sprüngen um 10 Sekunden, Details zu Datei, Kamera und Format |
 | **Alben** | Eigene Alben und Geräteordner, eigene Sortierung und Titelbilder, Schnellzugriff |
-| **Fotoeditor** | Licht, Farbe, Kurven, Masken, Zuschnitt mit Perspektive, Text, Pinsel, Retusche, Ebenen, Filter |
-| **Videoeditor** | Schnitt, mehrere Clips, Tempo, Musik, Text, Farbe, Standbild als Foto speichern |
-| **Ordnung** | Duplikate, Speicherübersicht, Aufnahmedatum ändern (auch aus dem Dateinamen), Ordner kopieren, verschieben und umbenennen, Collagen |
-| **Sicherheit** | Verschlüsselter Tresor, auch direkt über „Teilen“ aus anderen Apps, Teilen ohne Standort und verkleinert, ZIP- und Cloud-Sicherung |
+| **Fotoeditor** | Licht, Farbe, Kurven, Masken, Zuschnitt mit Perspektive, Text, Pinsel, Verpixeln, Retusche, Ebenen, Filter; bis zu 100 Fotos auf einmal mit derselben Vorlage bearbeiten |
+| **Videoeditor** | Schnitt, bis zu 20 Clips mit Übergängen, Tempo, Musik und weitere Tonspuren, Text und Bilder über dem Video, Bewegung per Keyframes, Farbe und Filter, Standbild als Foto speichern |
+| **Projekte** | Bearbeitungen speichern sich selbst und lassen sich später fortsetzen, umbenennen und als Vorlage nutzen |
+| **Kreativ** | Collagen aus 2 bis 9 Fotos, Rückblicke nach Monat und „An diesem Tag“, Fotos nach Farbstimmung und Moodboards daraus |
+| **Duplikate** | Identische und auf Wunsch ähnliche Fotos finden: Überzählige identische Kopien sind schon markiert, zwei Tipper genügen, jede Datei zeigt ihren Ordner, Favoriten bleiben immer. Jede weitere Suche prüft nur, was neu oder geändert ist |
+| **Ordnung** | Eigene Dateiansicht für Ordner: anlegen, kopieren, verschieben, umbenennen, löschen; Aufnahmedatum ändern (auch aus dem Dateinamen) |
+| **Sicherheit** | Verschlüsselter Tresor, auch direkt über „Teilen“ aus anderen Apps, Teilen ohne Standort und verkleinert |
+| **Sicherung** | Projekte, Alben und Favoriten als kleine Datei, auch für ein anderes Handy; alles samt Originalen als ZIP; Fotos und Videos von selbst in einen Cloud-Ordner, auf Wunsch nur bei ungetakteter Verbindung oder beim Laden |
 | **Bedienung** | Gesten frei belegbar, Hell, Dunkel oder Schwarz, Akzentfarbe, Schriftgröße, Tablet und Querformat samt Notch, Einstellungen nach Themen mit Suche, Hinweise bei Updates und Problemen |
-| **Android** | Standard-Galerie für „Öffnen mit“, „Teilen“, Fotoauswahl und „Verwenden als“; Deutsch und Englisch |
+| **Android** | Standard-Galerie für „Öffnen mit“, „Teilen“, Fotoauswahl und „Verwenden als“; Widgets „An diesem Tag“ und „Zufallsfoto“; Deutsch und Englisch |
 
 ## Was geht, was nicht
 
@@ -76,7 +87,7 @@ Foto für Foto wischen wie bei einem Kartenstapel: **links** zum Löschen vormer
 - Beim Überschreiben wird das Original vorher gesichert und nach einem Fehler wiederhergestellt.
 - Beim Verschieben wird das Original erst gelöscht, wenn die Kopie sicher gespeichert ist.
 - Export, Kopieren, Verschieben, Sicherung und Tresor laufen nach einem Abbruch oder Neustart an derselben Stelle weiter. Voller Speicher hält an, statt etwas halb zu lassen.
-- Updates tragen zwei Signaturen: die App installiert nur Pakete, deren Prüfsumme mit dem Gimbo-Release-Schlüssel unterschrieben ist, und Android prüft zusätzlich die APK-Signatur. Ein Update wartet, bis Export, Kopieren, Sicherung oder Tresor fertig sind. Über 950 automatische Tests laufen bei jeder Änderung.
+- Updates tragen zwei Signaturen: die App installiert nur Pakete, deren Prüfsumme mit dem Gimbo-Release-Schlüssel unterschrieben ist, und Android prüft zusätzlich die APK-Signatur. Ein Update wartet, bis Export, Kopieren, Sicherung oder Tresor fertig sind. Über 1000 automatische Tests laufen bei jeder Änderung.
 - Kein Konto, keine Werbung, keine Telemetrie. Die App verbindet sich nur mit GitHub (Updates), abschaltbar unter Einstellungen → Update & Info.
 
 <p align="center"><img src="docs/banner.png" width="760" alt="Gimbo Galerie"></p>

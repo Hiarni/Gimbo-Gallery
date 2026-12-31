@@ -12,6 +12,34 @@
 
 </div>
 
+## 2.54.0
+
+- Videos beim Aussortieren vor- und zurückspulen: Leiste zum Ziehen und Sprünge um 10 Sekunden, die Karte wischt dabei nicht mit
+- Duplikate mehrfach schneller gefunden: Jede weitere Suche prüft nur, was neu oder geändert ist
+- Duplikate einfacher aufräumen: Überzählige identische Kopien sind schon markiert, zwei Tipper genügen, und jede Datei zeigt ihren Ordner
+- Leiste am Rand zum schnellen Scrollen in allen langen Listen, auch bei Duplikaten
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Gallery@main/docs/badges/fix-de-11.svg" alt="11 Fehlerbehebungen – Liste anzeigen"></picture></summary>
+
+<br>
+
+| Bereich | Was jetzt besser ist |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Galerie-8B5CF6?style=flat-square" alt="Galerie"></picture> | Dreht eine andere App ein Foto und behält Datum und Größe, zeigt die Übersicht sofort die neue Ausrichtung |
+| <picture><img src="https://img.shields.io/badge/Galerie-8B5CF6?style=flat-square" alt="Galerie"></picture> | Vorschaubilder von Fotos, die eine andere App gelöscht hat, verschwinden innerhalb etwa eines Tages auch bei geschlossener Galerie |
+| <picture><img src="https://img.shields.io/badge/Bedienung-6366F1?style=flat-square" alt="Bedienung"></picture> | Knöpfe und Leisten liegen überall genau über der Navigationsleiste von Android, weder darunter noch mit doppeltem Abstand |
+| <picture><img src="https://img.shields.io/badge/Tresor-EF4444?style=flat-square" alt="Tresor"></picture> | Fehler einer Tresor-Aufgabe bleiben nach dem Sperren sichtbar, abgeschnittene geteilte Dateien werden abgelehnt, zurückgeholte Fotos behalten ihr Datum |
+| <picture><img src="https://img.shields.io/badge/Verschieben-14B8A6?style=flat-square" alt="Verschieben"></picture> | Eine geänderte Datei hält beim Verschieben die übrigen nicht mehr auf; unterbrochene Aufträge lassen sich sauber fortsetzen und melden erst fertig, wenn die Originale weg sind |
+| <picture><img src="https://img.shields.io/badge/Fotoeditor-F59E0B?style=flat-square" alt="Fotoeditor"></picture> | Beim Überschreiben des Originals bleiben neuere Fassungen erhalten, Zeitzone und XMP-Angaben kommen mit, und Projekte behalten ihre Quelle |
+| <picture><img src="https://img.shields.io/badge/Fotoeditor-F59E0B?style=flat-square" alt="Fotoeditor"></picture> | Auch Projekte, deren Bild über „Downloads“ gewählt wurde, behalten beim Überschreiben ihre Quelle; ein abgebrochenes Überschreiben lässt sich immer fortsetzen oder verwerfen |
+| <picture><img src="https://img.shields.io/badge/Duplikate-F97316?style=flat-square" alt="Duplikate"></picture> | Favoriten werden nie zum Löschen vorgemerkt, gelöschte Kopien verschwinden sofort aus der Liste, und eine abgebrochene Auswahl bleibt abgebrochen |
+| <picture><img src="https://img.shields.io/badge/Sicherung-10B981?style=flat-square" alt="Sicherung"></picture> | Neue Projektsicherungen finden auf einem anderen Handy die richtigen Fotos und zeigen nie fremde; Favoriten, archivierte Fotos und Daten kommen mit |
+| <picture><img src="https://img.shields.io/badge/Sicherung-10B981?style=flat-square" alt="Sicherung"></picture> | Fehlt der Zugriff auf Fotos oder deren Standort, sagt die Sicherung das, statt nur Erfolg zu melden |
+| <picture><img src="https://img.shields.io/badge/Verschieben-14B8A6?style=flat-square" alt="Verschieben"></picture> | Nach einer Unterbrechung behalten alle verschobenen Fotos Favorit, Album und Projekt, auch bei Tausenden |
+
+</details>
+
 ## 2.53.0
 - Neues App-Symbol „Fotostapel“ im Stil der Gimbo-Familie
 - Fotoübersicht schneller und sparsamer: Fertige Vorschaubilder werden aufgehoben, Zurückscrollen und erneutes Öffnen lesen die großen Originale nicht jedes Mal neu

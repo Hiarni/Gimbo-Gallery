@@ -34,7 +34,8 @@ Local photo and video gallery with an editor. All media stay on the device.
 Swipe photo by photo like a card deck: **left** marks for deletion, **right** keeps, **up** makes a favorite, every direction can be set freely.
 
 - **Burst shots as one card:** the sharpest photo is already picked, the rest goes with one swipe
-- Stacks by newest, month, blurry photos, screenshots, videos, largest files, "On this day" or album, showing how much space you free
+- **Scrub through videos:** a bar to drag and 10-second jumps, without the card swiping along
+- Stacks by newest, oldest, random, month, blurry photos, screenshots, videos, largest files, "On this day" or album, showing how much space you free
 - A tally of how much space you freed each month; start right from the status bar with the quick settings tile
 - Undo and "Continue later" at any time; nothing is deleted until you confirm at the end
 
@@ -44,6 +45,10 @@ Swipe photo by photo like a card deck: **left** marks for deletion, **right** ke
 | :---: | :---: | :---: | :---: | :---: | :---: |
 | <img src=".github/screenshots/aussortieren.webp" width="160" alt="Sort out"> | <img src=".github/screenshots/serien.webp" width="160" alt="Bursts"> | <img src=".github/screenshots/fotos.webp" width="160" alt="Photos"> | <img src=".github/screenshots/alben.webp" width="160" alt="Albums"> | <img src=".github/screenshots/editor.webp" width="160" alt="Editor"> | <img src=".github/screenshots/einstellungen.webp" width="160" alt="Settings"> |
 
+| Sort out videos | Duplicates | Creative | Large view | Files | Projects |
+| :---: | :---: | :---: | :---: | :---: | :---: |
+| <img src=".github/screenshots/aussortieren-video.webp" width="160" alt="Scrub a video while sorting"> | <img src=".github/screenshots/duplikate.webp" width="160" alt="Duplicates"> | <img src=".github/screenshots/kreativ.webp" width="160" alt="Creative"> | <img src=".github/screenshots/grossansicht.webp" width="160" alt="Large view"> | <img src=".github/screenshots/dateien.webp" width="160" alt="Files"> | <img src=".github/screenshots/projekte.webp" width="160" alt="Projects"> |
+
 <img src=".github/screenshots/querformat.webp" width="560" alt="Landscape: trash with the confirmation before emptying">
 
 </div>
@@ -52,14 +57,20 @@ Swipe photo by photo like a card deck: **left** marks for deletion, **right** ke
 
 | Area | What it does |
 | :--- | :--- |
-| **Gallery** | Zoomable grid with sharp previews that are kept for fast scrolling, dates and a scroll handle, month overview by pinching, Motion Photo playback, search, favorites, archive, trash with large view, groups by expiry and sorting, slideshow, "On this day" and "Random photo" widgets |
+| **Gallery** | Zoomable grid with sharp previews that are kept for fast scrolling, month overview by pinching, search by name, album and date, favorites, archive, single files linked in from elsewhere, trash with large view, groups by expiry and sorting |
+| **Fast scrolling** | A bar at the edge in every long list: photos, albums, duplicates, files, projects, trash and vault; with the date in the photo overview |
+| **Large view** | Zoom, slideshow, Motion Photo playback, HDR photos at full brightness (from Android 14), videos with a bar and 10-second jumps, details on file, camera and format |
 | **Albums** | Custom albums and device folders, own sort order and covers, quick access |
-| **Photo editor** | Light, color, curves, masks, crop with perspective, text, brush, retouch, layers, filters |
-| **Video editor** | Trimming, multiple clips, speed, music, text, color, save a still image as a photo |
-| **Tidy up** | Duplicates, storage overview, change the capture date (also from the file name), copy, move and rename folders, collages |
-| **Security** | Encrypted vault, also directly via "Share" from other apps, share without location and shrunk, ZIP and cloud backup |
+| **Photo editor** | Light, color, curves, masks, crop with perspective, text, brush, pixelate, retouch, layers, filters; edit up to 100 photos at once with the same template |
+| **Video editor** | Trimming, up to 20 clips with transitions, speed, music and further audio tracks, text and images over the video, motion by keyframes, color and filters, save a still image as a photo |
+| **Projects** | Edits save themselves and can be continued later, renamed and used as a template |
+| **Creative** | Collages of 2 to 9 photos, look-backs by month and "On this day", photos by color mood and moodboards made from them |
+| **Duplicates** | Find identical and, if you like, similar photos: surplus identical copies are already marked, two taps are enough, every file shows its folder, favorites always stay. Each further search only checks what is new or changed |
+| **Tidy up** | A file view of its own for folders: create, copy, move, rename, delete; change the capture date (also from the file name) |
+| **Security** | Encrypted vault, also directly via "Share" from other apps, share without location and shrunk |
+| **Backup** | Projects, albums and favorites as a small file, also for another phone; everything including originals as a ZIP; photos and videos into a cloud folder on their own, if you like only on unmetered connections or while charging |
 | **Handling** | Configurable gestures, light, dark or black, accent color, text size, tablet and landscape including notches, searchable settings sorted by topic, notices for updates and problems |
-| **Android** | Default gallery for "Open with", "Share", photo picking and "Use as"; German and English |
+| **Android** | Default gallery for "Open with", "Share", photo picking and "Use as"; "On this day" and "Random photo" widgets; German and English |
 
 ## What works, what doesn't
 
@@ -76,7 +87,7 @@ Swipe photo by photo like a card deck: **left** marks for deletion, **right** ke
 - Overwriting backs up the original first and restores it after an error.
 - When moving, the original is only deleted once the copy is safely stored.
 - Export, copying, moving, backup and vault continue where they stopped after an interruption or restart. A full storage pauses the task instead of leaving anything half done.
-- Updates carry two signatures: the app only installs packages whose checksum is signed with the Gimbo release key, and Android also checks the APK signature. An update waits until export, copying, backup or vault work is done. More than 950 automated tests run on every change.
+- Updates carry two signatures: the app only installs packages whose checksum is signed with the Gimbo release key, and Android also checks the APK signature. An update waits until export, copying, backup or vault work is done. More than 1000 automated tests run on every change.
 - No account, no ads, no telemetry. The app only connects to GitHub (updates), which you can turn off under Settings → Update & info.
 
 <p align="center"><img src="docs/banner.png" width="760" alt="Gimbo Gallery"></p>
