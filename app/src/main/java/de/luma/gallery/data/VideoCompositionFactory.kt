@@ -52,7 +52,7 @@ object VideoCompositionFactory {
             val media = MediaItem.Builder().setUri(clip.source.uri).setClippingConfiguration(
                 MediaItem.ClippingConfiguration.Builder().setStartPositionMs(clip.startMs).setEndPositionMs(clip.endMs).build()).build()
             val builder = EditedMediaItem.Builder(media).setDurationUs(clip.source.durationMs * 1000)
-                .setRemoveAudio(clip.mute).setEffects(VideoEffects.effects(clip, recipe, width, height, timed.startMs, timed.fadeInMs, timed.fadeOutMs, recipe.outputDuration(source), if (preview) null else offsets[index], includeCaption = false))
+                .setRemoveAudio(clip.mute).setEffects(VideoEffects.effects(clip, recipe, width, height, timed.startMs, timed.fadeInMs, timed.fadeOutMs, if (preview) null else offsets[index], includeCaption = false))
             if (clip.speed != 1f && preview) builder.setSpeed(VideoEffects.constantSpeed(clip.speed))
             builder.build()
         }
@@ -106,9 +106,10 @@ object VideoCompositionFactory {
         }
         val builder = Composition.Builder(sequences)
         if (channels) builder.setVideoCompositorSettings(CrossfadeCompositor(timeline, width, height))
-        val master = if (recipe.keyframes.isEmpty()) emptyList() else {
+        // Ein- und Ausblenden gelten fürs ganze Video samt Musik und Tonspuren, deshalb erst nach dem Mischen
+        val master = if (recipe.keyframes.isEmpty() && recipe.fadeInMs == 0L && recipe.fadeOutMs == 0L) emptyList() else {
             val envelope = VideoVolumeEnvelope(recipe.keyframes)
-            listOf(VolumeAudioProcessor(1f, total, envelope = envelope::value))
+            listOf(VolumeAudioProcessor(1f, total, recipe.fadeInMs, recipe.fadeOutMs, envelope = envelope::value))
         }
         builder.setEffects(Effects(master, VideoTimelineEffects.create(recipe, width, height, context)))
         return builder.setHdrMode(Composition.HDR_MODE_TONE_MAP_HDR_TO_SDR_USING_OPEN_GL).build()

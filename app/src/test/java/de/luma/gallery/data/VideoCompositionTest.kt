@@ -74,8 +74,10 @@ class VideoCompositionTest {
         val second = clips[1].effects.videoEffects.filterIsInstance<VideoFade>().single()
         assertEquals(0f, second.getMatrix(3_000_000, false)[0], 0f)
         assertEquals(1f, second.getMatrix(4_000_000, false)[0], 0f)
-        val faded = VideoCompositionFactory.create(source, recipe.copy(extraClips = listOf(extra, extra.copy(id = "third")), fadeInMs = 1000, fadeOutMs = 1000, transitionMs = 0), SourceInfo(1920, 1080)).sequences[0].editedMediaItems
-        assertEquals(listOf(true, false, true), faded.map { item -> item.effects.audioProcessors.any { it is VolumeAudioProcessor } })
+        val faded = VideoCompositionFactory.create(source, recipe.copy(extraClips = listOf(extra, extra.copy(id = "third")), fadeInMs = 1000, fadeOutMs = 1000, transitionMs = 0), SourceInfo(1920, 1080))
+        // Die Blenden liegen auf dem fertig gemischten Ton, nicht zusätzlich auf den Clips
+        assertTrue(faded.sequences.flatMap { it.editedMediaItems }.none { item -> item.effects.audioProcessors.size > (if (item.speedProvider.getSpeed(0) == 1f) 1 else 2) })
+        assertEquals(1, faded.effects.audioProcessors.size)
         val audio = composition.sequences[1]
         assertTrue(audio.isLooping)
         assertEquals(setOf(C.TRACK_TYPE_AUDIO), audio.trackTypes)
@@ -156,21 +158,25 @@ class VideoCompositionTest {
         val processor = composition.sequences.last().editedMediaItems.first { it.effects.audioProcessors.isNotEmpty() }.effects.audioProcessors.single() as VolumeAudioProcessor
         assertEquals(5000, gain(processor, 2_500_000))
     }
+    private fun masterGain(recipe: VideoRecipe, atMs: Int): Int {
+        val processor = VideoCompositionFactory.create(source, recipe, SourceInfo(1920, 1080)).effects.audioProcessors.single()
+        val input = ByteBuffer.allocateDirect(atMs * 2 + 2).order(ByteOrder.nativeOrder()).apply { while (hasRemaining()) putShort(10_000); flip() }
+        processor.configure(AudioProcessor.AudioFormat(1000, 1, C.ENCODING_PCM_16BIT)); processor.flush(AudioProcessor.StreamMetadata(0)); processor.queueInput(input)
+        return processor.output.order(ByteOrder.nativeOrder()).getShort(atMs * 2).toInt()
+    }
     // Geteilter Clip: die Blende ist länger als der letzte Teil und läuft ohne Sprung über den Schnitt
     @Test fun masterFadesRunAcrossClipBoundaries() {
-        fun gain(clip: Int, recipe: VideoRecipe, atMs: Int): Int {
-            var bytes = ByteBuffer.allocateDirect(atMs * 2 + 2).order(ByteOrder.nativeOrder()).apply { while (hasRemaining()) putShort(10_000); flip() }
-            VideoCompositionFactory.create(source, recipe, SourceInfo(1920, 1080)).sequences.single().editedMediaItems[clip].effects.audioProcessors.forEach {
-                it.configure(AudioProcessor.AudioFormat(1000, 1, C.ENCODING_PCM_16BIT)); it.flush(AudioProcessor.StreamMetadata(0)); it.queueInput(bytes)
-                bytes = it.output.order(ByteOrder.nativeOrder())
-            }
-            return bytes.getShort(atMs * 2).toInt()
-        }
         val parts = listOf(VideoClip("a", source, 0, 4000), VideoClip("b", source, 0, 4000))
         val fadeOut = VideoRecipe(0, 4000, includeSource = false, extraClips = parts, fadeOutMs = 6000)
-        assertEquals(10_000, gain(0, fadeOut, 1000)); assertEquals(6668, gain(0, fadeOut, 3999), 5); assertEquals(6666, gain(1, fadeOut, 0), 5)
+        assertEquals(10_000, masterGain(fadeOut, 1000)); assertEquals(6668, masterGain(fadeOut, 3999), 5); assertEquals(6666, masterGain(fadeOut, 4000), 5)
         val fadeIn = VideoRecipe(0, 4000, includeSource = false, extraClips = parts, fadeInMs = 6000)
-        assertEquals(6665, gain(0, fadeIn, 3999), 5); assertEquals(6666, gain(1, fadeIn, 0), 5); assertEquals(10_000, gain(1, fadeIn, 3000))
+        assertEquals(6665, masterGain(fadeIn, 3999), 5); assertEquals(6666, masterGain(fadeIn, 4000), 5); assertEquals(10_000, masterGain(fadeIn, 7000))
+    }
+    // Stummer Clip mit Musik: sie muss am Ende leiser werden statt abzubrechen; Keyframes gelten weiter
+    @Test fun fadesReachTheMusicAndKeepKeyframes() {
+        val music = VideoRecipe(0, 10_000, mute = true, music = VideoMusic("content://test/song", "Song", 60_000), fadeOutMs = 5000)
+        assertEquals(10_000, masterGain(music, 4000)); assertEquals(5000, masterGain(music, 7500), 5); assertEquals(20, masterGain(music, 9990), 5)
+        assertEquals(2500, masterGain(music.copy(keyframes = listOf(VideoKeyframe(0, volume = .5f))), 7500), 5)
     }
     private fun assertEquals(expected: Int, actual: Int, delta: Int) = assertEquals(expected.toFloat(), actual.toFloat(), delta.toFloat())
     @Test fun captionIsDrawnOnceForTheWholeTimeline() {
