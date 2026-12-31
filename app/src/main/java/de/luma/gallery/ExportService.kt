@@ -151,7 +151,7 @@ class ExportService : Service() {
                 val reason = (error as? de.luma.gallery.localization.ResourceFailure)?.messageRes
                 if (request?.overwrite == true && reason in SafeReplacement.finalFailures) canceled = true
                 restoredAsCopy = canceled && reason != R.string.overwrite_full_quality_hint
-                // Am einzelnen Bild gescheitert: Fortsetzen träfe denselben Fehler, und die Bearbeitung steht noch im Editor. Nicht jeden weiteren Export sperren
+                // Am einzelnen Bild gescheitert: Fortsetzen träfe denselben Fehler, und die Bearbeitung ist je Medium gespeichert. Nicht jeden weiteren Export sperren
                 if (repeatable(request) && !targetFailure(error)) { canceled = true; notice = true }
             }
             catch (error: VirtualMachineError) { TaskRecovery.automatic(this@ExportService,"export",false); message = strings.getString(R.string.image_memory_limit)
