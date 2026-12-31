@@ -32,6 +32,19 @@ class PermissionSetupUiTest {
     }
     @get:Rule val compose = activityRule()
 
+    // Das Erste, was neue Nutzer sehen: es lag außerhalb des Designs, in Androids Lila und fremder Schrift
+    @Test fun theFirstStartDialogWearsTheAppDesign() {
+        val app = ApplicationProvider.getApplicationContext<android.app.Application>()
+        val database = androidx.room.Room.inMemoryDatabaseBuilder(app, de.luma.gallery.data.ProjectDatabase::class.java).build()
+        val vm = de.luma.gallery.GalleryViewModel(app, de.luma.gallery.data.ProjectRepository(database)); val store = androidx.lifecycle.ViewModelStore().apply { put("vm", vm) }
+        try {
+            compose.setContent { GalleryApp(vm) }
+            val layouts = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+            compose.onNodeWithText("Berechtigungen").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult) { it(layouts) }
+            assertEquals(Inter, layouts.single().layoutInput.style.fontFamily)
+        } finally { compose.runOnIdle { de.luma.gallery.data.TestPlatform.clearViewModels(store, vm) }; database.close() }
+    }
+
     @Test fun listsMissingPermissionsAndLaterMarksSetupAsDone() {
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
         assertFalse(PermissionSetup.done(context))

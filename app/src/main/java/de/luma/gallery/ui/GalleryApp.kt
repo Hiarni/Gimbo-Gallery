@@ -460,7 +460,6 @@ fun GalleryApp(vm: GalleryViewModel) {
     // Einmal beim ersten normalen Start alle Berechtigungen abfragen, nicht bei „Öffnen mit“, Teilen oder Fotoauswahl
     // (die Anfrage einer anderen App kommt erst nach dem ersten Bild an, die Startart steht aber schon fest)
     var permissionSetup by rememberSaveable { mutableStateOf(PermissionSetup.showOnStart(PermissionSetup.done(context), external != null, activity?.intent?.action)) }
-    if (permissionSetup) PermissionSetupDialog(onChanged = { permissionsVersion++; vm.refresh() }, onClose = { permissionSetup = false })
     val picking = external?.takeIf { it.kind == de.luma.gallery.ExternalKind.PICK }
     // Was nicht mehr im Raster steht (Suchbegriff, aufgehobener Favorit, gelöscht, aus dem Album genommen, archiviert in einer anderen Ansicht),
     // fällt aus der Auswahl: sonst träfen Löschen, Teilen oder Archivieren Unsichtbares
@@ -671,6 +670,7 @@ fun GalleryApp(vm: GalleryViewModel) {
         if (state.settingsReady && textActivity != null && de.luma.gallery.TextScale.store(textActivity, state.settings.textSize.scale)) textActivity.recreate()
     }
     LumaTheme(startSettings(state.settings, state.settingsReady)) {
+        if (permissionSetup) PermissionSetupDialog(onChanged = { permissionsVersion++; vm.refresh() }, onClose = { permissionSetup = false })
         importsToRemove?.let {ids->CompactDialog(strings.getString(R.string.remove_import_references),{importsToRemove=null},actions={
             TextButton(onClick={importsToRemove=null}) {Text(strings.getString(R.string.cancel))}
             TextButton(onClick={importsToRemove=null;openedId=null;selection=emptySet();importsOpen=false;vm.forgetImportedReferences(ids)},enabled=!state.removingImports) {Text(strings.getString(R.string.remove_import_references))}
