@@ -330,7 +330,8 @@ class TrashViewModelTest {
         provider.rows += TrashRepositoryTest.Row(77, trashed = false)
         vm.refresh()
         await { vm.state.value.media.any { it.id.endsWith("/77") } }
-        assertNull(vm.searchTable)
+        // Freigegeben wird einen Schritt nach dem Anzeigen; im Test läuft das in einem anderen Thread
+        await { vm.searchTable == null }
     }
     // Die Rückkehr direkt nach dem Start (ON_RESUME) darf die eben geladene Bibliothek nicht ein zweites Mal ganz lesen
     @Test fun returningRightAfterTheStartDoesNotLoadTheLibraryAgain() = runBlocking {
