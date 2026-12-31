@@ -30,6 +30,6 @@ data class DuplicateReport(val groups:List<DuplicateGroup>,val checked:Int,val u
                 if(files.size<group.files.size && files.map {it.sha256}.distinct().size==1) DuplicateKind.EXACT else group.kind,files)
         })
     }
-    // Android/media ist der Ordner, den Messenger heute benutzen: dort gelöscht, fehlte das Bild im Chat. Der alte WhatsApp-Ordner daneben ist nur ein Rest
-    private fun place(folder:String)=folder.substringAfter('/').let {when {it.startsWith("DCIM/")->0;it.startsWith("Android/media/")->1;it.startsWith("Download")->3;else->2}}
+    // Was in einem eigenen Ordner liegt, wurde dort abgelegt und bleibt. Unter Messenger-Ordnern zählt Android/media, dort sucht der Chat heute; der alte WhatsApp-Ordner ist nur ein Rest
+    private fun place(folder:String)=folder.substringAfter('/').let {when {it.startsWith("DCIM/")->0;it.startsWith("Android/media/")->2;it.startsWith("WhatsApp")->3;it.startsWith("Download")->4;else->1}}
 }

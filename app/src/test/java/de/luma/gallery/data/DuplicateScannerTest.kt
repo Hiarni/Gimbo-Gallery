@@ -195,6 +195,15 @@ class DuplicateScannerTest {
         assertEquals(listOf("b","a"),report.exactExtras().map {it.media.id})
         assertEquals(listOf("c","b"),report.exactExtras(setOf("a")).map {it.media.id})
     }
+    // Ein Chatfoto, das jemand in seinen Ordner „Urlaub“ gelegt hat, darf dort nicht vorgemerkt werden
+    @Test fun aCopyFiledInAnOwnFolderStaysBeforeTheMessengerCopies() {
+        fun file(id:String,folder:String)=DuplicateFile(GalleryMedia(id,Uri.parse("content://media/$id"),"$id.jpg","Camera",0,folder="external_primary/$folder"),"same",10)
+        val chat=file("chat","Android/media/com.whatsapp/WhatsApp/Media/WhatsApp Images/");val old=file("old","WhatsApp/Media/WhatsApp Images/");val own=file("own","Pictures/Urlaub/")
+        fun extras(vararg files:DuplicateFile)=DuplicateReport(listOf(DuplicateGroup("g",DuplicateKind.EXACT,files.toList())),files.size,0).exactExtras().map {it.media.id}
+        assertEquals(listOf("chat","old"),extras(old,chat,own))
+        assertEquals(listOf("own"),extras(own,file("camera","DCIM/Camera/")))
+        assertEquals(listOf("download"),extras(file("download","Download/"),old))
+    }
     @Test fun timeSliceStartsWithTheFirstItemThatIsNotStoredYet() {
         var now=0L;val budget=SliceBudget(1000) {now}
         val stored=setOf("a.png","c.jpg")
