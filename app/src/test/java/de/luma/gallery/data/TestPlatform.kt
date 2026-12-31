@@ -39,6 +39,10 @@ internal object TestPlatform {
         if (!windows) Uri.fromFile(file)
         else Uri.Builder().scheme("file").authority("").path("/" + file.absolutePath.replace(File.separatorChar, '/')).build()
 
+    /** Vor Tests, die mehrere Bilder gleichzeitig lesen: Robolectrics native Grafik richtet sich beim ersten Zugriff ohne Sperre ein, zwei Threads zugleich
+     *  beenden dabei den ganzen Testprozess („JniConstants: Class not found: java/nio/…“, robolectric/robolectric#12044). Ein Aufruf in einem Thread genügt. */
+    fun warmNativeGraphics() = android.graphics.Bitmap.createBitmap(1, 1, android.graphics.Bitmap.Config.ARGB_8888).run { copyPixelsToBuffer(java.nio.ByteBuffer.allocate(4)); recycle() }
+
     /** Kurzer, eindeutiger Datenbankname: natives SQLite unter Windows scheitert ab 260 Zeichen Pfad, und Robolectrics Testordner trägt schon Klassen- und Methodennamen. */
     fun databaseName(prefix: String) = "$prefix-${java.util.UUID.randomUUID().toString().take(8)}.db"
 

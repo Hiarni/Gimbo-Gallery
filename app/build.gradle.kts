@@ -46,6 +46,8 @@ android {
         unitTests.isIncludeAndroidResources = true
         unitTests.all { test ->
             test.dependsOn(prepareRobolectricSdk)
+            // Stürzt der Testprozess ab, gibt es keine Berichte: der letzte „STARTED“ im Protokoll ist dann der Verursacher
+            if (providers.environmentVariable("CI").isPresent) test.testLogging { events("started", "failed") }
             test.systemProperty("robolectric.dependency.dir", layout.buildDirectory.dir("robolectric-sdk").get().asFile.absolutePath)
         }
     }

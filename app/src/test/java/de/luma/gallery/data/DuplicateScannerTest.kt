@@ -30,6 +30,7 @@ class DuplicateScannerTest {
         val different=File(folder,"d.png");different.outputStream().use {bitmap.compress(Bitmap.CompressFormat.PNG,100,it)};bitmap.recycle()
         files=listOf(first,copy,jpeg,different)
         media=files.map {GalleryMedia(it.name,Uri.fromFile(it),it.name,"Camera",0,size=it.length())}
+        TestPlatform.warmNativeGraphics()
     }
     @After fun cleanup() {folder.deleteRecursively()}
     @Test fun exactScanUsesFileContentsAndDeduplicatesRepeatedSourceUris():Unit=runBlocking {
