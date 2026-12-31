@@ -228,9 +228,10 @@ open class GalleryOperationsTest {
         val initial=task(true);SelectionJournal(app).write(initial);SelectionTransfer(app).run(initial) {}
         SelectionJournal(app).read()!!.copies.forEachIndexed {i,c->originals.documents[DocumentsContract.getDocumentId(Uri.parse(c.target))]=50L+i}
         originals.files.clear()
-        shadowOf(app).denyPermissions(android.Manifest.permission.READ_EXTERNAL_STORAGE)
+        val access=arrayOf(android.Manifest.permission.READ_EXTERNAL_STORAGE,android.Manifest.permission.READ_MEDIA_IMAGES,android.Manifest.permission.READ_MEDIA_VIDEO)
+        shadowOf(app).denyPermissions(*access)
         assertTrue(SelectionTransfer(app).movedIds(emptySet()).isEmpty())
-        shadowOf(app).grantPermissions(android.Manifest.permission.READ_EXTERNAL_STORAGE)
+        shadowOf(app).grantPermissions(*access)
         assertEquals(2,SelectionTransfer(app).movedIds(emptySet()).size)
     }
     // Eine fertige Kopie in der Pause gelöscht: neu anlegen, statt jedes Fortsetzen scheitern zu lassen
