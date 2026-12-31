@@ -12,6 +12,37 @@
 
 </div>
 
+## 2.55.0
+
+- Saving, overwriting, video export and collages work again on Android 15 and 16
+- Photo editor rebuilt: four areas instead of a long tab bar, round tools with a single slider and a larger picture
+- Video editor with the same layout: clips, crop, adjust, filters and audio always in the same place, preview for one clip or the whole video
+- One save button: as a copy or over the original, with format, size and metadata only when you need them
+- The light design is now the default; your own choice stays
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Gallery@main/docs/badges/fix-en-13.svg" alt="13 bug fixes – Show list"></picture></summary>
+
+<br>
+
+| Area | What is better now |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Export-3B82F6?style=flat-square" alt="Export"></picture> | A failed export no longer blocks new ones; if one is still waiting, the editor offers to resume or discard it |
+| <picture><img src="https://img.shields.io/badge/Export-3B82F6?style=flat-square" alt="Export"></picture> | When an export fails, the message states the reason and no longer covers the tools |
+| <picture><img src="https://img.shields.io/badge/Export-3B82F6?style=flat-square" alt="Export"></picture> | Resuming an interrupted overwrite notices if the project was edited in the meantime |
+| <picture><img src="https://img.shields.io/badge/Export-3B82F6?style=flat-square" alt="Export"></picture> | If overwriting an original fails, the open project keeps saving every change afterwards |
+| <picture><img src="https://img.shields.io/badge/Photo_editor-F59E0B?style=flat-square" alt="Photo editor"></picture> | The crop frame turns with the picture, and its corners can be grabbed completely |
+| <picture><img src="https://img.shields.io/badge/Photo_editor-F59E0B?style=flat-square" alt="Photo editor"></picture> | A PNG can be overwritten even if JPEG is selected for copies |
+| <picture><img src="https://img.shields.io/badge/Video_editor-EC4899?style=flat-square" alt="Video editor"></picture> | The preview is no longer cut off or black when the video is paused and the area or orientation changes |
+| <picture><img src="https://img.shields.io/badge/Video_editor-EC4899?style=flat-square" alt="Video editor"></picture> | Fading sound in and out also applies to music and extra audio tracks |
+| <picture><img src="https://img.shields.io/badge/Video_editor-EC4899?style=flat-square" alt="Video editor"></picture> | Added clips, music and pictures are no longer lost when you turn the phone while they load; saving waits until they are ready |
+| <picture><img src="https://img.shields.io/badge/Video_editor-EC4899?style=flat-square" alt="Video editor"></picture> | Transitions, music, layers, keyframes and boosted sound always show up in the preview |
+| <picture><img src="https://img.shields.io/badge/Video_editor-EC4899?style=flat-square" alt="Video editor"></picture> | When a video used as a clip in the open project is overwritten, the project keeps the uncut original |
+| <picture><img src="https://img.shields.io/badge/Video_editor-EC4899?style=flat-square" alt="Video editor"></picture> | If a clip is missing or a video is too short, the editor says so, and the preview recovers by itself |
+| <picture><img src="https://img.shields.io/badge/Controls-6366F1?style=flat-square" alt="Controls"></picture> | The permission request on first start uses the colors and typeface of the app |
+
+</details>
+
 ## 2.54.1
 - Duplicates: a copy that only lacks where it was taken no longer counts as identical and is no longer marked for deletion
 

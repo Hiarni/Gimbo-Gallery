@@ -41,13 +41,17 @@ Swipe photo by photo like a card deck: **left** marks for deletion, **right** ke
 
 <div align="center">
 
-| Sort out | Bursts | Photos | Albums | Editor | Settings |
-| :---: | :---: | :---: | :---: | :---: | :---: |
-| <img src=".github/screenshots/aussortieren.webp" width="160" alt="Sort out"> | <img src=".github/screenshots/serien.webp" width="160" alt="Bursts"> | <img src=".github/screenshots/fotos.webp" width="160" alt="Photos"> | <img src=".github/screenshots/alben.webp" width="160" alt="Albums"> | <img src=".github/screenshots/editor.webp" width="160" alt="Editor"> | <img src=".github/screenshots/einstellungen.webp" width="160" alt="Settings"> |
+| Sort out | Bursts | Scrub videos | Duplicates | Photos |
+| :---: | :---: | :---: | :---: | :---: |
+| <img src=".github/screenshots/aussortieren.webp" width="160" alt="Sort out"> | <img src=".github/screenshots/serien.webp" width="160" alt="Bursts"> | <img src=".github/screenshots/aussortieren-video.webp" width="160" alt="Scrub a video while sorting"> | <img src=".github/screenshots/duplikate.webp" width="160" alt="Duplicates"> | <img src=".github/screenshots/fotos.webp" width="160" alt="Photos"> |
 
-| Sort out videos | Duplicates | Creative | Large view | Files | Projects |
-| :---: | :---: | :---: | :---: | :---: | :---: |
-| <img src=".github/screenshots/aussortieren-video.webp" width="160" alt="Scrub a video while sorting"> | <img src=".github/screenshots/duplikate.webp" width="160" alt="Duplicates"> | <img src=".github/screenshots/kreativ.webp" width="160" alt="Creative"> | <img src=".github/screenshots/grossansicht.webp" width="160" alt="Large view"> | <img src=".github/screenshots/dateien.webp" width="160" alt="Files"> | <img src=".github/screenshots/projekte.webp" width="160" alt="Projects"> |
+| Photo editor | Crop | Video editor | Save | Projects |
+| :---: | :---: | :---: | :---: | :---: |
+| <img src=".github/screenshots/editor.webp" width="160" alt="Photo editor: adjust with a single slider"> | <img src=".github/screenshots/zuschneiden.webp" width="160" alt="Photo editor: crop"> | <img src=".github/screenshots/videoeditor.webp" width="160" alt="Video editor with two clips"> | <img src=".github/screenshots/speichern.webp" width="160" alt="Save as a copy or over the original"> | <img src=".github/screenshots/projekte.webp" width="160" alt="Projects"> |
+
+| Albums | Large view | Creative | Files | Settings |
+| :---: | :---: | :---: | :---: | :---: |
+| <img src=".github/screenshots/alben.webp" width="160" alt="Albums"> | <img src=".github/screenshots/grossansicht.webp" width="160" alt="Large view"> | <img src=".github/screenshots/kreativ.webp" width="160" alt="Creative"> | <img src=".github/screenshots/dateien.webp" width="160" alt="Files"> | <img src=".github/screenshots/einstellungen.webp" width="160" alt="Settings"> |
 
 <img src=".github/screenshots/querformat.webp" width="560" alt="Landscape: trash with the confirmation before emptying">
 
@@ -61,8 +65,9 @@ Swipe photo by photo like a card deck: **left** marks for deletion, **right** ke
 | **Fast scrolling** | A bar at the edge in every long list: photos, albums, duplicates, files, projects, trash and vault; with the date in the photo overview |
 | **Large view** | Zoom, slideshow, Motion Photo playback, HDR photos at full brightness (from Android 14), videos with a bar and 10-second jumps, details on file, camera and format |
 | **Albums** | Custom albums and device folders, own sort order and covers, quick access |
-| **Photo editor** | Light, color, curves, masks, crop with perspective, text, brush, pixelate, retouch, layers, filters; edit up to 100 photos at once with the same template |
-| **Video editor** | Trimming, up to 20 clips with transitions, speed, music and further audio tracks, text and images over the video, motion by keyframes, color and filters, save a still image as a photo |
+| **Photo editor** | Four areas below the picture: crop, adjust, filters and mark up, with round tools and a single slider. Light, color, curves, masks, crop with perspective, text, brush, pixelate, retouch and layers; hold the picture to see the original; edit up to 100 photos at once with the same template |
+| **Video editor** | Same layout as the photo editor, with a preview for one clip or the whole video. Trimming, up to 20 clips with transitions, speed, music and further audio tracks, text and images over the video, motion by keyframes, color and filters, save a still image as a photo |
+| **Saving** | One button for both editors: as a copy or over the original; format, size and metadata or resolution and quality unfold when needed |
 | **Projects** | Edits save themselves and can be continued later, renamed and used as a template |
 | **Creative** | Collages of 2 to 9 photos, look-backs by month and "On this day", photos by color mood and moodboards made from them |
 | **Duplicates** | Find identical and, if you like, similar photos: surplus identical copies are already marked, two taps are enough, every file shows its folder, favorites always stay. A copy that only lacks where it was taken counts as similar, not identical. Each further search only checks what is new or changed |

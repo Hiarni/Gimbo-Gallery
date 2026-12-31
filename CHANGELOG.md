@@ -12,6 +12,37 @@
 
 </div>
 
+## 2.55.0
+
+- Speichern, Überschreiben, Video-Export und Collagen funktionieren wieder auf Android 15 und 16
+- Fotoeditor neu aufgebaut: vier Bereiche statt langer Reiterleiste, runde Werkzeuge mit einem Regler und ein größeres Bild
+- Videoeditor im selben Aufbau: Clips, Zuschneiden, Anpassen, Filter und Ton immer an derselben Stelle, Vorschau für einen Clip oder das ganze Video
+- Ein Knopf zum Speichern: als Kopie oder über das Original, Format, Größe und Metadaten nur bei Bedarf
+- Helles Design ist jetzt der Standard; eine eigene Wahl bleibt
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Gallery@main/docs/badges/fix-de-13.svg" alt="13 Fehlerbehebungen – Liste anzeigen"></picture></summary>
+
+<br>
+
+| Bereich | Was jetzt besser ist |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Export-3B82F6?style=flat-square" alt="Export"></picture> | Ein gescheiterter Export sperrt keine weiteren mehr; liegt noch einer, bietet auch der Editor Fortsetzen und Verwerfen an |
+| <picture><img src="https://img.shields.io/badge/Export-3B82F6?style=flat-square" alt="Export"></picture> | Schlägt ein Export fehl, nennt die Meldung den Grund und verdeckt die Werkzeuge nicht mehr |
+| <picture><img src="https://img.shields.io/badge/Export-3B82F6?style=flat-square" alt="Export"></picture> | Fortsetzen eines unterbrochenen Überschreibens erkennt, wenn das Projekt inzwischen weiter bearbeitet wurde |
+| <picture><img src="https://img.shields.io/badge/Export-3B82F6?style=flat-square" alt="Export"></picture> | Scheitert das Überschreiben eines Originals, speichert das geöffnete Projekt danach weiter jede Änderung |
+| <picture><img src="https://img.shields.io/badge/Fotoeditor-F59E0B?style=flat-square" alt="Fotoeditor"></picture> | Der Zuschnittrahmen dreht sich mit dem Bild, und seine Ecken sind ganz zu greifen |
+| <picture><img src="https://img.shields.io/badge/Fotoeditor-F59E0B?style=flat-square" alt="Fotoeditor"></picture> | Ein PNG lässt sich auch dann überschreiben, wenn für Kopien JPEG gewählt ist |
+| <picture><img src="https://img.shields.io/badge/Videoeditor-EC4899?style=flat-square" alt="Videoeditor"></picture> | Die Vorschau wird nicht mehr abgeschnitten oder schwarz, wenn das Video angehalten ist und sich der Bereich oder die Lage ändert |
+| <picture><img src="https://img.shields.io/badge/Videoeditor-EC4899?style=flat-square" alt="Videoeditor"></picture> | Ton ein- und ausblenden wirkt auch auf Musik und zusätzliche Tonspuren |
+| <picture><img src="https://img.shields.io/badge/Videoeditor-EC4899?style=flat-square" alt="Videoeditor"></picture> | Hinzugefügte Clips, Musik und Bilder gehen nicht mehr verloren, wenn man das Handy beim Einlesen dreht; Speichern wartet, bis sie da sind |
+| <picture><img src="https://img.shields.io/badge/Videoeditor-EC4899?style=flat-square" alt="Videoeditor"></picture> | Übergänge, Musik, Ebenen, Keyframes und verstärkter Ton sind in der Vorschau immer zu sehen und zu hören |
+| <picture><img src="https://img.shields.io/badge/Videoeditor-EC4899?style=flat-square" alt="Videoeditor"></picture> | Wird ein Video überschrieben, das im geöffneten Projekt als Clip steckt, behält das Projekt das ungeschnittene Original |
+| <picture><img src="https://img.shields.io/badge/Videoeditor-EC4899?style=flat-square" alt="Videoeditor"></picture> | Fehlt ein Clip oder ist ein Video zu kurz, sagt der Editor das, und die Vorschau erholt sich von selbst |
+| <picture><img src="https://img.shields.io/badge/Bedienung-6366F1?style=flat-square" alt="Bedienung"></picture> | Die Abfrage der Berechtigungen beim ersten Start trägt Farben und Schrift der App |
+
+</details>
+
 ## 2.54.1
 - Duplikate: Fehlt einer Kopie nur der Aufnahmeort, gilt sie nicht mehr als identisch und wird nicht mehr zum Löschen vorgemerkt
 

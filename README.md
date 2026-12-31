@@ -41,13 +41,17 @@ Foto für Foto wischen wie bei einem Kartenstapel: **links** zum Löschen vormer
 
 <div align="center">
 
-| Aussortieren | Serien | Fotos | Alben | Editor | Einstellungen |
-| :---: | :---: | :---: | :---: | :---: | :---: |
-| <img src=".github/screenshots/aussortieren.webp" width="160" alt="Aussortieren"> | <img src=".github/screenshots/serien.webp" width="160" alt="Serien"> | <img src=".github/screenshots/fotos.webp" width="160" alt="Fotos"> | <img src=".github/screenshots/alben.webp" width="160" alt="Alben"> | <img src=".github/screenshots/editor.webp" width="160" alt="Editor"> | <img src=".github/screenshots/einstellungen.webp" width="160" alt="Einstellungen"> |
+| Aussortieren | Serien | Videos spulen | Duplikate | Fotos |
+| :---: | :---: | :---: | :---: | :---: |
+| <img src=".github/screenshots/aussortieren.webp" width="160" alt="Aussortieren"> | <img src=".github/screenshots/serien.webp" width="160" alt="Serien"> | <img src=".github/screenshots/aussortieren-video.webp" width="160" alt="Video beim Aussortieren spulen"> | <img src=".github/screenshots/duplikate.webp" width="160" alt="Duplikate"> | <img src=".github/screenshots/fotos.webp" width="160" alt="Fotos"> |
 
-| Video aussortieren | Duplikate | Kreativ | Großansicht | Dateien | Projekte |
-| :---: | :---: | :---: | :---: | :---: | :---: |
-| <img src=".github/screenshots/aussortieren-video.webp" width="160" alt="Video beim Aussortieren spulen"> | <img src=".github/screenshots/duplikate.webp" width="160" alt="Duplikate"> | <img src=".github/screenshots/kreativ.webp" width="160" alt="Kreativ"> | <img src=".github/screenshots/grossansicht.webp" width="160" alt="Großansicht"> | <img src=".github/screenshots/dateien.webp" width="160" alt="Dateien"> | <img src=".github/screenshots/projekte.webp" width="160" alt="Projekte"> |
+| Fotoeditor | Zuschneiden | Videoeditor | Speichern | Projekte |
+| :---: | :---: | :---: | :---: | :---: |
+| <img src=".github/screenshots/editor.webp" width="160" alt="Fotoeditor: Anpassen mit einem Regler"> | <img src=".github/screenshots/zuschneiden.webp" width="160" alt="Fotoeditor: Zuschneiden"> | <img src=".github/screenshots/videoeditor.webp" width="160" alt="Videoeditor mit zwei Clips"> | <img src=".github/screenshots/speichern.webp" width="160" alt="Speichern als Kopie oder über das Original"> | <img src=".github/screenshots/projekte.webp" width="160" alt="Projekte"> |
+
+| Alben | Großansicht | Kreativ | Dateien | Einstellungen |
+| :---: | :---: | :---: | :---: | :---: |
+| <img src=".github/screenshots/alben.webp" width="160" alt="Alben"> | <img src=".github/screenshots/grossansicht.webp" width="160" alt="Großansicht"> | <img src=".github/screenshots/kreativ.webp" width="160" alt="Kreativ"> | <img src=".github/screenshots/dateien.webp" width="160" alt="Dateien"> | <img src=".github/screenshots/einstellungen.webp" width="160" alt="Einstellungen"> |
 
 <img src=".github/screenshots/querformat.webp" width="560" alt="Querformat: Papierkorb mit der Rückfrage vor dem Leeren">
 
@@ -61,8 +65,9 @@ Foto für Foto wischen wie bei einem Kartenstapel: **links** zum Löschen vormer
 | **Schnell scrollen** | Leiste am Rand in allen langen Listen: Fotos, Alben, Duplikate, Dateien, Projekte, Papierkorb und Tresor; in der Fotoübersicht mit Datum |
 | **Großansicht** | Zoom, Diashow, Motion Photos abspielen, HDR-Fotos in voller Helligkeit (ab Android 14), Videos mit Leiste und Sprüngen um 10 Sekunden, Details zu Datei, Kamera und Format |
 | **Alben** | Eigene Alben und Geräteordner, eigene Sortierung und Titelbilder, Schnellzugriff |
-| **Fotoeditor** | Licht, Farbe, Kurven, Masken, Zuschnitt mit Perspektive, Text, Pinsel, Verpixeln, Retusche, Ebenen, Filter; bis zu 100 Fotos auf einmal mit derselben Vorlage bearbeiten |
-| **Videoeditor** | Schnitt, bis zu 20 Clips mit Übergängen, Tempo, Musik und weitere Tonspuren, Text und Bilder über dem Video, Bewegung per Keyframes, Farbe und Filter, Standbild als Foto speichern |
+| **Fotoeditor** | Vier Bereiche unter dem Bild: Zuschneiden, Anpassen, Filter und Markieren, darin runde Werkzeuge mit einem Regler. Licht, Farbe, Kurven, Masken, Zuschnitt mit Perspektive, Text, Pinsel, Verpixeln, Retusche und Ebenen; Bild gedrückt halten zeigt das Original; bis zu 100 Fotos auf einmal mit derselben Vorlage bearbeiten |
+| **Videoeditor** | Gleich aufgebaut wie der Fotoeditor, mit Vorschau für einen Clip oder das ganze Video. Schnitt, bis zu 20 Clips mit Übergängen, Tempo, Musik und weitere Tonspuren, Text und Bilder über dem Video, Bewegung per Keyframes, Farbe und Filter, Standbild als Foto speichern |
+| **Speichern** | Ein Knopf für beide Editoren: als Kopie oder über das Original; Format, Größe und Metadaten oder Auflösung und Qualität klappen bei Bedarf auf |
 | **Projekte** | Bearbeitungen speichern sich selbst und lassen sich später fortsetzen, umbenennen und als Vorlage nutzen |
 | **Kreativ** | Collagen aus 2 bis 9 Fotos, Rückblicke nach Monat und „An diesem Tag“, Fotos nach Farbstimmung und Moodboards daraus |
 | **Duplikate** | Identische und auf Wunsch ähnliche Fotos finden: Überzählige identische Kopien sind schon markiert, zwei Tipper genügen, jede Datei zeigt ihren Ordner, Favoriten bleiben immer. Fehlt einer Kopie nur der Aufnahmeort, gilt sie als ähnlich, nicht als identisch. Jede weitere Suche prüft nur, was neu oder geändert ist |
