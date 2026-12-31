@@ -846,6 +846,7 @@
     <string name="duplicates_unreadable">%1$d not fully readable</string>
     <string name="duplicates_settings_changed">Changed settings apply when you start a new scan.</string>
     <string name="duplicates_none">No matching duplicates found.</string>
+    <string name="duplicates_without_location">Without location access it isn\'t possible to tell whether a copy lacks where it was taken. Check the photos before deleting, or allow access under Settings → Privacy → Permissions and scan again.</string>
     <string name="duplicates_free">%1$s can be freed</string>
     <string name="duplicates_rescan">Scan again</string>
     <string name="duplicates_options">Scan options</string>

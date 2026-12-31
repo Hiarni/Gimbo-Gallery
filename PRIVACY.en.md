@@ -23,7 +23,7 @@ Gimbo Galerie processes all photos, videos and settings exclusively on your devi
 | Permission | Purpose |
 | :--- | :--- |
 | Read photos and videos | Display, edit and manage your media |
-| Media location | Show or keep the capture location only on request |
+| Media location | Show or keep the capture location only on request; compare complete files when searching for duplicates, so a missing capture location is noticed |
 | Manage media | Delete and move without an extra Android prompt, the app asks itself |
 | Notifications | Progress of exports, backups and transfers |
 | Foreground service, wake lock | Finish long tasks while the screen is off |

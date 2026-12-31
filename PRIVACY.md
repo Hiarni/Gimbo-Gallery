@@ -23,7 +23,7 @@ Gimbo Galerie verarbeitet alle Fotos, Videos und Einstellungen ausschließlich a
 | Berechtigung | Zweck |
 | :--- | :--- |
 | Fotos und Videos lesen | Anzeigen, Bearbeiten und Verwalten deiner Medien |
-| Medienstandort | Aufnahmeort nur auf Wunsch anzeigen oder übernehmen |
+| Medienstandort | Aufnahmeort nur auf Wunsch anzeigen oder übernehmen; bei der Duplikatsuche vollständige Dateien vergleichen, damit ein fehlender Aufnahmeort auffällt |
 | Medien verwalten | Löschen und Verschieben ohne zusätzliche Android-Rückfrage, die App fragt selbst |
 | Benachrichtigungen | Fortschritt von Export, Sicherung und Übertragung |
 | Vordergrunddienst, Wake-Lock | Lange Aufgaben auch bei ausgeschaltetem Bildschirm abschließen |

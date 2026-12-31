@@ -837,6 +837,7 @@
     <string name="duplicates_unreadable">%1$d nicht vollständig lesbar</string>
     <string name="duplicates_settings_changed">Geänderte Einstellungen gelten, sobald du eine neue Prüfung startest.</string>
     <string name="duplicates_none">Keine passenden Duplikate gefunden.</string>
+    <string name="duplicates_without_location">Ohne Standort-Zugriff ist nicht erkennbar, ob einer Kopie der Aufnahmeort fehlt. Prüfe die Fotos vor dem Löschen, oder erlaube den Zugriff unter Einstellungen → Datenschutz → Berechtigungen und suche erneut.</string>
     <string name="duplicates_free">%1$s frei möglich</string>
     <string name="duplicates_rescan">Neu suchen</string>
     <string name="duplicates_options">Suchoptionen</string>

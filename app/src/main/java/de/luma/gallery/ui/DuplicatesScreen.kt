@@ -89,11 +89,13 @@ fun DuplicatesScreen(state:GalleryState,selection:Set<String>,onSelection:(Set<S
     var filter by rememberSaveable {mutableStateOf<DuplicateKind?>(null)}
     // Vom Nutzer behaltene Kopien: sie werden nach dem nächsten Löschen nicht wieder von selbst markiert
     var spared by rememberIdList(boundedTransferIds) {emptyList()}
-    // Aus: „Auswahl aufheben“ gilt, bis der Nutzer die Kopien wieder markieren lässt; „spared“ kennt nur die gezeigten
-    var automatic by rememberSaveable {mutableStateOf(true)}
+    // Aus: „Auswahl aufheben“ gilt, bis der Nutzer die Kopien wieder markieren lässt; „spared“ kennt nur die gezeigten. Null: noch nicht entschieden
+    var chosen by rememberSaveable {mutableStateOf<Boolean?>(null)}
     // Eine leere oder nicht lesbare Mediathek sagt nichts darüber, was es noch gibt
     val known=state.media.isNotEmpty() && state.error==null
     val report=remember(state.duplicateReport,scanning,known,state.media) {state.duplicateReport?.takeIf {!scanning}?.let {if(known) it.living(state.media) else it}}
+    // Ohne Standort-Zugriff nullt Android den Aufnahmeort beim Lesen: ein Foto mit und eine Kopie ohne Ort sehen dann gleich aus. Von selbst markiert wird so nichts
+    val automatic=chosen ?: (report?.original!=false)
     val groups=remember(report,filter) {report?.groups.orEmpty().filter {filter==null || it.kind==filter}}
     val extras=remember(report,state.favorites) {report?.exactExtras(state.favorites).orEmpty()}
     // Entfernt wird nur, was der Filter zeigt: Ausgeblendete Markierungen bleiben erhalten und gelten wieder unter „Alle“
@@ -144,7 +146,13 @@ fun DuplicatesScreen(state:GalleryState,selection:Set<String>,onSelection:(Set<S
     }
     // Nach einem Prozessende kommt die Antwort vor der Bibliothek: eine leere Suche löschte nur das alte Ergebnis
     val scan=rememberWithNotifications {measuring=null;if(state.media.isNotEmpty()) onScan(similar,archived)}
-    val startScan={options=false;filter=null;automatic=true;spared=emptyList();onSelection(emptySet());scan()}
+    // Einmal fragen wie beim ZIP-Archiv, eine Ablehnung gilt
+    val location=androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) {scan()}
+    val startScan={
+        options=false;filter=null;chosen=null;spared=emptyList();onSelection(emptySet())
+        if(de.luma.gallery.data.DuplicateScanner.originals(context) || state.media.none {!it.isVideo && it.uri.authority==android.provider.MediaStore.AUTHORITY}) scan()
+        else location.launch(android.Manifest.permission.ACCESS_MEDIA_LOCATION)
+    }
     val canScan=!checking && !scanning && state.media.any {!it.isVideo && !it.isImported && canManageMedia(it)}
     val largeText=LocalDensity.current.fontScale>1.3f
     val list=rememberLazyListState()
@@ -202,11 +210,12 @@ fun DuplicatesScreen(state:GalleryState,selection:Set<String>,onSelection:(Set<S
                     else if(free>0) Text(strings.getString(R.string.duplicates_free,android.text.format.Formatter.formatShortFileSize(context,free)),style=MaterialTheme.typography.titleMedium)
                     Text(listOfNotNull(strings.getQuantityString(R.plurals.duplicates_groups,report.groups.size,report.groups.size),strings.getQuantityString(R.plurals.duplicates_checked,report.checked,report.checked),
                         report.unavailable.takeIf {it>0}?.let {strings.getString(R.string.duplicates_unreadable,it)}).joinToString(" · "),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                    if(!report.original && extras.isNotEmpty()) Text(strings.getString(R.string.duplicates_without_location),Modifier.padding(top=4.dp),style=MaterialTheme.typography.bodySmall)
                     if(report.groups.map {it.kind}.distinct().size>1 || filter!=null) LazyRow(horizontalArrangement=Arrangement.spacedBy(6.dp)) {
                         item {FilterChip(filter==null,{filter=null},{Text("${strings.getString(R.string.all)} ${report.groups.size}")})}
                         items(DuplicateKind.entries) {kind->FilterChip(filter==kind,{filter=kind},{Text("${strings.getString(kind.labelRes)} ${report.groups.count {it.kind==kind}}")})}
                     }
-                    if(filter!=DuplicateKind.SIMILAR && selection.size<MEDIA_ACTION_LIMIT && extras.any {it.media.id !in selection && (!automatic || it.media.id in spared)}) TextButton(onClick={automatic=true;spared=emptyList();onSelection(report.withExtras(selection,emptyList(),state.favorites))},enabled=!checking) {Text(strings.getString(R.string.duplicates_select_extras))}
+                    if(filter!=DuplicateKind.SIMILAR && selection.size<MEDIA_ACTION_LIMIT && extras.any {it.media.id !in selection && (!automatic || it.media.id in spared)}) TextButton(onClick={chosen=true;spared=emptyList();onSelection(report.withExtras(selection,emptyList(),state.favorites))},enabled=!checking) {Text(strings.getString(R.string.duplicates_select_extras))}
                 }
             }
             val firstSimilar=rows.indexOfFirst {it.group.kind==DuplicateKind.SIMILAR}
@@ -245,7 +254,7 @@ fun DuplicatesScreen(state:GalleryState,selection:Set<String>,onSelection:(Set<S
                     Text(android.text.format.Formatter.formatShortFileSize(context,shown.sumOf {it.bytes}),style=MaterialTheme.typography.bodySmall)
                 }}
                 val buttons:@Composable RowScope.()->Unit={
-                    IconButton(onClick={if(extras.any {it.media.id in shownIds}) automatic=false;if(measuring!=null) decided=decided+shownIds;unmark(shownIds)},enabled=!checking) {Icon(LumaIcons.Close,strings.getString(R.string.clear_selection))}
+                    IconButton(onClick={if(extras.any {it.media.id in shownIds}) chosen=false;if(measuring!=null) decided=decided+shownIds;unmark(shownIds)},enabled=!checking) {Icon(LumaIcons.Close,strings.getString(R.string.clear_selection))}
                     Button(onClick={onRemove(shownIds)},enabled=!checking) {Text(strings.getString(if(trash) R.string.move_to_trash else R.string.permanently_delete))}
                 }
                 if(largeText) {text(Modifier);Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.End,verticalAlignment=Alignment.CenterVertically,content=buttons)}
